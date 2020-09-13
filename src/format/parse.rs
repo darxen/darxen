@@ -77,12 +77,6 @@ impl RadialDataPacket {
             Vec::with_capacity(num_radials as usize * range_bins_per_radial as usize / 2);
         let mut radials = Vec::with_capacity(num_radials as usize);
 
-        //struct ParseRadial {
-        //    start_angle: ScaledInteger1,
-        //    angle_delta: ScaledInteger1,
-        //    rle_range_bins: SmallVec<[u8; 512]>,
-        //}
-
         for _radial in 0..num_radials {
             let (i, (rle_halfwords_per_radial, start_angle, angle_delta)) = tuple((
                 be_u16_range(1..=230),
@@ -137,22 +131,16 @@ impl RadialDataPacket {
         let radials = Radials {
             first_range_bin,
             range_bins_per_radial,
-            range_bins,
-            radials,
+            range_bins: range_bins.into_boxed_slice(),
+            radials: radials.into_boxed_slice(),
         };
 
         Ok((
             input,
             Self {
-                //first_range_bin,
-                //range_bins_per_radial,
                 center_i,
                 center_j,
                 scale_factor,
-                //num_radials,
-                //rle_halfwords_per_radial,
-                //radial_start_angle,
-                //radial_angle_delta,
                 radials,
             },
         ))
