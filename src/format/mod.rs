@@ -34,5 +34,20 @@ pub enum MessageCode {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RadialDataPacket {
-    n: u16,
+    first_range_bin: u16,
+    range_bins_per_radial: u16,
+    center_i: i16,
+    center_j: i16,
+    // .001 to 8.000
+    scale_factor: ScaledInteger,
+    num_radials: u16,
+    rle_halfwords_per_radial: u16,
+    // [0.0, 359.9]
+    radial_start_angle: ScaledInteger,
+    // 0.0 to 2.0
+    radial_angle_delta: ScaledInteger,
+    // TODO
+    //radials: todo,
 }
+
+type ScaledInteger = u16;
