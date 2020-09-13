@@ -1,4 +1,5 @@
 use chrono::{DateTime, Utc};
+use smallvec::SmallVec;
 use thiserror::Error;
 
 mod parse;
@@ -11,8 +12,18 @@ pub enum Error {
     #[error("todo")]
     FieldOutOfRange,
 
-    #[error("{0:?}")]
-    OfKind(nom::error::ErrorKind),
+    #[error("todo")]
+    TooManyRangeBins,
+
+    #[error("todo")]
+    TooFewRangeBins,
+
+    #[error("{kind:?}")]
+    OfKind {
+        kind: nom::error::ErrorKind,
+        #[source]
+        inner: Option<Box<Error>>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -40,33 +51,38 @@ pub enum MessageCode {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RadialDataPacket {
-    first_range_bin: u16,
-    range_bins_per_radial: u16,
     center_i: i16,
     center_j: i16,
     // .001 to 8.000
     scale_factor: ScaledInteger3,
-    num_radials: u16,
-    rle_halfwords_per_radial: u16,
-    // [0.0, 359.9]
-    radial_start_angle: ScaledInteger1,
-    // 0.0 to 2.0
-    radial_angle_delta: ScaledInteger1,
-    // TODO
-    //radials: todo,
+    //num_radials: u16,
+    //rle_halfwords_per_radial: u16,
+    radials: Radials,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct RadialData {
-    radial_len: usize,
-    radials: Vec<u8>,
+pub struct Radials {
+    first_range_bin: u16,
+    range_bins_per_radial: u16,
+    range_bins: Vec<u8>,
+    radials: Vec<Radial>,
 }
 
-impl RadialData {
-    pub fn radial(&self, n: usize) -> &[u8] {
-        let start = self.radial_len * n;
-        &self.radials[start..start + self.radial_len]
-    }
+//impl RadialData {
+//    pub fn radial(&self, n: usize) -> &[u8] {
+//        let start = self.radial_len * n;
+//        &self.radials[start..start + self.radial_len]
+//    }
+//}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Radial {
+    // [0.0, 359.9]
+    start_angle: ScaledInteger1,
+    // 0.0 to 2.0
+    angle_delta: ScaledInteger1,
+    start: usize,
+    //ranges: SmallVec<[u8; 256]>,
 }
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
