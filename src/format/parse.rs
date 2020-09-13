@@ -1,99 +1,94 @@
 use super::*;
+use nom::{
+    bytes::complete::tag,
+    combinator::{map, map_res},
+    error::ErrorKind,
+    number::complete::{be_i16, be_u16},
+    sequence::tuple,
+    IResult,
+};
+use std::ops::RangeBounds;
 
-trait Array: Sized {
-    type SignedNumber;
-    type UnsignedNumber;
-    fn len() -> usize;
+impl nom::error::ParseError<&[u8]> for Error {
+    fn from_error_kind(_input: &[u8], kind: ErrorKind) -> Self {
+        Error::OfKind(kind)
+    }
 
-    fn from_slice(bytes: &[u8]) -> Option<(Self, &[u8])>;
-    fn be_to_signed(self) -> Self::SignedNumber;
-    fn be_to_unsigned(self) -> Self::UnsignedNumber;
-}
-macro_rules! impl_array {
-    ($len:literal => $signed:tt $unsigned:tt) => {
-        impl Array for [u8; $len] {
-            type SignedNumber = $signed;
-            type UnsignedNumber = $unsigned;
-
-            fn from_slice(bytes: &[u8]) -> Option<(Self, &[u8])> {
-                //let mut res = Self::default();
-                match bytes {
-                    [a, rest @ ..] => Some(([*a], rest)),
-                    _ => None,
-                }
-            }
-            fn len() -> usize {
-                $len
-            }
-            fn be_to_signed(self) -> Self::SignedNumber {
-                Self::SignedNumber::from_be_bytes(self)
-            }
-            fn be_to_unsigned(self) -> Self::UnsignedNumber {
-                Self::UnsignedNumber::from_be_bytes(self)
-            }
-        }
-    };
+    fn append(_input: &[u8], kind: ErrorKind, other: Self) -> Self {
+        todo!();
+    }
 }
 
-impl_array!(1 => i8 u8);
-//impl_array!(4 => i32 u32);
-
-impl Array for [u8; 2] {
-    type SignedNumber = i16;
-    type UnsignedNumber = u16;
-
-    fn from_slice(bytes: &[u8]) -> Option<(Self, &[u8])> {
-        match bytes {
-            &[a, b, rest @ ..] => Some(([*a, *b], rest)),
-            _ => None,
+fn check_range<R, O>(range: R) -> impl Fn(O) -> Result<O, Error>
+where
+    R: std::ops::RangeBounds<O>,
+    O: PartialOrd<O>,
+{
+    move |n| {
+        if range.contains(&n) {
+            Ok(n)
+        } else {
+            Err(Error::FieldOutOfRange)
         }
     }
-    fn len() -> usize {
-        2
-    }
-    fn be_to_signed(self) -> Self::SignedNumber {
-        Self::SignedNumber::from_be_bytes(self)
-    }
-    fn be_to_unsigned(self) -> Self::UnsignedNumber {
-        Self::UnsignedNumber::from_be_bytes(self)
-    }
 }
 
-struct Parser<'a> {
-    bytes: &'a [u8],
+fn be_i16_range<'a, R>(range: R) -> impl Fn(&'a [u8]) -> IResult<&'a [u8], i16, Error>
+where
+    R: RangeBounds<i16>,
+{
+    map_res(be_i16, check_range(range))
 }
 
-impl Parser<'_> {
-    fn read_bytes<A>(&mut self) -> Result<A, Error>
-    where
-        A: Array,
-    {
-        let (res, rest) = A::from_slice(self.bytes).ok_or(Error::UnexpectedEof)?;
-        self.bytes = rest;
-
-        Ok(res)
-    }
-
-    fn read_i16(&mut self) -> Result<i16, Error> {
-        Ok(self.read_bytes::<[u8; 2]>()?.be_to_signed())
-    }
-
-    fn read_u16(&mut self) -> Result<u16, Error> {
-        match self.bytes {
-            [a, b, rest @ ..] => {
-                self.bytes = rest;
-                Ok(u16::from_be_bytes([*a, *b]))
-            }
-            _ => Err(Error::UnexpectedEof),
-        }
-    }
+fn be_u16_range<'a, R>(range: R) -> impl Fn(&'a [u8]) -> IResult<&'a [u8], u16, Error>
+where
+    R: RangeBounds<u16>,
+{
+    map_res(be_u16, check_range(range))
 }
 
 impl RadialDataPacket {
-    pub fn parse(bytes: &[u8]) -> Result<Self, Error> {
-        let mut parser = Parser { bytes };
+    pub fn parse(input: &[u8]) -> IResult<&[u8], Self, Error> {
+        let (
+            input,
+            (
+                _,
+                first_range_bin,
+                range_bins_per_radial,
+                center_i,
+                center_j,
+                scale_factor,
+                num_radials,
+                rle_halfwords_per_radial,
+                radial_start_angle,
+                radial_angle_delta,
+            ),
+        ) = tuple((
+            tag(&[0xAF, 0x1F]),
+            be_u16_range(0..=460),
+            be_u16_range(1..=460),
+            be_i16_range(-2048..=2047),
+            be_i16_range(-2048..=2047),
+            map(be_u16_range(1..=8000), ScaledInteger3),
+            be_u16_range(1..=400),
+            be_u16_range(1..=230),
+            map(be_u16_range(0..3600), ScaledInteger1),
+            map(be_u16_range(0..=20), ScaledInteger1),
+        ))(input)?;
 
-        let n = parser.read_u16()?;
-        Ok(Self { n })
+        Ok((
+            input,
+            Self {
+                first_range_bin,
+                range_bins_per_radial,
+                center_i,
+                center_j,
+                scale_factor,
+                num_radials,
+                rle_halfwords_per_radial,
+                radial_start_angle,
+                radial_angle_delta,
+            },
+        ))
     }
 }
