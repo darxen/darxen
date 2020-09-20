@@ -2,6 +2,8 @@ use chrono::{DateTime, Utc};
 use thiserror::Error;
 
 mod parse;
+pub mod scaled_int;
+use scaled_int::*;
 
 #[derive(Debug, Clone, PartialEq, Error)]
 pub enum Error {
@@ -26,10 +28,38 @@ pub enum Error {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct NexradMessage {
+pub struct Message {
     wmo_header: WmoHeader,
 
     msg: MessageHeader,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct GraphicProductMessage {
+    latitude: ScaledInteger3<i32>,
+    longitude: ScaledInteger3<i32>,
+    altitude: i16,
+    //product_code: ProductCode,
+    op_mode: OperationalMode,
+    volume_coverage_pattern: u16,
+    sequence_number: i16,
+    scan_number: u16,
+    //scan_start: DateTime<Utc>,
+    //generated: DateTime<Utc>,
+    product_specific_codes_0: [u16; 10],
+    elevation_num: u16,
+    product_specific_codes_1: [u8; 32],
+    version: u8,
+    //symbology: Option<Symbology>,
+    // graphic
+    // tabular
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum OperationalMode {
+    Maintenance,
+    CleanAir,
+    Precipitation,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -53,7 +83,7 @@ pub struct RadialDataPacket {
     center_i: i16,
     center_j: i16,
     // .001 to 8.000
-    scale_factor: ScaledInteger3,
+    scale_factor: ScaledInteger3<u16>,
     radials: Radials,
 }
 
@@ -68,9 +98,9 @@ pub struct Radials {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Radial {
     // [0.0, 359.9]
-    start_angle: ScaledInteger1,
+    start_angle: ScaledInteger1<u16>,
     // 0.0 to 2.0
-    angle_delta: ScaledInteger1,
+    angle_delta: ScaledInteger1<u16>,
     start: usize,
     //ranges: SmallVec<[u8; 256]>,
 }
@@ -161,21 +191,5 @@ impl Iterator for RadialViewIter<'_> {
 
         self.index += 1;
         Some(res)
-    }
-}
-
-#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct ScaledInteger1(u16);
-impl ScaledInteger1 {
-    pub fn as_f32(self) -> f32 {
-        self.0 as f32 / 10.0
-    }
-}
-
-#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct ScaledInteger3(u16);
-impl ScaledInteger3 {
-    pub fn as_f32(self) -> f32 {
-        self.0 as f32 / 1000.0
     }
 }

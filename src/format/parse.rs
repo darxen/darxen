@@ -50,6 +50,16 @@ where
     map_res(be_u16, check_range(range))
 }
 
+impl WmoHeader {
+    pub fn parse(input: &[u8]) -> IResult<&[u8], Self, Error> {
+        let as_string = |bytes: &[u8]| String::from_utf8(bytes.to_vec());
+
+        let (input, raw) = map_res(take(27usize), as_string)(input)?;
+
+        Ok((input, Self { raw }))
+    }
+}
+
 impl RadialDataPacket {
     pub fn parse(input: &[u8]) -> IResult<&[u8], Self, Error> {
         let (
@@ -69,7 +79,7 @@ impl RadialDataPacket {
             be_u16_range(1..=460),
             be_i16_range(-2048..=2047),
             be_i16_range(-2048..=2047),
-            map(be_u16_range(1..=8000), ScaledInteger3),
+            map(be_u16_range(1..=8000), ScaledInteger3::new),
             be_u16_range(1..=400),
         ))(input)?;
 
@@ -80,8 +90,8 @@ impl RadialDataPacket {
         for _radial in 0..num_radials {
             let (i, (rle_halfwords_per_radial, start_angle, angle_delta)) = tuple((
                 be_u16_range(1..=230),
-                map(be_u16_range(0..3600), ScaledInteger1),
-                map(be_u16_range(0..=20), ScaledInteger1),
+                map(be_u16_range(0..3600), ScaledInteger1::new),
+                map(be_u16_range(0..=20), ScaledInteger1::new),
             ))(input)?;
             let (i, rle_data) = take(rle_halfwords_per_radial * 2)(i)?;
             let start_index = range_bins.len();
