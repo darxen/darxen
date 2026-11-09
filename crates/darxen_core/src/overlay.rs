@@ -14,6 +14,7 @@
 use std::io::{Cursor, Read, Seek};
 
 use shapefile::{
+    dbase::{self, FieldValue, Record},
     record::{traits::HasXY, GenericBBox},
     Shape, ShapeReader,
 };
@@ -28,6 +29,12 @@ pub enum OverlayError {
     /// The shapefile could not be read.
     #[error("shapefile: {0}")]
     Shapefile(#[from] shapefile::Error),
+    /// The `.dbf` attribute table could not be read.
+    #[error("dbf: {0}")]
+    Dbase(#[from] dbase::Error),
+    /// A required attribute column is missing from the `.dbf`.
+    #[error("dbf has no {0} column")]
+    MissingField(&'static str),
     /// Site coordinates or range were out of range / not finite.
     #[error("invalid projection parameters: {0}")]
     InvalidParameters(&'static str),
@@ -255,4 +262,130 @@ pub fn project_shapefile_bytes(
     projection: &RadarProjection,
 ) -> Result<LineSegments, OverlayError> {
     project_shapefile(Cursor::new(shp), projection)
+}
+
+// ---------------------------------------------------------------------------
+// Cities: Point geometry + .dbf attributes
+// ---------------------------------------------------------------------------
+
+/// A populated place projected around the radar.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CityPoint {
+    /// Display name, e.g. `Tampa` (NOAA's `_1` disambiguation suffix removed).
+    pub name: String,
+    /// Kilometres east of the radar.
+    pub dx_km: f32,
+    /// Kilometres north of the radar.
+    pub dy_km: f32,
+    /// Population (0 when unknown).
+    pub population: u32,
+}
+
+/// Name columns tried in order.
+const NAME_FIELDS: [&str; 3] = ["NAME", "CITY", "NAMELSAD"];
+/// Population columns tried in order (NOAA AWIPS cities use `POP_2010`).
+const POPULATION_FIELDS: [&str; 4] = ["POP", "POP_2010", "POPULATION", "POP2010"];
+
+/// Reads Point shapes with their `.dbf` rows, projects them, and keeps those
+/// within `max_range_km` of the radar.
+///
+/// The result is sorted by population, largest first (ties by name), which is
+/// the priority order for label placement.
+pub fn project_cities<S: Read + Seek, D: Read + Seek>(
+    shp: S,
+    dbf: D,
+    projection: &RadarProjection,
+) -> Result<Vec<CityPoint>, OverlayError> {
+    let dbf = dbase::Reader::new(dbf)?;
+    let name_field = find_field(&dbf, &NAME_FIELDS).ok_or(OverlayError::MissingField("NAME"))?;
+    let population_field = find_field(&dbf, &POPULATION_FIELDS);
+    let mut reader = shapefile::Reader::new(ShapeReader::new(shp)?, dbf);
+
+    let max2 = projection.max_range_km * projection.max_range_km;
+    let mut cities = Vec::new();
+    for item in reader.iter_shapes_and_records() {
+        let (shape, record) = item?;
+        let (lon, lat) = match &shape {
+            Shape::Point(p) => (p.x, p.y),
+            Shape::PointM(p) => (p.x, p.y),
+            Shape::PointZ(p) => (p.x, p.y),
+            _ => continue,
+        };
+        let (dx, dy) = projection.project(lon, lat);
+        if dx * dx + dy * dy > max2 {
+            continue;
+        }
+        let Some(name) = text_field(&record, name_field).map(|n| clean_city_name(&n)) else {
+            continue;
+        };
+        if name.is_empty() {
+            continue;
+        }
+        cities.push(CityPoint {
+            name,
+            dx_km: dx as f32,
+            dy_km: dy as f32,
+            population: population_field
+                .and_then(|f| numeric_field(&record, f))
+                .map_or(0, |p| p.clamp(0.0, f64::from(u32::MAX)) as u32),
+        });
+    }
+    cities.sort_by(|a, b| b.population.cmp(&a.population).then_with(|| a.name.cmp(&b.name)));
+    Ok(cities)
+}
+
+/// [`project_cities`] over in-memory `.shp` and `.dbf` files.
+pub fn project_cities_bytes(
+    shp_bytes: &[u8],
+    dbf_bytes: &[u8],
+    projection: &RadarProjection,
+) -> Result<Vec<CityPoint>, OverlayError> {
+    project_cities(Cursor::new(shp_bytes), Cursor::new(dbf_bytes), projection)
+}
+
+/// Strips whitespace and NOAA's trailing `_<digits>` disambiguator
+/// (`Tampa_1` → `Tampa`), which is not part of the place name.
+pub fn clean_city_name(raw: &str) -> String {
+    let trimmed = raw.trim();
+    match trimmed.rsplit_once('_') {
+        Some((base, digits)) if !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()) => {
+            base.trim_end().to_owned()
+        }
+        _ => trimmed.to_owned(),
+    }
+}
+
+fn find_field<'a, T: Read + Seek>(dbf: &dbase::Reader<T>, candidates: &[&'a str]) -> Option<&'a str> {
+    candidates.iter().copied().find(|name| {
+        dbf.fields().iter().any(|f| f.name().eq_ignore_ascii_case(name))
+    })
+}
+
+fn get_field<'r>(record: &'r Record, name: &str) -> Option<&'r FieldValue> {
+    record.get(name).or_else(|| {
+        record
+            .as_ref()
+            .iter()
+            .find(|(key, _)| key.eq_ignore_ascii_case(name))
+            .map(|(_, value)| value)
+    })
+}
+
+fn text_field(record: &Record, name: &str) -> Option<String> {
+    match get_field(record, name)? {
+        FieldValue::Character(Some(s)) | FieldValue::Memo(s) => Some(s.clone()),
+        _ => None,
+    }
+}
+
+fn numeric_field(record: &Record, name: &str) -> Option<f64> {
+    match get_field(record, name)? {
+        FieldValue::Numeric(v) => *v,
+        FieldValue::Float(v) => v.map(f64::from),
+        FieldValue::Double(v) => Some(*v),
+        FieldValue::Integer(v) => Some(f64::from(*v)),
+        FieldValue::Currency(v) => Some(*v),
+        FieldValue::Character(Some(s)) => s.trim().parse().ok(),
+        _ => None,
+    }
 }

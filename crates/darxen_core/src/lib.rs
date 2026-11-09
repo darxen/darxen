@@ -24,8 +24,8 @@ use binrw::BinRead;
 pub use decompress::{detect_compression, materialize_payload, Compression};
 pub use error::ParseError;
 pub use overlay::{
-    project_shapefile, project_shapefile_bytes, LineSegments, OverlayError, OverlayStats,
-    RadarProjection,
+    project_cities, project_cities_bytes, project_shapefile, project_shapefile_bytes, CityPoint,
+    LineSegments, OverlayError, OverlayStats, RadarProjection,
 };
 pub use header::{nexrad_datetime, MessageHeader, MESSAGE_HEADER_LEN};
 pub use pdb::{OperationalMode, ProductDescription, PDB_LEN};

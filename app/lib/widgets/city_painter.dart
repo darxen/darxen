@@ -1,0 +1,257 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+
+import '../src/rust/api/overlay.dart';
+import 'map_sources.dart';
+import 'radar_geometry.dart';
+
+/// Bundled city point layer (`.shp` + `.dbf`) and how to draw it.
+@immutable
+class CityStyle {
+  const CityStyle({
+    required this.shpAsset,
+    required this.dbfAsset,
+    this.markerColor = const Color(0xFFFFFFFF),
+    this.markerOutline = const Color(0xFF101418),
+    this.markerDiameter = 4.0,
+    this.labelStyle = const TextStyle(
+      color: Color(0xFFF2F2F2),
+      fontSize: 11,
+      shadows: [Shadow(color: Color(0xFF000000), blurRadius: 2)],
+    ),
+    this.labelGap = 4.0,
+  });
+
+  final String shpAsset;
+  final String dbfAsset;
+  final Color markerColor;
+  final Color markerOutline;
+
+  /// Marker dot diameter in logical pixels.
+  final double markerDiameter;
+  final TextStyle labelStyle;
+
+  /// Horizontal gap between marker and label, logical pixels.
+  final double labelGap;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CityStyle &&
+      other.shpAsset == shpAsset &&
+      other.dbfAsset == dbfAsset &&
+      other.markerColor == markerColor &&
+      other.markerOutline == markerOutline &&
+      other.markerDiameter == markerDiameter &&
+      other.labelStyle == labelStyle &&
+      other.labelGap == labelGap;
+
+  @override
+  int get hashCode => Object.hash(
+        shpAsset,
+        dbfAsset,
+        markerColor,
+        markerOutline,
+        markerDiameter,
+        labelStyle,
+        labelGap,
+      );
+}
+
+/// Minimum population (exclusive) shown at a view [zoom]:
+/// below 3× only cities over 250,000; 3–10× over 50,000; above 10× all.
+int minimumPopulationForZoom(double zoom) {
+  if (zoom < 3) return 250000;
+  if (zoom <= 10) return 50000;
+  return -1;
+}
+
+/// Where one city is drawn this frame.
+@immutable
+class CityPlacement {
+  const CityPlacement(this.index, this.marker, this.label);
+
+  /// Index into the city list.
+  final int index;
+
+  /// Marker centre, screen coordinates.
+  final Offset marker;
+
+  /// Label box, or `null` when it would overlap a label already placed.
+  final Rect? label;
+}
+
+/// Chooses the cities to draw and which of them get labels.
+///
+/// [cities] must be sorted by population, largest first (as `projectCities`
+/// returns them): larger cities are placed first, so they win label space,
+/// and the scan stops at the first city below the zoom's population cut-off.
+/// Cities outside the canvas are skipped. A label is placed to the right of
+/// its marker unless its box intersects a label placed earlier this frame;
+/// the marker is drawn either way.
+List<CityPlacement> placeCities({
+  required List<CityPoint> cities,
+  required RadarGeometry geometry,
+  required Size canvasSize,
+  required Size Function(int index) labelSize,
+  double labelGap = 4.0,
+}) {
+  final minimum = minimumPopulationForZoom(geometry.zoom);
+  final visible = Offset.zero & canvasSize;
+  final placedLabels = _RectGrid(64);
+  final placements = <CityPlacement>[];
+
+  for (var i = 0; i < cities.length; i++) {
+    final city = cities[i];
+    if (city.population <= minimum) break; // sorted: the rest are smaller
+    final marker = geometry.kmToScreen(city.dxKm, city.dyKm);
+    if (!visible.contains(marker)) continue;
+
+    final size = labelSize(i);
+    final box = Rect.fromLTWH(
+      marker.dx + labelGap,
+      marker.dy - size.height / 2,
+      size.width,
+      size.height,
+    );
+    if (placedLabels.overlapsAny(box)) {
+      placements.add(CityPlacement(i, marker, null));
+    } else {
+      placedLabels.add(box);
+      placements.add(CityPlacement(i, marker, box));
+    }
+  }
+  return placements;
+}
+
+/// Uniform grid over placed label boxes so overlap tests touch only nearby
+/// labels instead of every label placed so far.
+class _RectGrid {
+  _RectGrid(this.cell);
+
+  final double cell;
+  final Map<int, List<Rect>> _cells = {};
+
+  Iterable<int> _keys(Rect r) sync* {
+    final x0 = (r.left / cell).floor(), x1 = (r.right / cell).floor();
+    final y0 = (r.top / cell).floor(), y1 = (r.bottom / cell).floor();
+    for (var x = x0; x <= x1; x++) {
+      for (var y = y0; y <= y1; y++) {
+        yield (x & 0xFFFF) << 16 | (y & 0xFFFF);
+      }
+    }
+  }
+
+  bool overlapsAny(Rect r) =>
+      _keys(r).any((k) => _cells[k]?.any((placed) => placed.overlaps(r)) ?? false);
+
+  void add(Rect r) {
+    for (final k in _keys(r)) {
+      (_cells[k] ??= []).add(r);
+    }
+  }
+}
+
+/// Cities projected around one radar site, plus their laid-out labels.
+///
+/// Labels are laid out lazily, once per city, the first time it is visible;
+/// call [dispose] when the layer is replaced.
+class CityLayer {
+  CityLayer(this.style, this.cities);
+
+  final CityStyle style;
+  final List<CityPoint> cities;
+  final Map<int, TextPainter> _labels = {};
+
+  TextPainter label(int index) => _labels.putIfAbsent(
+        index,
+        () => TextPainter(
+          text: TextSpan(text: cities[index].name, style: style.labelStyle),
+          textDirection: TextDirection.ltr,
+          maxLines: 1,
+        )..layout(),
+      );
+
+  void dispose() {
+    for (final painter in _labels.values) {
+      painter.dispose();
+    }
+    _labels.clear();
+  }
+
+  static Future<CityLayer> load(
+    CityStyle style, {
+    required double siteLat,
+    required double siteLon,
+    required double maxRangeKm,
+    AssetBundle? bundle,
+  }) async {
+    final source = await MapSources.points(style.shpAsset, style.dbfAsset, bundle: bundle);
+    final cities = await source.projectCities(
+      siteLat: siteLat,
+      siteLon: siteLon,
+      maxRangeKm: maxRangeKm,
+    );
+    return CityLayer(style, cities);
+  }
+}
+
+/// Draws city markers (one batched `drawRawPoints` call) and decluttered labels.
+class CityPainter extends CustomPainter {
+  CityPainter({required this.layer, required this.maxRangeKm, this.view}) : super(repaint: view);
+
+  final CityLayer layer;
+  final double maxRangeKm;
+  final ValueListenable<Matrix4>? view;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final geometry =
+        RadarGeometry.fromView(size, maxRangeKm, view?.value ?? Matrix4.identity());
+    final style = layer.style;
+    final placements = placeCities(
+      cities: layer.cities,
+      geometry: geometry,
+      canvasSize: size,
+      labelSize: (i) => layer.label(i).size,
+      labelGap: style.labelGap,
+    );
+    if (placements.isEmpty) return;
+
+    final points = Float32List(placements.length * 2);
+    for (var i = 0; i < placements.length; i++) {
+      points[2 * i] = placements[i].marker.dx;
+      points[2 * i + 1] = placements[i].marker.dy;
+    }
+    final dot = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+    canvas
+      ..drawRawPoints(
+        ui.PointMode.points,
+        points,
+        dot
+          ..color = style.markerOutline
+          ..strokeWidth = style.markerDiameter + 2,
+      )
+      ..drawRawPoints(
+        ui.PointMode.points,
+        points,
+        dot
+          ..color = style.markerColor
+          ..strokeWidth = style.markerDiameter,
+      );
+
+    for (final placement in placements) {
+      final box = placement.label;
+      if (box != null) layer.label(placement.index).paint(canvas, box.topLeft);
+    }
+  }
+
+  @override
+  bool shouldRepaint(CityPainter oldDelegate) =>
+      !identical(oldDelegate.layer, layer) ||
+      oldDelegate.maxRangeKm != maxRangeKm ||
+      oldDelegate.view != view;
+}

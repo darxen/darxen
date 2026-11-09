@@ -169,16 +169,20 @@ void main() {
     });
 
     testWidgets('double-tap animates back to the full-range view', (tester) async {
-      final controller = await _pumpViewport(tester);
+      // A long reset so intermediate frames exist even at a low frame rate.
+      final controller = await _pumpViewport(tester, resetDuration: const Duration(seconds: 3));
       controller.value = _view(6, -900, -500);
       await tester.pump();
 
       final scales = <double>[];
       controller.addListener(() => scales.add(controller.value.getMaxScaleOnAxis()));
 
+      // Wait real time between the taps without pumping a frame: the
+      // double-tap window is a wall-clock 300 ms, and a frame can take far
+      // longer when the display is off (no vsync).
       final centre = tester.getCenter(find.byType(RadarViewport));
       await tester.tapAt(centre);
-      await tester.pump(const Duration(milliseconds: 80));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
       await tester.tapAt(centre);
       await tester.pumpAndSettle();
 
@@ -274,14 +278,21 @@ Future<GlobalKey> _pumpStack(
   return key;
 }
 
-Future<TransformationController> _pumpViewport(WidgetTester tester) async {
+Future<TransformationController> _pumpViewport(
+  WidgetTester tester, {
+  Duration resetDuration = const Duration(milliseconds: 250),
+}) async {
   final controller = TransformationController();
   await tester.pumpWidget(
     Center(
       child: SizedBox(
         width: _side,
         height: _side,
-        child: RadarViewport(filePath: 'mock://', controller: controller),
+        child: RadarViewport(
+          filePath: 'mock://',
+          controller: controller,
+          resetDuration: resetDuration,
+        ),
       ),
     ),
   );

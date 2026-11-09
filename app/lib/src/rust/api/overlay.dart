@@ -7,6 +7,8 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
+// These functions are ignored because they are not marked as `pub`: `cities`, `lines`
+
 /// Projects the lines and polygon outlines of a `.shp` file around a radar site,
 /// keeping only segments that pass within `max_range_km` of it.
 ///
@@ -22,6 +24,78 @@ Future<OverlayLines> projectOverlay({
   siteLon: siteLon,
   maxRangeKm: maxRangeKm,
 );
+
+/// Reads city points from a `.shp` + `.dbf` pair and projects those within
+/// `max_range_km` of the site, largest population first.
+Future<List<CityPoint>> projectCities({
+  required List<int> shpBytes,
+  required List<int> dbfBytes,
+  required double siteLat,
+  required double siteLon,
+  required double maxRangeKm,
+}) => RustLib.instance.api.crateApiOverlayProjectCities(
+  shpBytes: shpBytes,
+  dbfBytes: dbfBytes,
+  siteLat: siteLat,
+  siteLon: siteLon,
+  maxRangeKm: maxRangeKm,
+);
+
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShapefileSource>>
+abstract class ShapefileSource implements RustOpaqueInterface {
+  // HINT: Make it `#[frb(sync)]` to let it become the default constructor of Dart class.
+  /// Takes ownership of a `.shp` file and, for point layers, its `.dbf`.
+  static Future<ShapefileSource> newInstance({
+    required List<int> shpBytes,
+    Uint8List? dbfBytes,
+  }) => RustLib.instance.api.crateApiOverlayShapefileSourceNew(
+    shpBytes: shpBytes,
+    dbfBytes: dbfBytes,
+  );
+
+  /// Like [`project_cities`], without re-sending the files.
+  Future<List<CityPoint>> projectCities({
+    required double siteLat,
+    required double siteLon,
+    required double maxRangeKm,
+  });
+
+  /// Like [`project_overlay`], without re-sending the file.
+  Future<OverlayLines> projectLines({
+    required double siteLat,
+    required double siteLon,
+    required double maxRangeKm,
+  });
+}
+
+/// A populated place projected around a radar site (km, x east, y north).
+class CityPoint {
+  final String name;
+  final double dxKm;
+  final double dyKm;
+  final int population;
+
+  const CityPoint({
+    required this.name,
+    required this.dxKm,
+    required this.dyKm,
+    required this.population,
+  });
+
+  @override
+  int get hashCode =>
+      name.hashCode ^ dxKm.hashCode ^ dyKm.hashCode ^ population.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CityPoint &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          dxKm == other.dxKm &&
+          dyKm == other.dyKm &&
+          population == other.population;
+}
 
 /// Map overlay lines projected around a radar site.
 ///

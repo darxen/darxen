@@ -7,3 +7,11 @@ exclude = [
 	"legacy/darxend",
 ]
 resolver = "3"
+
+# Optimise our own crates in dev builds too: the FFI glue decodes byte buffers
+# element by element and parsing/projection loops are hot. Debug info is kept.
+[profile.dev.package.darxen_core]
+opt-level = 3
+
+[profile.dev.package.darxen_bridge]
+opt-level = 3

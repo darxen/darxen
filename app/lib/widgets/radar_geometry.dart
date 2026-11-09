@@ -19,6 +19,7 @@ class RadarGeometry {
     required this.origin,
     required this.pxPerKm,
     required this.maxRangeKm,
+    this.zoom = 1.0,
   });
 
   /// Builds the mapping for a canvas of [size] under [view].
@@ -39,6 +40,7 @@ class RadarGeometry {
       ),
       pxPerKm: scale * size.shortestSide / 2 / maxRangeKm,
       maxRangeKm: maxRangeKm,
+      zoom: scale,
     );
   }
 
@@ -50,6 +52,12 @@ class RadarGeometry {
 
   /// Range of the outermost bin.
   final double maxRangeKm;
+
+  /// View scale relative to the full-range view (1 = whole radar visible).
+  final double zoom;
+
+  /// [pxPerKm] at zoom 1 for the same canvas.
+  double get basePxPerKm => pxPerKm / zoom;
 
   /// Screen radius of the range circle.
   double get rangeRadiusPx => maxRangeKm * pxPerKm;

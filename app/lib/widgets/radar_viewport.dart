@@ -5,8 +5,42 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import 'city_painter.dart';
 import 'overlay_painter.dart';
 import 'radar_view.dart';
+
+/// The standard map stack, drawn bottom to top above the radar:
+/// rivers → highways → counties (dashed) → states. Cities go on top
+/// ([standardCities]). Assets come from `tools/prepare-map-assets.sh`.
+const standardMapOverlays = <OverlayStyle>[
+  OverlayStyle(
+    asset: 'assets/shapefiles/rivers.shp',
+    color: Color(0xB34A90E2),
+    strokeWidth: 1.0,
+  ),
+  OverlayStyle(
+    asset: 'assets/shapefiles/highways.shp',
+    color: Color(0x80A8A8A8),
+    strokeWidth: 1.0,
+  ),
+  OverlayStyle(
+    asset: 'assets/shapefiles/counties.shp',
+    color: Color(0x99B3B3B3),
+    strokeWidth: 0.75,
+    dash: DashPattern(4, 3),
+  ),
+  OverlayStyle(
+    asset: 'assets/shapefiles/states.shp',
+    color: Color(0xE6FFFFFF),
+    strokeWidth: 1.5,
+  ),
+];
+
+/// City markers and labels, the top layer of the standard map stack.
+const standardCities = CityStyle(
+  shpAsset: 'assets/shapefiles/cities.shp',
+  dbfAsset: 'assets/shapefiles/cities.dbf',
+);
 
 /// Pan / pinch-zoom / wheel-zoom / double-tap-reset viewport around a [RadarView].
 ///
@@ -24,7 +58,8 @@ class RadarViewport extends StatefulWidget {
   const RadarViewport({
     super.key,
     required this.filePath,
-    this.overlays = const [],
+    this.overlays = standardMapOverlays,
+    this.cities = standardCities,
     this.controller,
     this.minScale = 0.5,
     this.maxScale = 100.0,
@@ -32,7 +67,12 @@ class RadarViewport extends StatefulWidget {
   });
 
   final String filePath;
+
+  /// Line layers above the radar, bottom to top.
   final List<OverlayStyle> overlays;
+
+  /// City layer drawn above every line layer; `null` hides cities.
+  final CityStyle? cities;
 
   /// Optional external controller (e.g. to read or set the view in tests).
   final TransformationController? controller;
@@ -203,7 +243,12 @@ class _RadarViewportState extends State<RadarViewport> with TickerProviderStateM
       fit: StackFit.expand,
       alignment: Alignment.topLeft, // non-directional: no Directionality needed
       children: [
-        RadarView(widget.filePath, overlays: widget.overlays, view: _controller),
+        RadarView(
+          widget.filePath,
+          overlays: widget.overlays,
+          cities: widget.cities,
+          view: _controller,
+        ),
         Listener(
           behavior: HitTestBehavior.opaque,
           onPointerSignal: _onPointerSignal,

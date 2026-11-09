@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../src/rust/api/radar.dart';
+import 'city_painter.dart';
 import 'overlay_painter.dart';
 import 'radar_geometry.dart';
 
@@ -12,14 +13,22 @@ import 'radar_geometry.dart';
 /// bin touching the shorter side of the widget.
 ///
 /// Pass a file path, or `mock://` for the synthetic frame generated in Rust.
-/// [overlays] are projected around the product's radar site and drawn on top,
-/// in list order. [view] (e.g. a `TransformationController`) pans and zooms
-/// radar and overlays together; it repaints without rebuilding.
+/// Layers are projected around the product's radar site and drawn bottom to
+/// top: radar, then [overlays] in list order, then [cities]. [view] (e.g. a
+/// `TransformationController`) pans and zooms every layer together; it
+/// repaints without rebuilding.
 class RadarView extends StatefulWidget {
-  const RadarView(this.filePath, {super.key, this.overlays = const [], this.view});
+  const RadarView(
+    this.filePath, {
+    super.key,
+    this.overlays = const [],
+    this.cities,
+    this.view,
+  });
 
   final String filePath;
   final List<OverlayStyle> overlays;
+  final CityStyle? cities;
   final ValueListenable<Matrix4>? view;
 
   @override
@@ -41,7 +50,8 @@ class _RadarViewState extends State<RadarView> {
   void didUpdateWidget(RadarView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.filePath != widget.filePath ||
-        !listEquals(oldWidget.overlays, widget.overlays)) {
+        !listEquals(oldWidget.overlays, widget.overlays) ||
+        oldWidget.cities != widget.cities) {
       _load();
     }
   }
@@ -49,7 +59,11 @@ class _RadarViewState extends State<RadarView> {
   Future<void> _load() async {
     final generation = ++_generation;
     try {
-      final layer = await RadarLayer.load(widget.filePath, overlays: widget.overlays);
+      final layer = await RadarLayer.load(
+        widget.filePath,
+        overlays: widget.overlays,
+        cities: widget.cities,
+      );
       if (!mounted || generation != _generation) {
         layer.dispose();
         return;
@@ -88,24 +102,41 @@ class _RadarViewState extends State<RadarView> {
     if (layer == null) {
       return const SizedBox.expand();
     }
-    return CustomPaint(
-      painter: RadarPainter(layer, view: widget.view),
-      foregroundPainter: layer.overlays.isEmpty
-          ? null
-          : OverlayPainter(
+    final maxRangeKm = layer.frame.maxRangeKm;
+    final cities = layer.cities;
+    return Stack(
+      fit: StackFit.expand,
+      alignment: Alignment.topLeft,
+      children: [
+        CustomPaint(painter: RadarPainter(layer, view: widget.view), size: Size.infinite),
+        if (layer.overlays.isNotEmpty)
+          CustomPaint(
+            painter: OverlayPainter(
               overlays: layer.overlays,
-              maxRangeKm: layer.frame.maxRangeKm,
+              maxRangeKm: maxRangeKm,
               view: widget.view,
             ),
-      size: Size.infinite,
+          ),
+        if (cities != null)
+          CustomPaint(
+            painter: CityPainter(layer: cities, maxRangeKm: maxRangeKm, view: widget.view),
+          ),
+      ],
     );
   }
 }
 
 /// Everything needed to draw one [RadarFrame]: the shader instance, its two
-/// textures, and the map overlays projected around the frame's radar site.
+/// textures, and the map layers projected around the frame's radar site.
 class RadarLayer {
-  RadarLayer._(this.frame, this.shader, this.radialImage, this.paletteImage, this.overlays)
+  RadarLayer._(
+    this.frame,
+    this.shader,
+    this.radialImage,
+    this.paletteImage,
+    this.overlays,
+    this.cities,
+  )
       : _origin = shader.getUniformVec2('u_origin'),
         _pxPerKm = shader.getUniformFloat('u_px_per_km'),
         _maxRangeKm = shader.getUniformFloat('u_max_range_km'),
@@ -129,6 +160,7 @@ class RadarLayer {
   final ui.Image radialImage;
   final ui.Image paletteImage;
   final List<ProjectedOverlay> overlays;
+  final CityLayer? cities;
 
   final ui.UniformVec2Slot _origin;
   final ui.UniformFloatSlot _pxPerKm;
@@ -147,6 +179,7 @@ class RadarLayer {
   static Future<RadarLayer> load(
     String filePath, {
     List<OverlayStyle> overlays = const [],
+    CityStyle? cities,
   }) async {
     final program = await _program;
     final frame = await parseRadarFile(path: filePath);
@@ -159,14 +192,23 @@ class RadarLayer {
           maxRangeKm: frame.maxRangeKm,
         ),
     ]);
+    final cityLayer = cities == null
+        ? Future<CityLayer?>.value()
+        : CityLayer.load(
+            cities,
+            siteLat: frame.siteLat,
+            siteLon: frame.siteLon,
+            maxRangeKm: frame.maxRangeKm,
+          );
 
-    // Texture decoding and overlay projection run concurrently. If any part
+    // Texture decoding and map projection run concurrently. If any part
     // fails, release whatever did load and surface the first real error.
     try {
-      final (radialImage, paletteImage, loadedOverlays) = await (
+      final (radialImage, paletteImage, loadedOverlays, loadedCities) = await (
         _imageFromRgba(frame.radialBytes, frame.numBins, frame.numRadials),
         _imageFromRgba(_splitPalette(frame.paletteRgba), 256, 2),
         projectedOverlays,
+        cityLayer,
       ).wait;
       return RadarLayer._(
         frame,
@@ -174,12 +216,14 @@ class RadarLayer {
         radialImage,
         paletteImage,
         loadedOverlays,
+        loadedCities,
       );
-    } on ParallelWaitError<(ui.Image?, ui.Image?, List<ProjectedOverlay>?),
-        (AsyncError?, AsyncError?, AsyncError?)> catch (e) {
+    } on ParallelWaitError<(ui.Image?, ui.Image?, List<ProjectedOverlay>?, CityLayer?),
+        (AsyncError?, AsyncError?, AsyncError?, AsyncError?)> catch (e) {
       e.values.$1?.dispose();
       e.values.$2?.dispose();
-      final first = e.errors.$1 ?? e.errors.$2 ?? e.errors.$3!;
+      e.values.$4?.dispose();
+      final first = e.errors.$1 ?? e.errors.$2 ?? e.errors.$3 ?? e.errors.$4!;
       Error.throwWithStackTrace(first.error, first.stackTrace);
     }
   }
@@ -188,6 +232,7 @@ class RadarLayer {
     shader.dispose();
     radialImage.dispose();
     paletteImage.dispose();
+    cities?.dispose();
   }
 
   /// Splits straight-alpha RGBA into a 256 × 2 texture whose alpha channel is
