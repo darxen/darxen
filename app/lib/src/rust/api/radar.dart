@@ -39,6 +39,12 @@ class RadarFrame {
   /// Radar identifier from the AWIPS ID (e.g. `TBW`), or `"UNKNOWN"`.
   final String siteId;
 
+  /// Radar latitude, decimal degrees (WGS84).
+  final double siteLat;
+
+  /// Radar longitude, decimal degrees (WGS84, negative = west).
+  final double siteLon;
+
   /// Level III product code (e.g. 94 = digital reflectivity).
   final int productCode;
 
@@ -68,6 +74,8 @@ class RadarFrame {
 
   const RadarFrame({
     required this.siteId,
+    required this.siteLat,
+    required this.siteLon,
     required this.productCode,
     required this.timestampEpoch,
     required this.numRadials,
@@ -82,6 +90,8 @@ class RadarFrame {
   @override
   int get hashCode =>
       siteId.hashCode ^
+      siteLat.hashCode ^
+      siteLon.hashCode ^
       productCode.hashCode ^
       timestampEpoch.hashCode ^
       numRadials.hashCode ^
@@ -98,6 +108,8 @@ class RadarFrame {
       other is RadarFrame &&
           runtimeType == other.runtimeType &&
           siteId == other.siteId &&
+          siteLat == other.siteLat &&
+          siteLon == other.siteLon &&
           productCode == other.productCode &&
           timestampEpoch == other.timestampEpoch &&
           numRadials == other.numRadials &&

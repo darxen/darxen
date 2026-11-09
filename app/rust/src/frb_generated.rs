@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1805950221;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -498212430;
 
 // Section: executor
 
@@ -146,6 +146,47 @@ fn wire__crate__api__radar__parse_radar_file_impl(
         },
     )
 }
+fn wire__crate__api__overlay__project_overlay_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "project_overlay",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_shp_bytes = <Vec<u8>>::sse_decode(&mut deserializer);
+            let api_site_lat = <f64>::sse_decode(&mut deserializer);
+            let api_site_lon = <f64>::sse_decode(&mut deserializer);
+            let api_max_range_km = <f64>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::overlay::project_overlay(
+                        api_shp_bytes,
+                        api_site_lat,
+                        api_site_lon,
+                        api_max_range_km,
+                    )?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 
 // Section: dart2rust
 
@@ -164,10 +205,29 @@ impl SseDecode for f32 {
     }
 }
 
+impl SseDecode for f64 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        deserializer.cursor.read_f64::<NativeEndian>().unwrap()
+    }
+}
+
 impl SseDecode for i64 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         deserializer.cursor.read_i64::<NativeEndian>().unwrap()
+    }
+}
+
+impl SseDecode for Vec<f32> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<f32>::sse_decode(deserializer));
+        }
+        return ans_;
     }
 }
 
@@ -183,10 +243,26 @@ impl SseDecode for Vec<u8> {
     }
 }
 
+impl SseDecode for crate::api::overlay::OverlayLines {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_segments = <Vec<f32>>::sse_decode(deserializer);
+        let mut var_segmentCount = <u32>::sse_decode(deserializer);
+        let mut var_shapesCulled = <u32>::sse_decode(deserializer);
+        return crate::api::overlay::OverlayLines {
+            segments: var_segments,
+            segment_count: var_segmentCount,
+            shapes_culled: var_shapesCulled,
+        };
+    }
+}
+
 impl SseDecode for crate::api::radar::RadarFrame {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_siteId = <String>::sse_decode(deserializer);
+        let mut var_siteLat = <f64>::sse_decode(deserializer);
+        let mut var_siteLon = <f64>::sse_decode(deserializer);
         let mut var_productCode = <u16>::sse_decode(deserializer);
         let mut var_timestampEpoch = <i64>::sse_decode(deserializer);
         let mut var_numRadials = <u32>::sse_decode(deserializer);
@@ -198,6 +274,8 @@ impl SseDecode for crate::api::radar::RadarFrame {
         let mut var_paletteRgba = <Vec<u8>>::sse_decode(deserializer);
         return crate::api::radar::RadarFrame {
             site_id: var_siteId,
+            site_lat: var_siteLat,
+            site_lon: var_siteLon,
             product_code: var_productCode,
             timestamp_epoch: var_timestampEpoch,
             num_radials: var_numRadials,
@@ -263,6 +341,7 @@ fn pde_ffi_dispatcher_primary_impl(
         1 => wire__crate__api__radar__init_app_impl(port, ptr, rust_vec_len, data_len),
         2 => wire__crate__api__radar__mock_radar_frame_impl(port, ptr, rust_vec_len, data_len),
         3 => wire__crate__api__radar__parse_radar_file_impl(port, ptr, rust_vec_len, data_len),
+        4 => wire__crate__api__overlay__project_overlay_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -282,10 +361,34 @@ fn pde_ffi_dispatcher_sync_impl(
 // Section: rust2dart
 
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::overlay::OverlayLines {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.segments.into_into_dart().into_dart(),
+            self.segment_count.into_into_dart().into_dart(),
+            self.shapes_culled.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::overlay::OverlayLines
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::overlay::OverlayLines>
+    for crate::api::overlay::OverlayLines
+{
+    fn into_into_dart(self) -> crate::api::overlay::OverlayLines {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::radar::RadarFrame {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
             self.site_id.into_into_dart().into_dart(),
+            self.site_lat.into_into_dart().into_dart(),
+            self.site_lon.into_into_dart().into_dart(),
             self.product_code.into_into_dart().into_dart(),
             self.timestamp_epoch.into_into_dart().into_dart(),
             self.num_radials.into_into_dart().into_dart(),
@@ -322,10 +425,27 @@ impl SseEncode for f32 {
     }
 }
 
+impl SseEncode for f64 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        serializer.cursor.write_f64::<NativeEndian>(self).unwrap();
+    }
+}
+
 impl SseEncode for i64 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         serializer.cursor.write_i64::<NativeEndian>(self).unwrap();
+    }
+}
+
+impl SseEncode for Vec<f32> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <f32>::sse_encode(item, serializer);
+        }
     }
 }
 
@@ -339,10 +459,21 @@ impl SseEncode for Vec<u8> {
     }
 }
 
+impl SseEncode for crate::api::overlay::OverlayLines {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Vec<f32>>::sse_encode(self.segments, serializer);
+        <u32>::sse_encode(self.segment_count, serializer);
+        <u32>::sse_encode(self.shapes_culled, serializer);
+    }
+}
+
 impl SseEncode for crate::api::radar::RadarFrame {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.site_id, serializer);
+        <f64>::sse_encode(self.site_lat, serializer);
+        <f64>::sse_encode(self.site_lon, serializer);
         <u16>::sse_encode(self.product_code, serializer);
         <i64>::sse_encode(self.timestamp_epoch, serializer);
         <u32>::sse_encode(self.num_radials, serializer);

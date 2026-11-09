@@ -3,6 +3,7 @@
 
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
+import 'api/overlay.dart';
 import 'api/radar.dart';
 
 import 'dart:async';
@@ -69,7 +70,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 1805950221;
+  int get rustContentHash => -498212430;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -86,6 +87,13 @@ abstract class RustLibApi extends BaseApi {
   Future<RadarFrame> crateApiRadarMockRadarFrame();
 
   Future<RadarFrame> crateApiRadarParseRadarFile({required String path});
+
+  Future<OverlayLines> crateApiOverlayProjectOverlay({
+    required List<int> shpBytes,
+    required double siteLat,
+    required double siteLon,
+    required double maxRangeKm,
+  });
 }
 
 class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
@@ -178,6 +186,45 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiRadarParseRadarFileConstMeta =>
       const TaskConstMeta(debugName: "parse_radar_file", argNames: ["path"]);
 
+  @override
+  Future<OverlayLines> crateApiOverlayProjectOverlay({
+    required List<int> shpBytes,
+    required double siteLat,
+    required double siteLon,
+    required double maxRangeKm,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_list_prim_u_8_loose(shpBytes, serializer);
+          sse_encode_f_64(siteLat, serializer);
+          sse_encode_f_64(siteLon, serializer);
+          sse_encode_f_64(maxRangeKm, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 4,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_overlay_lines,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiOverlayProjectOverlayConstMeta,
+        argValues: [shpBytes, siteLat, siteLon, maxRangeKm],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiOverlayProjectOverlayConstMeta =>
+      const TaskConstMeta(
+        debugName: "project_overlay",
+        argNames: ["shpBytes", "siteLat", "siteLon", "maxRangeKm"],
+      );
+
   @protected
   String dco_decode_String(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -191,9 +238,27 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  double dco_decode_f_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as double;
+  }
+
+  @protected
   PlatformInt64 dco_decode_i_64(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dcoDecodeI64(raw);
+  }
+
+  @protected
+  Float32List dco_decode_list_prim_f_32_strict(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as Float32List;
+  }
+
+  @protected
+  List<int> dco_decode_list_prim_u_8_loose(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as List<int>;
   }
 
   @protected
@@ -203,22 +268,37 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  OverlayLines dco_decode_overlay_lines(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return OverlayLines(
+      segments: dco_decode_list_prim_f_32_strict(arr[0]),
+      segmentCount: dco_decode_u_32(arr[1]),
+      shapesCulled: dco_decode_u_32(arr[2]),
+    );
+  }
+
+  @protected
   RadarFrame dco_decode_radar_frame(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 10)
-      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
+    if (arr.length != 12)
+      throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
     return RadarFrame(
       siteId: dco_decode_String(arr[0]),
-      productCode: dco_decode_u_16(arr[1]),
-      timestampEpoch: dco_decode_i_64(arr[2]),
-      numRadials: dco_decode_u_32(arr[3]),
-      numBins: dco_decode_u_32(arr[4]),
-      firstBinKm: dco_decode_f_32(arr[5]),
-      binSizeKm: dco_decode_f_32(arr[6]),
-      maxRangeKm: dco_decode_f_32(arr[7]),
-      radialBytes: dco_decode_list_prim_u_8_strict(arr[8]),
-      paletteRgba: dco_decode_list_prim_u_8_strict(arr[9]),
+      siteLat: dco_decode_f_64(arr[1]),
+      siteLon: dco_decode_f_64(arr[2]),
+      productCode: dco_decode_u_16(arr[3]),
+      timestampEpoch: dco_decode_i_64(arr[4]),
+      numRadials: dco_decode_u_32(arr[5]),
+      numBins: dco_decode_u_32(arr[6]),
+      firstBinKm: dco_decode_f_32(arr[7]),
+      binSizeKm: dco_decode_f_32(arr[8]),
+      maxRangeKm: dco_decode_f_32(arr[9]),
+      radialBytes: dco_decode_list_prim_u_8_strict(arr[10]),
+      paletteRgba: dco_decode_list_prim_u_8_strict(arr[11]),
     );
   }
 
@@ -260,9 +340,29 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  double sse_decode_f_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getFloat64();
+  }
+
+  @protected
   PlatformInt64 sse_decode_i_64(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getPlatformInt64();
+  }
+
+  @protected
+  Float32List sse_decode_list_prim_f_32_strict(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var len_ = sse_decode_i_32(deserializer);
+    return deserializer.buffer.getFloat32List(len_);
+  }
+
+  @protected
+  List<int> sse_decode_list_prim_u_8_loose(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var len_ = sse_decode_i_32(deserializer);
+    return deserializer.buffer.getUint8List(len_);
   }
 
   @protected
@@ -273,9 +373,24 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  OverlayLines sse_decode_overlay_lines(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_segments = sse_decode_list_prim_f_32_strict(deserializer);
+    var var_segmentCount = sse_decode_u_32(deserializer);
+    var var_shapesCulled = sse_decode_u_32(deserializer);
+    return OverlayLines(
+      segments: var_segments,
+      segmentCount: var_segmentCount,
+      shapesCulled: var_shapesCulled,
+    );
+  }
+
+  @protected
   RadarFrame sse_decode_radar_frame(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_siteId = sse_decode_String(deserializer);
+    var var_siteLat = sse_decode_f_64(deserializer);
+    var var_siteLon = sse_decode_f_64(deserializer);
     var var_productCode = sse_decode_u_16(deserializer);
     var var_timestampEpoch = sse_decode_i_64(deserializer);
     var var_numRadials = sse_decode_u_32(deserializer);
@@ -287,6 +402,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_paletteRgba = sse_decode_list_prim_u_8_strict(deserializer);
     return RadarFrame(
       siteId: var_siteId,
+      siteLat: var_siteLat,
+      siteLon: var_siteLon,
       productCode: var_productCode,
       timestampEpoch: var_timestampEpoch,
       numRadials: var_numRadials,
@@ -347,9 +464,37 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_f_64(double self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putFloat64(self);
+  }
+
+  @protected
   void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putPlatformInt64(self);
+  }
+
+  @protected
+  void sse_encode_list_prim_f_32_strict(
+    Float32List self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    serializer.buffer.putFloat32List(self);
+  }
+
+  @protected
+  void sse_encode_list_prim_u_8_loose(
+    List<int> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    serializer.buffer.putUint8List(
+      self is Uint8List ? self : Uint8List.fromList(self),
+    );
   }
 
   @protected
@@ -363,9 +508,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_overlay_lines(OverlayLines self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_list_prim_f_32_strict(self.segments, serializer);
+    sse_encode_u_32(self.segmentCount, serializer);
+    sse_encode_u_32(self.shapesCulled, serializer);
+  }
+
+  @protected
   void sse_encode_radar_frame(RadarFrame self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.siteId, serializer);
+    sse_encode_f_64(self.siteLat, serializer);
+    sse_encode_f_64(self.siteLon, serializer);
     sse_encode_u_16(self.productCode, serializer);
     sse_encode_i_64(self.timestampEpoch, serializer);
     sse_encode_u_32(self.numRadials, serializer);

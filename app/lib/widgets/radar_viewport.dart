@@ -1,0 +1,222 @@
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/physics.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart';
+
+import 'overlay_painter.dart';
+import 'radar_view.dart';
+
+/// Pan / pinch-zoom / wheel-zoom / double-tap-reset viewport around a [RadarView].
+///
+/// The gestures write a uniform-scale + translation matrix into a
+/// [TransformationController]; the viewport never transforms the radar
+/// itself. The radar shader and the overlay painter both read that matrix and
+/// redraw at screen resolution, so radials stay sharp, map lines keep a
+/// constant pixel width, and the two layers share one km → screen mapping.
+///
+/// Gesture handling is implemented here rather than with `InteractiveViewer`
+/// because its pan fling keeps forcing absolute translations after a
+/// mouse-wheel zoom, so zooming during a fling did not stay anchored at the
+/// cursor. Here, any new input first stops a running fling or reset.
+class RadarViewport extends StatefulWidget {
+  const RadarViewport({
+    super.key,
+    required this.filePath,
+    this.overlays = const [],
+    this.controller,
+    this.minScale = 0.5,
+    this.maxScale = 100.0,
+    this.resetDuration = const Duration(milliseconds: 250),
+  });
+
+  final String filePath;
+  final List<OverlayStyle> overlays;
+
+  /// Optional external controller (e.g. to read or set the view in tests).
+  final TransformationController? controller;
+  final double minScale;
+  final double maxScale;
+  final Duration resetDuration;
+
+  @override
+  State<RadarViewport> createState() => _RadarViewportState();
+}
+
+/// Friction coefficient for pan flings, the same one `InteractiveViewer` uses.
+const double _kFlingDrag = 0.0000135;
+
+/// Mouse-wheel scroll delta that zooms by a factor of e (as `InteractiveViewer`).
+const double _kWheelScaleFactor = 200.0;
+
+class _RadarViewportState extends State<RadarViewport> with TickerProviderStateMixin {
+  TransformationController? _ownController;
+  late final AnimationController _resetAnimation;
+  Animation<Matrix4>? _resetTween;
+  late final Ticker _flingTicker;
+  FrictionSimulation? _flingX;
+  FrictionSimulation? _flingY;
+
+  // Per-gesture state.
+  double _gestureStartScale = 1.0;
+  Offset _gestureSceneFocal = Offset.zero;
+  bool _gestureScaled = false;
+
+  TransformationController get _controller =>
+      widget.controller ?? (_ownController ??= TransformationController());
+
+  double get _scale => _controller.value.entry(0, 0);
+  Offset get _translation => Offset(_controller.value.entry(0, 3), _controller.value.entry(1, 3));
+
+  @override
+  void initState() {
+    super.initState();
+    _resetAnimation = AnimationController(vsync: this, duration: widget.resetDuration)
+      ..addListener(_onResetTick);
+    _flingTicker = createTicker(_onFlingTick);
+  }
+
+  @override
+  void didUpdateWidget(RadarViewport oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _resetAnimation.duration = widget.resetDuration;
+  }
+
+  @override
+  void dispose() {
+    _flingTicker.dispose();
+    _resetAnimation.dispose();
+    _ownController?.dispose();
+    super.dispose();
+  }
+
+  // -- View math ------------------------------------------------------------
+
+  void _setView(double scale, Offset translation) {
+    // z is scaled too, matching InteractiveViewer, so consumers can read the
+    // zoom with Matrix4.getMaxScaleOnAxis() (which includes the z axis).
+    _controller.value = Matrix4.identity()
+      ..setEntry(0, 0, scale)
+      ..setEntry(1, 1, scale)
+      ..setEntry(2, 2, scale)
+      ..setEntry(0, 3, translation.dx)
+      ..setEntry(1, 3, translation.dy);
+  }
+
+  /// Screen (viewport-local) point → unzoomed canvas ("scene") point.
+  Offset _toScene(Offset screen) => (screen - _translation) / _scale;
+
+  /// Sets the scale (clamped) so that [sceneFocal] lands on [screenFocal].
+  void _zoomAbout(double scale, Offset sceneFocal, Offset screenFocal) {
+    final clamped = scale.clamp(widget.minScale, widget.maxScale);
+    _setView(clamped, screenFocal - sceneFocal * clamped);
+  }
+
+  /// Multiplies the scale by [factor], keeping the scene point under [screenPoint] fixed.
+  void _zoomBy(double factor, Offset screenPoint) {
+    _stopMotion();
+    _zoomAbout(_scale * factor, _toScene(screenPoint), screenPoint);
+  }
+
+  /// Every new input wins over an in-flight fling or reset animation.
+  void _stopMotion() {
+    if (_flingTicker.isActive) _flingTicker.stop();
+    if (_resetAnimation.isAnimating) _resetAnimation.stop();
+  }
+
+  // -- Drag / pinch / trackpad pan-zoom ---------------------------------------
+
+  void _onScaleStart(ScaleStartDetails details) {
+    _stopMotion();
+    _gestureStartScale = _scale;
+    _gestureSceneFocal = _toScene(details.localFocalPoint);
+    _gestureScaled = false;
+  }
+
+  void _onScaleUpdate(ScaleUpdateDetails details) {
+    if (details.pointerCount > 1 || details.scale != 1.0) _gestureScaled = true;
+    // Pan and pinch in one step: the scene point that was under the fingers at
+    // the start stays under the (moving) focal point at the new scale.
+    _zoomAbout(_gestureStartScale * details.scale, _gestureSceneFocal, details.localFocalPoint);
+  }
+
+  void _onScaleEnd(ScaleEndDetails details) {
+    final velocity = details.velocity.pixelsPerSecond;
+    if (_gestureScaled || velocity.distance < kMinFlingVelocity) return;
+    final start = _translation;
+    final tolerance = Tolerance(velocity: 10.0); // px/s: stop once imperceptible
+    _flingX = FrictionSimulation(_kFlingDrag, start.dx, velocity.dx, tolerance: tolerance);
+    _flingY = FrictionSimulation(_kFlingDrag, start.dy, velocity.dy, tolerance: tolerance);
+    _flingTicker.start();
+  }
+
+  void _onFlingTick(Duration elapsed) {
+    final t = elapsed.inMicroseconds / Duration.microsecondsPerSecond;
+    final x = _flingX!;
+    final y = _flingY!;
+    _setView(_scale, Offset(x.x(t), y.x(t)));
+    if (x.isDone(t) && y.isDone(t)) _flingTicker.stop();
+  }
+
+  // -- Mouse wheel / trackpad scroll / platform pinch -------------------------
+
+  void _onPointerSignal(PointerSignalEvent event) {
+    if (event is PointerScrollEvent || event is PointerScaleEvent) {
+      GestureBinding.instance.pointerSignalResolver.register(event, _handlePointerSignal);
+    }
+  }
+
+  void _handlePointerSignal(PointerSignalEvent event) {
+    switch (event) {
+      case PointerScrollEvent(kind: PointerDeviceKind.trackpad):
+        // Two-finger trackpad scroll pans, like a scrollable would.
+        _stopMotion();
+        _setView(_scale, _translation - event.scrollDelta);
+      case PointerScrollEvent(:final scrollDelta) when scrollDelta.dy != 0:
+        _zoomBy(math.exp(-scrollDelta.dy / _kWheelScaleFactor), event.localPosition);
+      case PointerScaleEvent(:final scale):
+        _zoomBy(scale, event.localPosition);
+      default:
+        break;
+    }
+  }
+
+  // -- Double-tap reset -------------------------------------------------------
+
+  void _onResetTick() {
+    final tween = _resetTween;
+    if (tween != null) _controller.value = tween.value;
+  }
+
+  void _resetView() {
+    _stopMotion();
+    _resetTween = Matrix4Tween(begin: _controller.value.clone(), end: Matrix4.identity())
+        .chain(CurveTween(curve: Curves.easeOutCubic))
+        .animate(_resetAnimation);
+    _resetAnimation.forward(from: 0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      alignment: Alignment.topLeft, // non-directional: no Directionality needed
+      children: [
+        RadarView(widget.filePath, overlays: widget.overlays, view: _controller),
+        Listener(
+          behavior: HitTestBehavior.opaque,
+          onPointerSignal: _onPointerSignal,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onScaleStart: _onScaleStart,
+            onScaleUpdate: _onScaleUpdate,
+            onScaleEnd: _onScaleEnd,
+            onDoubleTap: _resetView,
+            child: const SizedBox.expand(),
+          ),
+        ),
+      ],
+    );
+  }
+}

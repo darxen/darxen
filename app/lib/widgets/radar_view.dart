@@ -1,19 +1,26 @@
 import 'dart:async';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../src/rust/api/radar.dart';
+import 'overlay_painter.dart';
+import 'radar_geometry.dart';
 
 /// Renders one Level III radial product, centred, with the outermost range
 /// bin touching the shorter side of the widget.
 ///
 /// Pass a file path, or `mock://` for the synthetic frame generated in Rust.
+/// [overlays] are projected around the product's radar site and drawn on top,
+/// in list order. [view] (e.g. a `TransformationController`) pans and zooms
+/// radar and overlays together; it repaints without rebuilding.
 class RadarView extends StatefulWidget {
-  const RadarView(this.filePath, {super.key});
+  const RadarView(this.filePath, {super.key, this.overlays = const [], this.view});
 
   final String filePath;
+  final List<OverlayStyle> overlays;
+  final ValueListenable<Matrix4>? view;
 
   @override
   State<RadarView> createState() => _RadarViewState();
@@ -33,7 +40,8 @@ class _RadarViewState extends State<RadarView> {
   @override
   void didUpdateWidget(RadarView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.filePath != widget.filePath) {
+    if (oldWidget.filePath != widget.filePath ||
+        !listEquals(oldWidget.overlays, widget.overlays)) {
       _load();
     }
   }
@@ -41,7 +49,7 @@ class _RadarViewState extends State<RadarView> {
   Future<void> _load() async {
     final generation = ++_generation;
     try {
-      final layer = await RadarLayer.load(widget.filePath);
+      final layer = await RadarLayer.load(widget.filePath, overlays: widget.overlays);
       if (!mounted || generation != _generation) {
         layer.dispose();
         return;
@@ -81,22 +89,32 @@ class _RadarViewState extends State<RadarView> {
       return const SizedBox.expand();
     }
     return CustomPaint(
-      painter: RadarPainter(layer),
+      painter: RadarPainter(layer, view: widget.view),
+      foregroundPainter: layer.overlays.isEmpty
+          ? null
+          : OverlayPainter(
+              overlays: layer.overlays,
+              maxRangeKm: layer.frame.maxRangeKm,
+              view: widget.view,
+            ),
       size: Size.infinite,
     );
   }
 }
 
-/// GPU resources for one [RadarFrame]: the shader instance and its two textures.
+/// Everything needed to draw one [RadarFrame]: the shader instance, its two
+/// textures, and the map overlays projected around the frame's radar site.
 class RadarLayer {
-  RadarLayer._(this.frame, this.shader, this.radialImage, this.paletteImage)
-      : _resolution = shader.getUniformVec2('u_resolution'),
+  RadarLayer._(this.frame, this.shader, this.radialImage, this.paletteImage, this.overlays)
+      : _origin = shader.getUniformVec2('u_origin'),
+        _pxPerKm = shader.getUniformFloat('u_px_per_km'),
+        _maxRangeKm = shader.getUniformFloat('u_max_range_km'),
         _numRadials = shader.getUniformFloat('u_num_radials'),
         _numBins = shader.getUniformFloat('u_num_bins'),
-        _maxRangePx = shader.getUniformFloat('u_max_range_px'),
         _radialTexture = shader.getImageSampler('u_radial_texture'),
         _paletteTexture = shader.getImageSampler('u_palette_texture') {
-    // Only the canvas-dependent uniforms change between paints.
+    // Only the view uniforms change between paints.
+    _maxRangeKm.set(frame.maxRangeKm);
     _numRadials.set(frame.numRadials.toDouble());
     _numBins.set(frame.numBins.toDouble());
     _radialTexture.set(radialImage);
@@ -110,42 +128,60 @@ class RadarLayer {
   final ui.FragmentShader shader;
   final ui.Image radialImage;
   final ui.Image paletteImage;
+  final List<ProjectedOverlay> overlays;
 
-  final ui.UniformVec2Slot _resolution;
+  final ui.UniformVec2Slot _origin;
+  final ui.UniformFloatSlot _pxPerKm;
+  final ui.UniformFloatSlot _maxRangeKm;
   final ui.UniformFloatSlot _numRadials;
   final ui.UniformFloatSlot _numBins;
-  final ui.UniformFloatSlot _maxRangePx;
   final ui.ImageSamplerSlot _radialTexture;
   final ui.ImageSamplerSlot _paletteTexture;
 
-  /// Sets the canvas-dependent uniforms: the radar is centred and its last
-  /// range bin touches the shorter side of the canvas.
-  void bindCanvas(Size size) {
-    _resolution.set(size.width, size.height);
-    _maxRangePx.set(size.shortestSide / 2);
+  /// Sets the view uniforms from the shared km ↔ screen mapping.
+  void bindGeometry(RadarGeometry geometry) {
+    _origin.set(geometry.origin.dx, geometry.origin.dy);
+    _pxPerKm.set(geometry.pxPerKm);
   }
 
-  static Future<RadarLayer> load(String filePath) async {
+  static Future<RadarLayer> load(
+    String filePath, {
+    List<OverlayStyle> overlays = const [],
+  }) async {
     final program = await _program;
     final frame = await parseRadarFile(path: filePath);
+    final projectedOverlays = Future.wait([
+      for (final style in overlays)
+        ProjectedOverlay.load(
+          style,
+          siteLat: frame.siteLat,
+          siteLon: frame.siteLon,
+          maxRangeKm: frame.maxRangeKm,
+        ),
+    ]);
 
-    final radialImage = await _imageFromRgba(
-      frame.radialBytes,
-      frame.numBins,
-      frame.numRadials,
-    );
-    final ui.Image paletteImage;
+    // Texture decoding and overlay projection run concurrently. If any part
+    // fails, release whatever did load and surface the first real error.
     try {
-      paletteImage = await _imageFromRgba(
-        _splitPalette(frame.paletteRgba),
-        256,
-        2,
+      final (radialImage, paletteImage, loadedOverlays) = await (
+        _imageFromRgba(frame.radialBytes, frame.numBins, frame.numRadials),
+        _imageFromRgba(_splitPalette(frame.paletteRgba), 256, 2),
+        projectedOverlays,
+      ).wait;
+      return RadarLayer._(
+        frame,
+        program.fragmentShader(),
+        radialImage,
+        paletteImage,
+        loadedOverlays,
       );
-    } catch (_) {
-      radialImage.dispose();
-      rethrow;
+    } on ParallelWaitError<(ui.Image?, ui.Image?, List<ProjectedOverlay>?),
+        (AsyncError?, AsyncError?, AsyncError?)> catch (e) {
+      e.values.$1?.dispose();
+      e.values.$2?.dispose();
+      final first = e.errors.$1 ?? e.errors.$2 ?? e.errors.$3!;
+      Error.throwWithStackTrace(first.error, first.stackTrace);
     }
-    return RadarLayer._(frame, program.fragmentShader(), radialImage, paletteImage);
   }
 
   void dispose() {
@@ -193,18 +229,22 @@ class RadarLayer {
   }
 }
 
-/// Draws [RadarLayer] with one full-canvas rectangle; all polar math is in the shader.
+/// Draws [RadarLayer] with one full-canvas rectangle; all polar math is in the
+/// shader, so radials stay sharp at any zoom.
 class RadarPainter extends CustomPainter {
-  RadarPainter(this.layer);
+  RadarPainter(this.layer, {this.view}) : super(repaint: view);
 
   final RadarLayer layer;
+  final ValueListenable<Matrix4>? view;
 
   @override
   void paint(Canvas canvas, Size size) {
-    layer.bindCanvas(size);
+    final matrix = view?.value ?? Matrix4.identity();
+    layer.bindGeometry(RadarGeometry.fromView(size, layer.frame.maxRangeKm, matrix));
     canvas.drawRect(Offset.zero & size, Paint()..shader = layer.shader);
   }
 
   @override
-  bool shouldRepaint(RadarPainter oldDelegate) => !identical(oldDelegate.layer, layer);
+  bool shouldRepaint(RadarPainter oldDelegate) =>
+      !identical(oldDelegate.layer, layer) || oldDelegate.view != view;
 }

@@ -12,6 +12,7 @@
 pub mod decompress;
 pub mod error;
 pub mod header;
+pub mod overlay;
 pub mod pdb;
 pub mod symbology;
 pub mod wmo;
@@ -22,6 +23,10 @@ use binrw::BinRead;
 
 pub use decompress::{detect_compression, materialize_payload, Compression};
 pub use error::ParseError;
+pub use overlay::{
+    project_shapefile, project_shapefile_bytes, LineSegments, OverlayError, OverlayStats,
+    RadarProjection,
+};
 pub use header::{nexrad_datetime, MessageHeader, MESSAGE_HEADER_LEN};
 pub use pdb::{OperationalMode, ProductDescription, PDB_LEN};
 pub use symbology::{decode_symbology, Radial, RadialData, RadialEncoding, Symbology};

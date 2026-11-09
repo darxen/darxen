@@ -1,0 +1,258 @@
+//! Vector map overlays: ESRI Shapefile lines → radar-centred kilometre segments.
+//!
+//! Geometry is read with the [`shapefile`] crate. Each vertex is projected with
+//! a spherical **azimuthal equidistant** projection centred on the radar:
+//! distance from the origin is the great-circle distance to the site and the
+//! direction is the true bearing. That is exactly the (range, azimuth) frame
+//! the radar renderer uses, so overlays and radials line up at every range.
+//! (A plain equirectangular projection drifts by kilometres at 460 km range.)
+//!
+//! Output is a flat `[x1, y1, x2, y2, …]` buffer of independent segments in
+//! kilometres, x east and y **north** (flip y for screen space), suitable for
+//! batched line drawing (`Canvas.drawRawPoints(PointMode.lines, …)`).
+
+use std::io::{Cursor, Read, Seek};
+
+use shapefile::{
+    record::{traits::HasXY, GenericBBox},
+    Shape, ShapeReader,
+};
+use thiserror::Error;
+
+/// Mean Earth radius (IUGG), kilometres.
+pub const EARTH_RADIUS_KM: f64 = 6_371.008_8;
+
+/// Overlay construction failures.
+#[derive(Debug, Error)]
+pub enum OverlayError {
+    /// The shapefile could not be read.
+    #[error("shapefile: {0}")]
+    Shapefile(#[from] shapefile::Error),
+    /// Site coordinates or range were out of range / not finite.
+    #[error("invalid projection parameters: {0}")]
+    InvalidParameters(&'static str),
+}
+
+/// Counters describing what culling did; useful for logging and tests.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct OverlayStats {
+    /// Line or polygon shapes read.
+    pub shapes: usize,
+    /// Shapes skipped by the geographic bounding-box test (never projected).
+    pub shapes_culled: usize,
+    /// Non-line shapes (points, multipoints, multipatches, nulls) ignored.
+    pub shapes_ignored: usize,
+    /// Segments emitted.
+    pub segments: usize,
+    /// Segments projected but entirely outside `max_range_km`.
+    pub segments_culled: usize,
+}
+
+/// Projected line segments ready for GPU batch drawing.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct LineSegments {
+    /// `[x1, y1, x2, y2, …]` in km; x east, y north. Length = 4 × segments.
+    pub coords: Vec<f32>,
+    /// Culling statistics.
+    pub stats: OverlayStats,
+}
+
+impl LineSegments {
+    /// Number of segments in [`LineSegments::coords`].
+    pub fn segment_count(&self) -> usize {
+        self.coords.len() / 4
+    }
+}
+
+/// Azimuthal equidistant projection centred on a radar site, with culling.
+#[derive(Debug, Clone, Copy)]
+pub struct RadarProjection {
+    lat0: f64,
+    lon0_deg: f64,
+    sin_lat0: f64,
+    cos_lat0: f64,
+    max_range_km: f64,
+    /// Conservative geographic culling box: (lat_min, lat_max, half lon span).
+    lat_min_deg: f64,
+    lat_max_deg: f64,
+    lon_half_span_deg: Option<f64>,
+}
+
+impl RadarProjection {
+    /// Creates a projection for a site at (`lat_deg`, `lon_deg`) that keeps
+    /// segments passing within `max_range_km` of it.
+    pub fn new(lat_deg: f64, lon_deg: f64, max_range_km: f64) -> Result<Self, OverlayError> {
+        if !(lat_deg.is_finite() && (-90.0..=90.0).contains(&lat_deg)) {
+            return Err(OverlayError::InvalidParameters("site latitude must be in [-90, 90]"));
+        }
+        if !(lon_deg.is_finite() && (-180.0..=180.0).contains(&lon_deg)) {
+            return Err(OverlayError::InvalidParameters("site longitude must be in [-180, 180]"));
+        }
+        if !(max_range_km.is_finite() && max_range_km > 0.0) {
+            return Err(OverlayError::InvalidParameters("max range must be positive"));
+        }
+
+        let lat0 = lat_deg.to_radians();
+        // Any point within range lies within this angular distance of the site.
+        let reach_deg = (max_range_km / EARTH_RADIUS_KM).to_degrees();
+        let lat_min_deg = lat_deg - reach_deg;
+        let lat_max_deg = lat_deg + reach_deg;
+        // Longitude span widens toward the pole-ward edge of the latitude band.
+        let extreme_lat = lat_min_deg.abs().max(lat_max_deg.abs());
+        let lon_half_span_deg = (extreme_lat < 89.0)
+            .then(|| reach_deg / extreme_lat.to_radians().cos())
+            .filter(|span| *span < 180.0);
+
+        Ok(Self {
+            lat0,
+            lon0_deg: lon_deg,
+            sin_lat0: lat0.sin(),
+            cos_lat0: lat0.cos(),
+            max_range_km,
+            lat_min_deg,
+            lat_max_deg,
+            lon_half_span_deg,
+        })
+    }
+
+    /// Projects WGS84 (`lon_deg`, `lat_deg`) to radar-relative (dx_km, dy_km).
+    pub fn project(&self, lon_deg: f64, lat_deg: f64) -> (f64, f64) {
+        let lat = lat_deg.to_radians();
+        let dlon = (lon_deg - self.lon0_deg).to_radians();
+        let (sin_lat, cos_lat) = lat.sin_cos();
+        let (sin_dlon, cos_dlon) = dlon.sin_cos();
+
+        // Haversine central angle (stable at short distances).
+        let half_dlat = (lat - self.lat0) / 2.0;
+        let half_dlon = dlon / 2.0;
+        let h = half_dlat.sin().powi(2) + self.cos_lat0 * cos_lat * half_dlon.sin().powi(2);
+        let distance_km = 2.0 * EARTH_RADIUS_KM * h.sqrt().min(1.0).asin();
+
+        // Initial bearing, clockwise from north.
+        let bearing = (sin_dlon * cos_lat)
+            .atan2(self.cos_lat0 * sin_lat - self.sin_lat0 * cos_lat * cos_dlon);
+
+        (distance_km * bearing.sin(), distance_km * bearing.cos())
+    }
+
+    /// True if a geographic bounding box may contain points within range.
+    /// Conservative: never rejects a box that could matter.
+    pub fn may_intersect(&self, lon_min: f64, lat_min: f64, lon_max: f64, lat_max: f64) -> bool {
+        if lat_max < self.lat_min_deg || lat_min > self.lat_max_deg {
+            return false;
+        }
+        let Some(half_span) = self.lon_half_span_deg else {
+            return true;
+        };
+        if lon_max - lon_min >= 360.0 - 2.0 * half_span {
+            return true;
+        }
+        // Test the box against the site window shifted by −360°, 0°, +360°.
+        [-360.0, 0.0, 360.0].iter().any(|shift| {
+            let lo = self.lon0_deg + shift - half_span;
+            let hi = self.lon0_deg + shift + half_span;
+            lon_max >= lo && lon_min <= hi
+        })
+    }
+
+    /// True if the segment a→b (km) passes within `max_range_km` of the site.
+    pub fn segment_in_range(&self, a: (f64, f64), b: (f64, f64)) -> bool {
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        let len2 = dx * dx + dy * dy;
+        let t = if len2 > 0.0 {
+            (-(a.0 * dx + a.1 * dy) / len2).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let (px, py) = (a.0 + t * dx, a.1 + t * dy);
+        px * px + py * py <= self.max_range_km * self.max_range_km
+    }
+
+    /// Projects a vertex run and appends its in-range segments to `out`.
+    /// Consecutive vertices form segments; no segment joins separate runs.
+    pub fn append_line<P: HasXY>(&self, points: &[P], out: &mut LineSegments) {
+        let mut previous: Option<(f64, f64)> = None;
+        for point in points {
+            let current = self.project(point.x(), point.y());
+            if let Some(start) = previous {
+                if self.segment_in_range(start, current) {
+                    out.coords.extend_from_slice(&[
+                        start.0 as f32,
+                        start.1 as f32,
+                        current.0 as f32,
+                        current.1 as f32,
+                    ]);
+                    out.stats.segments += 1;
+                } else {
+                    out.stats.segments_culled += 1;
+                }
+            }
+            previous = Some(current);
+        }
+    }
+
+    fn bbox_may_intersect<P: HasXY>(&self, bbox: &GenericBBox<P>) -> bool {
+        self.may_intersect(bbox.min.x(), bbox.min.y(), bbox.max.x(), bbox.max.y())
+    }
+
+    fn append_parts<'a, P, I>(&self, bbox: &GenericBBox<P>, parts: I, out: &mut LineSegments)
+    where
+        P: HasXY + 'a,
+        I: IntoIterator<Item = &'a [P]>,
+    {
+        out.stats.shapes += 1;
+        if !self.bbox_may_intersect(bbox) {
+            out.stats.shapes_culled += 1;
+            return;
+        }
+        for part in parts {
+            self.append_line(part, out);
+        }
+    }
+
+    /// Appends one shape. Polylines contribute their parts; polygons
+    /// contribute their ring outlines (rings are stored closed, so the
+    /// closing edge is included). Other shape types are counted and ignored.
+    pub fn append_shape(&self, shape: &Shape, out: &mut LineSegments) {
+        match shape {
+            Shape::Polyline(s) => self.append_parts(s.bbox(), s.parts().iter().map(Vec::as_slice), out),
+            Shape::PolylineM(s) => self.append_parts(s.bbox(), s.parts().iter().map(Vec::as_slice), out),
+            Shape::PolylineZ(s) => self.append_parts(s.bbox(), s.parts().iter().map(Vec::as_slice), out),
+            Shape::Polygon(s) => self.append_parts(s.bbox(), s.rings().iter().map(|r| r.points()), out),
+            Shape::PolygonM(s) => self.append_parts(s.bbox(), s.rings().iter().map(|r| r.points()), out),
+            Shape::PolygonZ(s) => self.append_parts(s.bbox(), s.rings().iter().map(|r| r.points()), out),
+            Shape::NullShape
+            | Shape::Point(_)
+            | Shape::PointM(_)
+            | Shape::PointZ(_)
+            | Shape::Multipoint(_)
+            | Shape::MultipointM(_)
+            | Shape::MultipointZ(_)
+            | Shape::Multipatch(_) => out.stats.shapes_ignored += 1,
+        }
+    }
+}
+
+/// Reads every shape from a `.shp` stream and projects its lines.
+///
+/// Only the `.shp` geometry stream is needed; attribute (`.dbf`) filtering,
+/// e.g. by city population, layers on top via [`RadarProjection::append_shape`].
+pub fn project_shapefile<R: Read + Seek>(
+    shp: R,
+    projection: &RadarProjection,
+) -> Result<LineSegments, OverlayError> {
+    let mut reader = ShapeReader::new(shp)?;
+    let mut out = LineSegments::default();
+    for shape in reader.iter_shapes() {
+        projection.append_shape(&shape?, &mut out);
+    }
+    Ok(out)
+}
+
+/// [`project_shapefile`] over an in-memory `.shp` file.
+pub fn project_shapefile_bytes(
+    shp: &[u8],
+    projection: &RadarProjection,
+) -> Result<LineSegments, OverlayError> {
+    project_shapefile(Cursor::new(shp), projection)
+}

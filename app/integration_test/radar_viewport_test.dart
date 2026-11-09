@@ -1,0 +1,346 @@
+import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:darxen/src/rust/frb_generated.dart';
+import 'package:darxen/widgets/overlay_painter.dart';
+import 'package:darxen/widgets/radar_geometry.dart';
+import 'package:darxen/widgets/radar_view.dart';
+import 'package:darxen/widgets/radar_viewport.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+
+const _p94Fixture = '../crates/darxen_core/tests/fixtures/p94r0-sample.sn';
+const _side = 400.0;
+const _mockRangeKm = 460.0; // mock_radar_frame: 460 bins × 1 km
+
+/// A vertical red line at x = 105 km from y = −20 to +20 km. It crosses the
+/// mock frame's range-folded ring (bins 100–109) on the east spoke, where the
+/// radar itself is transparent.
+final _redLine = ProjectedOverlay(
+  const OverlayStyle(asset: 'unused', color: Color(0xFFFF0000), strokeWidth: 3),
+  Float32List.fromList([105, -20, 105, 20]),
+);
+
+Matrix4 _view(double scale, double tx, double ty) =>
+    Matrix4.translationValues(tx, ty, 0)..multiply(Matrix4.diagonal3Values(scale, scale, 1));
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async => RustLib.init());
+
+  group('shared projection under zoom', () {
+    for (final (name, matrix) in [
+      ('identity', Matrix4.identity()),
+      ('4x zoom + pan', _view(4, -700, -700)),
+    ]) {
+      testWidgets('radar and overlay align: $name', (tester) async {
+        final controller = TransformationController(matrix);
+        final key = await _pumpStack(tester, controller);
+        final px = await _capture(tester, key);
+        final g = RadarGeometry.fromView(const Size(_side, _side), _mockRangeKm, matrix);
+
+        // Shader: range-folded purple 105 km due south.
+        final south = g.kmToScreen(0, -105);
+        expect(_at(px, south), _near([0x77, 0x00, 0x7D, 0xFF]), reason: 'ring at $south');
+
+        // Overlay: red line 105 km due east, exactly where the geometry says.
+        final east = g.kmToScreen(105, 0);
+        expect(_at(px, east), _near([0xFF, 0x00, 0x00, 0xFF]), reason: 'line at $east');
+
+        // Beside the line, still on the ring: r ≈ 103.1 km, azimuth ≈ 112.8°.
+        final ringBeside = g.kmToScreen(95, -40);
+        expect(_at(px, ringBeside), _near([0x77, 0x00, 0x7D, 0xFF]), reason: 'ring at $ringBeside');
+      });
+    }
+
+    testWidgets('overlay line width is constant in screen pixels', (tester) async {
+      Future<int> widthAt(Matrix4 matrix) async {
+        final controller = TransformationController(matrix);
+        // Overlay only: the mock radar has red 50–60 dBZ bands of its own.
+        final key = await _pumpStack(tester, controller, radar: false);
+        final px = await _capture(tester, key);
+        final g = RadarGeometry.fromView(const Size(_side, _side), _mockRangeKm, matrix);
+        final row = g.kmToScreen(105, 10).dy.round();
+        var red = 0;
+        for (var x = 0; x < _side; x++) {
+          final p = _at(px, Offset(x.toDouble(), row.toDouble()));
+          if (p[0] > 128 && p[1] < 64 && p[2] < 64) red++;
+        }
+        return red;
+      }
+
+      final atOne = await widthAt(Matrix4.identity());
+      final atFour = await widthAt(_view(4, -700, -700));
+      // 20×, panned so km (105, 10) sits near the canvas centre:
+      // 200 = 20·200 + tx + 105·(20·200/460)  →  tx ≈ −4713; likewise ty ≈ −3713.
+      final atTwenty = await widthAt(_view(20, -4713, -3713));
+      expect(atOne, inInclusiveRange(2, 4), reason: '3 px stroke');
+      expect(atFour, atOne, reason: 'zoom must not thicken lines');
+      expect(atTwenty, atOne, reason: 'zoom must not thicken lines');
+    });
+  });
+
+  group('RadarViewport gestures', () {
+    testWidgets('drag pans the view', (tester) async {
+      final controller = await _pumpViewport(tester);
+      await tester.drag(find.byType(RadarViewport), const Offset(80, 40));
+      await tester.pumpAndSettle();
+      final t = controller.value.getTranslation();
+      expect(controller.value.getMaxScaleOnAxis(), closeTo(1, 1e-9));
+      expect(t.x, greaterThan(40));
+      expect(t.y, greaterThan(15));
+    });
+
+    testWidgets('pinch zooms and is clamped to [0.5, 100]', (tester) async {
+      final controller = await _pumpViewport(tester);
+
+      // The recognizer re-bases its span after the touch slop, so a 100 → 300 px
+      // spread yields somewhat under 3×.
+      await _pinch(tester, from: 100, to: 300);
+      expect(controller.value.getMaxScaleOnAxis(), inExclusiveRange(2.0, 3.01));
+
+      for (var i = 0; i < 4; i++) {
+        await _pinch(tester, from: 10, to: 390);
+      }
+      expect(controller.value.getMaxScaleOnAxis(), closeTo(100, 1e-6), reason: 'max scale');
+
+      for (var i = 0; i < 4; i++) {
+        await _pinch(tester, from: 390, to: 10);
+      }
+      expect(controller.value.getMaxScaleOnAxis(), closeTo(0.5, 1e-6), reason: 'min scale');
+    });
+
+    testWidgets('mouse wheel zooms', (tester) async {
+      final controller = await _pumpViewport(tester);
+      final pointer = TestPointer(1, PointerDeviceKind.mouse);
+      final centre = tester.getCenter(find.byType(RadarViewport));
+      await tester.sendEventToBinding(pointer.hover(centre));
+      await tester.sendEventToBinding(pointer.scroll(const Offset(0, -200)));
+      await tester.pumpAndSettle();
+      expect(controller.value.getMaxScaleOnAxis(), greaterThan(1.1));
+    });
+
+    testWidgets('a fast drag keeps gliding after release', (tester) async {
+      final controller = await _pumpViewport(tester);
+      await tester.fling(find.byType(RadarViewport), const Offset(120, 0), 1500);
+      final atRelease = controller.value.getTranslation().x;
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(controller.value.getTranslation().x, greaterThan(atRelease + 5));
+      await tester.pumpAndSettle();
+    });
+
+    // Regression: InteractiveViewer's fling kept overwriting the translation
+    // after a wheel zoom, so the zoom did not stay anchored at the cursor.
+    testWidgets('wheel zoom during a fling stays anchored at the cursor', (tester) async {
+      final controller = await _pumpViewport(tester);
+      final origin = tester.getTopLeft(find.byType(RadarViewport));
+      await tester.fling(find.byType(RadarViewport), const Offset(150, 60), 2000);
+      await tester.pump(const Duration(milliseconds: 16));
+
+      const cursor = Offset(300, 120); // viewport-local
+      Offset sceneUnderCursor() {
+        final m = controller.value;
+        final s = m.getMaxScaleOnAxis();
+        final t = m.getTranslation();
+        return Offset((cursor.dx - t.x) / s, (cursor.dy - t.y) / s);
+      }
+
+      final before = sceneUnderCursor();
+      final pointer = TestPointer(2, PointerDeviceKind.mouse);
+      await tester.sendEventToBinding(pointer.hover(origin + cursor));
+      await tester.sendEventToBinding(pointer.scroll(const Offset(0, -300)));
+      final zoomed = controller.value.getMaxScaleOnAxis();
+      expect(zoomed, greaterThan(4));
+
+      // Let any leftover fling run; nothing may move the view any more.
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await tester.pumpAndSettle();
+      final after = sceneUnderCursor();
+      expect(controller.value.getMaxScaleOnAxis(), zoomed);
+      expect((after - before).distance, lessThan(1e-6),
+          reason: 'scene point under cursor moved from $before to $after');
+    });
+
+    testWidgets('double-tap animates back to the full-range view', (tester) async {
+      final controller = await _pumpViewport(tester);
+      controller.value = _view(6, -900, -500);
+      await tester.pump();
+
+      final scales = <double>[];
+      controller.addListener(() => scales.add(controller.value.getMaxScaleOnAxis()));
+
+      final centre = tester.getCenter(find.byType(RadarViewport));
+      await tester.tapAt(centre);
+      await tester.pump(const Duration(milliseconds: 80));
+      await tester.tapAt(centre);
+      await tester.pumpAndSettle();
+
+      expect(controller.value, Matrix4.identity());
+      final intermediate = scales.where((s) => s > 1.0 + 1e-6 && s < 6.0 - 1e-6);
+      expect(intermediate, isNotEmpty, reason: 'reset should animate, got $scales');
+    });
+  });
+
+  testWidgets('renders zoomed KTBW P94 with overlays', (tester) async {
+    final file = File(_p94Fixture).absolute;
+    final key = GlobalKey();
+    // 5× on the storms south-east of Tampa (~ +170 km E, −200 km S).
+    final g0 = RadarGeometry.fromView(const Size(600, 600), _mockRangeKm, Matrix4.identity());
+    final target = g0.kmToScreen(170, -200);
+    final controller = TransformationController(_view(5, 300 - 5 * target.dx, 300 - 5 * target.dy));
+    await tester.pumpWidget(
+      Center(
+        child: RepaintBoundary(
+          key: key,
+          child: SizedBox(
+            width: 600,
+            height: 600,
+            child: ColoredBox(
+              color: const Color(0xFF101418),
+              child: RadarViewport(
+                filePath: file.path,
+                controller: controller,
+                overlays: const [
+                  OverlayStyle(
+                    asset: 'assets/shapefiles/counties.shp',
+                    color: Color(0x7FB3B3B3),
+                    strokeWidth: 0.75,
+                  ),
+                  OverlayStyle(
+                    asset: 'assets/shapefiles/states.shp',
+                    color: Color(0xFFFFFFFF),
+                    strokeWidth: 1.5,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await _waitForRadar(tester);
+    final png = await _capture(tester, key, ui.ImageByteFormat.png);
+    final out = File('build/radar_p94_zoom5.png')..createSync(recursive: true);
+    out.writeAsBytesSync(png.buffer.asUint8List());
+    debugPrint('wrote ${out.absolute.path}');
+  });
+}
+
+// ---------------------------------------------------------------------------
+
+Future<GlobalKey> _pumpStack(
+  WidgetTester tester,
+  TransformationController controller, {
+  bool radar = true,
+}) async {
+  final key = GlobalKey();
+  await tester.pumpWidget(
+    Center(
+      child: RepaintBoundary(
+        key: key,
+        child: SizedBox(
+          width: _side,
+          height: _side,
+          child: Stack(
+            fit: StackFit.expand,
+            alignment: Alignment.topLeft,
+            children: [
+              if (radar) RadarView('mock://', view: controller),
+              CustomPaint(
+                painter: OverlayPainter(
+                  overlays: [_redLine],
+                  maxRangeKm: _mockRangeKm,
+                  view: controller,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+  if (radar) {
+    await _waitForRadar(tester);
+  } else {
+    await tester.pump();
+  }
+  return key;
+}
+
+Future<TransformationController> _pumpViewport(WidgetTester tester) async {
+  final controller = TransformationController();
+  await tester.pumpWidget(
+    Center(
+      child: SizedBox(
+        width: _side,
+        height: _side,
+        child: RadarViewport(filePath: 'mock://', controller: controller),
+      ),
+    ),
+  );
+  await _waitForRadar(tester);
+  return controller;
+}
+
+/// Two-finger horizontal pinch about the viewport centre, finger spacing
+/// [from] → [to] logical pixels.
+Future<void> _pinch(WidgetTester tester, {required double from, required double to}) async {
+  final c = tester.getCenter(find.byType(RadarViewport));
+  final a = await tester.startGesture(c - Offset(from / 2, 0), pointer: 11);
+  final b = await tester.startGesture(c + Offset(from / 2, 0), pointer: 12);
+  const steps = 20;
+  final step = Offset((to - from) / 2 / steps, 0);
+  for (var i = 0; i < steps; i++) {
+    await a.moveBy(-step, timeStamp: Duration(milliseconds: 16 * i));
+    await b.moveBy(step, timeStamp: Duration(milliseconds: 16 * i));
+    await tester.pump(const Duration(milliseconds: 16));
+  }
+  await tester.pump(const Duration(milliseconds: 200)); // come to rest: no fling
+  await a.up();
+  await b.up();
+  await tester.pumpAndSettle();
+}
+
+Future<void> _waitForRadar(WidgetTester tester) async {
+  final painted = find.byWidgetPredicate((w) => w is CustomPaint && w.painter is RadarPainter);
+  for (var i = 0; i < 400 && painted.evaluate().isEmpty; i++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
+    await tester.pump();
+  }
+  expect(painted, findsOneWidget, reason: 'radar layer never loaded');
+  await tester.pump();
+}
+
+Future<ByteData> _capture(
+  WidgetTester tester,
+  GlobalKey key, [
+  ui.ImageByteFormat format = ui.ImageByteFormat.rawStraightRgba,
+]) async {
+  final boundary = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+  final data = await tester.runAsync(() async {
+    final image = await boundary.toImage(pixelRatio: 1);
+    try {
+      return await image.toByteData(format: format);
+    } finally {
+      image.dispose();
+    }
+  });
+  return data!;
+}
+
+List<int> _at(ByteData data, Offset p) {
+  final i = (p.dy.floor() * _side.toInt() + p.dx.floor()) * 4;
+  return data.buffer.asUint8List(i, 4).toList();
+}
+
+Matcher _near(List<int> rgba) => predicate<List<int>>(
+      (p) => List.generate(4, (i) => (p[i] - rgba[i]).abs() <= 3).every((ok) => ok),
+      'within ±3 of $rgba',
+    );

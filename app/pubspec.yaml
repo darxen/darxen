@@ -25,3 +25,5 @@ flutter:
   uses-material-design: true
   shaders:
     - shaders/radar.frag
+  assets:
+    - assets/shapefiles/

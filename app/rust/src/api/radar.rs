@@ -23,6 +23,10 @@ pub const MOCK_PATH_PREFIX: &str = "mock://";
 pub struct RadarFrame {
     /// Radar identifier from the AWIPS ID (e.g. `TBW`), or `"UNKNOWN"`.
     pub site_id: String,
+    /// Radar latitude, decimal degrees (WGS84).
+    pub site_lat: f64,
+    /// Radar longitude, decimal degrees (WGS84, negative = west).
+    pub site_lon: f64,
     /// Level III product code (e.g. 94 = digital reflectivity).
     pub product_code: u16,
     /// Volume scan start, Unix seconds (UTC).
@@ -83,6 +87,9 @@ pub fn mock_radar_frame() -> RadarFrame {
     }
     RadarFrame {
         site_id: "MOCK".to_owned(),
+        // KTBW, so the mock frame lines up with real Florida overlays.
+        site_lat: 27.705,
+        site_lon: -82.402,
         product_code: 94,
         timestamp_epoch: 0,
         num_radials: ROWS as u32,
@@ -162,6 +169,8 @@ fn frame_from_product(product: &Level3Product) -> Result<RadarFrame, String> {
 
     Ok(RadarFrame {
         site_id,
+        site_lat: pdb.latitude_deg(),
+        site_lon: pdb.longitude_deg(),
         product_code: pdb.product_code as u16,
         timestamp_epoch: pdb
             .volume_scan_timestamp()
@@ -313,6 +322,7 @@ mod tests {
         let frame = parse_radar_file(fixture("p94r0-sample.sn")).unwrap();
         assert_eq!(frame.site_id, "TBW");
         assert_eq!(frame.product_code, 94);
+        assert_eq!((frame.site_lat, frame.site_lon), (27.705, -82.402));
         assert_eq!((frame.num_radials, frame.num_bins), (360, 460));
         assert_eq!(frame.max_range_km, 460.0);
         assert_eq!(frame.timestamp_epoch, 1_663_526_912); // 2022-09-18T18:48:32Z

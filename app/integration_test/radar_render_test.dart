@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:darxen/src/rust/frb_generated.dart';
+import 'package:darxen/widgets/overlay_painter.dart';
 import 'package:darxen/widgets/radar_view.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
@@ -65,7 +66,91 @@ void main() {
     out.writeAsBytesSync(png.buffer.asUint8List());
     debugPrint('wrote ${out.absolute.path} ($painted painted px)');
   });
+
+  // Canvas 400 × 400, max range 200 km → 1 px per km, radar at (200, 200).
+  testWidgets('overlay maps km to pixels, north up, clipped to range', (tester) async {
+    final key = GlobalKey();
+    final overlay = ProjectedOverlay(
+      const OverlayStyle(asset: 'unused', color: Color(0xFFFF0000), strokeWidth: 3),
+      Float32List.fromList([
+        0, 0, 0, 100, // 100 km due north → (200, 200)–(200, 100)
+        150, 150, 190, 150, // NE, entirely beyond 200 km → clipped away
+      ]),
+    );
+    await tester.pumpWidget(
+      Center(
+        child: RepaintBoundary(
+          key: key,
+          child: SizedBox(
+            width: 400,
+            height: 400,
+            child: CustomPaint(painter: OverlayPainter(overlays: [overlay], maxRangeKm: 200)),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    final px = await _capture(tester, key, ui.ImageByteFormat.rawStraightRgba);
+
+    expect(_rgba(px, 400, 200, 150), [255, 0, 0, 255], reason: 'on the north segment');
+    expect(_rgba(px, 400, 200, 250)[3], 0, reason: 'south of the radar: y must be flipped');
+    expect(_rgba(px, 400, 210, 150)[3], 0, reason: '10 px east of a 3 px line');
+    expect(_rgba(px, 400, 370, 50)[3], 0, reason: 'beyond max range: clipped');
+  });
+
+  testWidgets('renders KTBW P94 with state and county overlays', (tester) async {
+    final file = File(_p94Fixture).absolute;
+    final key = GlobalKey();
+    await tester.pumpWidget(
+      Center(
+        child: RepaintBoundary(
+          key: key,
+          child: SizedBox(
+            width: 600,
+            height: 600,
+            child: ColoredBox(
+              color: const Color(0xFF101418),
+              child: RadarView(
+                file.path,
+                overlays: const [
+                  OverlayStyle(
+                    asset: 'assets/shapefiles/counties.shp',
+                    color: Color(0x7FB3B3B3),
+                    strokeWidth: 0.75,
+                  ),
+                  OverlayStyle(
+                    asset: 'assets/shapefiles/states.shp',
+                    color: Color(0xFFFFFFFF),
+                    strokeWidth: 1.5,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await _waitForRadar(tester);
+
+    final px = await _capture(tester, key, ui.ImageByteFormat.rawStraightRgba);
+    var white = 0;
+    for (var y = 0; y < 600; y++) {
+      for (var x = 0; x < 600; x++) {
+        final p = _rgba(px, 600, x, y);
+        if (p[0] > 230 && p[1] > 230 && p[2] > 230) white++;
+      }
+    }
+    expect(white, greaterThan(300), reason: 'state outlines should be visible');
+
+    final png = await _capture(tester, key, ui.ImageByteFormat.png);
+    final out = File('build/radar_p94_overlays.png')..createSync(recursive: true);
+    out.writeAsBytesSync(png.buffer.asUint8List());
+    debugPrint('wrote ${out.absolute.path} ($white white px)');
+  });
 }
+
+List<int> _rgba(ByteData data, int width, int x, int y) =>
+    data.buffer.asUint8List((y * width + x) * 4, 4).toList();
 
 Future<void> _pumpRadar(WidgetTester tester, GlobalKey key, String path, double side) async {
   await tester.pumpWidget(
@@ -76,10 +161,14 @@ Future<void> _pumpRadar(WidgetTester tester, GlobalKey key, String path, double 
       ),
     ),
   );
+  await _waitForRadar(tester);
+}
+
+Future<void> _waitForRadar(WidgetTester tester) async {
   final painted = find.byWidgetPredicate(
     (w) => w is CustomPaint && w.painter is RadarPainter,
   );
-  for (var i = 0; i < 200 && painted.evaluate().isEmpty; i++) {
+  for (var i = 0; i < 400 && painted.evaluate().isEmpty; i++) {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
     await tester.pump();
   }
