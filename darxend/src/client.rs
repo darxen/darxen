@@ -21,10 +21,10 @@ impl<D: DataSource> Client<D> {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct SourceId {
-    site: String,
-    product: String,
+    product: String, // DC.p19r0
+    site: String,    // SI.klot
 }
 
 pub type FileTime = DateTime<Utc>;
