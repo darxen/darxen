@@ -1,0 +1,27 @@
+name: darxen
+description: "Darxen NEXRAD Level III radar viewer."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.15.0-118.1.beta
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+  darxen_bridge:
+    path: rust_builder
+  flutter_rust_bridge: 2.13.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  integration_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+  shaders:
+    - shaders/radar.frag

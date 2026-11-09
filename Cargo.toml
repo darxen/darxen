@@ -1,6 +1,9 @@
 [workspace]
-
 members = [
-	"darxen_core",
+	"crates/*",
+	"app/rust",
+]
+exclude = [
+	"legacy/darxend",
 ]
 resolver = "3"
