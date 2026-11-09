@@ -1,6 +1,6 @@
 [workspace]
 
 members = [
-	"darxen",
-	"darxend",
+	"darxen_core",
 ]
+resolver = "3"
