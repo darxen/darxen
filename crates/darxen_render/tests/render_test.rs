@@ -1,0 +1,199 @@
+//! Headless GPU rendering of the KTBW P94 sample, checked pixel by pixel
+//! against the CPU-side raster and projected map geometry.
+//!
+//! Needs a GPU adapter (Vulkan, Metal, DX12 or GL; a software adapter such as
+//! lavapipe works too).
+
+use std::path::Path;
+
+use darxen_core::{parse, Level3Product, ParsedLayer, RadarProjection, RadarRaster};
+use darxen_render::{
+    render_frame_png, FrameOptions, Geometry, LineStyle, Overlay, Renderer, View, DEFAULT_BACKGROUND,
+};
+
+const SIZE: u32 = 600;
+
+fn fixture(name: &str) -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../darxen_core/tests/fixtures").join(name)
+}
+
+fn p94() -> Level3Product {
+    parse(&std::fs::read(fixture("p94r0-sample.sn")).unwrap()).unwrap()
+}
+
+fn states() -> ParsedLayer {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/assets/shapefiles/states.shp");
+    ParsedLayer::parse_bytes(&std::fs::read(path).unwrap()).unwrap()
+}
+
+fn pixel(rgba: &[u8], width: u32, x: u32, y: u32) -> [u8; 4] {
+    let i = ((y * width + x) * 4) as usize;
+    rgba[i..i + 4].try_into().unwrap()
+}
+
+/// What `radar.wgsl` should produce at pixel centre (x + ½, y + ½), computed
+/// on the CPU in f64.
+fn expected_radar_pixel(raster: &RadarRaster, g: &Geometry, x: u32, y: u32) -> [u8; 4] {
+    let dx = f64::from(x) + 0.5 - f64::from(g.origin[0]);
+    let dy = f64::from(y) + 0.5 - f64::from(g.origin[1]);
+    let range_km = dx.hypot(dy) / f64::from(g.px_per_km);
+    let max = f64::from(raster.max_range_km);
+    if range_km >= max {
+        return DEFAULT_BACKGROUND;
+    }
+    let theta = dx.atan2(-dy).rem_euclid(std::f64::consts::TAU);
+    let rows = raster.num_radials as usize;
+    let bins = raster.num_bins as usize;
+    let row = ((theta / std::f64::consts::TAU * rows as f64) as usize).min(rows - 1);
+    let bin = ((range_km / max * bins as f64) as usize).min(bins - 1);
+    let color = raster.color(raster.level(row, bin));
+    // Palette alpha is 0 or 255, so straight-alpha blending is exact.
+    if color[3] == 0xFF { color } else { DEFAULT_BACKGROUND }
+}
+
+#[test]
+fn radar_pixels_match_the_raster_at_several_views() {
+    let raster = RadarRaster::from_product(&p94()).unwrap();
+    assert!(raster.palette_rgba.chunks(4).all(|c| c[3] == 0 || c[3] == 0xFF));
+    let renderer = Renderer::new().expect("a GPU adapter is required for this test");
+
+    for view in [
+        View::default(),
+        View { zoom: 6.0, center_km: [-10.0, 20.0] },
+        View { zoom: 3.0, center_km: [170.0, -200.0] }, // storms SE, range edge in view
+        View { zoom: 0.5, center_km: [0.0, 0.0] },     // zoomed out: lots of background
+    ] {
+        let rgba = renderer
+            .render_rgba(&raster, &[], &FrameOptions::new(SIZE, SIZE).with_view(view))
+            .unwrap();
+        assert_eq!(rgba.len(), (SIZE * SIZE * 4) as usize);
+        let g = view.geometry(SIZE, SIZE, raster.max_range_km);
+
+        let (mut checked, mut echoes, mut mismatched) = (0, 0, 0);
+        for y in (0..SIZE).step_by(2) {
+            for x in (0..SIZE).step_by(2) {
+                let expected = expected_radar_pixel(&raster, &g, x, y);
+                checked += 1;
+                if expected != DEFAULT_BACKGROUND {
+                    echoes += 1;
+                }
+                if pixel(&rgba, SIZE, x, y) != expected {
+                    mismatched += 1;
+                }
+            }
+        }
+        // f32 vs f64 rounding can flip a pixel that sits exactly on a bin or
+        // radial boundary; anything systematic would be far above this.
+        assert!(
+            mismatched * 1000 <= checked,
+            "{view:?}: {mismatched} of {checked} pixels differ from the raster"
+        );
+        assert!(echoes > 500, "{view:?}: only {echoes} echo pixels; view misses the storms?");
+    }
+}
+
+#[test]
+fn state_lines_are_drawn_where_projected_and_nowhere_else() {
+    let raster = RadarRaster::from_product(&p94()).unwrap();
+    let layer = states();
+    let style = LineStyle { color: [0xFF, 0xFF, 0xFF, 0xFF], width_px: 2.0, dash_px: None };
+    let renderer = Renderer::new().expect("a GPU adapter is required for this test");
+    let options = FrameOptions::new(SIZE, SIZE);
+
+    let bare = renderer.render_rgba(&raster, &[], &options).unwrap();
+    let mapped = renderer.render_rgba(&raster, &[Overlay { layer: &layer, style }], &options).unwrap();
+
+    // The same segments the renderer projected, in pixels.
+    let g = options.view.geometry(SIZE, SIZE, raster.max_range_km);
+    let projection = RadarProjection::new(raster.site_lat, raster.site_lon, f64::from(raster.max_range_km)).unwrap();
+    let segments: Vec<[f32; 4]> = layer
+        .project(&projection)
+        .coords
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|s| {
+            let [ax, ay] = g.km_to_px(s[0], s[1]);
+            let [bx, by] = g.km_to_px(s[2], s[3]);
+            [ax, ay, bx, by]
+        })
+        .collect();
+    assert!(segments.len() > 500);
+    let distance_to_lines = |px: f32, py: f32| {
+        segments
+            .iter()
+            .map(|&[ax, ay, bx, by]| {
+                let (dx, dy) = (bx - ax, by - ay);
+                let len2 = dx * dx + dy * dy;
+                let t = if len2 > 0.0 { (((px - ax) * dx + (py - ay) * dy) / len2).clamp(0.0, 1.0) } else { 0.0 };
+                (px - ax - t * dx).hypot(py - ay - t * dy)
+            })
+            .fold(f32::INFINITY, f32::min)
+    };
+
+    let (mut changed, mut solid) = (0, 0);
+    for y in 0..SIZE {
+        for x in 0..SIZE {
+            let (before, after) = (pixel(&bare, SIZE, x, y), pixel(&mapped, SIZE, x, y));
+            if before == after {
+                continue;
+            }
+            changed += 1;
+            let d = distance_to_lines(x as f32 + 0.5, y as f32 + 0.5);
+            // Half the stroke, the square cap, and one pixel of MSAA coverage.
+            assert!(d <= 1.0 + 1.0 + 1.5, "pixel ({x}, {y}) changed {d:.2} px from any state line");
+            if after[..3].iter().all(|&c| c >= 0xF0) {
+                solid += 1;
+            }
+        }
+    }
+    assert!(changed > 2000, "only {changed} pixels drawn");
+    assert!(solid > changed / 4, "lines should be mostly opaque white: {solid} of {changed}");
+
+    // Some line pixels near the Gulf coast just west of the radar: the
+    // coastline passes within 60 km of KTBW.
+    let near_coast = (0..SIZE).flat_map(|y| (0..SIZE).map(move |x| (x, y))).any(|(x, y)| {
+        let [kx, ky] = g.px_to_km(x as f32 + 0.5, y as f32 + 0.5);
+        kx < 0.0 && kx.hypot(ky) < 60.0 && pixel(&mapped, SIZE, x, y) != pixel(&bare, SIZE, x, y)
+    });
+    assert!(near_coast, "expected the Gulf coastline west of KTBW");
+}
+
+#[test]
+fn dashed_lines_cover_part_of_a_solid_stroke() {
+    let raster = RadarRaster::from_product(&p94()).unwrap();
+    let layer = states();
+    let renderer = Renderer::new().expect("a GPU adapter is required for this test");
+    let options = FrameOptions::new(SIZE, SIZE);
+    let lit = |dash_px| {
+        let style = LineStyle { color: [0xFF, 0, 0, 0xFF], width_px: 2.0, dash_px };
+        let rgba = renderer.render_rgba(&raster, &[Overlay { layer: &layer, style }], &options).unwrap();
+        rgba.chunks(4).filter(|p| p[0] > 0xC0 && p[1] < 0x40 && p[2] < 0x40).count()
+    };
+    let (solid, dashed) = (lit(None), lit(Some([4.0, 4.0])));
+    let ratio = dashed as f64 / solid as f64;
+    assert!((0.3..0.7).contains(&ratio), "4-on/4-off should light about half: {dashed}/{solid}");
+}
+
+#[test]
+fn one_shot_png_helper_round_trips() {
+    let product = p94();
+    let layer = states();
+    let style = LineStyle { color: [0xFF, 0xFF, 0xFF, 0xE6], width_px: 1.5, dash_px: None };
+    let png = render_frame_png(320, 240, &product, &[Overlay { layer: &layer, style }], &View::default()).unwrap();
+
+    let decoder = png::Decoder::new(std::io::Cursor::new(png));
+    let mut reader = decoder.read_info().unwrap();
+    let mut buf = vec![0; reader.output_buffer_size().unwrap()];
+    let info = reader.next_frame(&mut buf).unwrap();
+    assert_eq!((info.width, info.height, info.color_type), (320, 240, png::ColorType::Rgba));
+    assert_eq!(&buf[..4], &DEFAULT_BACKGROUND, "corner is outside the range circle");
+}
+
+#[test]
+fn invalid_sizes_are_rejected() {
+    let raster = RadarRaster::mock();
+    let renderer = Renderer::new().expect("a GPU adapter is required for this test");
+    assert!(renderer.render_rgba(&raster, &[], &FrameOptions::new(0, 10)).is_err());
+    assert!(renderer.render_rgba(&raster, &[], &FrameOptions::new(10, 1 << 20)).is_err());
+}
