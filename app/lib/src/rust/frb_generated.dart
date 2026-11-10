@@ -70,7 +70,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -1771091816;
+  int get rustContentHash => -846997170;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -104,6 +104,8 @@ abstract class RustLibApi extends BaseApi {
   Future<void> crateApiRadarInitApp();
 
   Future<RadarFrame> crateApiRadarMockRadarFrame();
+
+  Future<RadarFrame> crateApiRadarParseRadarBytes({required List<int> bytes});
 
   Future<RadarFrame> crateApiRadarParseRadarFile({required String path});
 
@@ -161,7 +163,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         codec: SseCodec(
           decodeSuccessData:
               sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerShapefileSource,
-          decodeErrorData: null,
+          decodeErrorData: sse_decode_String,
         ),
         constMeta: kCrateApiOverlayShapefileSourceNewConstMeta,
         argValues: [shpBytes, dbfBytes],
@@ -315,6 +317,34 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "mock_radar_frame", argNames: []);
 
   @override
+  Future<RadarFrame> crateApiRadarParseRadarBytes({required List<int> bytes}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_list_prim_u_8_loose(bytes, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 6,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_radar_frame,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiRadarParseRadarBytesConstMeta,
+        argValues: [bytes],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiRadarParseRadarBytesConstMeta =>
+      const TaskConstMeta(debugName: "parse_radar_bytes", argNames: ["bytes"]);
+
+  @override
   Future<RadarFrame> crateApiRadarParseRadarFile({required String path}) {
     return handler.executeNormal(
       NormalTask(
@@ -324,7 +354,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 6,
+            funcId: 7,
             port: port_,
           );
         },
@@ -362,7 +392,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 7,
+            funcId: 8,
             port: port_,
           );
         },
@@ -401,7 +431,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 8,
+            funcId: 9,
             port: port_,
           );
         },
@@ -1010,7 +1040,7 @@ class ShapefileSourceImpl extends RustOpaque implements ShapefileSource {
         RustLib.instance.api.rust_arc_decrement_strong_count_ShapefileSourcePtr,
   );
 
-  /// Like [`project_cities`], without re-sending the files.
+  /// Like [`project_cities`], without re-sending or re-parsing the files.
   Future<List<CityPoint>> projectCities({
     required double siteLat,
     required double siteLon,
@@ -1022,7 +1052,7 @@ class ShapefileSourceImpl extends RustOpaque implements ShapefileSource {
     maxRangeKm: maxRangeKm,
   );
 
-  /// Like [`project_overlay`], without re-sending the file.
+  /// Like [`project_overlay`], without re-sending or re-parsing the file.
   Future<OverlayLines> projectLines({
     required double siteLat,
     required double siteLon,

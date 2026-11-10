@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../src/rust/api/overlay.dart';
 import 'map_sources.dart';
+import 'overlay_painter.dart' show packCell;
 import 'radar_geometry.dart';
 
 /// Bundled city point layer (`.shp` + `.dbf`) and how to draw it.
@@ -138,7 +139,7 @@ class _RectGrid {
     final y0 = (r.top / cell).floor(), y1 = (r.bottom / cell).floor();
     for (var x = x0; x <= x1; x++) {
       for (var y = y0; y <= y1; y++) {
-        yield (x & 0xFFFF) << 16 | (y & 0xFFFF);
+        yield packCell(x, y);
       }
     }
   }

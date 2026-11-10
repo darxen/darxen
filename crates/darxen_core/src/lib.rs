@@ -14,6 +14,7 @@ pub mod error;
 pub mod header;
 pub mod overlay;
 pub mod pdb;
+pub mod raster;
 pub mod symbology;
 pub mod wmo;
 
@@ -24,11 +25,13 @@ use binrw::BinRead;
 pub use decompress::{detect_compression, materialize_payload, Compression};
 pub use error::ParseError;
 pub use overlay::{
-    project_cities, project_cities_bytes, project_shapefile, project_shapefile_bytes, CityPoint,
-    LineSegments, OverlayError, OverlayStats, RadarProjection,
+    parse_cities, parse_cities_bytes, project_cities, project_cities_bytes, project_parsed_cities,
+    project_shapefile, project_shapefile_bytes, CityPoint, LineSegments, OverlayError,
+    OverlayStats, ParsedCity, ParsedLayer, RadarProjection,
 };
 pub use header::{nexrad_datetime, MessageHeader, MESSAGE_HEADER_LEN};
 pub use pdb::{OperationalMode, ProductDescription, PDB_LEN};
+pub use raster::{RadarRaster, RasterError};
 pub use symbology::{decode_symbology, Radial, RadialData, RadialEncoding, Symbology};
 pub use wmo::{find_message_start, frame, Framed, WmoHeader};
 

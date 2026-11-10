@@ -2,7 +2,7 @@ use std::io::Cursor;
 
 use darxen_core::{
     overlay::EARTH_RADIUS_KM, project_shapefile, project_shapefile_bytes, LineSegments,
-    OverlayError, RadarProjection,
+    OverlayError, ParsedLayer, RadarProjection,
 };
 use shapefile::{Point, Polygon, PolygonRing, Polyline, Shape, ShapeWriter};
 
@@ -226,4 +226,30 @@ fn us_states_around_ktbw() {
     // within 60 km of it, west of the origin.
     let near_west = segments(&out).iter().any(|s| s[0] < 0.0 && s[0].hypot(s[1]) < 60.0);
     assert!(near_west, "expected coastline west of KTBW");
+}
+
+#[test]
+fn parsed_layer_reprojects_without_reparsing() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/states.shp");
+    let bytes = std::fs::read(path).unwrap();
+    let layer = ParsedLayer::parse_bytes(&bytes).unwrap();
+    assert!(layer.shape_count() > 50 && layer.point_count() > layer.shape_count());
+
+    // KTBW, then KOKX (New York): one parse serves both sites, identically to
+    // parsing per site.
+    for (lat, lon) in [KTBW, (40.866, -72.864)] {
+        let p = RadarProjection::new(lat, lon, 460.0).unwrap();
+        let once = layer.project(&p);
+        assert_eq!(once, project_shapefile_bytes(&bytes, &p).unwrap());
+        assert!(once.segment_count() > 500, "{lat}, {lon}: {:?}", once.stats);
+    }
+}
+
+#[test]
+fn parsed_layer_counts_ignored_shapes() {
+    let points = [Point::new(KTBW.1, KTBW.0)];
+    let layer = ParsedLayer::parse_bytes(&write_shapefile(&points)).unwrap();
+    assert_eq!(layer.shape_count(), 0);
+    let out = layer.project(&ktbw(460.0));
+    assert_eq!((out.stats.shapes, out.stats.shapes_ignored, out.segment_count()), (0, 1, 0));
 }

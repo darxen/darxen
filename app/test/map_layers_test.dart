@@ -101,6 +101,80 @@ void main() {
       final all = grid.concat(grid.cellsOverlapping(const Rect.fromLTRB(-1000, -1000, 1000, 1000)), grid.segmentsIn);
       expect(totalLength(all), closeTo(400, 1e-3), reason: 'splitting preserves geometry');
     });
+
+    test('cell keys round-trip in every quadrant without a sign bit', () {
+      for (final (ix, iy) in [(0, 0), (1, 0), (40, -3), (-40, 3), (-1, -1), (32767, -32768)]) {
+        final key = packCell(ix, iy);
+        expect(key, inInclusiveRange(0, 0xFFFFFFFF), reason: '($ix, $iy)');
+        expect((cellColumn(key), cellRow(key)), (ix, iy));
+      }
+    });
+
+    test('eastern (positive column) cells are found by both query paths', () {
+      // One short segment in each quadrant, 200 km out.
+      final grid = SegmentGrid(Float32List.fromList([
+        200, 200, 201, 201, // NE: column +10
+        200, -200, 201, -201, // SE
+        -200, 200, -201, 201, // NW
+        -200, -200, -201, -201, // SW
+      ]));
+      Set<(int, int)> cells(Rect km) =>
+          {for (final k in grid.cellsOverlapping(km)) (cellColumn(k), cellRow(k))};
+
+      // A window around the east side alone (grid enumeration path).
+      expect(cells(const Rect.fromLTRB(190, 190, 210, 210)), {(10, 10)});
+      expect(cells(const Rect.fromLTRB(190, -210, 210, -190)), {(10, -11)});
+      // A window covering everything (populated-cell walk path).
+      expect(cells(const Rect.fromLTRB(-1000, -1000, 1000, 1000)),
+          {(10, 10), (10, -11), (-11, 10), (-11, -11)});
+      final east = grid.concat(grid.cellsOverlapping(const Rect.fromLTRB(150, -250, 250, 250)), grid.segmentsIn);
+      expect(east.length, 8, reason: 'both eastern segments, no western ones');
+      expect([for (var i = 0; i < east.length; i += 2) east[i]].every((x) => x > 0), isTrue);
+    });
+
+    test('views larger than the data clip to one stable cell range', () {
+      final grid = SegmentGrid(Float32List.fromList([-100, -100, 100, 100]));
+      expect(grid.cellRangeFor(const Rect.fromLTRB(-900, -900, 900, 900)),
+          grid.cellRangeFor(const Rect.fromLTRB(-950, -870, 880, 940)));
+      expect(grid.cellRangeFor(const Rect.fromLTRB(500, 500, 600, 600)).isEmpty, isTrue);
+    });
+  });
+
+  group('ProjectedOverlay per-frame caching', () {
+    final segments = Float32List.fromList([for (var i = -150; i < 150; i += 10) ...[i.toDouble(), 0, i + 10.0, 0]]);
+
+    test('repaints with an unchanged view reuse the same buffer', () {
+      final overlay = ProjectedOverlay(const OverlayStyle(asset: 'x', color: Color(0xFFFFFFFF)), segments);
+      final a = overlay.segmentsFor(geometryAt(1), const Size(400, 400));
+      // A sub-cell pan keeps the visible cell range: no new buffer.
+      final panned = RadarGeometry.fromView(const Size(400, 400), 200, view(1, 3, -2));
+      expect(identical(overlay.segmentsFor(panned, const Size(400, 400)), a), isTrue);
+      // Zooming in to a few cells builds a smaller one.
+      final zoomed = overlay.segmentsFor(geometryAt(8), const Size(400, 400));
+      expect(identical(zoomed, a), isFalse);
+      expect(zoomed.length, lessThan(a.length));
+    });
+
+    test('dash cache keeps only the two most recent octaves', () {
+      final overlay = ProjectedOverlay(
+        const OverlayStyle(asset: 'x', color: Color(0xFFFFFFFF), dash: DashPattern(4, 3)),
+        segments,
+      );
+      for (final zoom in [1.0, 2.0, 4.0, 8.0, 4.0]) {
+        overlay.segmentsFor(geometryAt(zoom), const Size(400, 400));
+      }
+      expect(overlay.cachedDashOctaves, [3, 2], reason: 'LRU order: 8x, then 4x');
+    });
+  });
+
+  test('Float32Builder grows without losing data', () {
+    final b = Float32Builder(4);
+    for (var i = 0; i < 100; i++) {
+      b.add4(i * 1.0, i + 0.5, -i * 1.0, 7);
+    }
+    final out = b.build();
+    expect(out.length, 400);
+    expect(out.sublist(396), Float32List.fromList([99, 99.5, -99, 7]));
   });
 
   group('city LOD and decluttering', () {

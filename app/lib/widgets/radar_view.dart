@@ -36,7 +36,9 @@ class RadarView extends StatefulWidget {
 }
 
 class _RadarViewState extends State<RadarView> {
-  RadarLayer? _layer;
+  RadarSweepResource? _sweep;
+  String? _sweepPath;
+  SiteMapResource? _site;
   Object? _error;
   int _generation = 0;
 
@@ -56,25 +58,65 @@ class _RadarViewState extends State<RadarView> {
     }
   }
 
+  /// Loads whatever the current widget needs that is not already loaded.
+  ///
+  /// A new sweep from the same radar site (and range) keeps the projected map
+  /// layers, their segment grids and the cities' laid-out labels; a map style
+  /// change with the same file keeps the decoded sweep.
   Future<void> _load() async {
     final generation = ++_generation;
+    bool stale() => !mounted || generation != _generation;
+    final path = widget.filePath;
+    final overlays = widget.overlays;
+    final cities = widget.cities;
+
     try {
-      final layer = await RadarLayer.load(
-        widget.filePath,
-        overlays: widget.overlays,
-        cities: widget.cities,
-      );
-      if (!mounted || generation != _generation) {
-        layer.dispose();
+      final reusedSweep = path == _sweepPath ? _sweep : null;
+      final frame = reusedSweep?.frame ?? await parseRadarFile(path: path);
+      // Bail before any GPU upload or map projection for a superseded load.
+      if (stale()) return;
+
+      final site = _site;
+      final reusedSite =
+          site != null && site.matches(frame, overlays: overlays, cities: cities) ? site : null;
+
+      // Texture upload and map projection run concurrently. If either fails,
+      // release whatever the other produced and surface the first error.
+      final RadarSweepResource? newSweep;
+      final SiteMapResource? newSite;
+      try {
+        (newSweep, newSite) = await (
+          reusedSweep == null ? RadarSweepResource.create(frame) : Future<RadarSweepResource?>.value(),
+          reusedSite == null
+              ? SiteMapResource.load(frame, overlays: overlays, cities: cities)
+              : Future<SiteMapResource?>.value(),
+        ).wait;
+      } on ParallelWaitError<(RadarSweepResource?, SiteMapResource?), (AsyncError?, AsyncError?)> catch (e) {
+        e.values.$1?.dispose();
+        e.values.$2?.dispose();
+        final first = e.errors.$1 ?? e.errors.$2!;
+        Error.throwWithStackTrace(first.error, first.stackTrace);
+      }
+
+      if (stale()) {
+        newSweep?.dispose();
+        newSite?.dispose();
         return;
       }
       setState(() {
-        _layer?.dispose();
-        _layer = layer;
+        if (newSweep != null) {
+          _sweep?.dispose();
+          _sweep = newSweep;
+          _sweepPath = path;
+        }
+        if (newSite != null) {
+          _site?.dispose();
+          _site = newSite;
+        }
         _error = null;
       });
     } catch (error) {
-      if (!mounted || generation != _generation) return;
+      if (stale()) return;
       setState(() => _error = error);
     }
   }
@@ -82,7 +124,8 @@ class _RadarViewState extends State<RadarView> {
   @override
   void dispose() {
     _generation++;
-    _layer?.dispose();
+    _sweep?.dispose();
+    _site?.dispose();
     super.dispose();
   }
 
@@ -98,21 +141,23 @@ class _RadarViewState extends State<RadarView> {
         ),
       );
     }
-    final layer = _layer;
-    if (layer == null) {
+    final sweep = _sweep;
+    final site = _site;
+    if (sweep == null || site == null) {
       return const SizedBox.expand();
     }
-    final maxRangeKm = layer.frame.maxRangeKm;
-    final cities = layer.cities;
+    // Every layer maps km to pixels with the sweep's range, so they align.
+    final maxRangeKm = sweep.frame.maxRangeKm;
+    final cities = site.cities;
     return Stack(
       fit: StackFit.expand,
       alignment: Alignment.topLeft,
       children: [
-        CustomPaint(painter: RadarPainter(layer, view: widget.view), size: Size.infinite),
-        if (layer.overlays.isNotEmpty)
+        CustomPaint(painter: RadarPainter(sweep, view: widget.view), size: Size.infinite),
+        if (site.overlays.isNotEmpty)
           CustomPaint(
             painter: OverlayPainter(
-              overlays: layer.overlays,
+              overlays: site.overlays,
               maxRangeKm: maxRangeKm,
               view: widget.view,
             ),
@@ -126,17 +171,90 @@ class _RadarViewState extends State<RadarView> {
   }
 }
 
-/// Everything needed to draw one [RadarFrame]: the shader instance, its two
-/// textures, and the map layers projected around the frame's radar site.
-class RadarLayer {
-  RadarLayer._(
-    this.frame,
-    this.shader,
-    this.radialImage,
-    this.paletteImage,
+/// Map layers projected around one radar site, independent of any sweep.
+///
+/// Kept across sweeps and products from the same site, so loop playback and
+/// product switches do not re-project shapefiles or re-lay-out city labels.
+class SiteMapResource {
+  SiteMapResource._(
+    this.siteLat,
+    this.siteLon,
+    this.maxRangeKm,
+    this.overlayStyles,
+    this.cityStyle,
     this.overlays,
     this.cities,
-  )
+  );
+
+  /// Site coordinates closer than this (degrees, ≈ 11 m) are the same site.
+  static const siteToleranceDeg = 1e-4;
+
+  /// Ranges closer than this (km) are the same projection range.
+  static const rangeToleranceKm = 1e-3;
+
+  final double siteLat;
+  final double siteLon;
+  final double maxRangeKm;
+  final List<OverlayStyle> overlayStyles;
+  final CityStyle? cityStyle;
+  final List<ProjectedOverlay> overlays;
+  final CityLayer? cities;
+
+  /// True if this resource can draw the map for [frame] with these styles.
+  bool matches(
+    RadarFrame frame, {
+    required List<OverlayStyle> overlays,
+    required CityStyle? cities,
+  }) =>
+      (frame.siteLat - siteLat).abs() <= siteToleranceDeg &&
+      (frame.siteLon - siteLon).abs() <= siteToleranceDeg &&
+      (frame.maxRangeKm - maxRangeKm).abs() <= rangeToleranceKm &&
+      listEquals(overlays, overlayStyles) &&
+      cities == cityStyle;
+
+  static Future<SiteMapResource> load(
+    RadarFrame frame, {
+    required List<OverlayStyle> overlays,
+    required CityStyle? cities,
+  }) async {
+    final siteLat = frame.siteLat;
+    final siteLon = frame.siteLon;
+    final maxRangeKm = frame.maxRangeKm;
+    try {
+      final (projected, cityLayer) = await (
+        Future.wait([
+          for (final style in overlays)
+            ProjectedOverlay.load(style, siteLat: siteLat, siteLon: siteLon, maxRangeKm: maxRangeKm),
+        ]),
+        cities == null
+            ? Future<CityLayer?>.value()
+            : CityLayer.load(cities, siteLat: siteLat, siteLon: siteLon, maxRangeKm: maxRangeKm),
+      ).wait;
+      return SiteMapResource._(
+        siteLat,
+        siteLon,
+        maxRangeKm,
+        List.unmodifiable(overlays),
+        cities,
+        projected,
+        cityLayer,
+      );
+    } on ParallelWaitError<(List<ProjectedOverlay>?, CityLayer?), (AsyncError?, AsyncError?)> catch (e) {
+      e.values.$2?.dispose();
+      final first = e.errors.$1 ?? e.errors.$2!;
+      Error.throwWithStackTrace(first.error, first.stackTrace);
+    }
+  }
+
+  void dispose() {
+    cities?.dispose();
+  }
+}
+
+/// Everything the GPU needs to draw one [RadarFrame]: the shader instance and
+/// its two textures.
+class RadarSweepResource {
+  RadarSweepResource._(this.frame, this.shader, this.radialImage, this.paletteImage)
       : _origin = shader.getUniformVec2('u_origin'),
         _pxPerKm = shader.getUniformFloat('u_px_per_km'),
         _maxRangeKm = shader.getUniformFloat('u_max_range_km'),
@@ -159,8 +277,6 @@ class RadarLayer {
   final ui.FragmentShader shader;
   final ui.Image radialImage;
   final ui.Image paletteImage;
-  final List<ProjectedOverlay> overlays;
-  final CityLayer? cities;
 
   final ui.UniformVec2Slot _origin;
   final ui.UniformFloatSlot _pxPerKm;
@@ -176,55 +292,28 @@ class RadarLayer {
     _pxPerKm.set(geometry.pxPerKm);
   }
 
-  static Future<RadarLayer> load(
-    String filePath, {
-    List<OverlayStyle> overlays = const [],
-    CityStyle? cities,
-  }) async {
+  /// Uploads [frame]'s textures and binds a new shader instance. On failure,
+  /// everything created so far is released before the error propagates.
+  static Future<RadarSweepResource> create(RadarFrame frame) async {
     final program = await _program;
-    final frame = await parseRadarFile(path: filePath);
-    final projectedOverlays = Future.wait([
-      for (final style in overlays)
-        ProjectedOverlay.load(
-          style,
-          siteLat: frame.siteLat,
-          siteLon: frame.siteLon,
-          maxRangeKm: frame.maxRangeKm,
-        ),
-    ]);
-    final cityLayer = cities == null
-        ? Future<CityLayer?>.value()
-        : CityLayer.load(
-            cities,
-            siteLat: frame.siteLat,
-            siteLon: frame.siteLon,
-            maxRangeKm: frame.maxRangeKm,
-          );
-
-    // Texture decoding and map projection run concurrently. If any part
-    // fails, release whatever did load and surface the first real error.
-    try {
-      final (radialImage, paletteImage, loadedOverlays, loadedCities) = await (
-        _imageFromRgba(frame.radialBytes, frame.numBins, frame.numRadials),
-        _imageFromRgba(_splitPalette(frame.paletteRgba), 256, 2),
-        projectedOverlays,
-        cityLayer,
-      ).wait;
-      return RadarLayer._(
-        frame,
-        program.fragmentShader(),
-        radialImage,
-        paletteImage,
-        loadedOverlays,
-        loadedCities,
-      );
-    } on ParallelWaitError<(ui.Image?, ui.Image?, List<ProjectedOverlay>?, CityLayer?),
-        (AsyncError?, AsyncError?, AsyncError?, AsyncError?)> catch (e) {
+    final (radialImage, paletteImage) = await (
+      _imageFromRgba(frame.radialBytes, frame.numBins, frame.numRadials),
+      _imageFromRgba(_splitPalette(frame.paletteRgba), 256, 2),
+    ).wait.onError<ParallelWaitError<(ui.Image?, ui.Image?), (AsyncError?, AsyncError?)>>((e, _) {
       e.values.$1?.dispose();
       e.values.$2?.dispose();
-      e.values.$4?.dispose();
-      final first = e.errors.$1 ?? e.errors.$2 ?? e.errors.$3 ?? e.errors.$4!;
+      final first = e.errors.$1 ?? e.errors.$2!;
       Error.throwWithStackTrace(first.error, first.stackTrace);
+    });
+    ui.FragmentShader? shader;
+    try {
+      shader = program.fragmentShader();
+      return RadarSweepResource._(frame, shader, radialImage, paletteImage);
+    } catch (_) {
+      shader?.dispose();
+      radialImage.dispose();
+      paletteImage.dispose();
+      rethrow;
     }
   }
 
@@ -232,7 +321,6 @@ class RadarLayer {
     shader.dispose();
     radialImage.dispose();
     paletteImage.dispose();
-    cities?.dispose();
   }
 
   /// Splits straight-alpha RGBA into a 256 × 2 texture whose alpha channel is
@@ -274,22 +362,28 @@ class RadarLayer {
   }
 }
 
-/// Draws [RadarLayer] with one full-canvas rectangle; all polar math is in the
-/// shader, so radials stay sharp at any zoom.
+/// Draws a [RadarSweepResource] with one rectangle covering the visible part
+/// of the range circle; all polar math is in the shader, so radials stay
+/// sharp at any zoom.
 class RadarPainter extends CustomPainter {
-  RadarPainter(this.layer, {this.view}) : super(repaint: view);
+  RadarPainter(this.sweep, {this.view}) : super(repaint: view);
 
-  final RadarLayer layer;
+  final RadarSweepResource sweep;
   final ValueListenable<Matrix4>? view;
 
   @override
   void paint(Canvas canvas, Size size) {
     final matrix = view?.value ?? Matrix4.identity();
-    layer.bindGeometry(RadarGeometry.fromView(size, layer.frame.maxRangeKm, matrix));
-    canvas.drawRect(Offset.zero & size, Paint()..shader = layer.shader);
+    final geometry = RadarGeometry.fromView(size, sweep.frame.maxRangeKm, matrix);
+    // Zoomed out, most of the canvas is beyond range: don't shade it.
+    final area = (Offset.zero & size)
+        .intersect(Rect.fromCircle(center: geometry.origin, radius: geometry.rangeRadiusPx));
+    if (area.width <= 0 || area.height <= 0) return;
+    sweep.bindGeometry(geometry);
+    canvas.drawRect(area, Paint()..shader = sweep.shader);
   }
 
   @override
   bool shouldRepaint(RadarPainter oldDelegate) =>
-      !identical(oldDelegate.layer, layer) || oldDelegate.view != view;
+      !identical(oldDelegate.sweep, sweep) || oldDelegate.view != view;
 }

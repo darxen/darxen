@@ -121,6 +121,15 @@ class _RadarViewportState extends State<RadarViewport> with TickerProviderStateM
   void didUpdateWidget(RadarViewport oldWidget) {
     super.didUpdateWidget(oldWidget);
     _resetAnimation.duration = widget.resetDuration;
+    if (oldWidget.controller != widget.controller) {
+      // A fling or reset in flight targets the old controller's view.
+      _stopMotion();
+      _resetTween = null;
+      if (widget.controller != null) {
+        _ownController?.dispose();
+        _ownController = null;
+      }
+    }
   }
 
   @override
@@ -239,29 +248,27 @@ class _RadarViewportState extends State<RadarViewport> with TickerProviderStateM
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      alignment: Alignment.topLeft, // non-directional: no Directionality needed
-      children: [
-        RadarView(
-          widget.filePath,
-          overlays: widget.overlays,
-          cities: widget.cities,
-          view: _controller,
-        ),
-        Listener(
-          behavior: HitTestBehavior.opaque,
-          onPointerSignal: _onPointerSignal,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onScaleStart: _onScaleStart,
-            onScaleUpdate: _onScaleUpdate,
-            onScaleEnd: _onScaleEnd,
-            onDoubleTap: _resetView,
-            child: const SizedBox.expand(),
+    // Opaque hit testing: gestures register anywhere in the viewport, even
+    // where (or before) the radar has painted nothing.
+    return Listener(
+      behavior: HitTestBehavior.opaque,
+      onPointerSignal: _onPointerSignal,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onScaleStart: _onScaleStart,
+        onScaleUpdate: _onScaleUpdate,
+        onScaleEnd: _onScaleEnd,
+        onDoubleTap: _resetView,
+        // Pan/zoom repaints stay inside the radar's own layer.
+        child: RepaintBoundary(
+          child: RadarView(
+            widget.filePath,
+            overlays: widget.overlays,
+            cities: widget.cities,
+            view: _controller,
           ),
         ),
-      ],
+      ),
     );
   }
 }

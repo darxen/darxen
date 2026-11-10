@@ -1,7 +1,8 @@
 use std::io::Cursor;
 
 use darxen_core::{
-    overlay::clean_city_name, project_cities_bytes, CityPoint, OverlayError, RadarProjection,
+    overlay::clean_city_name, parse_cities_bytes, project_cities_bytes, project_parsed_cities,
+    CityPoint, OverlayError, RadarProjection,
 };
 use shapefile::{
     dbase::{FieldName, FieldValue, Record, TableWriterBuilder},
@@ -156,4 +157,26 @@ fn noaa_disambiguation_suffix_is_removed() {
     assert_eq!(clean_city_name("Orlando"), "Orlando");
     assert_eq!(clean_city_name("Lake_Wales"), "Lake_Wales", "only numeric suffixes");
     assert_eq!(clean_city_name("Area_51x"), "Area_51x");
+}
+
+#[test]
+fn parsed_cities_are_cleaned_sorted_and_reprojected_per_site() {
+    let (shp, dbf) = write_cities(&[
+        ("Orlando_2", Some(238_300.0), -81.379, 28.538),
+        ("Tampa_1", Some(335_709.0), -82.458, 27.948),
+        ("Albany", Some(97_856.0), -73.756, 42.653),
+        ("", Some(1e6), -82.0, 28.0),
+    ]);
+    let parsed = parse_cities_bytes(&shp, &dbf).unwrap();
+    let names: Vec<_> = parsed.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(names, ["Tampa", "Orlando", "Albany"], "cleaned, unnamed dropped, by population");
+    assert_eq!((parsed[0].lon_deg, parsed[0].lat_deg), (-82.458, 27.948));
+
+    // Same parsed table, two sites; each matches parsing from scratch.
+    let tampa = project_parsed_cities(&parsed, &ktbw(460.0));
+    assert_eq!(tampa, project_cities_bytes(&shp, &dbf, &ktbw(460.0)).unwrap());
+    assert_eq!(tampa.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["Tampa", "Orlando"]);
+    let kenx = RadarProjection::new(42.586, -74.064, 230.0).unwrap();
+    let albany = project_parsed_cities(&parsed, &kenx);
+    assert_eq!(albany.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["Albany"]);
 }

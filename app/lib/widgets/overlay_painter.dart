@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -63,6 +64,9 @@ class OverlayStyle {
 /// the cells near the visible area: at high zoom that is a few kilometres of
 /// lines instead of everything within range. Dashed styles are dashed lazily
 /// per cell and zoom octave.
+///
+/// The buffer handed to the canvas is rebuilt only when the visible cell range
+/// or the dash octave changes, not on every paint.
 class ProjectedOverlay {
   ProjectedOverlay(this.style, this.segments) : grid = SegmentGrid(segments);
 
@@ -74,53 +78,96 @@ class ProjectedOverlay {
   /// [segments] bucketed by location.
   final SegmentGrid grid;
 
-  /// Dashed cells per zoom octave: octave → cell key → dashes.
-  final Map<int, Map<int, Float32List>> _dashed = {};
+  /// Dashed cells per zoom octave (octave → cell key → dashes), least
+  /// recently used octave first. Holds at most [maxCachedDashOctaves].
+  final LinkedHashMap<int, Map<int, Float32List>> _dashed = LinkedHashMap();
   double? _dashedBasePxPerKm;
+
+  /// Visible buffer from the last call, and what it was built for.
+  Float32List? _visible;
+  CellRange? _visibleRange;
+  int? _visibleOctave;
 
   /// Coarsest and finest zoom octaves that get their own dash lengths. Beyond
   /// the finest, dashes grow with zoom, which bounds work per cell.
   static const int minDashOctave = -1;
   static const int maxDashOctave = 6;
 
+  /// Zoom octaves whose dashed cells are kept; zooming back and forth across
+  /// one octave boundary does not re-dash.
+  static const int maxCachedDashOctaves = 2;
+
+  /// Dash octaves currently cached, least recently used first (for tests).
+  @visibleForTesting
+  Iterable<int> get cachedDashOctaves => _dashed.keys;
+
   /// The segments to stroke for a [canvasSize] canvas under [geometry]: those
   /// in grid cells overlapping the visible area, dashed for the current zoom
   /// octave when the style is dashed (dashes stay within 1–2× of nominal
   /// on-screen length).
+  ///
+  /// Returns the same buffer while the visible cell range and octave are
+  /// unchanged, so painting at frame rate allocates nothing.
   Float32List segmentsFor(RadarGeometry geometry, Size canvasSize) {
     final (x0, y0) = geometry.screenToKm(Offset.zero);
     final (x1, y1) = geometry.screenToKm(canvasSize.bottomRight(Offset.zero));
-    final visibleKm = Rect.fromLTRB(
+    final range = grid.cellRangeFor(Rect.fromLTRB(
       math.min(x0, x1),
       math.min(y0, y1),
       math.max(x0, x1),
       math.max(y0, y1),
-    );
-    final cells = grid.cellsOverlapping(visibleKm);
+    ));
 
     final dash = style.dash;
-    if (dash == null) return grid.concat(cells, grid.segmentsIn);
-
-    if (_dashedBasePxPerKm != geometry.basePxPerKm) {
-      _dashed.clear(); // canvas resized: octave scales changed
-      _dashedBasePxPerKm = geometry.basePxPerKm;
+    int? octave;
+    if (dash != null) {
+      if (_dashedBasePxPerKm != geometry.basePxPerKm) {
+        _dashed.clear(); // canvas resized: octave scales changed
+        _dashedBasePxPerKm = geometry.basePxPerKm;
+        _visible = null;
+      }
+      octave = (math.log(geometry.zoom) / math.ln2)
+          .floor()
+          .clamp(minDashOctave, maxDashOctave);
     }
-    final octave = (math.log(geometry.zoom) / math.ln2)
-        .floor()
-        .clamp(minDashOctave, maxDashOctave);
-    final pxPerKm = geometry.basePxPerKm * math.pow(2, octave);
-    final perCell = _dashed.putIfAbsent(octave, () => {});
-    return grid.concat(
-      cells,
-      (cell) => perCell.putIfAbsent(
-        cell,
-        () => dashSegments(grid.segmentsIn(cell), dash.onPx / pxPerKm, dash.offPx / pxPerKm),
-      ),
-    );
+
+    final cached = _visible;
+    if (cached != null && range == _visibleRange && octave == _visibleOctave) return cached;
+
+    final cells = grid.cellsIn(range);
+    final Float32List visible;
+    if (dash == null || octave == null) {
+      visible = grid.concat(cells, grid.segmentsIn);
+    } else {
+      final pxPerKm = geometry.basePxPerKm * math.pow(2, octave);
+      final perCell = _dashCacheFor(octave);
+      visible = grid.concat(
+        cells,
+        (cell) => perCell.putIfAbsent(
+          cell,
+          () => dashSegments(grid.segmentsIn(cell), dash.onPx / pxPerKm, dash.offPx / pxPerKm),
+        ),
+      );
+    }
+    _visible = visible;
+    _visibleRange = range;
+    _visibleOctave = octave;
+    return visible;
+  }
+
+  /// The dash cache for [octave], marked most recently used; evicts the least
+  /// recently used octave beyond [maxCachedDashOctaves].
+  Map<int, Float32List> _dashCacheFor(int octave) {
+    final cache = _dashed.remove(octave) ?? <int, Float32List>{};
+    _dashed[octave] = cache;
+    while (_dashed.length > maxCachedDashOctaves) {
+      _dashed.remove(_dashed.keys.first);
+    }
+    return cache;
   }
 
   /// Projects [style]'s asset in Rust around the given site. The asset itself
-  /// crosses FFI only the first time (see [MapSources]).
+  /// crosses FFI and is parsed only the first time (see [MapSources]).
   static Future<ProjectedOverlay> load(
     OverlayStyle style, {
     required double siteLat,
@@ -138,6 +185,46 @@ class ProjectedOverlay {
   }
 }
 
+/// Packs grid cell indices in `[-32768, 32767]` into one non-negative map key.
+///
+/// The key fits in 32 bits and is unpacked with unsigned shifts only, so it
+/// round-trips identically on the VM (64-bit ints) and on the web, where
+/// bitwise operators work on 32-bit values.
+int packCell(int ix, int iy) => (((ix + 0x8000) & 0xFFFF) << 16) | ((iy + 0x8000) & 0xFFFF);
+
+/// Column index of a [packCell] key.
+int cellColumn(int key) => (key >>> 16) - 0x8000;
+
+/// Row index of a [packCell] key.
+int cellRow(int key) => (key & 0xFFFF) - 0x8000;
+
+/// Inclusive rectangle of grid cell indices.
+@immutable
+class CellRange {
+  const CellRange(this.ix0, this.iy0, this.ix1, this.iy1);
+
+  static const empty = CellRange(0, 0, -1, -1);
+
+  final int ix0, iy0, ix1, iy1;
+
+  bool get isEmpty => ix1 < ix0 || iy1 < iy0;
+  int get cellCount => isEmpty ? 0 : (ix1 - ix0 + 1) * (iy1 - iy0 + 1);
+
+  bool contains(int ix, int iy) => ix >= ix0 && ix <= ix1 && iy >= iy0 && iy <= iy1;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CellRange &&
+      (isEmpty && other.isEmpty ||
+          other.ix0 == ix0 && other.iy0 == iy0 && other.ix1 == ix1 && other.iy1 == iy1);
+
+  @override
+  int get hashCode => isEmpty ? 0 : Object.hash(ix0, iy0, ix1, iy1);
+
+  @override
+  String toString() => isEmpty ? 'CellRange.empty' : 'CellRange([$ix0, $iy0]..[$ix1, $iy1])';
+}
+
 /// Uniform grid of km-space segments, for drawing only what is on screen.
 ///
 /// Segments longer than a cell are split into pieces of at most one cell
@@ -146,7 +233,8 @@ class ProjectedOverlay {
 /// cell, so a query only needs to widen the visible rectangle by half a cell.
 class SegmentGrid {
   SegmentGrid(Float32List segments, {this.cellKm = 20.0}) {
-    final buckets = <int, List<double>>{};
+    final buckets = <int, Float32Builder>{};
+    var bounds = CellRange.empty;
     for (var i = 0; i + 3 < segments.length; i += 4) {
       final x1 = segments[i], y1 = segments[i + 1];
       final x2 = segments[i + 2], y2 = segments[i + 3];
@@ -155,48 +243,74 @@ class SegmentGrid {
       for (var p = 0; p < pieces; p++) {
         final ax = x1 + (x2 - x1) * p / pieces, ay = y1 + (y2 - y1) * p / pieces;
         final bx = x1 + (x2 - x1) * (p + 1) / pieces, by = y1 + (y2 - y1) * (p + 1) / pieces;
-        final key = _key(_cell((ax + bx) / 2), _cell((ay + by) / 2));
-        (buckets[key] ??= []).addAll([ax, ay, bx, by]);
+        final ix = _cell((ax + bx) / 2), iy = _cell((ay + by) / 2);
+        bounds = bounds.isEmpty
+            ? CellRange(ix, iy, ix, iy)
+            : CellRange(
+                math.min(bounds.ix0, ix),
+                math.min(bounds.iy0, iy),
+                math.max(bounds.ix1, ix),
+                math.max(bounds.iy1, iy),
+              );
+        (buckets[packCell(ix, iy)] ??= Float32Builder(16)).add4(ax, ay, bx, by);
       }
     }
     for (final MapEntry(:key, :value) in buckets.entries) {
-      _cells[key] = Float32List.fromList(value);
+      _cells[key] = value.build();
     }
+    this.bounds = bounds;
   }
 
   final double cellKm;
   final Map<int, Float32List> _cells = {};
+
+  /// Smallest cell range holding every populated cell.
+  late final CellRange bounds;
+
   static final Float32List _empty = Float32List(0);
 
   int _cell(double km) => (km / cellKm).floor();
-  static int _key(int ix, int iy) => ((ix + 0x8000) << 16) | (iy + 0x8000);
 
-  /// Keys of non-empty cells that can hold segments intersecting [km].
-  List<int> cellsOverlapping(Rect km) {
+  /// Cells that can hold segments intersecting [km], clipped to [bounds] so
+  /// that views larger than the data map to one stable range.
+  CellRange cellRangeFor(Rect km) {
+    if (bounds.isEmpty) return CellRange.empty;
     final margin = cellKm / 2;
-    final ix0 = _cell(km.left - margin), ix1 = _cell(km.right + margin);
-    final iy0 = _cell(km.top - margin), iy1 = _cell(km.bottom + margin);
+    final range = CellRange(
+      math.max(_cell(km.left - margin), bounds.ix0),
+      math.max(_cell(km.top - margin), bounds.iy0),
+      math.min(_cell(km.right + margin), bounds.ix1),
+      math.min(_cell(km.bottom + margin), bounds.iy1),
+    );
+    return range.isEmpty ? CellRange.empty : range;
+  }
+
+  /// Keys of the non-empty cells in [range].
+  List<int> cellsIn(CellRange range) {
+    if (range.isEmpty) return const [];
     // Querying more cells than exist: just walk the populated ones.
-    if ((ix1 - ix0 + 1) * (iy1 - iy0 + 1) > _cells.length) {
+    if (range.cellCount > _cells.length) {
       return [
         for (final key in _cells.keys)
-          if (_inRange(key >> 16, ix0, ix1) && _inRange(key & 0xFFFF, iy0, iy1)) key,
+          if (range.contains(cellColumn(key), cellRow(key))) key,
       ];
     }
     return [
-      for (var ix = ix0; ix <= ix1; ix++)
-        for (var iy = iy0; iy <= iy1; iy++)
-          if (_cells.containsKey(_key(ix, iy))) _key(ix, iy),
+      for (var ix = range.ix0; ix <= range.ix1; ix++)
+        for (var iy = range.iy0; iy <= range.iy1; iy++)
+          if (_cells.containsKey(packCell(ix, iy))) packCell(ix, iy),
     ];
   }
 
-  static bool _inRange(int biased, int lo, int hi) => biased - 0x8000 >= lo && biased - 0x8000 <= hi;
+  /// Keys of non-empty cells that can hold segments intersecting [km].
+  List<int> cellsOverlapping(Rect km) => cellsIn(cellRangeFor(km));
 
   /// The (split) segments filed under [cell].
   Float32List segmentsIn(int cell) => _cells[cell] ?? _empty;
 
   /// Concatenates `buffer(cell)` for every cell in [cells].
   Float32List concat(List<int> cells, Float32List Function(int cell) buffer) {
+    if (cells.isEmpty) return _empty;
     if (cells.length == 1) return buffer(cells.single);
     final parts = [for (final c in cells) buffer(c)];
     final out = Float32List(parts.fold(0, (n, p) => n + p.length));
@@ -209,6 +323,31 @@ class SegmentGrid {
   }
 }
 
+/// Growable `float32` buffer: unboxed storage, amortised doubling.
+class Float32Builder {
+  Float32Builder([int initialCapacity = 64]) : _data = Float32List(math.max(4, initialCapacity));
+
+  Float32List _data;
+  int _length = 0;
+
+  int get length => _length;
+
+  void add4(double a, double b, double c, double d) {
+    if (_length + 4 > _data.length) {
+      _data = Float32List(_data.length * 2)..setRange(0, _length, _data);
+    }
+    _data
+      ..[_length] = a
+      ..[_length + 1] = b
+      ..[_length + 2] = c
+      ..[_length + 3] = d;
+    _length += 4;
+  }
+
+  /// A right-sized copy of the contents.
+  Float32List build() => _data.sublist(0, _length);
+}
+
 /// Splits independent `[x1, y1, x2, y2, …]` segments into dashes of [on]
 /// length separated by [off] gaps (same units as the coordinates).
 ///
@@ -217,7 +356,8 @@ class SegmentGrid {
 Float32List dashSegments(Float32List segments, double on, double off) {
   assert(on > 0 && off > 0);
   final period = on + off;
-  final out = <double>[];
+  // Roughly one dash per period of length; grows if needed.
+  final out = Float32Builder(segments.length);
   var phase = 0.0; // distance into the current on+off period
   double? lastX;
   double? lastY;
@@ -239,18 +379,14 @@ Float32List dashSegments(Float32List segments, double on, double off) {
       final drawing = phase < on;
       final step = math.min(length - t, drawing ? on - phase : period - phase);
       if (drawing) {
-        out
-          ..add(x1 + ux * t)
-          ..add(y1 + uy * t)
-          ..add(x1 + ux * (t + step))
-          ..add(y1 + uy * (t + step));
+        out.add4(x1 + ux * t, y1 + uy * t, x1 + ux * (t + step), y1 + uy * (t + step));
       }
       t += step;
       phase += step;
       if (phase >= period) phase -= period;
     }
   }
-  return Float32List.fromList(out);
+  return out.build();
 }
 
 /// Strokes km-space line segments over the radar.

@@ -7,7 +7,9 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `cities`, `lines`
+// These functions are ignored because they are not marked as `pub`: `cities`, `lines`, `overlay_lines`, `projection`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `ParsedSource`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`
 
 /// Projects the lines and polygon outlines of a `.shp` file around a radar site,
 /// keeping only segments that pass within `max_range_km` of it.
@@ -44,7 +46,8 @@ Future<List<CityPoint>> projectCities({
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShapefileSource>>
 abstract class ShapefileSource implements RustOpaqueInterface {
   // HINT: Make it `#[frb(sync)]` to let it become the default constructor of Dart class.
-  /// Takes ownership of a `.shp` file and, for point layers, its `.dbf`.
+  /// Parses a `.shp` file as a line/polygon layer or, when `dbf_bytes` is
+  /// given, as a city point layer with its attribute table.
   static Future<ShapefileSource> newInstance({
     required List<int> shpBytes,
     Uint8List? dbfBytes,
@@ -53,14 +56,14 @@ abstract class ShapefileSource implements RustOpaqueInterface {
     dbfBytes: dbfBytes,
   );
 
-  /// Like [`project_cities`], without re-sending the files.
+  /// Like [`project_cities`], without re-sending or re-parsing the files.
   Future<List<CityPoint>> projectCities({
     required double siteLat,
     required double siteLon,
     required double maxRangeKm,
   });
 
-  /// Like [`project_overlay`], without re-sending the file.
+  /// Like [`project_overlay`], without re-sending or re-parsing the file.
   Future<OverlayLines> projectLines({
     required double siteLat,
     required double siteLon,

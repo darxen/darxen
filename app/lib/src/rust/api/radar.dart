@@ -7,9 +7,8 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `azimuth_rows`, `build_palette`, `digital_scale`, `frame_from_product`, `levels_to_rgba`, `product_kind`, `reflectivity_palette`, `resample_to_azimuth_grid`, `velocity_palette`
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `ProductKind`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `eq`, `fmt`
+// These functions are ignored because they are not marked as `pub`: `levels_to_rgba`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`
 
 /// Decodes a Level III file into a [`RadarFrame`].
 ///
@@ -17,11 +16,15 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 Future<RadarFrame> parseRadarFile({required String path}) =>
     RustLib.instance.api.crateApiRadarParseRadarFile(path: path);
 
-/// Synthetic 720 × 460 frame for scaffolding and render tests.
+/// Decodes an in-memory Level III file into a [`RadarFrame`].
 ///
-/// * Level ramps linearly with range: bin `j` → level `2 + j × 253 / 459`.
-/// * 0°–1° and 90°–91° (north and east spokes) are level 0 (transparent).
-/// * Bins 100–109 are level 1 (range-folded purple) all the way around.
+/// For platforms without a file system path to hand (web, Android content
+/// URIs, network downloads); [`parse_radar_file`] reads the file and calls this.
+Future<RadarFrame> parseRadarBytes({required List<int> bytes}) =>
+    RustLib.instance.api.crateApiRadarParseRadarBytes(bytes: bytes);
+
+/// Synthetic 720 × 460 frame for scaffolding and render tests
+/// (see [`RadarRaster::mock`] for the pattern).
 Future<RadarFrame> mockRadarFrame() =>
     RustLib.instance.api.crateApiRadarMockRadarFrame();
 

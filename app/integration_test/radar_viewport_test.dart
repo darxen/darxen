@@ -192,6 +192,42 @@ void main() {
     });
   });
 
+  testWidgets('swapping controllers moves gestures to the new one', (tester) async {
+    final first = TransformationController();
+    final second = TransformationController();
+    Future<void> show(TransformationController? controller) => tester.pumpWidget(
+          Center(
+            child: SizedBox(
+              width: _side,
+              height: _side,
+              child: RadarViewport(filePath: 'mock://', controller: controller),
+            ),
+          ),
+        );
+
+    await show(first);
+    await _waitForRadar(tester);
+    // Start a fling on the first controller, then swap mid-flight.
+    await tester.fling(find.byType(RadarViewport), const Offset(100, 0), 2000);
+    await tester.pump(const Duration(milliseconds: 16));
+    await show(second);
+    final frozen = first.value.clone();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(first.value, frozen, reason: 'the swap stopped the old fling');
+
+    await tester.drag(find.byType(RadarViewport), const Offset(40, 30));
+    await tester.pumpAndSettle();
+    expect(first.value, frozen);
+    expect(second.value.getTranslation().x, isNot(0.0), reason: 'gestures drive the new controller');
+
+    // Internal controller, then back to an external one: no leaks or errors.
+    await show(null);
+    await tester.drag(find.byType(RadarViewport), const Offset(10, 10));
+    await show(second);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('renders zoomed KTBW P94 with overlays', (tester) async {
     final file = File(_p94Fixture).absolute;
     final key = GlobalKey();
