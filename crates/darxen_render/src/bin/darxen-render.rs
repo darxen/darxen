@@ -3,7 +3,14 @@
 //! ```text
 //! darxen-render <level3-file> [-o out.png] [--size WxH] [--zoom Z]
 //!               [--center-km EAST,NORTH] [--overlays-dir DIR]
+//! darxen-render --live SITE [--product PRODUCT] [--cache-dir DIR] [options]
 //! ```
+//!
+//! `--live KTBW` renders the newest scan from the NWS server
+//! (`tgftp.nws.noaa.gov`), through the same on-disk cache the app uses: a
+//! scan already cached is not downloaded again, and the server is listed at
+//! most once a minute per product. `--product` takes an RPG directory
+//! (`DS.p94r0`) or an alias (`N0Q`, `N0U`, `TR0`, …; default `P94R0`).
 //!
 //! `--overlays-dir` takes a directory laid out like `app/assets/shapefiles`
 //! (rivers, highways, counties, states); whichever layers exist are drawn in
@@ -12,14 +19,22 @@
 use std::{path::PathBuf, process::ExitCode, time::Instant};
 
 use darxen_core::{parse, RadarRaster};
+use darxen_fetch::{default_cache_dir, CacheConfig, ProductSpec, RadarCache, SourceId};
 use darxen_render::{encode_png, standard_layers, FrameOptions, Overlay, Renderer, View};
 
-const USAGE: &str = "usage: darxen-render <level3-file> [-o out.png] [--size WxH] [--zoom Z] \
-[--center-km EAST,NORTH] [--overlays-dir DIR]";
+const USAGE: &str = "usage: darxen-render (<level3-file> | --live SITE [--product PRODUCT] [--cache-dir DIR]) \
+[-o out.png] [--size WxH] [--zoom Z] [--center-km EAST,NORTH] [--overlays-dir DIR]";
+
+#[derive(Debug, PartialEq)]
+enum Input {
+    File(PathBuf),
+    Live { source: SourceId, cache_dir: PathBuf },
+}
 
 struct Args {
-    input: PathBuf,
-    output: PathBuf,
+    input: Input,
+    /// `None`: next to the input file, or named after the live scan.
+    output: Option<PathBuf>,
     width: u32,
     height: u32,
     view: View,
@@ -32,6 +47,7 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
     let (mut width, mut height) = (1024, 1024);
     let mut view = View::default();
     let mut overlays_dir = None;
+    let (mut live, mut product, mut cache_dir) = (None, None, None);
 
     while let Some(arg) = args.next() {
         let mut value = |name: &str| args.next().ok_or_else(|| format!("{name} needs a value"));
@@ -60,20 +76,66 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
                 ];
             }
             "--overlays-dir" => overlays_dir = Some(PathBuf::from(value(&arg)?)),
+            "--live" => live = Some(value(&arg)?),
+            "--product" => product = Some(ProductSpec::parse(&value(&arg)?).map_err(|e| e.to_string())?),
+            "--cache-dir" => cache_dir = Some(PathBuf::from(value(&arg)?)),
             flag if flag.starts_with('-') => return Err(format!("unknown option {flag}\n{USAGE}")),
             path if input.is_none() => input = Some(PathBuf::from(path)),
             extra => return Err(format!("unexpected argument {extra}\n{USAGE}")),
         }
     }
-    let input = input.ok_or(USAGE)?;
-    let output = output.unwrap_or_else(|| input.with_extension("png"));
+    let input = match (input, live) {
+        (Some(_), Some(_)) => return Err(format!("give a file or --live, not both\n{USAGE}")),
+        (None, None) => return Err(USAGE.into()),
+        (Some(path), None) => {
+            if product.is_some() || cache_dir.is_some() {
+                return Err("--product and --cache-dir only apply to --live".into());
+            }
+            Input::File(path)
+        }
+        (None, Some(site)) => Input::Live {
+            source: SourceId::with_product(&site, product.unwrap_or_default()).map_err(|e| e.to_string())?,
+            cache_dir: cache_dir.unwrap_or_else(default_cache_dir),
+        },
+    };
     Ok(Args { input, output, width, height, view, overlays_dir })
 }
 
 fn run(args: Args) -> Result<(), String> {
     let started = Instant::now();
-    let bytes = std::fs::read(&args.input).map_err(|e| format!("reading {}: {e}", args.input.display()))?;
-    let product = parse(&bytes).map_err(|e| format!("decoding {}: {e}", args.input.display()))?;
+    let (input, bytes, default_output) = match &args.input {
+        Input::File(path) => {
+            let bytes = std::fs::read(path).map_err(|e| format!("reading {}: {e}", path.display()))?;
+            (path.clone(), bytes, path.with_extension("png"))
+        }
+        Input::Live { source, cache_dir } => {
+            let cache = RadarCache::nws(CacheConfig::new(cache_dir));
+            let report = cache.sync(source, 1).map_err(|e| format!("{source}: {e}"))?;
+            for e in &report.errors {
+                eprintln!("warning: {source}: {e}");
+            }
+            let frame = report.frames.last().ok_or(format!("{source}: no frames"))?;
+            eprintln!(
+                "{source}: scan {} {}",
+                frame.scan_time.format("%Y-%m-%d %H:%M:%SZ"),
+                match (report.listed, report.downloaded) {
+                    (_, 0) if !report.errors.is_empty() => "from the cache (server unreachable)",
+                    (false, _) => "from the cache (checked under a minute ago)",
+                    (true, 0) => "from the cache (still the newest)",
+                    (true, _) => "downloaded",
+                }
+            );
+            let name = format!(
+                "{}_{}_{}.png",
+                source.site(),
+                source.product().name(),
+                frame.scan_time.format("%Y%m%dT%H%M%SZ")
+            );
+            (frame.path.clone(), frame.read().map_err(|e| e.to_string())?, PathBuf::from(name))
+        }
+    };
+    let output = args.output.clone().unwrap_or(default_output);
+    let product = parse(&bytes).map_err(|e| format!("decoding {}: {e}", input.display()))?;
     let raster = RadarRaster::from_product(&product).map_err(|e| e.to_string())?;
 
     let layers = match &args.overlays_dir {
@@ -91,14 +153,14 @@ fn run(args: Args) -> Result<(), String> {
     let options = FrameOptions::new(args.width, args.height).with_view(args.view);
     let rgba = renderer.render_rgba(&raster, &overlays, &options).map_err(|e| e.to_string())?;
     let png = encode_png(args.width, args.height, &rgba).map_err(|e| e.to_string())?;
-    std::fs::write(&args.output, png).map_err(|e| format!("writing {}: {e}", args.output.display()))?;
+    std::fs::write(&output, png).map_err(|e| format!("writing {}: {e}", output.display()))?;
 
     eprintln!(
         "{} product {} from K{} → {} ({}×{}, {} map layers, {} on {}) in {:.0?}",
-        args.input.display(),
+        input.display(),
         raster.product_code,
         raster.site_id,
-        args.output.display(),
+        output.display(),
         args.width,
         args.height,
         overlays.len(),
@@ -131,12 +193,30 @@ mod tests {
     fn defaults_and_options() {
         let a = args(&["scan.sn"]).unwrap();
         assert_eq!((a.width, a.height, a.view), (1024, 1024, View::default()));
-        assert_eq!(a.output, PathBuf::from("scan.png"));
+        assert_eq!(a.input, Input::File(PathBuf::from("scan.sn")));
+        assert_eq!(a.output, None, "next to the input");
 
         let a = args(&["scan.sn", "--zoom", "6", "--center-km", "-10, 20", "--size", "800x600", "-o", "x.png"])
             .unwrap();
         assert_eq!(a.view, View { zoom: 6.0, center_km: [-10.0, 20.0] });
-        assert_eq!((a.width, a.height, a.output), (800, 600, PathBuf::from("x.png")));
+        assert_eq!((a.width, a.height, a.output), (800, 600, Some(PathBuf::from("x.png"))));
+    }
+
+    #[test]
+    fn live_sources() {
+        let a = args(&["--live", "tbw", "--cache-dir", "/tmp/c", "--zoom", "2"]).unwrap();
+        let expected = SourceId::new("KTBW", "DS.p94r0").unwrap();
+        assert_eq!(a.input, Input::Live { source: expected, cache_dir: PathBuf::from("/tmp/c") });
+
+        let a = args(&["--live", "KTLX", "--product", "N0U"]).unwrap();
+        let Input::Live { source, cache_dir } = a.input else { panic!("not live") };
+        assert_eq!((source.site(), source.product().dir().as_str()), ("ktlx", "DS.p99v0"));
+        assert_eq!(cache_dir, default_cache_dir());
+
+        assert!(args(&["scan.sn", "--live", "KTBW"]).is_err(), "file and live");
+        assert!(args(&["scan.sn", "--product", "N0U"]).is_err(), "product without live");
+        assert!(args(&["--live", "K/TBW"]).is_err());
+        assert!(args(&["--live", "KTBW", "--product", "bogus!"]).is_err());
     }
 
     #[test]

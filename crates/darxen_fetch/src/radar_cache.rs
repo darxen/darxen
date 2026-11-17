@@ -1,0 +1,199 @@
+//! [`RadarCache`]: the disk cache in front of a [`RadarRemote`].
+
+use std::{
+    path::PathBuf,
+    sync::{Arc, Mutex, PoisonError},
+    time::Duration,
+};
+
+use chrono::{DateTime, Utc};
+
+use crate::{
+    cache::{default_cache_dir, CachedFrame, DiskCache},
+    ftp::FtpRemote,
+    remote::RadarRemote,
+    FetchError, SourceId,
+};
+
+/// Source of the current time (tests substitute a fixed clock).
+pub type Clock = Arc<dyn Fn() -> DateTime<Utc> + Send + Sync>;
+
+/// Cache location and how much to fetch and keep.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CacheConfig {
+    /// Cache root; frames live under `<root>/level3/…`.
+    pub root: PathBuf,
+    /// Don't list the server again for a product checked more recently than
+    /// this, if enough frames are cached.
+    pub min_recheck_interval: Duration,
+    /// Most files downloaded by one [`RadarCache::sync`].
+    pub max_files_per_sync: usize,
+    /// Frames kept per site and product; older ones are deleted.
+    pub max_frames_per_product: usize,
+}
+
+impl CacheConfig {
+    /// Defaults (60 s recheck, 15 files per sync, 60 frames kept) at `root`.
+    pub fn new(root: impl Into<PathBuf>) -> Self {
+        CacheConfig {
+            root: root.into(),
+            min_recheck_interval: Duration::from_secs(60),
+            max_files_per_sync: 15,
+            max_frames_per_product: 60,
+        }
+    }
+}
+
+impl Default for CacheConfig {
+    /// Defaults at [`default_cache_dir`].
+    fn default() -> Self {
+        Self::new(default_cache_dir())
+    }
+}
+
+/// What a [`RadarCache::sync`] found.
+#[derive(Debug, Default)]
+pub struct SyncReport {
+    /// Up to the requested number of the newest frames, oldest first.
+    pub frames: Vec<CachedFrame>,
+    /// Whether the server was listed (false when the cache was fresh enough
+    /// or the server could not be reached).
+    pub listed: bool,
+    /// Files downloaded.
+    pub downloaded: usize,
+    /// Problems that did not stop the sync: an unreachable server (the
+    /// frames are then from the cache), failed or invalid downloads.
+    pub errors: Vec<FetchError>,
+}
+
+/// Level III frames from a remote ring, kept on disk.
+///
+/// All methods take `&self`; syncs are serialised, so one cache never makes
+/// parallel requests.
+pub struct RadarCache<R: RadarRemote = FtpRemote> {
+    disk: DiskCache,
+    config: CacheConfig,
+    remote: Mutex<R>,
+    clock: Clock,
+}
+
+impl RadarCache<FtpRemote> {
+    /// A cache in front of `tgftp.nws.noaa.gov`, sharing the process-wide
+    /// connection ([`FtpRemote::shared`]).
+    pub fn nws(config: CacheConfig) -> Self {
+        Self::new(config, FtpRemote::shared())
+    }
+}
+
+impl<R: RadarRemote> RadarCache<R> {
+    pub fn new(config: CacheConfig, remote: R) -> Self {
+        RadarCache { disk: DiskCache::new(&config.root), config, remote: Mutex::new(remote), clock: Arc::new(Utc::now) }
+    }
+
+    /// Uses `clock` instead of the system time.
+    pub fn with_clock(mut self, clock: Clock) -> Self {
+        self.clock = clock;
+        self
+    }
+
+    pub fn config(&self) -> &CacheConfig {
+        &self.config
+    }
+
+    pub fn disk(&self) -> &DiskCache {
+        &self.disk
+    }
+
+    /// The newest cached frame, without touching the network.
+    pub fn latest_cached(&self, source: &SourceId) -> Result<Option<CachedFrame>, FetchError> {
+        self.disk.latest(source)
+    }
+
+    /// Every cached frame, oldest first, without touching the network.
+    pub fn cached_frames(&self, source: &SourceId) -> Result<Vec<CachedFrame>, FetchError> {
+        self.disk.frames(source)
+    }
+
+    /// The newest frame: from the cache if it was checked within
+    /// [`CacheConfig::min_recheck_interval`] or the server is unreachable,
+    /// otherwise after downloading it if it is new.
+    pub fn fetch_latest(&self, source: &SourceId) -> Result<CachedFrame, FetchError> {
+        let mut report = self.sync(source, 1)?;
+        report.frames.pop().ok_or_else(|| FetchError::NoFrames(source.to_string()))
+    }
+
+    /// Brings the newest `count` frames into the cache (at most
+    /// [`CacheConfig::max_files_per_sync`] downloads; frames already cached
+    /// are never downloaded again) and returns them, oldest first.
+    ///
+    /// `count` is capped at [`CacheConfig::max_frames_per_product`].
+    /// Fails only when nothing at all can be returned.
+    pub fn sync(&self, source: &SourceId, count: usize) -> Result<SyncReport, FetchError> {
+        let count = count.clamp(1, self.config.max_frames_per_product.max(1));
+        let mut remote = self.remote.lock().unwrap_or_else(PoisonError::into_inner);
+        let now = (self.clock)();
+        let cached = self.disk.frames(source)?;
+        let newest_cached = |n: usize| cached[cached.len().saturating_sub(n)..].to_vec();
+
+        let recently_checked = self.disk.last_checked(source).is_some_and(|checked| {
+            let age = now.signed_duration_since(checked);
+            age >= chrono::Duration::zero()
+                && age.to_std().is_ok_and(|age| age < self.config.min_recheck_interval)
+        });
+        if recently_checked && cached.len() >= count {
+            return Ok(SyncReport { frames: newest_cached(count), ..Default::default() });
+        }
+
+        let listing = match remote.list(source, now) {
+            Ok(listing) => listing,
+            Err(e) if !cached.is_empty() => {
+                return Ok(SyncReport { frames: newest_cached(count), errors: vec![e], ..Default::default() });
+            }
+            Err(e) => return Err(e),
+        };
+        self.disk.mark_checked(source, now)?;
+
+        let mut report = SyncReport { listed: true, ..Default::default() };
+        let mut attempts = 0;
+        for entry in listing.newest_first.iter().take(count) {
+            if let Some(frame) = cached.iter().find(|f| f.is_download_of(entry)) {
+                report.frames.push(frame.clone());
+                continue;
+            }
+            if attempts == self.config.max_files_per_sync {
+                break; // the rest are older; leave them for a later sync
+            }
+            attempts += 1;
+            match remote.retrieve(source, entry.seq) {
+                Ok(bytes) => match self.disk.store(source, entry, &bytes) {
+                    Ok(frame) => {
+                        report.downloaded += 1;
+                        report.frames.push(frame);
+                    }
+                    Err(e) => report.errors.push(e),
+                },
+                Err(e) => {
+                    report.errors.push(e);
+                    break; // the server is struggling; don't press on
+                }
+            }
+        }
+        drop(remote);
+
+        if report.downloaded > 0 {
+            self.disk.prune(source, self.config.max_frames_per_product)?;
+        }
+        report.frames.sort_by_key(|f| (f.scan_time, f.ftp_mtime, f.seq));
+        report.frames.dedup_by(|a, b| a.path == b.path);
+        if report.frames.is_empty() {
+            if !cached.is_empty() {
+                report.frames = newest_cached(count);
+            } else if let Some(e) = report.errors.pop() {
+                return Err(e);
+            } else {
+                return Err(FetchError::NoFrames(source.to_string()));
+            }
+        }
+        Ok(report)
+    }
+}

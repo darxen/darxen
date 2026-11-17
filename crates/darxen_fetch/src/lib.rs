@@ -1,0 +1,70 @@
+//! `darxen_fetch`: live NEXRAD Level III products from the NWS
+//! Telecommunications Gateway (`tgftp.nws.noaa.gov`), cached on disk.
+//!
+//! * [`SourceId`] / [`ProductSpec`]: a site and product, and where they live
+//!   on the server (`/SL.us008001/DF.of/DC.radar/DS.p94r0/SI.ktbw/`).
+//! * [`listing`]: parsing the server's `sn.0000` … `sn.0250` ring buffers.
+//! * [`RadarRemote`]: the transport. [`FtpRemote`] talks FTP, one paced
+//!   connection at a time; [`FakeRemote`] is an in-memory server for tests.
+//! * [`DiskCache`]: validated, atomically written frames under
+//!   `<root>/level3/<site>/<product>/`.
+//! * [`RadarCache`]: the cache in front of a remote: downloads only what is
+//!   new, rechecks at most once per interval, falls back to disk offline,
+//!   and prunes old frames.
+//!
+//! ```no_run
+//! use darxen_fetch::{CacheConfig, RadarCache, SourceId};
+//!
+//! let cache = RadarCache::nws(CacheConfig::default());
+//! let frame = cache.fetch_latest(&SourceId::new("KTBW", "N0Q")?)?;
+//! let bytes = frame.read()?;
+//! # Ok::<(), darxen_fetch::FetchError>(())
+//! ```
+
+pub mod cache;
+pub mod ftp;
+pub mod listing;
+mod radar_cache;
+pub mod remote;
+mod source;
+
+use std::{io, path::Path, path::PathBuf};
+
+use thiserror::Error;
+
+/// The date-time crate used in this API (`DateTime<Utc>`).
+pub use chrono;
+pub use cache::{default_cache_dir, CachedFrame, DiskCache};
+pub use ftp::{FtpConfig, FtpRemote};
+pub use listing::{RingEntry, RingListing};
+pub use radar_cache::{CacheConfig, Clock, RadarCache, SyncReport};
+pub use remote::{FakeRemote, RadarRemote};
+pub use source::{ProductSpec, SourceId, LIVE_URI_SCHEME, RADAR_ROOT};
+
+/// Fetching and caching failures.
+#[derive(Debug, Error)]
+pub enum FetchError {
+    #[error("invalid radar site {0:?}: expected an ICAO id like KTBW (or TBW)")]
+    InvalidSite(String),
+    #[error("unknown product {0:?}: expected an RPG directory like DS.p94r0 or an alias like N0Q")]
+    InvalidProduct(String),
+    #[error("invalid live URI {0:?}: expected live://<site>[/<product>], e.g. live://KTBW/P94R0")]
+    InvalidUri(String),
+    /// The server or the connection to it failed.
+    #[error("{op}: {message}")]
+    Remote { op: &'static str, message: String },
+    /// A downloaded file was not a Level III product for its source.
+    #[error("{source_id} {file}: not a usable product: {reason}")]
+    InvalidFrame { source_id: String, file: String, reason: String },
+    /// The server has no products for this source, and none are cached.
+    #[error("no frames available for {0}")]
+    NoFrames(String),
+    #[error("{}: {source}", path.display())]
+    Io { path: PathBuf, source: io::Error },
+}
+
+impl FetchError {
+    pub(crate) fn io(path: &Path, source: io::Error) -> Self {
+        FetchError::Io { path: path.to_owned(), source }
+    }
+}

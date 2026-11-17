@@ -7,12 +7,24 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `levels_to_rgba`
+// These functions are ignored because they are not marked as `pub`: `levels_to_rgba`, `live_cache`, `load_live`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`
+
+/// Where live frames are cached (`<dir>/level3/<site>/<product>/`). Call
+/// before the first `live://` load on platforms without a usable default
+/// (mobile: pass the app's cache directory). Frames already loaded stay valid;
+/// later loads use the new directory.
+void setRadarCacheDir({required String path}) =>
+    RustLib.instance.api.crateApiRadarSetRadarCacheDir(path: path);
 
 /// Decodes a Level III file into a [`RadarFrame`].
 ///
-/// Paths starting with [`MOCK_PATH_PREFIX`] return [`mock_radar_frame`].
+/// * Paths starting with [`MOCK_PATH_PREFIX`] return [`mock_radar_frame`].
+/// * `live://<site>[/<product>]` (e.g. `live://KTBW/P94R0`, `live://KTBW`)
+///   loads the newest scan from the NWS server through the on-disk cache:
+///   cached scans are never downloaded twice, the server is listed at most
+///   once a minute per product, and when it is unreachable the newest cached
+///   scan is used.
 Future<RadarFrame> parseRadarFile({required String path}) =>
     RustLib.instance.api.crateApiRadarParseRadarFile(path: path);
 

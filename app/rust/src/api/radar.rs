@@ -4,11 +4,26 @@
 //! the radials onto a fixed azimuth grid, and lays the levels out exactly as
 //! the GPU texture expects. Dart only wraps the bytes in a `ui.Image`.
 
+use std::{
+    path::PathBuf,
+    sync::{Arc, Mutex, PoisonError},
+};
+
 use darxen_core::{parse, RadarRaster};
+use darxen_fetch::{default_cache_dir, CacheConfig, RadarCache, SourceId, LIVE_URI_SCHEME};
 
 /// Path prefix that makes [`parse_radar_file`] return a synthetic frame
 /// instead of reading a file (scaffolding and render tests).
 pub const MOCK_PATH_PREFIX: &str = "mock://";
+
+/// The process-wide live-data cache, created on first use at
+/// [`default_cache_dir`] unless [`set_radar_cache_dir`] chose another root.
+static LIVE_CACHE: Mutex<Option<Arc<RadarCache>>> = Mutex::new(None);
+
+fn live_cache() -> Arc<RadarCache> {
+    let mut cache = LIVE_CACHE.lock().unwrap_or_else(PoisonError::into_inner);
+    Arc::clone(cache.get_or_insert_with(|| Arc::new(RadarCache::nws(CacheConfig::new(default_cache_dir())))))
+}
 
 /// One renderable radar sweep.
 ///
@@ -53,12 +68,38 @@ pub fn init_app() {
     flutter_rust_bridge::setup_default_user_utils();
 }
 
+/// Where live frames are cached (`<dir>/level3/<site>/<product>/`). Call
+/// before the first `live://` load on platforms without a usable default
+/// (mobile: pass the app's cache directory). Frames already loaded stay valid;
+/// later loads use the new directory.
+#[flutter_rust_bridge::frb(sync)]
+pub fn set_radar_cache_dir(path: String) -> Result<(), String> {
+    let root = PathBuf::from(&path);
+    if !root.is_absolute() {
+        return Err(format!("cache directory must be absolute: {path}"));
+    }
+    let mut cache = LIVE_CACHE.lock().unwrap_or_else(PoisonError::into_inner);
+    if cache.as_ref().is_none_or(|c| c.config().root != root) {
+        // Shares the one tgftp connection with any previous cache.
+        *cache = Some(Arc::new(RadarCache::nws(CacheConfig::new(root))));
+    }
+    Ok(())
+}
+
 /// Decodes a Level III file into a [`RadarFrame`].
 ///
-/// Paths starting with [`MOCK_PATH_PREFIX`] return [`mock_radar_frame`].
+/// * Paths starting with [`MOCK_PATH_PREFIX`] return [`mock_radar_frame`].
+/// * `live://<site>[/<product>]` (e.g. `live://KTBW/P94R0`, `live://KTBW`)
+///   loads the newest scan from the NWS server through the on-disk cache:
+///   cached scans are never downloaded twice, the server is listed at most
+///   once a minute per product, and when it is unreachable the newest cached
+///   scan is used.
 pub fn parse_radar_file(path: String) -> Result<RadarFrame, String> {
     if path.starts_with(MOCK_PATH_PREFIX) {
         return Ok(mock_radar_frame());
+    }
+    if path.get(..LIVE_URI_SCHEME.len()).is_some_and(|s| s.eq_ignore_ascii_case(LIVE_URI_SCHEME)) {
+        return load_live(&path).map_err(|e| format!("{path}: {e}"));
     }
     let bytes = std::fs::read(&path).map_err(|e| format!("reading {path}: {e}"))?;
     parse_radar_bytes(bytes).map_err(|e| format!("{path}: {e}"))
@@ -72,6 +113,12 @@ pub fn parse_radar_bytes(bytes: Vec<u8>) -> Result<RadarFrame, String> {
     let product = parse(&bytes).map_err(|e| format!("decoding: {e}"))?;
     let raster = RadarRaster::from_product(&product).map_err(|e| e.to_string())?;
     Ok(RadarFrame::from(raster))
+}
+
+fn load_live(uri: &str) -> Result<RadarFrame, String> {
+    let source = SourceId::parse_live_uri(uri).map_err(|e| e.to_string())?;
+    let frame = live_cache().fetch_latest(&source).map_err(|e| e.to_string())?;
+    parse_radar_bytes(frame.read().map_err(|e| e.to_string())?)
 }
 
 /// Synthetic 720 × 460 frame for scaffolding and render tests
@@ -179,6 +226,31 @@ mod tests {
         assert_eq!(from_bytes.palette_rgba, from_file.palette_rgba);
         assert_eq!((from_bytes.site_id, from_bytes.timestamp_epoch), (from_file.site_id, from_file.timestamp_epoch));
         assert!(parse_radar_bytes(vec![1, 2, 3]).err().unwrap().starts_with("decoding"));
+    }
+
+    #[test]
+    fn live_uris_load_from_a_fresh_cache_without_the_network() {
+        use darxen_fetch::{DiskCache, RingEntry};
+
+        let dir = tempfile::tempdir().unwrap();
+        let source = SourceId::new("KTBW", "N0Q").unwrap();
+        let bytes = std::fs::read(fixture("p94r0-sample.sn")).unwrap();
+        let disk = DiskCache::new(dir.path());
+        let now = darxen_fetch::chrono::Utc::now();
+        let entry = RingEntry { seq: 42, size: bytes.len() as u64, mtime: now };
+        disk.store(&source, &entry, &bytes).unwrap();
+        disk.mark_checked(&source, now).unwrap(); // fresh: no LIST needed
+
+        assert!(set_radar_cache_dir("relative/dir".into()).is_err());
+        set_radar_cache_dir(dir.path().to_str().unwrap().into()).unwrap();
+        let live = parse_radar_file("live://KTBW/P94R0".into()).unwrap();
+        let file = parse_radar_file(fixture("p94r0-sample.sn")).unwrap();
+        assert_eq!((live.site_id, live.timestamp_epoch), (file.site_id, file.timestamp_epoch));
+        assert_eq!(live.radial_bytes, file.radial_bytes);
+        assert_eq!(parse_radar_file("live://tbw".into()).unwrap().timestamp_epoch, file.timestamp_epoch);
+
+        let err = parse_radar_file("live://KT/N0Q".into()).err().unwrap();
+        assert!(err.starts_with("live://KT/N0Q: invalid live URI"), "{err}");
     }
 
     #[test]

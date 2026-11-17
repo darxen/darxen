@@ -70,7 +70,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -846997170;
+  int get rustContentHash => -912407771;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -123,6 +123,8 @@ abstract class RustLibApi extends BaseApi {
     required double siteLon,
     required double maxRangeKm,
   });
+
+  void crateApiRadarSetRadarCacheDir({required String path});
 
   RustArcIncrementStrongCountFnType
   get rust_arc_increment_strong_count_ShapefileSource;
@@ -451,6 +453,29 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         debugName: "project_overlay",
         argNames: ["shpBytes", "siteLat", "siteLon", "maxRangeKm"],
       );
+
+  @override
+  void crateApiRadarSetRadarCacheDir({required String path}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(path, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 10)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiRadarSetRadarCacheDirConstMeta,
+        argValues: [path],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiRadarSetRadarCacheDirConstMeta =>
+      const TaskConstMeta(debugName: "set_radar_cache_dir", argNames: ["path"]);
 
   RustArcIncrementStrongCountFnType
   get rust_arc_increment_strong_count_ShapefileSource => wire

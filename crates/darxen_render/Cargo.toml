@@ -7,6 +7,7 @@ description = "Headless wgpu renderer for NEXRAD Level III sweeps and map overla
 [dependencies]
 bytemuck = { version = "1.25.2", features = ["derive"] }
 darxen_core = { path = "../darxen_core" }
+darxen_fetch = { version = "0.1.0", path = "../darxen_fetch" }
 png = "0.18.1"
 pollster = "1.0.1"
 shapefile = "0.9.0"

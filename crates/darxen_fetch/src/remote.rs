@@ -1,0 +1,164 @@
+//! Where frames come from: the [`RadarRemote`] transport trait and an
+//! in-memory [`FakeRemote`] for tests.
+
+use std::{
+    collections::{BTreeMap, HashMap},
+    sync::{Arc, Mutex, PoisonError},
+};
+
+use chrono::{DateTime, Utc};
+
+use crate::{
+    listing::{parse_listing, seq_file_name, RingListing, RING_SIZE},
+    FetchError, SourceId,
+};
+
+/// A server holding NWS-style `sn.NNNN` product rings.
+///
+/// Implementations do their own wire format (FTP `LIST` today; an HTTPS
+/// index later) and hand back a parsed, ordered [`RingListing`], so the
+/// cache never sees transport details.
+pub trait RadarRemote: Send {
+    /// Lists `source`'s ring. `now` is the time of the request, for listings
+    /// whose dates leave the year out.
+    fn list(&mut self, source: &SourceId, now: DateTime<Utc>) -> Result<RingListing, FetchError>;
+
+    /// Downloads ring slot `seq` of `source`.
+    fn retrieve(&mut self, source: &SourceId, seq: u16) -> Result<Vec<u8>, FetchError>;
+}
+
+impl<R: RadarRemote + ?Sized> RadarRemote for Box<R> {
+    fn list(&mut self, source: &SourceId, now: DateTime<Utc>) -> Result<RingListing, FetchError> {
+        (**self).list(source, now)
+    }
+
+    fn retrieve(&mut self, source: &SourceId, seq: u16) -> Result<Vec<u8>, FetchError> {
+        (**self).retrieve(source, seq)
+    }
+}
+
+/// An in-memory server for tests: one ring per source, written the way the
+/// NWS writes them, and listed as FTP `LIST` lines so the real parser runs.
+///
+/// Clones share state: keep one to add products and read the request
+/// counters after handing another to a [`crate::RadarCache`].
+#[derive(Debug, Clone, Default)]
+pub struct FakeRemote {
+    state: Arc<Mutex<FakeState>>,
+}
+
+#[derive(Debug, Default)]
+struct FakeState {
+    rings: HashMap<SourceId, FakeRing>,
+    list_count: usize,
+    retr_count: usize,
+    offline: bool,
+}
+
+#[derive(Debug, Default)]
+struct FakeRing {
+    files: BTreeMap<u16, FakeFile>,
+    next_seq: u16,
+    last: Option<u16>,
+}
+
+#[derive(Debug, Clone)]
+struct FakeFile {
+    bytes: Vec<u8>,
+    mtime: DateTime<Utc>,
+}
+
+impl FakeRemote {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    fn state(&self) -> std::sync::MutexGuard<'_, FakeState> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Makes the next product for `source` land in slot `seq`.
+    pub fn set_next_seq(&self, source: &SourceId, seq: u16) {
+        self.state().rings.entry(source.clone()).or_default().next_seq = seq % RING_SIZE;
+    }
+
+    /// Writes a product into the next ring slot and points `sn.last` at it.
+    /// Returns the slot.
+    pub fn push(&self, source: &SourceId, bytes: Vec<u8>, mtime: DateTime<Utc>) -> u16 {
+        let mut state = self.state();
+        let ring = state.rings.entry(source.clone()).or_default();
+        let seq = ring.next_seq;
+        ring.files.insert(seq, FakeFile { bytes, mtime });
+        ring.last = Some(seq);
+        ring.next_seq = (seq + 1) % RING_SIZE;
+        seq
+    }
+
+    /// The `LIST` lines the server would send for `source`.
+    pub fn listing_lines(&self, source: &SourceId) -> Vec<String> {
+        let state = self.state();
+        let Some(ring) = state.rings.get(source) else { return Vec::new() };
+        let line = |name: String, file: &FakeFile, links: u8| {
+            format!(
+                "-rw-r--r--   {links} 205      10001  {:>10} {} {name}",
+                file.bytes.len(),
+                file.mtime.format("%b %e %H:%M")
+            )
+        };
+        let mut lines = vec![format!("total {}", ring.files.len())];
+        for (&seq, file) in &ring.files {
+            let links = if ring.last == Some(seq) { 2 } else { 1 };
+            lines.push(line(seq_file_name(seq), file, links));
+        }
+        if let Some(file) = ring.last.and_then(|seq| ring.files.get(&seq)) {
+            lines.push(line("sn.last".to_owned(), file, 2));
+        }
+        lines
+    }
+
+    /// `LIST` requests served so far.
+    pub fn list_count(&self) -> usize {
+        self.state().list_count
+    }
+
+    /// `RETR` requests served so far.
+    pub fn retr_count(&self) -> usize {
+        self.state().retr_count
+    }
+
+    pub fn reset_counts(&self) {
+        let mut state = self.state();
+        state.list_count = 0;
+        state.retr_count = 0;
+    }
+
+    /// While offline every request fails, as if the network were down.
+    pub fn set_offline(&self, offline: bool) {
+        self.state().offline = offline;
+    }
+}
+
+impl RadarRemote for FakeRemote {
+    fn list(&mut self, source: &SourceId, now: DateTime<Utc>) -> Result<RingListing, FetchError> {
+        if self.state().offline {
+            return Err(FetchError::Remote { op: "LIST", message: "fake remote is offline".into() });
+        }
+        let lines = self.listing_lines(source);
+        self.state().list_count += 1;
+        Ok(parse_listing(&lines, now))
+    }
+
+    fn retrieve(&mut self, source: &SourceId, seq: u16) -> Result<Vec<u8>, FetchError> {
+        let mut state = self.state();
+        if state.offline {
+            return Err(FetchError::Remote { op: "RETR", message: "fake remote is offline".into() });
+        }
+        state.retr_count += 1;
+        state
+            .rings
+            .get(source)
+            .and_then(|ring| ring.files.get(&seq))
+            .map(|file| file.bytes.clone())
+            .ok_or_else(|| FetchError::Remote { op: "RETR", message: format!("550 {}: no such file", seq_file_name(seq)) })
+    }
+}
