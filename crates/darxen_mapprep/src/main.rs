@@ -7,13 +7,19 @@
 //! `<extracted-dir>` holds one sub-directory per extracted archive
 //! (see `tools/prepare-map-assets.sh`). Outputs, all WGS84/NAD83 lon/lat:
 //!
-//! | output                     | source                    | processing                              |
-//! |----------------------------|---------------------------|-----------------------------------------|
-//! | `states.shp`               | Census `tl_*_us_state`    | shared-border arcs, simplified          |
-//! | `counties.shp`             | Census `tl_*_us_county`   | shared-border arcs, simplified          |
-//! | `rivers.shp`               | NOAA `maj_riv`            | simplified                              |
-//! | `highways.shp`             | NOAA `hways`              | simplified                              |
-//! | `cities.shp` + `.dbf`      | NOAA `cities`             | `NAME` (cleaned) + `POP` columns only   |
+//! | output                | source                       | processing                            |
+//! |-----------------------|------------------------------|---------------------------------------|
+//! | `states.shp`          | Census `cb_*_us_state_500k`  | shared-border arcs, simplified        |
+//! | `counties.shp`        | Census `cb_*_us_county_500k` | shared-border arcs, simplified        |
+//! | `rivers.shp`          | NOAA `maj_riv`               | simplified                            |
+//! | `highways.shp`        | NOAA `hways`                 | simplified                            |
+//! | `cities.shp` + `.dbf` | NOAA `cities`                | `NAME` (cleaned) + `POP` columns only |
+//!
+//! States and counties come from the Census **cartographic boundary** files
+//! (`cb_*_500k`), which are clipped to the shoreline. The TIGER/Line files
+//! (`tl_*`) hold legal boundaries instead, which run 3 nmi (9 nmi off Texas
+//! and Gulf Florida) out to sea: coastlines would be smooth offshore curves
+//! with no bays, inlets or barrier islands.
 //!
 //! Polygon layers become **arcs**: every border shared by two polygons is
 //! emitted once, split at junctions, then simplified once. Neighbouring
@@ -66,11 +72,11 @@ fn main() -> Result<()> {
 
     report(
         "states.shp",
-        write_boundaries(&find_shp(&input, "tl_", "_us_state")?, &output.join("states.shp"), BOUNDARY_TOLERANCE_DEG)?,
+        write_boundaries(&find_shp(&input, "cb_", "_us_state_500k")?, &output.join("states.shp"), BOUNDARY_TOLERANCE_DEG)?,
     );
     report(
         "counties.shp",
-        write_boundaries(&find_shp(&input, "tl_", "_us_county")?, &output.join("counties.shp"), BOUNDARY_TOLERANCE_DEG)?,
+        write_boundaries(&find_shp(&input, "cb_", "_us_county_500k")?, &output.join("counties.shp"), BOUNDARY_TOLERANCE_DEG)?,
     );
     report(
         "rivers.shp",
@@ -94,7 +100,7 @@ struct Stats {
     vertices_out: usize,
 }
 
-/// Finds `<dir>/<prefix>*<suffix>/<same>.shp`, e.g. the Census year-stamped `tl_2026_us_state`.
+/// Finds `<dir>/<prefix>*<suffix>/<same>.shp`, e.g. the Census year-stamped `cb_2025_us_state_500k`.
 fn find_shp(dir: &Path, prefix: &str, suffix: &str) -> Result<PathBuf> {
     for entry in fs::read_dir(dir).with_context(|| format!("reading {}", dir.display()))? {
         let name = entry?.file_name().to_string_lossy().into_owned();

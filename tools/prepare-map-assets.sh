@@ -4,7 +4,9 @@
 #   tools/prepare-map-assets.sh <archive-dir>
 #
 # <archive-dir> must contain:
-#   census/tl_<year>_us_state.zip, census/tl_<year>_us_county.zip   (Census TIGER/Line)
+#   census/cb_<year>_us_state_500k.zip, census/cb_<year>_us_county_500k.zip
+#       (Census cartographic boundary files: clipped to the shoreline, unlike
+#       TIGER/Line tl_* files, whose legal boundaries extend offshore)
 #   noaa/cities.tar.gz, noaa/hways.tar.gz, noaa/maj_riv.tar.gz      (NWS AWIPS map database)
 #
 # Each archive is extracted into its own directory under a temporary folder,
@@ -21,7 +23,7 @@ repo=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-for zip in "$archives"/census/tl_*_us_state.zip "$archives"/census/tl_*_us_county.zip; do
+for zip in "$archives"/census/cb_*_us_state_500k.zip "$archives"/census/cb_*_us_county_500k.zip; do
   name=$(basename "$zip" .zip)
   mkdir -p "$work/$name"
   unzip -q "$zip" -d "$work/$name"
