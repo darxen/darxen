@@ -17,7 +17,7 @@
 //! [`Renderer::render_prepared_rgba`]:
 //!
 //! ```no_run
-//! # use darxen_core::RadarRaster;
+//! # use darxen_core::radar::RadarRaster;
 //! # use darxen_render::{FrameOptions, Overlay, Renderer, RenderError, View};
 //! # fn demo(renderer: &Renderer, sweeps: &[RadarRaster], overlays: &[Overlay<'_>]) -> Result<(), RenderError> {
 //! let first = &sweeps[0];
@@ -34,18 +34,24 @@
 //!
 //! [`Renderer::render_rgba`], [`render_frame_rgba`] and [`render_frame_png`]
 //! do all of that for a single frame.
+//!
+//! [`ParsedLayer`]: darxen_core::overlay::ParsedLayer
+//! [`RadarProjection`]: darxen_core::overlay::RadarProjection
 
 mod gpu;
 mod map;
 
-use darxen_core::{Level3Product, OverlayError, RadarRaster, RasterError};
+use darxen_core::{
+    overlay::OverlayError,
+    radar::{Level3Product, RadarRaster, RasterError},
+};
 use thiserror::Error;
 
 pub use gpu::{
     dash_octave, PreparedSite, PreparedSweep, Renderer, MAX_CACHED_DASH_OCTAVES, MAX_DASH_OCTAVE, MIN_DASH_OCTAVE,
     RANGE_TOLERANCE_KM, SITE_TOLERANCE_DEG,
 };
-pub use map::{dash_segments, standard_layers, LineStyle, Overlay, STANDARD_LAYERS};
+pub use map::{standard_layers, LineStyle, Overlay, STANDARD_LAYERS};
 
 /// Rendering failures.
 #[derive(Debug, Error)]

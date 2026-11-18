@@ -1,10 +1,7 @@
 use std::io::Cursor;
 
-use darxen_core::{
-    overlay::EARTH_RADIUS_KM, project_shapefile, project_shapefile_bytes, LineSegments,
-    OverlayError, ParsedLayer, RadarProjection,
-};
-use shapefile::{Point, Polygon, PolygonRing, Polyline, Shape, ShapeWriter};
+use darxen_core::overlay::{LineSegments, OverlayError, ParsedLayer, RadarProjection, EARTH_RADIUS_KM};
+use shapefile::{Point, Polygon, PolygonRing, Polyline, ShapeWriter};
 
 /// KTBW (Tampa Bay) from the P94 fixture's PDB.
 const KTBW: (f64, f64) = (27.705, -82.402);
@@ -12,6 +9,11 @@ const KM_PER_DEGREE: f64 = EARTH_RADIUS_KM * std::f64::consts::PI / 180.0;
 
 fn ktbw(max_range_km: f64) -> RadarProjection {
     RadarProjection::new(KTBW.0, KTBW.1, max_range_km).unwrap()
+}
+
+/// Parses `shp` and projects it around `p`.
+fn project_bytes(shp: &[u8], p: &RadarProjection) -> Result<LineSegments, OverlayError> {
+    Ok(ParsedLayer::parse_bytes(shp)?.project(p))
 }
 
 fn close(actual: f64, expected: f64, tol: f64) -> bool {
@@ -80,8 +82,13 @@ fn projection_is_continuous_across_the_antimeridian() {
     let p = RadarProjection::new(0.0, 179.5, 460.0).unwrap();
     let (x, y) = p.project(-179.5, 0.0);
     assert!(close(x, KM_PER_DEGREE, 1e-6) && close(y, 0.0, 1e-9), "({x}, {y})");
-    assert!(p.may_intersect(-180.0, -1.0, -179.0, 1.0));
-    assert!(!p.may_intersect(-170.0, -1.0, -160.0, 1.0));
+
+    // Bounding-box culling wraps too: a line just across the antimeridian is
+    // kept, one 10° beyond it is culled.
+    let near = Polyline::new(vec![Point::new(-180.0, 0.0), Point::new(-179.0, 0.0)]);
+    let far = Polyline::new(vec![Point::new(-170.0, 0.0), Point::new(-160.0, 0.0)]);
+    let out = project_bytes(&write_shapefile(&[near, far]), &p).unwrap();
+    assert_eq!((out.stats.shapes, out.stats.shapes_culled, out.segment_count()), (2, 1, 1));
 }
 
 #[test]
@@ -105,7 +112,7 @@ fn polyline_packs_consecutive_vertex_pairs_in_order() {
     let line = Polyline::new(vertices.iter().map(|&(x, y)| Point::new(x, y)).collect());
     let shp = write_shapefile(&[line]);
 
-    let out = project_shapefile_bytes(&shp, &p).unwrap();
+    let out = project_bytes(&shp, &p).unwrap();
     let projected: Vec<(f32, f32)> = vertices
         .iter()
         .map(|&(lon, lat)| {
@@ -133,7 +140,7 @@ fn separate_parts_are_never_bridged() {
         vec![Point::new(-82.5, 27.5), Point::new(-82.4, 27.6)],
         vec![Point::new(-81.5, 28.5), Point::new(-81.4, 28.6)],
     ]);
-    let out = project_shapefile_bytes(&write_shapefile(&[line]), &ktbw(460.0)).unwrap();
+    let out = project_bytes(&write_shapefile(&[line]), &ktbw(460.0)).unwrap();
     assert_eq!(out.segment_count(), 2, "two parts of two vertices = two segments, not three");
 }
 
@@ -142,7 +149,7 @@ fn polygon_outline_includes_closing_edge() {
     let corners = [(-82.5, 27.5), (-82.0, 27.5), (-82.0, 28.0), (-82.5, 28.0)];
     let ring = PolygonRing::Outer(corners.iter().map(|&(x, y)| Point::new(x, y)).collect());
     let shp = write_shapefile(&[Polygon::new(ring)]);
-    let out = project_shapefile_bytes(&shp, &ktbw(460.0)).unwrap();
+    let out = project_bytes(&shp, &ktbw(460.0)).unwrap();
 
     assert_eq!(out.segment_count(), 4);
     let segs = segments(&out);
@@ -152,29 +159,10 @@ fn polygon_outline_includes_closing_edge() {
 }
 
 #[test]
-fn segments_are_culled_against_the_range_circle() {
-    let p = ktbw(100.0);
-    let deg = 100.0 / KM_PER_DEGREE; // 100 km in degrees of latitude
-    let mut out = LineSegments::default();
-
-    // Entirely north of the circle: dropped.
-    p.append_line(&[Point::new(KTBW.1 - 1.0, KTBW.0 + 2.0 * deg), Point::new(KTBW.1 + 1.0, KTBW.0 + 2.0 * deg)], &mut out);
-    assert_eq!((out.stats.segments, out.stats.segments_culled), (0, 1));
-
-    // A chord through the circle with both endpoints outside it: kept.
-    p.append_line(&[Point::new(KTBW.1 - 3.0, KTBW.0), Point::new(KTBW.1 + 3.0, KTBW.0)], &mut out);
-    assert_eq!((out.stats.segments, out.stats.segments_culled), (1, 1));
-
-    // One endpoint inside: kept.
-    p.append_line(&[Point::new(KTBW.1, KTBW.0), Point::new(KTBW.1, KTBW.0 + 3.0 * deg)], &mut out);
-    assert_eq!(out.segment_count(), 2);
-}
-
-#[test]
 fn distant_shapes_are_culled_before_projection() {
     let paris = Polyline::new(vec![Point::new(2.35, 48.85), Point::new(2.40, 48.90)]);
     let tampa = Polyline::new(vec![Point::new(-82.46, 27.95), Point::new(-82.40, 28.00)]);
-    let out = project_shapefile_bytes(&write_shapefile(&[paris, tampa]), &ktbw(460.0)).unwrap();
+    let out = project_bytes(&write_shapefile(&[paris, tampa]), &ktbw(460.0)).unwrap();
     assert_eq!(out.stats.shapes, 2);
     assert_eq!(out.stats.shapes_culled, 1);
     assert_eq!(out.stats.segments_culled, 0, "culled shape was never projected");
@@ -182,21 +170,19 @@ fn distant_shapes_are_culled_before_projection() {
 }
 
 #[test]
-fn non_line_shapes_are_ignored() {
-    let p = ktbw(460.0);
-    let mut out = LineSegments::default();
-    p.append_shape(&Shape::Point(Point::new(KTBW.1, KTBW.0)), &mut out);
-    p.append_shape(&Shape::NullShape, &mut out);
-    assert_eq!(out.stats.shapes_ignored, 2);
-    assert!(out.coords.is_empty());
-}
-
-#[test]
 fn garbage_input_is_a_shapefile_error() {
     assert!(matches!(
-        project_shapefile_bytes(&[0u8; 200], &ktbw(460.0)),
+        project_bytes(&[0u8; 200], &ktbw(460.0)),
         Err(OverlayError::Shapefile(_))
     ));
+}
+
+/// Distance (km) from the radar to the closest point of segment a→b.
+fn distance_to_segment(a: (f64, f64), b: (f64, f64)) -> f64 {
+    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+    let len2 = dx * dx + dy * dy;
+    let t = if len2 > 0.0 { (-(a.0 * dx + a.1 * dy) / len2).clamp(0.0, 1.0) } else { 0.0 };
+    (a.0 + t * dx).hypot(a.1 + t * dy)
 }
 
 // ---------------------------------------------------------------------------
@@ -208,7 +194,7 @@ fn us_states_around_ktbw() {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/states.shp");
     let file = std::fs::File::open(path).unwrap();
     let p = ktbw(460.0);
-    let out = project_shapefile(std::io::BufReader::new(file), &p).unwrap();
+    let out = ParsedLayer::parse(std::io::BufReader::new(file)).unwrap().project(&p);
 
     assert!(out.stats.shapes > 50, "{:?}", out.stats);
     assert!(out.stats.shapes_culled > out.stats.shapes / 2, "most states are far away: {:?}", out.stats);
@@ -218,7 +204,7 @@ fn us_states_around_ktbw() {
     // Every emitted segment passes within range; no endpoint is absurdly far.
     for s in segments(&out) {
         let (a, b) = ((f64::from(s[0]), f64::from(s[1])), (f64::from(s[2]), f64::from(s[3])));
-        assert!(p.segment_in_range(a, b) || RadarProjection::new(KTBW.0, KTBW.1, 460.5).unwrap().segment_in_range(a, b));
+        assert!(distance_to_segment(a, b) <= 460.5, "{s:?}");
         assert!(a.0.hypot(a.1) < 1500.0 && b.0.hypot(b.1) < 1500.0, "{s:?}");
     }
 
@@ -236,11 +222,11 @@ fn parsed_layer_reprojects_without_reparsing() {
     assert!(layer.shape_count() > 50 && layer.point_count() > layer.shape_count());
 
     // KTBW, then KOKX (New York): one parse serves both sites, identically to
-    // parsing per site.
+    // a fresh parse per site.
     for (lat, lon) in [KTBW, (40.866, -72.864)] {
         let p = RadarProjection::new(lat, lon, 460.0).unwrap();
         let once = layer.project(&p);
-        assert_eq!(once, project_shapefile_bytes(&bytes, &p).unwrap());
+        assert_eq!(once, project_bytes(&bytes, &p).unwrap());
         assert!(once.segment_count() > 500, "{lat}, {lon}: {:?}", once.stats);
     }
 }

@@ -19,7 +19,7 @@ use std::{
 };
 
 use bytemuck::{Pod, Zeroable};
-use darxen_core::{RadarProjection, RadarRaster};
+use darxen_core::{overlay::RadarProjection, radar::RadarRaster};
 use wgpu::util::DeviceExt;
 
 use crate::{base_px_per_km, map::dash_segments, FrameOptions, Geometry, Overlay, RenderError};

@@ -6,7 +6,7 @@
 use binrw::BinRead;
 use chrono::{DateTime, Utc};
 
-use crate::header::nexrad_datetime;
+use super::header::nexrad_datetime;
 
 /// Size of the Product Description Block in bytes.
 pub const PDB_LEN: usize = 102;
@@ -125,7 +125,7 @@ impl ProductDescription {
     }
 
     /// Raw HW51 value. Only meaningful as a compression method on products the
-    /// ICD lists as compressible; see [`crate::decompress::detect_compression`].
+    /// ICD lists as compressible; see [`super::compression::detect`].
     pub fn compression_method_raw(&self) -> u16 {
         self.p8
     }

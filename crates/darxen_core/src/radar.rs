@@ -1,0 +1,87 @@
+//! NEXRAD Level III product decoding.
+//!
+//! [`parse`] runs the whole pipeline; each stage is its own module, named
+//! after the part of the product it reads (ICD 2620001):
+//!
+//! 1. [`wmo`]: skip the variable WMO / NOAAPort preamble ([`wmo::frame`]).
+//! 2. [`header`] + [`pdb`]: the fixed 120-byte prefix, the Message Header and
+//!    Product Description Block ([`parse_headers`]).
+//! 3. [`compression`]: bzip2-decompress the payload if PDB HW51 says so.
+//! 4. [`symbology`]: the radial display-data packets.
+//!
+//! [`RadarRaster`] then resamples a decoded sweep onto a regular polar grid
+//! with a colour palette, the form both renderers draw.
+
+pub mod compression;
+mod error;
+pub mod header;
+pub mod pdb;
+mod raster;
+pub mod symbology;
+pub mod wmo;
+
+use std::io::Cursor;
+
+use binrw::BinRead;
+
+pub use error::ParseError;
+pub use raster::{RadarRaster, RasterError};
+
+use compression::Compression;
+use header::{MessageHeader, MESSAGE_HEADER_LEN};
+use pdb::{ProductDescription, PDB_LEN};
+use symbology::Symbology;
+use wmo::WmoHeader;
+
+/// Byte offset (from message start) of the first byte after the PDB, i.e. HW61.
+pub const PAYLOAD_OFFSET: usize = MESSAGE_HEADER_LEN + PDB_LEN;
+
+/// A fully decoded Level III product.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Level3Product {
+    /// WMO heading and AWIPS ID, if a recognizable preamble was present.
+    pub wmo: Option<WmoHeader>,
+    /// Message Header Block.
+    pub header: MessageHeader,
+    /// Product Description Block.
+    pub description: ProductDescription,
+    /// How the payload was encoded on the wire.
+    pub compression: Compression,
+    /// Product Symbology Block, if the product has one.
+    pub symbology: Option<Symbology>,
+}
+
+/// Reads the Message Header and PDB from a message that starts at HW1
+/// (see [`wmo::frame`]).
+pub fn parse_headers(message: &[u8]) -> Result<(MessageHeader, ProductDescription), ParseError> {
+    let prefix = message.get(..PAYLOAD_OFFSET).ok_or(ParseError::Truncated {
+        offset: 0,
+        needed: PAYLOAD_OFFSET,
+        available: message.len(),
+    })?;
+    let mut cursor = Cursor::new(prefix);
+    let header = MessageHeader::read(&mut cursor)?;
+    let description = ProductDescription::read(&mut cursor)?;
+    Ok((header, description))
+}
+
+/// Decodes a complete Level III file, preamble included.
+pub fn parse(file: &[u8]) -> Result<Level3Product, ParseError> {
+    let framed = wmo::frame(file)?;
+    let (header, description) = parse_headers(framed.message)?;
+    let compression = compression::detect(framed.message)?;
+    let logical = compression::materialize_payload(framed.message)?;
+
+    let symbology = match description.symbology_offset {
+        0 => None,
+        offset => Some(symbology::decode(&logical, offset)?),
+    };
+
+    Ok(Level3Product {
+        wmo: framed.wmo_header(),
+        header,
+        description,
+        compression,
+        symbology,
+    })
+}

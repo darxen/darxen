@@ -16,7 +16,7 @@
 use byteorder::{BigEndian, ByteOrder};
 use smallvec::SmallVec;
 
-use crate::error::ParseError;
+use super::ParseError;
 
 /// Packet code of the 16-level RLE radial packet.
 pub const PACKET_RADIAL_RLE: u16 = 0xAF1F;
@@ -132,7 +132,7 @@ pub struct Symbology {
 ///
 /// `message` is the logical (decompressed) message starting at the Message
 /// Header; `offset_halfwords` is PDB HW55–56.
-pub fn decode_symbology(message: &[u8], offset_halfwords: u32) -> Result<Symbology, ParseError> {
+pub fn decode(message: &[u8], offset_halfwords: u32) -> Result<Symbology, ParseError> {
     let offset = offset_halfwords as usize * 2;
     let mut block = Reader::at(message, offset)?;
     block.divider()?;
@@ -171,7 +171,7 @@ pub fn decode_symbology(message: &[u8], offset_halfwords: u32) -> Result<Symbolo
 }
 
 /// Decodes one radial packet. `r` is positioned just after the packet code.
-pub fn decode_radial_packet(
+fn decode_radial_packet(
     r: &mut Reader<'_>,
     encoding: RadialEncoding,
 ) -> Result<RadialData, ParseError> {
@@ -231,20 +231,15 @@ pub fn unpack_rle(rle: &[u8], out: &mut [u8]) {
 
 /// Bounds-checked big-endian reader over a borrowed slice.
 #[derive(Debug, Clone, Copy)]
-pub struct Reader<'a> {
+struct Reader<'a> {
     buf: &'a [u8],
     /// Absolute offset of `buf[0]` within the message, for error reporting.
     base: usize,
 }
 
 impl<'a> Reader<'a> {
-    /// Creates a reader over all of `buf`.
-    pub fn new(buf: &'a [u8]) -> Self {
-        Self { buf, base: 0 }
-    }
-
     /// Creates a reader starting at `offset` within `buf`.
-    pub fn at(buf: &'a [u8], offset: usize) -> Result<Self, ParseError> {
+    fn at(buf: &'a [u8], offset: usize) -> Result<Self, ParseError> {
         let rest = buf.get(offset..).ok_or(ParseError::Truncated {
             offset,
             needed: 0,
@@ -256,18 +251,13 @@ impl<'a> Reader<'a> {
         })
     }
 
-    /// Bytes remaining.
-    pub fn remaining(&self) -> usize {
-        self.buf.len()
-    }
-
     /// True when no bytes remain.
-    pub fn is_empty(&self) -> bool {
+    fn is_empty(&self) -> bool {
         self.buf.is_empty()
     }
 
     /// Consumes and returns the next `n` bytes.
-    pub fn bytes(&mut self, n: usize) -> Result<&'a [u8], ParseError> {
+    fn bytes(&mut self, n: usize) -> Result<&'a [u8], ParseError> {
         if n > self.buf.len() {
             return Err(ParseError::Truncated {
                 offset: self.base,
@@ -282,7 +272,7 @@ impl<'a> Reader<'a> {
     }
 
     /// Consumes `n` bytes and returns a reader bounded to them.
-    pub fn sub(&mut self, n: usize) -> Result<Reader<'a>, ParseError> {
+    fn sub(&mut self, n: usize) -> Result<Reader<'a>, ParseError> {
         let base = self.base;
         Ok(Reader {
             buf: self.bytes(n)?,
@@ -291,22 +281,22 @@ impl<'a> Reader<'a> {
     }
 
     /// Reads a big-endian `u16`.
-    pub fn u16(&mut self) -> Result<u16, ParseError> {
+    fn u16(&mut self) -> Result<u16, ParseError> {
         self.bytes(2).map(BigEndian::read_u16)
     }
 
     /// Reads a big-endian `i16`.
-    pub fn i16(&mut self) -> Result<i16, ParseError> {
+    fn i16(&mut self) -> Result<i16, ParseError> {
         self.bytes(2).map(BigEndian::read_i16)
     }
 
     /// Reads a big-endian `u32`.
-    pub fn u32(&mut self) -> Result<u32, ParseError> {
+    fn u32(&mut self) -> Result<u32, ParseError> {
         self.bytes(4).map(BigEndian::read_u32)
     }
 
     /// Consumes a `-1` (0xFFFF) divider.
-    pub fn divider(&mut self) -> Result<(), ParseError> {
+    fn divider(&mut self) -> Result<(), ParseError> {
         let offset = self.base;
         match self.u16()? {
             DIVIDER => Ok(()),

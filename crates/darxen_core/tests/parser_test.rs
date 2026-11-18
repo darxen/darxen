@@ -1,11 +1,13 @@
 use std::{borrow::Cow, io::Write};
 
 use chrono::{TimeZone, Utc};
-use darxen_core::{
-    decode_symbology, detect_compression, find_message_start, frame, materialize_payload,
-    nexrad_datetime, parse, parse_headers,
-    symbology::{unpack_rle, PACKET_DIGITAL_RADIAL, PACKET_RADIAL_RLE},
-    Compression, OperationalMode, ParseError, RadialEncoding, PAYLOAD_OFFSET,
+use darxen_core::radar::{
+    self,
+    compression::{self, Compression},
+    header::nexrad_datetime,
+    pdb::OperationalMode,
+    symbology::{self, unpack_rle, RadialEncoding, PACKET_DIGITAL_RADIAL, PACKET_RADIAL_RLE},
+    wmo, ParseError, PAYLOAD_OFFSET,
 };
 
 // ---------------------------------------------------------------------------
@@ -171,7 +173,7 @@ fn fixture(name: &str) -> Vec<u8> {
 #[test]
 fn message_header_and_pdb_fields() {
     let msg = message(0, 0, &[]);
-    let (header, pdb) = parse_headers(&msg).unwrap();
+    let (header, pdb) = radar::parse_headers(&msg).unwrap();
 
     assert_eq!(header.message_code, PRODUCT_CODE);
     assert_eq!(header.date, DATE_2022_09_18);
@@ -204,7 +206,7 @@ fn timestamps_use_day_one_equals_1970_01_01() {
     );
     assert_eq!(nexrad_datetime(0, 0), None);
 
-    let (header, pdb) = parse_headers(&message(0, 0, &[])).unwrap();
+    let (header, pdb) = radar::parse_headers(&message(0, 0, &[])).unwrap();
     let expected = Utc.with_ymd_and_hms(2022, 9, 18, 18, 48, 52).unwrap();
     assert_eq!(header.timestamp(), Some(expected));
     assert_eq!(pdb.generation_timestamp(), Some(expected - chrono::Duration::seconds(1)));
@@ -222,14 +224,14 @@ fn operational_mode_preserves_unknown_values() {
 fn pdb_without_divider_is_rejected() {
     let mut msg = message(0, 0, &[]);
     msg[18] = 0x00;
-    assert!(matches!(parse_headers(&msg), Err(ParseError::Header(_))));
+    assert!(matches!(radar::parse_headers(&msg), Err(ParseError::Header(_))));
 }
 
 #[test]
 fn truncated_prefix_is_rejected() {
     let msg = message(0, 0, &[]);
     assert!(matches!(
-        parse_headers(&msg[..100]),
+        radar::parse_headers(&msg[..100]),
         Err(ParseError::Truncated { needed: 120, available: 100, .. })
     ));
 }
@@ -241,9 +243,9 @@ fn truncated_prefix_is_rejected() {
 #[test]
 fn scanner_skips_wmo_and_awips_lines() {
     let file = with_wmo(&message(0, 0, &[]));
-    assert_eq!(find_message_start(&file).unwrap(), 30);
+    assert_eq!(wmo::find_message_start(&file).unwrap(), 30);
 
-    let wmo = frame(&file).unwrap().wmo_header().unwrap();
+    let wmo = wmo::frame(&file).unwrap().wmo_header().unwrap();
     assert_eq!(wmo.ttaaii, "SDUS62");
     assert_eq!(wmo.cccc, "KTBW");
     assert_eq!(wmo.yygggg, "181848");
@@ -257,8 +259,8 @@ fn scanner_skips_noaaport_sequence_line_and_reads_bbb() {
     let start = file.len();
     file.extend_from_slice(&message(0, 0, &[]));
 
-    assert_eq!(find_message_start(&file).unwrap(), start);
-    let wmo = frame(&file).unwrap().wmo_header().unwrap();
+    assert_eq!(wmo::find_message_start(&file).unwrap(), start);
+    let wmo = wmo::frame(&file).unwrap().wmo_header().unwrap();
     assert_eq!(wmo.ttaaii, "SDUS62");
     assert_eq!(wmo.bbb.as_deref(), Some("CCA"));
     assert_eq!(wmo.awips_id.as_deref(), Some("N0QTBW"));
@@ -267,7 +269,7 @@ fn scanner_skips_noaaport_sequence_line_and_reads_bbb() {
 #[test]
 fn scanner_accepts_bare_message() {
     let msg = message(0, 0, &[]);
-    let framed = frame(&msg).unwrap();
+    let framed = wmo::frame(&msg).unwrap();
     assert_eq!(framed.preamble.len(), 0);
     assert_eq!(framed.message.len(), msg.len());
     assert_eq!(framed.wmo_header(), None);
@@ -277,11 +279,11 @@ fn scanner_accepts_bare_message() {
 fn scanner_rejects_non_nexrad_input() {
     let junk = vec![0x41u8; 400];
     assert!(matches!(
-        find_message_start(&junk),
+        wmo::find_message_start(&junk),
         Err(ParseError::NoMessageHeader { .. })
     ));
     assert!(matches!(
-        find_message_start(b"short"),
+        wmo::find_message_start(b"short"),
         Err(ParseError::NoMessageHeader { .. })
     ));
 }
@@ -295,8 +297,8 @@ fn uncompressed_payload_is_borrowed_without_copy() {
     let sym = symbology_block(&[rle_packet(0, 4, &[(0, 10, &[0x41, 0x00])])]);
     let msg = message(0, 0, &sym);
 
-    assert_eq!(detect_compression(&msg).unwrap(), Compression::None);
-    match materialize_payload(&msg).unwrap() {
+    assert_eq!(compression::detect(&msg).unwrap(), Compression::None);
+    match compression::materialize_payload(&msg).unwrap() {
         Cow::Borrowed(b) => assert!(std::ptr::eq(b, msg.as_slice())),
         Cow::Owned(_) => panic!("uncompressed payload must not be copied"),
     }
@@ -307,8 +309,8 @@ fn bzip2_payload_is_spliced_behind_header() {
     let sym = symbology_block(&[rle_packet(0, 4, &[(0, 10, &[0x41, 0x00])])]);
     let msg = message(1, sym.len() as u32, &bzip2(&sym));
 
-    assert_eq!(detect_compression(&msg).unwrap(), Compression::Bzip2);
-    let logical = materialize_payload(&msg).unwrap();
+    assert_eq!(compression::detect(&msg).unwrap(), Compression::Bzip2);
+    let logical = compression::materialize_payload(&msg).unwrap();
     assert!(matches!(logical, Cow::Owned(_)));
     assert_eq!(&logical[..PAYLOAD_OFFSET], &msg[..PAYLOAD_OFFSET]);
     assert_eq!(&logical[PAYLOAD_OFFSET..], sym.as_slice());
@@ -318,20 +320,20 @@ fn bzip2_payload_is_spliced_behind_header() {
 fn bzip2_signature_wins_when_hw51_is_reused() {
     let sym = symbology_block(&[]);
     let msg = message(7, 0, &bzip2(&sym));
-    assert_eq!(detect_compression(&msg).unwrap(), Compression::Bzip2);
+    assert_eq!(compression::detect(&msg).unwrap(), Compression::Bzip2);
 }
 
 #[test]
 fn hw51_flag_on_uncompressed_divider_is_tolerated() {
     let msg = message(1, 0, &symbology_block(&[]));
-    assert_eq!(detect_compression(&msg).unwrap(), Compression::None);
+    assert_eq!(compression::detect(&msg).unwrap(), Compression::None);
 }
 
 #[test]
 fn hw51_flag_without_signature_is_an_error() {
     let msg = message(1, 0, &[0x12, 0x34, 0x56, 0x78]);
     assert!(matches!(
-        detect_compression(&msg),
+        compression::detect(&msg),
         Err(ParseError::CompressionMismatch)
     ));
 }
@@ -342,13 +344,13 @@ fn corrupt_bzip2_stream_is_an_error() {
     let n = payload.len();
     payload[n / 2..].fill(0);
     let msg = message(1, 0, &payload);
-    assert!(matches!(materialize_payload(&msg), Err(ParseError::Bzip2(_))));
+    assert!(matches!(compression::materialize_payload(&msg), Err(ParseError::Bzip2(_))));
 }
 
 #[test]
 fn detection_requires_hw51() {
     assert!(matches!(
-        detect_compression(&[0u8; 50]),
+        compression::detect(&[0u8; 50]),
         Err(ParseError::Truncated { offset: 100, .. })
     ));
 }
@@ -385,7 +387,7 @@ fn rle_packet_end_to_end_through_bzip2() {
     let sym = symbology_block(&[packet]);
     let file = with_wmo(&message(1, sym.len() as u32, &bzip2(&sym)));
 
-    let product = parse(&file).unwrap();
+    let product = radar::parse(&file).unwrap();
     assert_eq!(product.compression, Compression::Bzip2);
     assert_eq!(product.wmo.unwrap().awips_id.as_deref(), Some("N0QTBW"));
 
@@ -411,7 +413,7 @@ fn rle_packet_end_to_end_through_bzip2() {
 fn digital_packet_honours_halfword_padding() {
     let packet = digital_packet(3, &[(5, 5, &[10, 200, 255]), (10, 5, &[0, 1, 2])]);
     let sym = symbology_block(&[packet]);
-    let product = parse(&message(0, 0, &sym)).unwrap();
+    let product = radar::parse(&message(0, 0, &sym)).unwrap();
 
     let data = &product.symbology.unwrap().radials[0];
     assert_eq!(data.encoding, RadialEncoding::Digital256Level);
@@ -428,7 +430,7 @@ fn digital_packet_honours_halfword_padding() {
 fn digital_radial_shorter_than_bin_count_is_zero_filled() {
     let packet = digital_packet(4, &[(0, 10, &[9, 8])]);
     let logical = message(0, 0, &symbology_block(&[packet]));
-    let sym = decode_symbology(&logical, 60).unwrap();
+    let sym = symbology::decode(&logical, 60).unwrap();
     assert_eq!(sym.radials[0].levels, vec![9, 8, 0, 0]);
 }
 
@@ -437,7 +439,7 @@ fn unknown_packet_skips_only_its_layer() {
     let unknown_layer = Bytes::new().u16(0x0001).u16(4).raw(&[0, 0, 0, 0]).0;
     let radial_layer = rle_packet(0, 2, &[(0, 10, &[0x23, 0x00])]);
     let sym = symbology_block(&[unknown_layer, radial_layer]);
-    let product = parse(&message(0, 0, &sym)).unwrap();
+    let product = radar::parse(&message(0, 0, &sym)).unwrap();
 
     let symbology = product.symbology.unwrap();
     assert_eq!(symbology.layer_count, 2);
@@ -452,7 +454,7 @@ fn truncated_radial_is_an_error_not_a_panic() {
     packet.truncate(packet.len() - 1);
     let sym = symbology_block(&[packet]);
     assert!(matches!(
-        parse(&message(0, 0, &sym)),
+        radar::parse(&message(0, 0, &sym)),
         Err(ParseError::Truncated { .. })
     ));
 }
@@ -462,7 +464,7 @@ fn bad_block_id_is_rejected() {
     let mut sym = symbology_block(&[]);
     sym[3] = 2;
     assert!(matches!(
-        parse(&message(0, 0, &sym)),
+        radar::parse(&message(0, 0, &sym)),
         Err(ParseError::BadBlockId(2))
     ));
 }
@@ -474,7 +476,7 @@ fn bad_block_id_is_rejected() {
 #[test]
 fn real_p94_digital_reflectivity() {
     let file = fixture("p94r0-sample.sn");
-    let product = parse(&file).unwrap();
+    let product = radar::parse(&file).unwrap();
 
     let wmo = product.wmo.as_ref().unwrap();
     assert_eq!(
@@ -499,8 +501,8 @@ fn real_p94_digital_reflectivity() {
     assert_eq!(product.compression, Compression::Bzip2);
 
     // ICD: HW52–53 = uncompressed size excluding Message Header and PDB.
-    let framed = frame(&file).unwrap();
-    let logical = materialize_payload(framed.message).unwrap();
+    let framed = wmo::frame(&file).unwrap();
+    let logical = compression::materialize_payload(framed.message).unwrap();
     assert_eq!(logical.len() - PAYLOAD_OFFSET, pdb.uncompressed_size() as usize);
 
     let symbology = product.symbology.unwrap();
@@ -517,7 +519,7 @@ fn real_p94_digital_reflectivity() {
 #[test]
 fn real_tdwr_digital_reflectivity() {
     let file = fixture("tdwr-base-48nmi-sample.last");
-    let product = parse(&file).unwrap();
+    let product = radar::parse(&file).unwrap();
 
     assert_eq!(product.wmo.as_ref().unwrap().awips_id.as_deref(), Some("TZ0TPA"));
     assert_eq!(product.description.product_code, 180);

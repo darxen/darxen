@@ -2,7 +2,7 @@
 
 use std::{fs::File, io::BufReader, path::Path};
 
-use darxen_core::{OverlayError, ParsedLayer};
+use darxen_core::overlay::{OverlayError, ParsedLayer};
 
 /// How a line layer is stroked.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -55,7 +55,7 @@ pub fn standard_layers(dir: &Path) -> Result<Vec<(&'static str, ParsedLayer, Lin
 /// When a segment starts where the previous one ended, the dash phase carries
 /// over, so polylines dash continuously through their vertices. Same
 /// algorithm as the app's `dashSegments`.
-pub fn dash_segments(segments: &[f32], on: f32, off: f32) -> Vec<f32> {
+pub(crate) fn dash_segments(segments: &[f32], on: f32, off: f32) -> Vec<f32> {
     assert!(on > 0.0 && off > 0.0, "dash lengths must be positive");
     let period = on + off;
     let mut out = Vec::with_capacity(segments.len());

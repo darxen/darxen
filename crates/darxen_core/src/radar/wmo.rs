@@ -14,7 +14,7 @@
 //! append a `BBB` group, and some archives strip the preamble entirely. The
 //! scanner therefore anchors on binary structure instead of ASCII length.
 
-use crate::{error::ParseError, PAYLOAD_OFFSET};
+use super::{ParseError, PAYLOAD_OFFSET};
 
 /// Maximum number of preamble bytes searched for the Message Header.
 pub const MAX_PREAMBLE_BYTES: usize = 256;

@@ -18,7 +18,7 @@
 
 use std::{path::PathBuf, process::ExitCode, time::Instant};
 
-use darxen_core::{parse, RadarRaster};
+use darxen_core::radar::{self, RadarRaster};
 use darxen_fetch::{default_cache_dir, CacheConfig, ProductSpec, RadarCache, SourceId};
 use darxen_render::{encode_png, standard_layers, FrameOptions, Overlay, Renderer, View};
 
@@ -135,7 +135,7 @@ fn run(args: Args) -> Result<(), String> {
         }
     };
     let output = args.output.clone().unwrap_or(default_output);
-    let product = parse(&bytes).map_err(|e| format!("decoding {}: {e}", input.display()))?;
+    let product = radar::parse(&bytes).map_err(|e| format!("decoding {}: {e}", input.display()))?;
     let raster = RadarRaster::from_product(&product).map_err(|e| e.to_string())?;
 
     let layers = match &args.overlays_dir {

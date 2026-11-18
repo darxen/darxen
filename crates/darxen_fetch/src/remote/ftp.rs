@@ -20,9 +20,9 @@ use std::{
 use chrono::{DateTime, Utc};
 use suppaftp::{types::FileType, FtpError, FtpStream};
 
+use super::RadarRemote;
 use crate::{
     listing::{parse_listing, seq_file_name, RingListing},
-    remote::RadarRemote,
     FetchError, SourceId,
 };
 

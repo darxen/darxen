@@ -1,5 +1,7 @@
-//! Where frames come from: the [`RadarRemote`] transport trait and an
-//! in-memory [`FakeRemote`] for tests.
+//! Where frames come from: the [`RadarRemote`] transport trait, the
+//! [`FtpRemote`] for the NWS server, and an in-memory [`FakeRemote`] for tests.
+
+mod ftp;
 
 use std::{
     collections::{BTreeMap, HashMap},
@@ -7,6 +9,8 @@ use std::{
 };
 
 use chrono::{DateTime, Utc};
+
+pub use ftp::{FtpConfig, FtpRemote};
 
 use crate::{
     listing::{parse_listing, seq_file_name, RingListing, RING_SIZE},

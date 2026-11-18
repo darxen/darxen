@@ -5,7 +5,10 @@
 
 use thiserror::Error;
 
-use crate::{Level3Product, RadialData, RadialEncoding};
+use super::{
+    symbology::{RadialData, RadialEncoding},
+    Level3Product,
+};
 
 /// Why a product cannot be rasterised.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
@@ -236,10 +239,10 @@ fn digital_scale(min_raw: u16, step_raw: u16) -> (f32, f32) {
 // level n ≥ 2 = min + (n − 2) × step.
 // ---------------------------------------------------------------------------
 
-pub const RANGE_FOLDED: [u8; 4] = [0x77, 0x00, 0x7D, 0xFF];
+const RANGE_FOLDED: [u8; 4] = [0x77, 0x00, 0x7D, 0xFF];
 
 /// NWS-style reflectivity scale; values below 5 dBZ are transparent.
-pub fn reflectivity_palette(min_dbz: f32, step_dbz: f32) -> Vec<u8> {
+fn reflectivity_palette(min_dbz: f32, step_dbz: f32) -> Vec<u8> {
     const STOPS: [(f32, [u8; 3]); 15] = [
         (5.0, [0x04, 0xE9, 0xE7]),
         (10.0, [0x01, 0x9F, 0xF4]),
@@ -268,7 +271,7 @@ pub fn reflectivity_palette(min_dbz: f32, step_dbz: f32) -> Vec<u8> {
 }
 
 /// Diverging velocity scale: green inbound (negative), red outbound (positive).
-pub fn velocity_palette(min_ms: f32, step_ms: f32) -> Vec<u8> {
+fn velocity_palette(min_ms: f32, step_ms: f32) -> Vec<u8> {
     build_palette(min_ms, step_ms, |v| {
         let t = (v.abs() / 30.0).clamp(0.0, 1.0);
         let strong = (0x60 as f32 + t * 0x9F as f32) as u8;

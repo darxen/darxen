@@ -8,8 +8,8 @@ use std::{
 };
 
 use chrono::{DateTime, TimeDelta, Utc};
-use darxen_core::frame;
-use darxen_fetch::{CacheConfig, FakeRemote, FetchError, RadarCache, SourceId};
+use darxen_core::radar::wmo::frame;
+use darxen_fetch::{remote::FakeRemote, CacheConfig, FetchError, RadarCache, SourceId};
 
 /// The KTBW P94 sample with its volume scan time replaced by `scan`.
 fn sweep_at(scan: DateTime<Utc>) -> Vec<u8> {

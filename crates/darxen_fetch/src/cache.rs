@@ -20,7 +20,7 @@ use std::{
 };
 
 use chrono::{DateTime, Utc};
-use darxen_core::{frame, parse_headers};
+use darxen_core::radar::{parse_headers, wmo};
 
 use crate::{listing::RingEntry, FetchError, SourceId};
 
@@ -198,7 +198,7 @@ impl DiskCache {
 
 /// The volume scan time, if `bytes` is a Level III product for `source`.
 fn validate(source: &SourceId, bytes: &[u8]) -> Result<DateTime<Utc>, String> {
-    let framed = frame(bytes).map_err(|e| e.to_string())?;
+    let framed = wmo::frame(bytes).map_err(|e| e.to_string())?;
     let (_, description) = parse_headers(framed.message).map_err(|e| e.to_string())?;
     if let Some(code) = source.product().product_code()
         && description.product_code != code

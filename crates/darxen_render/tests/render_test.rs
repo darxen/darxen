@@ -6,7 +6,10 @@
 
 use std::path::Path;
 
-use darxen_core::{parse, Level3Product, ParsedLayer, RadarProjection, RadarRaster};
+use darxen_core::{
+    overlay::{ParsedLayer, RadarProjection},
+    radar::{self, Level3Product, RadarRaster},
+};
 use darxen_render::{
     render_frame_png, FrameOptions, Geometry, LineStyle, Overlay, Renderer, View, DEFAULT_BACKGROUND,
 };
@@ -18,7 +21,7 @@ fn fixture(name: &str) -> std::path::PathBuf {
 }
 
 fn p94() -> Level3Product {
-    parse(&std::fs::read(fixture("p94r0-sample.sn")).unwrap()).unwrap()
+    radar::parse(&std::fs::read(fixture("p94r0-sample.sn")).unwrap()).unwrap()
 }
 
 fn states() -> ParsedLayer {

@@ -35,7 +35,7 @@ pub enum ParseError {
     #[error("bzip2 decompression failed: {0}")]
     Bzip2(#[source] std::io::Error),
 
-    /// The decompressed payload exceeded [`crate::decompress::MAX_DECOMPRESSED_BYTES`].
+    /// The decompressed payload exceeded [`super::compression::MAX_DECOMPRESSED_BYTES`].
     #[error("decompressed payload exceeds {limit} bytes")]
     DecompressionLimit { limit: usize },
 

@@ -9,7 +9,7 @@ use std::{
     sync::{Arc, Mutex, PoisonError},
 };
 
-use darxen_core::{parse, RadarRaster};
+use darxen_core::radar::{self, RadarRaster};
 use darxen_fetch::{default_cache_dir, CacheConfig, RadarCache, SourceId, LIVE_URI_SCHEME};
 
 /// Path prefix that makes [`parse_radar_file`] return a synthetic frame
@@ -110,7 +110,7 @@ pub fn parse_radar_file(path: String) -> Result<RadarFrame, String> {
 /// For platforms without a file system path to hand (web, Android content
 /// URIs, network downloads); [`parse_radar_file`] reads the file and calls this.
 pub fn parse_radar_bytes(bytes: Vec<u8>) -> Result<RadarFrame, String> {
-    let product = parse(&bytes).map_err(|e| format!("decoding: {e}"))?;
+    let product = radar::parse(&bytes).map_err(|e| format!("decoding: {e}"))?;
     let raster = RadarRaster::from_product(&product).map_err(|e| e.to_string())?;
     Ok(RadarFrame::from(raster))
 }
@@ -159,7 +159,6 @@ fn levels_to_rgba(levels: &[u8]) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use darxen_core::parse;
 
     fn fixture(name: &str) -> String {
         format!(
@@ -186,7 +185,7 @@ mod tests {
         assert_eq!(frame.palette_rgba.len(), 1024);
 
         // Every grid row must equal the source radial that covers its centre azimuth.
-        let product = parse(&std::fs::read(fixture("p94r0-sample.sn")).unwrap()).unwrap();
+        let product = radar::parse(&std::fs::read(fixture("p94r0-sample.sn")).unwrap()).unwrap();
         let data = &product.symbology.unwrap().radials[0];
         for radial in data.radials().take(20) {
             let centre = radial.start_angle_deg + radial.delta_angle_deg / 2.0;
@@ -230,7 +229,7 @@ mod tests {
 
     #[test]
     fn live_uris_load_from_a_fresh_cache_without_the_network() {
-        use darxen_fetch::{DiskCache, RingEntry};
+        use darxen_fetch::{listing::RingEntry, DiskCache};
 
         let dir = tempfile::tempdir().unwrap();
         let source = SourceId::new("KTBW", "N0Q").unwrap();

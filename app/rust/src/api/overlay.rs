@@ -1,9 +1,6 @@
 //! FFI surface for vector map overlays.
 
-use darxen_core::{
-    parse_cities_bytes, project_cities_bytes, project_parsed_cities, project_shapefile_bytes,
-    LineSegments, ParsedCity, ParsedLayer, RadarProjection,
-};
+use darxen_core::overlay::{self, parse_cities_bytes, LineSegments, ParsedCity, ParsedLayer, RadarProjection};
 use flutter_rust_bridge::frb;
 
 /// Map overlay lines projected around a radar site.
@@ -35,9 +32,8 @@ pub fn project_overlay(
 
 fn lines(shp: &[u8], site_lat: f64, site_lon: f64, max_range_km: f64) -> Result<OverlayLines, String> {
     let projection = projection(site_lat, site_lon, max_range_km)?;
-    project_shapefile_bytes(shp, &projection)
-        .map(overlay_lines)
-        .map_err(|e| e.to_string())
+    let layer = ParsedLayer::parse_bytes(shp).map_err(|e| e.to_string())?;
+    Ok(overlay_lines(layer.project(&projection)))
 }
 
 fn projection(site_lat: f64, site_lon: f64, max_range_km: f64) -> Result<RadarProjection, String> {
@@ -105,7 +101,7 @@ impl ShapefileSource {
             return Err("this source has no .dbf attribute table".into());
         };
         let projection = projection(site_lat, site_lon, f64::from(max_range_km))?;
-        Ok(project_parsed_cities(cities, &projection).into_iter().map(CityPoint::from).collect())
+        Ok(overlay::project_cities(cities, &projection).into_iter().map(CityPoint::from).collect())
     }
 }
 
@@ -137,12 +133,12 @@ fn cities(
     max_range_km: f32,
 ) -> Result<Vec<CityPoint>, String> {
     let projection = projection(site_lat, site_lon, f64::from(max_range_km))?;
-    let cities = project_cities_bytes(shp, dbf, &projection).map_err(|e| e.to_string())?;
-    Ok(cities.into_iter().map(CityPoint::from).collect())
+    let parsed = parse_cities_bytes(shp, dbf).map_err(|e| e.to_string())?;
+    Ok(overlay::project_cities(&parsed, &projection).into_iter().map(CityPoint::from).collect())
 }
 
-impl From<darxen_core::CityPoint> for CityPoint {
-    fn from(c: darxen_core::CityPoint) -> Self {
+impl From<overlay::CityPoint> for CityPoint {
+    fn from(c: overlay::CityPoint) -> Self {
         CityPoint { name: c.name, dx_km: c.dx_km, dy_km: c.dy_km, population: c.population }
     }
 }

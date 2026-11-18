@@ -1,8 +1,7 @@
 use std::io::Cursor;
 
-use darxen_core::{
-    overlay::clean_city_name, parse_cities_bytes, project_cities_bytes, project_parsed_cities,
-    CityPoint, OverlayError, RadarProjection,
+use darxen_core::overlay::{
+    clean_city_name, parse_cities_bytes, project_cities, CityPoint, OverlayError, RadarProjection,
 };
 use shapefile::{
     dbase::{FieldName, FieldValue, Record, TableWriterBuilder},
@@ -14,6 +13,11 @@ const KTBW: (f64, f64) = (27.705, -82.402);
 
 fn ktbw(max_range_km: f64) -> RadarProjection {
     RadarProjection::new(KTBW.0, KTBW.1, max_range_km).unwrap()
+}
+
+/// Parses a `.shp` + `.dbf` pair and projects it around `p`.
+fn project_bytes(shp: &[u8], dbf: &[u8], p: &RadarProjection) -> Result<Vec<CityPoint>, OverlayError> {
+    Ok(project_cities(&parse_cities_bytes(shp, dbf)?, p))
 }
 
 /// (name, population, lon, lat); `population: None` writes a table without
@@ -45,7 +49,7 @@ fn write_cities(rows: &[(&str, Option<f64>, f64, f64)]) -> (Vec<u8>, Vec<u8>) {
 fn cities_are_projected_with_the_shared_projection() {
     let p = ktbw(460.0);
     let (shp, dbf) = write_cities(&[("Tampa_1", Some(335_709.0), -82.4584279, 27.9475216)]);
-    let cities = project_cities_bytes(&shp, &dbf, &p).unwrap();
+    let cities = project_bytes(&shp, &dbf, &p).unwrap();
 
     let (x, y) = p.project(-82.4584279, 27.9475216);
     assert_eq!(
@@ -63,10 +67,10 @@ fn points_beyond_max_range_are_culled() {
         ("Miami_1", Some(399_457.0), -80.1936589, 25.7742658), // ~308 km
         ("Atlanta", Some(420_003.0), -84.3879824, 33.7489954), // ~700 km
     ]);
-    let near = project_cities_bytes(&shp, &dbf, &ktbw(200.0)).unwrap();
+    let near = project_bytes(&shp, &dbf, &ktbw(200.0)).unwrap();
     assert_eq!(near.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["Orlando"]);
 
-    let wide = project_cities_bytes(&shp, &dbf, &ktbw(460.0)).unwrap();
+    let wide = project_bytes(&shp, &dbf, &ktbw(460.0)).unwrap();
     assert_eq!(wide.len(), 2);
     for c in &wide {
         assert!(f64::from(c.dx_km).hypot(f64::from(c.dy_km)) <= 460.0);
@@ -82,7 +86,7 @@ fn results_are_ordered_by_population_then_name() {
         ("Apollo Beach", Some(14_055.0), -82.4076, 27.7731),
         ("Zephyrhills", Some(14_055.0), -82.1812, 28.2336),
     ]);
-    let names: Vec<_> = project_cities_bytes(&shp, &dbf, &ktbw(460.0))
+    let names: Vec<_> = project_bytes(&shp, &dbf, &ktbw(460.0))
         .unwrap()
         .into_iter()
         .map(|c| c.name)
@@ -93,7 +97,7 @@ fn results_are_ordered_by_population_then_name() {
 #[test]
 fn missing_population_column_or_value_reads_as_zero() {
     let (shp, dbf) = write_cities(&[("Ruskin", None, -82.4331, 27.7209)]);
-    assert_eq!(project_cities_bytes(&shp, &dbf, &ktbw(460.0)).unwrap()[0].population, 0);
+    assert_eq!(project_bytes(&shp, &dbf, &ktbw(460.0)).unwrap()[0].population, 0);
 }
 
 #[test]
@@ -110,7 +114,7 @@ fn table_without_a_name_column_is_an_error() {
         writer.write_shape_and_record(&Point::new(-82.4, 27.7), &record).unwrap();
     }
     assert!(matches!(
-        project_cities_bytes(shp.get_ref(), dbf.get_ref(), &ktbw(460.0)),
+        project_bytes(shp.get_ref(), dbf.get_ref(), &ktbw(460.0)),
         Err(OverlayError::MissingField("NAME"))
     ));
 }
@@ -145,7 +149,7 @@ fn nul_padded_noaa_style_dbf_is_read() {
     dbf.extend_from_slice(&row);
     dbf.push(0x1A);
 
-    let cities = project_cities_bytes(&shp, &dbf, &ktbw(460.0)).unwrap();
+    let cities = project_bytes(&shp, &dbf, &ktbw(460.0)).unwrap();
     assert_eq!(cities[0].name, "Tampa");
     assert_eq!(cities[0].population, 335_709);
 }
@@ -173,10 +177,10 @@ fn parsed_cities_are_cleaned_sorted_and_reprojected_per_site() {
     assert_eq!((parsed[0].lon_deg, parsed[0].lat_deg), (-82.458, 27.948));
 
     // Same parsed table, two sites; each matches parsing from scratch.
-    let tampa = project_parsed_cities(&parsed, &ktbw(460.0));
-    assert_eq!(tampa, project_cities_bytes(&shp, &dbf, &ktbw(460.0)).unwrap());
+    let tampa = project_cities(&parsed, &ktbw(460.0));
+    assert_eq!(tampa, project_bytes(&shp, &dbf, &ktbw(460.0)).unwrap());
     assert_eq!(tampa.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["Tampa", "Orlando"]);
     let kenx = RadarProjection::new(42.586, -74.064, 230.0).unwrap();
-    let albany = project_parsed_cities(&parsed, &kenx);
+    let albany = project_cities(&parsed, &kenx);
     assert_eq!(albany.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["Albany"]);
 }

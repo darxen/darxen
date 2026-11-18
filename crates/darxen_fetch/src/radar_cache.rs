@@ -10,8 +10,7 @@ use chrono::{DateTime, Utc};
 
 use crate::{
     cache::{default_cache_dir, CachedFrame, DiskCache},
-    ftp::FtpRemote,
-    remote::RadarRemote,
+    remote::{FtpRemote, RadarRemote},
     FetchError, SourceId,
 };
 

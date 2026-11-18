@@ -5,7 +5,10 @@
 
 use std::path::{Path, PathBuf};
 
-use darxen_core::{parse, ParsedLayer, RadarRaster};
+use darxen_core::{
+    overlay::ParsedLayer,
+    radar::{self, RadarRaster},
+};
 use darxen_render::{FrameOptions, LineStyle, Overlay, RenderError, Renderer, View, MAX_CACHED_DASH_OCTAVES};
 
 fn fixture(name: &str) -> PathBuf {
@@ -13,7 +16,7 @@ fn fixture(name: &str) -> PathBuf {
 }
 
 fn raster(name: &str) -> RadarRaster {
-    RadarRaster::from_product(&parse(&std::fs::read(fixture(name)).unwrap()).unwrap()).unwrap()
+    RadarRaster::from_product(&radar::parse(&std::fs::read(fixture(name)).unwrap()).unwrap()).unwrap()
 }
 
 fn layer(name: &str) -> ParsedLayer {

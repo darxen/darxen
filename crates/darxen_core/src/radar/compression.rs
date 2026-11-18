@@ -1,4 +1,4 @@
-//! Decompression middleware.
+//! Payload compression (PDB HW51).
 //!
 //! Per the ICD, everything after the Product Description Block is compressed
 //! when PDB HW51 is 1, and block offsets in the PDB refer to the *uncompressed*
@@ -10,13 +10,13 @@ use std::{borrow::Cow, io::Read};
 
 use byteorder::{BigEndian, ByteOrder};
 
-use crate::{error::ParseError, PAYLOAD_OFFSET};
+use super::{ParseError, PAYLOAD_OFFSET};
 
 /// Upper bound on decompressed payload size, as a guard against decompression bombs.
 pub const MAX_DECOMPRESSED_BYTES: usize = 64 * 1024 * 1024;
 
 /// Byte offset of HW51 (compression method) from message start.
-pub const HW51_OFFSET: usize = 100;
+const HW51_OFFSET: usize = 100;
 /// Byte offset of HW52–53 (uncompressed size) from message start.
 const HW52_OFFSET: usize = 102;
 
@@ -43,7 +43,7 @@ pub enum Compression {
 /// | 1    | anything else       | `Err(CompressionMismatch)` |
 /// | ≠1   | `BZh`               | `Bzip2` (signature is unambiguous: an uncompressed payload starts with a divider) |
 /// | ≠1   | anything else       | `None` |
-pub fn detect_compression(message: &[u8]) -> Result<Compression, ParseError> {
+pub fn detect(message: &[u8]) -> Result<Compression, ParseError> {
     let hw51 = read_u16(message, HW51_OFFSET)?;
     let payload = message.get(PAYLOAD_OFFSET..).unwrap_or(&[]);
     let has_bzip2_magic = payload.starts_with(BZIP2_MAGIC);
@@ -59,11 +59,11 @@ pub fn detect_compression(message: &[u8]) -> Result<Compression, ParseError> {
 
 /// Returns the logical (uncompressed) message.
 ///
-/// `bytes` must start at the Message Header (see [`crate::wmo::frame`]).
+/// `bytes` must start at the Message Header (see [`super::wmo::frame`]).
 /// Uncompressed products are returned borrowed with no copy; compressed products
 /// are returned as `Message Header ‖ PDB ‖ decompressed payload`.
 pub fn materialize_payload<'a>(bytes: &'a [u8]) -> Result<Cow<'a, [u8]>, ParseError> {
-    match detect_compression(bytes)? {
+    match detect(bytes)? {
         Compression::None => Ok(Cow::Borrowed(bytes)),
         Compression::Bzip2 => {
             let (head, body) = bytes.split_at(PAYLOAD_OFFSET);

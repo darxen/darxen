@@ -4,8 +4,9 @@
 //! * [`SourceId`] / [`ProductSpec`]: a site and product, and where they live
 //!   on the server (`/SL.us008001/DF.of/DC.radar/DS.p94r0/SI.ktbw/`).
 //! * [`listing`]: parsing the server's `sn.0000` … `sn.0250` ring buffers.
-//! * [`RadarRemote`]: the transport. [`FtpRemote`] talks FTP, one paced
-//!   connection at a time; [`FakeRemote`] is an in-memory server for tests.
+//! * [`remote`]: the transport. [`remote::FtpRemote`] talks FTP, one paced
+//!   connection at a time; [`remote::FakeRemote`] is an in-memory server for
+//!   tests.
 //! * [`DiskCache`]: validated, atomically written frames under
 //!   `<root>/level3/<site>/<product>/`.
 //! * [`RadarCache`]: the cache in front of a remote: downloads only what is
@@ -21,8 +22,7 @@
 //! # Ok::<(), darxen_fetch::FetchError>(())
 //! ```
 
-pub mod cache;
-pub mod ftp;
+mod cache;
 pub mod listing;
 mod radar_cache;
 pub mod remote;
@@ -35,10 +35,7 @@ use thiserror::Error;
 /// The date-time crate used in this API (`DateTime<Utc>`).
 pub use chrono;
 pub use cache::{default_cache_dir, CachedFrame, DiskCache};
-pub use ftp::{FtpConfig, FtpRemote};
-pub use listing::{RingEntry, RingListing};
 pub use radar_cache::{CacheConfig, Clock, RadarCache, SyncReport};
-pub use remote::{FakeRemote, RadarRemote};
 pub use source::{ProductSpec, SourceId, LIVE_URI_SCHEME, RADAR_ROOT};
 
 /// Fetching and caching failures.
