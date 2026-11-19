@@ -12,6 +12,8 @@
 //! * [`RadarCache`]: the cache in front of a remote: downloads only what is
 //!   new, rechecks at most once per interval, falls back to disk offline,
 //!   and prunes old frames.
+//! * [`RadarMonitor`]: a background thread keeping the newest scans of a
+//!   source synced, polling about once per volume scan ([`PollSchedule`]).
 //!
 //! ```no_run
 //! use darxen_fetch::{CacheConfig, RadarCache, SourceId};
@@ -24,6 +26,7 @@
 
 mod cache;
 pub mod listing;
+mod monitor;
 mod radar_cache;
 pub mod remote;
 mod source;
@@ -35,6 +38,7 @@ use thiserror::Error;
 /// The date-time crate used in this API (`DateTime<Utc>`).
 pub use chrono;
 pub use cache::{default_cache_dir, CachedFrame, DiskCache};
+pub use monitor::{MonitorConfig, MonitorUpdate, PollSchedule, PollState, RadarMonitor};
 pub use radar_cache::{CacheConfig, Clock, RadarCache, SyncReport};
 pub use source::{ProductSpec, SourceId, LIVE_URI_SCHEME, RADAR_ROOT};
 

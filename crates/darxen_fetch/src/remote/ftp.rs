@@ -236,5 +236,10 @@ impl RadarRemote for FtpRemote {
         }
         Ok(bytes)
     }
+
+    /// Same as [`FtpRemote::disconnect`].
+    fn release(&mut self) {
+        self.disconnect();
+    }
 }
 

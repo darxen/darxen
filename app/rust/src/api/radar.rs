@@ -20,7 +20,7 @@ pub const MOCK_PATH_PREFIX: &str = "mock://";
 /// [`default_cache_dir`] unless [`set_radar_cache_dir`] chose another root.
 static LIVE_CACHE: Mutex<Option<Arc<RadarCache>>> = Mutex::new(None);
 
-fn live_cache() -> Arc<RadarCache> {
+pub(crate) fn live_cache() -> Arc<RadarCache> {
     let mut cache = LIVE_CACHE.lock().unwrap_or_else(PoisonError::into_inner);
     Arc::clone(cache.get_or_insert_with(|| Arc::new(RadarCache::nws(CacheConfig::new(default_cache_dir())))))
 }

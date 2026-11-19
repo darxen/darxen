@@ -29,6 +29,10 @@ pub trait RadarRemote: Send {
 
     /// Downloads ring slot `seq` of `source`.
     fn retrieve(&mut self, source: &SourceId, seq: u16) -> Result<Vec<u8>, FetchError>;
+
+    /// Gives up any open connection before a long idle period (the NWS
+    /// server drops sessions idle for 5 minutes). The next request reconnects.
+    fn release(&mut self);
 }
 
 impl<R: RadarRemote + ?Sized> RadarRemote for Box<R> {
@@ -38,6 +42,10 @@ impl<R: RadarRemote + ?Sized> RadarRemote for Box<R> {
 
     fn retrieve(&mut self, source: &SourceId, seq: u16) -> Result<Vec<u8>, FetchError> {
         (**self).retrieve(source, seq)
+    }
+
+    fn release(&mut self) {
+        (**self).release();
     }
 }
 
@@ -56,6 +64,7 @@ struct FakeState {
     rings: HashMap<SourceId, FakeRing>,
     list_count: usize,
     retr_count: usize,
+    release_count: usize,
     offline: bool,
 }
 
@@ -130,10 +139,16 @@ impl FakeRemote {
         self.state().retr_count
     }
 
+    /// [`RadarRemote::release`] calls so far.
+    pub fn release_count(&self) -> usize {
+        self.state().release_count
+    }
+
     pub fn reset_counts(&self) {
         let mut state = self.state();
         state.list_count = 0;
         state.retr_count = 0;
+        state.release_count = 0;
     }
 
     /// While offline every request fails, as if the network were down.
@@ -164,5 +179,9 @@ impl RadarRemote for FakeRemote {
             .and_then(|ring| ring.files.get(&seq))
             .map(|file| file.bytes.clone())
             .ok_or_else(|| FetchError::Remote { op: "RETR", message: format!("550 {}: no such file", seq_file_name(seq)) })
+    }
+
+    fn release(&mut self) {
+        self.state().release_count += 1;
     }
 }

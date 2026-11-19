@@ -103,6 +103,17 @@ impl<R: RadarRemote> RadarCache<R> {
         &self.disk
     }
 
+    /// The current time, by this cache's [`Clock`].
+    pub fn now(&self) -> DateTime<Utc> {
+        (self.clock)()
+    }
+
+    /// Closes the remote's connection (see [`RadarRemote::release`]). Waits
+    /// for a sync in progress to finish first.
+    pub fn release_remote(&self) {
+        self.remote.lock().unwrap_or_else(PoisonError::into_inner).release();
+    }
+
     /// The newest cached frame, without touching the network.
     pub fn latest_cached(&self, source: &SourceId) -> Result<Option<CachedFrame>, FetchError> {
         self.disk.latest(source)

@@ -1,0 +1,186 @@
+//! FFI surface for watching a live source: a rolling window of the newest
+//! scans, kept synced in the background, streamed to Dart as [`LiveUpdate`]s.
+//!
+//! Updates carry cache paths, not decoded data: Dart loads the frame it shows
+//! with `parse_radar_file(path)`.
+
+use std::{
+    ops::ControlFlow,
+    sync::{Arc, Mutex, PoisonError},
+};
+
+use darxen_fetch::{MonitorConfig, MonitorUpdate, RadarCache, RadarMonitor, SourceId, LIVE_URI_SCHEME};
+use flutter_rust_bridge::frb;
+
+use super::radar::live_cache;
+use crate::frb_generated::StreamSink;
+
+/// One cached scan in the window.
+pub struct LiveFrameInfo {
+    /// The file in the cache, for `parse_radar_file`.
+    pub path: String,
+    /// Volume scan start, Unix seconds (UTC).
+    pub scan_time_epoch: i64,
+    /// Server ring slot it was downloaded from.
+    pub seq: u16,
+}
+
+/// The window after a poll (the first one comes straight from the cache).
+pub struct LiveUpdate {
+    /// ICAO id, upper case: `KTBW`.
+    pub site: String,
+    /// Product as given in the URI, upper case: `N0Q` (or the server
+    /// directory, `P94R0`, when the URI named none).
+    pub product: String,
+    /// Up to `frame_count` newest scans, oldest first.
+    pub frames: Vec<LiveFrameInfo>,
+    /// Files downloaded by this poll.
+    pub new_frames: u32,
+    /// When the server was last listed, Unix seconds, if ever.
+    pub listed_at_epoch: Option<i64>,
+    /// When the next poll is due, Unix seconds.
+    pub next_check_epoch: i64,
+    /// The server could not be reached; `frames` came from the cache.
+    pub offline: bool,
+    /// Problems during this poll, joined.
+    pub error: Option<String>,
+}
+
+/// A watched `live://` source. Create it, then [`LiveWatch::subscribe`].
+#[frb(opaque)]
+pub struct LiveWatch {
+    source: SourceId,
+    product_label: String,
+    frame_count: Mutex<u32>,
+    /// The cache at creation: a later `set_radar_cache_dir` does not move a
+    /// running watch.
+    cache: Arc<RadarCache>,
+    monitor: Mutex<Option<RadarMonitor>>,
+}
+
+impl LiveWatch {
+    /// Validates `uri` (`live://<site>[/<product>]`); nothing is fetched
+    /// until [`LiveWatch::subscribe`].
+    #[frb(sync)]
+    pub fn new(uri: String, frame_count: u32) -> Result<LiveWatch, String> {
+        let source = SourceId::parse_live_uri(&uri).map_err(|e| e.to_string())?;
+        Ok(LiveWatch {
+            product_label: product_label(&uri, &source),
+            source,
+            frame_count: Mutex::new(frame_count.max(1)),
+            cache: live_cache(),
+            monitor: Mutex::new(None),
+        })
+    }
+
+    /// Starts watching and streams every update: first the cached window
+    /// (no network), then one per poll. Subscribing again replaces the
+    /// previous stream; closing the stream stops the watch.
+    pub fn subscribe(&self, sink: StreamSink<LiveUpdate>) {
+        let site = self.source.site().to_ascii_uppercase();
+        let product = self.product_label.clone();
+        let config = MonitorConfig { frame_count: *lock(&self.frame_count) as usize, ..MonitorConfig::default() };
+        let monitor = RadarMonitor::start(Arc::clone(&self.cache), self.source.clone(), config, move |update| {
+            match sink.add(live_update(&site, &product, update)) {
+                Ok(()) => ControlFlow::Continue(()),
+                Err(_) => ControlFlow::Break(()), // the Dart stream is gone
+            }
+        });
+        if let Some(previous) = lock(&self.monitor).replace(monitor) {
+            stop_in_background(previous);
+        }
+    }
+
+    /// Polls now instead of waiting for the next expected scan.
+    #[frb(sync)]
+    pub fn poll_now(&self) {
+        if let Some(monitor) = lock(&self.monitor).as_ref() {
+            monitor.poll_now();
+        }
+    }
+
+    /// Resizes the window (at most 60): growing it downloads older scans,
+    /// shrinking it trims the next update.
+    #[frb(sync)]
+    pub fn set_frame_count(&self, n: u32) {
+        *lock(&self.frame_count) = n.max(1);
+        if let Some(monitor) = lock(&self.monitor).as_ref() {
+            monitor.set_frame_count(n as usize);
+        }
+    }
+
+    /// Stops watching. Returns at once; a poll in progress finishes in the
+    /// background and the server connection is closed.
+    #[frb(sync)]
+    pub fn stop(&self) {
+        if let Some(monitor) = lock(&self.monitor).take() {
+            stop_in_background(monitor);
+        }
+    }
+}
+
+impl Drop for LiveWatch {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Joining waits for a poll in progress (up to the FTP timeouts), which must
+/// not block the Dart thread that called.
+fn stop_in_background(monitor: RadarMonitor) {
+    std::thread::spawn(move || monitor.stop());
+}
+
+/// The product as the URI spelled it (`live://KTBW/N0Q` → `N0Q`).
+fn product_label(uri: &str, source: &SourceId) -> String {
+    uri.get(LIVE_URI_SCHEME.len()..)
+        .and_then(|rest| rest.split('/').nth(1))
+        .filter(|p| !p.is_empty())
+        .unwrap_or(source.product().name())
+        .to_ascii_uppercase()
+}
+
+fn live_update(site: &str, product: &str, update: MonitorUpdate) -> LiveUpdate {
+    LiveUpdate {
+        site: site.to_owned(),
+        product: product.to_owned(),
+        frames: update
+            .frames
+            .into_iter()
+            .map(|f| LiveFrameInfo {
+                path: f.path.to_string_lossy().into_owned(),
+                scan_time_epoch: f.scan_time.timestamp(),
+                seq: f.seq,
+            })
+            .collect(),
+        new_frames: update.new_frames as u32,
+        listed_at_epoch: update.listed_at.map(|t| t.timestamp()),
+        next_check_epoch: update.next_check.timestamp(),
+        offline: update.offline,
+        error: (!update.errors.is_empty()).then(|| update.errors.join("; ")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn product_labels_follow_the_uri() {
+        let label = |uri: &str| product_label(uri, &SourceId::parse_live_uri(uri).unwrap());
+        assert_eq!(label("live://KTBW/N0Q"), "N0Q");
+        assert_eq!(label("live://ktbw/n0q/"), "N0Q");
+        assert_eq!(label("live://KTBW"), "P94R0");
+        assert_eq!(label("live://KTBW/"), "P94R0");
+    }
+
+    #[test]
+    fn invalid_uris_are_rejected_without_fetching() {
+        assert!(LiveWatch::new("live://".into(), 12).is_err());
+        assert!(LiveWatch::new("file:///tmp/x".into(), 12).is_err());
+    }
+}
