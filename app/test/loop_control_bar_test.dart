@@ -32,8 +32,7 @@ void main() {
     final player = RadarLoopPlayer(
       source: source,
       preloader: FakePreloader(),
-      vsync: const TestVSync(),
-      durations: testDurations,
+        durations: testDurations,
     );
     addTearDown(player.dispose);
     return player;

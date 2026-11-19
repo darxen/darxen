@@ -207,8 +207,13 @@ class CityPainter extends CustomPainter {
   final double maxRangeKm;
   final ValueListenable<Matrix4>? view;
 
+  /// Paint calls so far, for tests that check which layers repaint.
+  @visibleForTesting
+  static int paintCount = 0;
+
   @override
   void paint(Canvas canvas, Size size) {
+    paintCount++;
     final geometry =
         RadarGeometry.fromView(size, maxRangeKm, view?.value ?? Matrix4.identity());
     final style = layer.style;

@@ -20,11 +20,13 @@ List<Duration> testDurations(List<int> scanTimes) => [
     Duration(milliseconds: i == scanTimes.length - 1 ? 1500 : 250),
 ];
 
-/// Everything is ready unless listed in [loading].
+/// Everything is ready unless listed in [loading]; a preload of a loading
+/// frame completes when the test calls [finish], as a real load would.
 class FakePreloader implements FramePreloader {
   final loading = <String>{};
   final preloads = <String>[];
   final windows = <List<String>>[];
+  final _pending = <String, Completer<void>>{};
   String? focused;
 
   @override
@@ -33,7 +35,14 @@ class FakePreloader implements FramePreloader {
   @override
   Future<void> preload(String path) {
     preloads.add(path);
-    return Future.value();
+    if (isReady(path)) return Future.value();
+    return (_pending[path] ??= Completer<void>()).future;
+  }
+
+  /// [path] has loaded.
+  void finish(String path) {
+    loading.remove(path);
+    _pending.remove(path)?.complete();
   }
 
   @override
@@ -56,7 +65,6 @@ void main() {
   RadarLoopPlayer playerFor(LoopSource source) => RadarLoopPlayer(
     source: source,
     preloader: preloader,
-    vsync: const TestVSync(),
     durations: testDurations,
   );
 
@@ -105,6 +113,38 @@ void main() {
     player.pause();
   });
 
+  testWidgets('wakes once per frame step, never per display refresh', (
+    tester,
+  ) async {
+    final player = playerFor(StaticLoopSource(window(0, 3)));
+    addTearDown(player.dispose);
+    await start(tester, player);
+    expect(
+      tester.binding.hasScheduledFrame,
+      isFalse,
+      reason: 'no ticker asking for frames',
+    );
+    await wait(tester, 1500);
+    expect(player.index, 0);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    player.pause();
+  });
+
+  testWidgets('a speed change keeps the share of the frame already shown', (
+    tester,
+  ) async {
+    final player = playerFor(StaticLoopSource(window(0, 3)));
+    addTearDown(player.dispose);
+    await start(tester, player);
+    await wait(tester, 750); // half of the newest frame's 1.5 s
+    player.faster(); // 2×: the other half now takes 375 ms
+    await wait(tester, 374);
+    expect(player.index, 3);
+    await wait(tester, 1);
+    expect(player.index, 0);
+    player.pause();
+  });
+
   testWidgets('2× speed halves every delay', (tester) async {
     final player = playerFor(StaticLoopSource(window(0, 3)));
     addTearDown(player.dispose);
@@ -139,8 +179,8 @@ void main() {
 
     await wait(tester, 2000);
     expect(player.index, 3);
-    preloader.loading.clear();
-    await wait(tester, 16);
+    preloader.finish('f0');
+    await tester.pump(); // the load completing advances at once: no polling
     expect(player.index, 0);
     expect(player.buffering, isFalse);
     await wait(tester, 249);

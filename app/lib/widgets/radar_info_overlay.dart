@@ -148,7 +148,10 @@ class _AnnotatedRadarViewportState extends State<AnnotatedRadarViewport> {
 
   @override
   Widget build(BuildContext context) {
-    final frame = _frame;
+    // A preloaded loop frame is known now: label it in this same build,
+    // rather than after `onFrame` triggers a second one.
+    final frame = _frame =
+        widget.sweeps?.ready(widget.filePath)?.frame ?? _frame;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -156,7 +159,9 @@ class _AnnotatedRadarViewportState extends State<AnnotatedRadarViewport> {
           filePath: widget.filePath,
           sweeps: widget.sweeps,
           onFrame: (frame) {
-            if (mounted) setState(() => _frame = frame);
+            if (mounted && !identical(frame, _frame)) {
+              setState(() => _frame = frame);
+            }
           },
         ),
         if (frame != null)
@@ -344,7 +349,11 @@ class InfoBox extends StatelessWidget {
 /// A vertical colour bar from [Legend.lastLevel] (top) to
 /// [Legend.firstLevel] (bottom) in the frame's own palette, with tick labels
 /// to its right and the units above.
-class RadarLegend extends StatelessWidget {
+///
+/// In its own layer, with its tick labels laid out once per distinct legend,
+/// so stepping through a loop of one product neither re-lays out text nor
+/// repaints the bar.
+class RadarLegend extends StatefulWidget {
   const RadarLegend({
     super.key,
     required this.legend,
@@ -358,36 +367,88 @@ class RadarLegend extends StatelessWidget {
   final Uint8List paletteRgba;
   final double barHeight;
 
+  /// Paint calls of the bar and labels so far (for tests).
+  @visibleForTesting
+  static int get paintCount => _LegendPainter.paintCount;
+
+  @visibleForTesting
+  static set paintCount(int value) => _LegendPainter.paintCount = value;
+
   @override
-  Widget build(BuildContext context) {
-    final labels = [
+  State<RadarLegend> createState() => _RadarLegendState();
+}
+
+/// Whether two legends draw the same (generated classes compare lists by
+/// identity, and every frame brings new lists).
+bool sameLegend(Legend a, Legend b) =>
+    identical(a, b) ||
+    a.units == b.units &&
+        a.firstLevel == b.firstLevel &&
+        a.lastLevel == b.lastLevel &&
+        a.ticks.length == b.ticks.length &&
+        [
+          for (var i = 0; i < a.ticks.length; i++)
+            a.ticks[i].level == b.ticks[i].level &&
+                a.ticks[i].label == b.ticks[i].label,
+        ].every((same) => same);
+
+class _RadarLegendState extends State<RadarLegend> {
+  Legend? _laidOutFor;
+  List<TextPainter> _labels = const [];
+
+  List<TextPainter> _labelsFor(Legend legend) {
+    final cached = _laidOutFor;
+    if (cached != null && sameLegend(cached, legend)) return _labels;
+    for (final label in _labels) {
+      label.dispose();
+    }
+    _laidOutFor = legend;
+    return _labels = [
       for (final tick in legend.ticks)
         TextPainter(
           text: TextSpan(text: tick.label, style: infoTextStyle),
           textDirection: TextDirection.ltr,
         )..layout(),
     ];
+  }
+
+  @override
+  void dispose() {
+    for (final label in _labels) {
+      label.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final legend = widget.legend;
+    final paletteRgba = widget.paletteRgba;
+    final barHeight = widget.barHeight;
+    final labels = _labelsFor(legend);
     final labelsWidth = labels.fold(0.0, (w, p) => math.max(w, p.width));
     const line = kInfoFontSize * kInfoLineHeight;
-    return InfoBox(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            legend.units,
-            textDirection: TextDirection.ltr,
-            style: infoTextStyle,
-          ),
-          CustomPaint(
-            // Half a line below the bar for the lowest label to overhang.
-            size: Size(
-              kLegendBarWidth + kLegendLabelGap + labelsWidth,
-              barHeight + line / 2,
+    return RepaintBoundary(
+      child: InfoBox(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              legend.units,
+              textDirection: TextDirection.ltr,
+              style: infoTextStyle,
             ),
-            painter: _LegendPainter(legend, paletteRgba, barHeight, labels),
-          ),
-        ],
+            CustomPaint(
+              // Half a line below the bar for the lowest label to overhang.
+              size: Size(
+                kLegendBarWidth + kLegendLabelGap + labelsWidth,
+                barHeight + line / 2,
+              ),
+              painter: _LegendPainter(legend, paletteRgba, barHeight, labels),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -401,8 +462,11 @@ class _LegendPainter extends CustomPainter {
   final double barHeight;
   final List<TextPainter> labels;
 
+  static int paintCount = 0;
+
   @override
   void paint(Canvas canvas, Size size) {
+    paintCount++;
     final first = legend.firstLevel.toDouble();
     final last = legend.lastLevel.toDouble();
     final span = last - first + 1;
@@ -448,8 +512,8 @@ class _LegendPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_LegendPainter old) =>
-      old.legend != legend ||
-      old.palette != palette ||
+      !sameLegend(old.legend, legend) ||
+      !listEquals(old.palette, palette) ||
       old.barHeight != barHeight;
 }
 

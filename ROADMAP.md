@@ -1,36 +1,6 @@
 
 # Ready to implement
 
-## Loop playback CPU usage: GPU-cached map layer, timer-driven frame scheduler, single-pass frame swap
-- **Goal**: Cut CPU usage during loop playback from ~100 % of a core down to near-idle (on par with or below GRLevel3) by caching the rasterised vector map and city overlays in their own GPU `RepaintBoundary` across radar frame steps, waking the loop player only when a frame is due instead of at 60–144 Hz VSync, and avoiding duplicate post-frame widget rebuilds.
-- **Crate / File Targets**:
-  - `app/lib/widgets/radar_view.dart`: isolate the map (`OverlayPainter`) and city (`CityPainter`) layers in their own `RepaintBoundary` above `RadarPainter`.
-  - `app/lib/widgets/radar_loop.dart`: replace the continuous VSync `Ticker` in `RadarLoopPlayer` with a scheduled `Timer` (using `package:clock` / `Timer` so `WidgetTester.pump(duration)` fake-async tests continue to work without needing a `TickerProvider`).
-  - `app/lib/widgets/radar_info_overlay.dart`: eliminate the second-frame `addPostFrameCallback` rebuild in `AnnotatedRadarViewport` when a preloaded sweep is already in `SweepCache`, and wrap `RadarLegend` in a `RepaintBoundary` / cache its laid-out `TextPainter`s across frames that share the same legend and palette.
-  - `app/test/radar_loop_player_test.dart`, `app/test/radar_loop_trim_test.dart`, `app/integration_test/radar_loop_test.dart`: update tests if `vsync` is removed or optional on `RadarLoopPlayer`, and verify that stepping/looping frames does not repaint `OverlayPainter` or `CityPainter`.
-- **Technical Design**:
-  - **Why loop playback pegs a CPU core today**:
-    1. **Shared `RepaintBoundary` forces Skia to re-rasterise the vector map on every radar frame**: In `RadarView.build`, `RadarPainter`, `OverlayPainter` and `CityPainter` sit inside one `Stack` under `RadarViewport`'s single `RepaintBoundary`. Because Flutter rasterises and caches at the `RepaintBoundary` level (not per `CustomPaint`), every time `RadarPainter` swaps its sweep texture (4×/sec at 1× speed, 16×/sec at 4× speed), Flutter's raster thread replays `OverlayPainter`'s and `CityPainter`'s recorded `ui.Picture`s and re-tessellates thousands of antialiased map strokes on the CPU (20–67 ms of CPU per frame), even though the pan/zoom `view` has not moved.
-    2. **60–144 Hz `Ticker` wakeups for a 4 Hz frame loop**: `RadarLoopPlayer` drives playback with `vsync.createTicker(_onTick)`. An active `Ticker` requests a VSync frame from the Flutter engine on *every* monitor refresh (60–144 times/sec) just to check `if (_elapsed < due) return;`, keeping the UI and raster event loops spinning continuously between 250 ms frame steps.
-    3. **Two widget rebuilds per frame step & legend text relayout**: When `filePath` changes on a preloaded loop, `RadarView._swapInReady()` schedules `SchedulerBinding.instance.addPostFrameCallback((_) => onFrame(sweep.frame))`, which calls `setState` in `AnnotatedRadarViewport` on the *following* VSync—causing a second build pass per frame step and recreating/laying out every `TextPainter` in `RadarLegend.build` even though the legend ticks and palette are identical across frames of the same product.
-  - **1. Separate `RepaintBoundary` for the map + city overlays (`radar_view.dart`)**:
-    - In `RadarView.build`, keep `CustomPaint(painter: RadarPainter(...))` at the bottom of the `Stack`, and wrap the map overlays (`OverlayPainter`) and cities (`CityPainter`) in a child `RepaintBoundary` (e.g. a `RepaintBoundary` around a `Stack` of the non-radar map layers, or one `RepaintBoundary` per static map layer).
-    - While playing a loop without panning/zooming, `site.overlays`, `site.cities`, `maxRangeKm` and `widget.view` are all unchanged (`shouldRepaint` returns `false`), so Flutter's engine keeps the rasterised map + cities as a cached GPU texture and composites it over each new radar sweep in < 0.2 ms with zero CPU line tessellation.
-    - When `SitePainter` lands in the next spec (*Radar site picker*), place it inside this same map overlay `RepaintBoundary` so site pips/labels are also GPU-cached during loop playback.
-  - **2. Timer-driven frame scheduling (`radar_loop.dart`)**:
-    - Replace `_ticker` in `RadarLoopPlayer` with a `Timer? _timer` scheduled for `currentDuration` (the exact remaining display duration of the current frame at `speed`).
-    - When the timer fires: if the next frame is ready in `preloader`, advance via `_select(next)` and schedule the next timer for the new `currentDuration`; if not ready (`_buffering = true`), wait without a busy loop—when `_preload(path)` completes in `.then(...)`, if `_playing && _buffering`, immediately clear `_buffering`, advance to that frame, and schedule the next timer.
-    - Changing speed (`_setSpeedIndex`) while `_playing` cancels and reschedules `_timer` for the remaining fraction of the current frame (using `clock.now()` to track when the current frame started).
-    - `Dart`'s `Timer` integrates automatically with `flutter_test`'s `FakeAsync`, so `tester.pump(const Duration(milliseconds: 250))` fires it deterministically with zero VSync ticks in between. (`vsync` on `RadarLoopPlayer` can be removed or kept as an unused optional parameter if needed for call-site compatibility).
-  - **3. Single-pass frame metadata & cached legend layout (`radar_info_overlay.dart`)**:
-    - In `AnnotatedRadarViewport`, when `widget.sweeps?.ready(widget.filePath)?.frame` is available synchronously during `build()`, use it directly for `RadarInfoOverlay` instead of waiting for `onFrame`'s post-frame callback to trigger a second `setState`. Keep `onFrame` as the fallback for uncached / single-file loads.
-    - In `RadarLegend`, convert to a `StatefulWidget` (or cache the laid-out `List<TextPainter>` keyed by `legend`) and wrap it in a `RepaintBoundary`, so stepping through 12 frames of the same product neither re-lays out `TextPainter`s nor re-rasterises the 200-row colour bar. Also ensure `_LegendPainter.shouldRepaint` uses `listEquals(old.palette, palette)` rather than reference equality `old.palette != palette` (since each `RadarFrame` owns a distinct `Uint8List` with identical palette bytes).
-- **Verification / Done Criteria**:
-  - `flutter analyze` is clean and `flutter test` passes (including `radar_loop_player_test.dart` and `radar_loop_trim_test.dart`).
-  - Add a widget/integration test verifying that advancing a preloaded 3-frame loop calls `RadarPainter.paint` on each step while `OverlayPainter.paint` and `CityPainter.paint` are called **0 times** after the initial frame (confirming the map `RepaintBoundary` stays clean across loop steps), and `_LegendPainter.paint` is called **0 times** when successive frames have identical palettes.
-  - `flutter test integration_test -d linux` passes.
-
-
 ## Radar site picker: site pips, click to switch sites
 - **Goal**: Every WSR-88D and TDWR site is drawn on the map as a labelled pip, more prominent than cities. Hovering shows the site's name. Clicking a site switches the view to it: the map is re-projected around the new site and recentered, its frames are fetched, and the new site is monitored. Builds on *Unlimited map extent* (the wide base map and `RadarProjection::unproject`).
 - **Crate / File Targets**:

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/scheduler.dart';
+import 'package:clock/clock.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge.dart' show Int64List;
@@ -109,8 +109,9 @@ List<Duration> uniformFrameDurations(List<int> scanTimes) => [
 ///
 /// * **Preloading**: whenever the window changes, frames outside it are
 ///   released and every frame in it is loaded, newest first.
-/// * **Playback**: a ticker advances once the current frame's duration (from
-///   [durations], divided by [speed]) has passed. If the next frame is not
+/// * **Playback**: a timer fires when the current frame's duration (from
+///   [durations], divided by [speed]) has passed, so a 4 Hz loop wakes the
+///   app 4 times a second rather than on every display refresh. If the next frame is not
 ///   loaded yet, playback holds on the current one ([buffering]) instead of
 ///   skipping. After the newest frame's dwell it wraps to the oldest.
 /// * **Live sources**: while playing, the player keeps its place when frames
@@ -126,10 +127,8 @@ class RadarLoopPlayer extends ChangeNotifier {
   RadarLoopPlayer({
     required this.source,
     required this.preloader,
-    required TickerProvider vsync,
     this.durations = uniformFrameDurations,
   }) {
-    _ticker = vsync.createTicker(_onTick);
     source.addListener(_onSource);
     _onSource();
   }
@@ -141,7 +140,14 @@ class RadarLoopPlayer extends ChangeNotifier {
   final LoopSource source;
   final FramePreloader preloader;
   final FrameDurations durations;
-  late final Ticker _ticker;
+
+  /// Fires when the current frame's time is up: one wake-up per frame
+  /// step, not one per display refresh.
+  Timer? _timer;
+
+  /// When the current frame went up (shifted on speed changes so the same
+  /// fraction of it has passed).
+  DateTime _frameStart = DateTime.fromMillisecondsSinceEpoch(0);
 
   List<LiveFrameInfo> _window = const [];
   List<Duration> _durations = const [];
@@ -151,8 +157,6 @@ class RadarLoopPlayer extends ChangeNotifier {
   bool _playing = false;
   bool _buffering = false;
   int _speedIndex = speeds.indexOf(1.0);
-  Duration _lastTick = Duration.zero;
-  Duration _elapsed = Duration.zero;
   String? _trimStart;
   String? _trimEnd;
   List<Duration> _rangeDurations = const [];
@@ -258,6 +262,7 @@ class RadarLoopPlayer extends ChangeNotifier {
 
   void _onRangeChanged() {
     _updateRange();
+    _schedule();
     notifyListeners();
   }
 
@@ -284,6 +289,8 @@ class RadarLoopPlayer extends ChangeNotifier {
           .then(
             (_) {
               _failed.remove(path);
+              // Holding for this frame: it is here, go on at once.
+              if (_playing && _buffering && preloader.isReady(path)) _advance();
               notifyListeners();
             },
             onError: (Object _) {
@@ -300,9 +307,8 @@ class RadarLoopPlayer extends ChangeNotifier {
       _select(rangeStartIndex);
     }
     _playing = true;
-    _elapsed = Duration.zero;
-    _lastTick = Duration.zero;
-    _ticker.start();
+    _frameStart = clock.now();
+    _schedule();
     notifyListeners();
   }
 
@@ -310,7 +316,8 @@ class RadarLoopPlayer extends ChangeNotifier {
     if (!_playing) return;
     _playing = false;
     _buffering = false;
-    _ticker.stop();
+    _timer?.cancel();
+    _timer = null;
     notifyListeners();
   }
 
@@ -346,8 +353,49 @@ class RadarLoopPlayer extends ChangeNotifier {
   void _setSpeedIndex(int i) {
     final clamped = i.clamp(0, speeds.length - 1);
     if (clamped == _speedIndex) return;
+    // Keep the fraction of the current frame already shown.
+    final before = currentDuration;
+    final shown = before > Duration.zero
+        ? (clock.now().difference(_frameStart).inMicroseconds /
+                  before.inMicroseconds)
+              .clamp(0.0, 1.0)
+        : 0.0;
     _speedIndex = clamped;
+    _frameStart = clock.now().subtract(currentDuration * shown);
+    _schedule();
     notifyListeners();
+  }
+
+  /// (Re)arms the timer for the rest of the current frame.
+  void _schedule() {
+    _timer?.cancel();
+    _timer = null;
+    if (!_playing || _buffering || length < 2) return;
+    final remaining = currentDuration - clock.now().difference(_frameStart);
+    _timer = Timer(remaining.isNegative ? Duration.zero : remaining, _advance);
+  }
+
+  /// The current frame's time is up: show the next one in the range, or hold
+  /// until it has loaded (its preload's completion calls back here).
+  void _advance() {
+    _timer = null;
+    if (!_playing || length < 2) return;
+    final start = rangeStartIndex;
+    final end = rangeEndIndex;
+    final next = index < start || index >= end ? start : index + 1;
+    final path = frames[next].path;
+    if (!preloader.isReady(path)) {
+      if (!_buffering) {
+        _buffering = true;
+        _preload(path);
+        notifyListeners();
+      }
+      return;
+    }
+    _buffering = false;
+    _select(next);
+    _frameStart = clock.now();
+    _schedule();
   }
 
   /// Asks for [count] frames (2–60): a live source backfills older scans, a
@@ -409,36 +457,10 @@ class RadarLoopPlayer extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _onTick(Duration now) {
-    final dt = now - _lastTick;
-    _lastTick = now;
-    if (!_playing || length < 2) return;
-    _elapsed += dt;
-    final due = currentDuration;
-    if (_elapsed < due) return;
-    final start = rangeStartIndex;
-    final end = rangeEndIndex;
-    final next = index < start || index >= end ? start : index + 1;
-    final path = frames[next].path;
-    if (!preloader.isReady(path)) {
-      if (!_buffering) {
-        _buffering = true;
-        _preload(path);
-        notifyListeners();
-      }
-      return;
-    }
-    _buffering = false;
-    _elapsed -= due;
-    _select(next);
-    // After a long hold, start the next frame fresh rather than racing on.
-    if (_elapsed >= currentDuration) _elapsed = Duration.zero;
-  }
-
   @override
   void dispose() {
     source.removeListener(_onSource);
-    _ticker.dispose();
+    _timer?.cancel();
     super.dispose();
   }
 }
@@ -612,15 +634,13 @@ class RadarLoopView extends StatefulWidget {
   State<RadarLoopView> createState() => RadarLoopViewState();
 }
 
-class RadarLoopViewState extends State<RadarLoopView>
-    with TickerProviderStateMixin {
+class RadarLoopViewState extends State<RadarLoopView> {
   late final SweepCache<RadarSweepResource> sweeps = SweepCache.gpu(
     budgetBytes: widget.budgetBytes,
   );
   late final RadarLoopPlayer player = RadarLoopPlayer(
     source: widget.source,
     preloader: sweeps,
-    vsync: this,
     durations: widget.durations,
   );
 

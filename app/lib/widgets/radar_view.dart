@@ -204,18 +204,29 @@ class _RadarViewState extends State<RadarView> {
       alignment: Alignment.topLeft,
       children: [
         CustomPaint(painter: RadarPainter(sweep, view: widget.view), size: Size.infinite),
-        if (site.overlays.isNotEmpty)
-          CustomPaint(
-            painter: OverlayPainter(
-              overlays: site.overlays,
-              maxRangeKm: maxRangeKm,
-              view: widget.view,
-            ),
+        // The map in its own layer: a new sweep repaints only the radar
+        // beneath it, and the rasterised map is reused from the GPU until
+        // the view or site changes.
+        RepaintBoundary(
+          child: Stack(
+            fit: StackFit.expand,
+            alignment: Alignment.topLeft,
+            children: [
+              if (site.overlays.isNotEmpty)
+                CustomPaint(
+                  painter: OverlayPainter(
+                    overlays: site.overlays,
+                    maxRangeKm: maxRangeKm,
+                    view: widget.view,
+                  ),
+                ),
+              if (cities != null)
+                CustomPaint(
+                  painter: CityPainter(layer: cities, maxRangeKm: maxRangeKm, view: widget.view),
+                ),
+            ],
           ),
-        if (cities != null)
-          CustomPaint(
-            painter: CityPainter(layer: cities, maxRangeKm: maxRangeKm, view: widget.view),
-          ),
+        ),
       ],
     );
   }
@@ -420,8 +431,13 @@ class RadarPainter extends CustomPainter {
   final RadarSweepResource sweep;
   final ValueListenable<Matrix4>? view;
 
+  /// Paint calls so far, for tests that check which layers repaint.
+  @visibleForTesting
+  static int paintCount = 0;
+
   @override
   void paint(Canvas canvas, Size size) {
+    paintCount++;
     final matrix = view?.value ?? Matrix4.identity();
     final geometry = RadarGeometry.fromView(size, sweep.frame.maxRangeKm, matrix);
     // Zoomed out, most of the canvas is beyond range: don't shade it.

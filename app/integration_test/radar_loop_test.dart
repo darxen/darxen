@@ -2,7 +2,9 @@ import 'package:darxen/main.dart';
 import 'package:darxen/src/rust/api/annotation.dart';
 import 'package:darxen/src/rust/api/live.dart';
 import 'package:darxen/src/rust/frb_generated.dart';
+import 'package:darxen/widgets/city_painter.dart';
 import 'package:darxen/widgets/loop_control_bar.dart';
+import 'package:darxen/widgets/overlay_painter.dart';
 import 'package:darxen/widgets/radar_info_overlay.dart';
 import 'package:darxen/widgets/radar_loop.dart';
 import 'package:darxen/widgets/radar_view.dart';
@@ -141,6 +143,64 @@ void main() {
       }
       await gesture.up();
       expect(state.player.playing, isFalse);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'loop steps repaint only the radar: map, cities and legend stay cached',
+    (tester) async {
+      final state = await pumpLoop(tester);
+      bool has<T>() => tester
+          .widgetList<CustomPaint>(find.byType(CustomPaint))
+          .any((p) => p.painter is T);
+      await _waitUntil(
+        tester,
+        () => has<CityPainter>() && has<OverlayPainter>(),
+      );
+      await _waitUntil(
+        tester,
+        () => find.byType(RadarLegend).evaluate().isNotEmpty,
+      );
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+
+      RadarPainter.paintCount = 0;
+      OverlayPainter.paintCount = 0;
+      CityPainter.paintCount = 0;
+      RadarLegend.paintCount = 0;
+      var builds = 0;
+      for (final step in [-1, -1, 2]) {
+        state.player.step(step);
+        await tester.pump();
+        builds++;
+      }
+      // Playing: timer-driven steps (250 ms each from the oldest frame).
+      state.player.first();
+      await tester.pump();
+      state.player.play();
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pump(const Duration(milliseconds: 250));
+      state.player.pause();
+      await tester.pump();
+
+      expect(
+        RadarPainter.paintCount,
+        greaterThanOrEqualTo(builds),
+        reason: 'each step draws its sweep',
+      );
+      expect(
+        OverlayPainter.paintCount,
+        0,
+        reason: 'the map layer stays cached',
+      );
+      expect(CityPainter.paintCount, 0, reason: 'cities stay cached');
+      expect(
+        RadarLegend.paintCount,
+        0,
+        reason: 'same palette and ticks: legend untouched',
+      );
       await tester.pumpWidget(const SizedBox());
     },
   );
