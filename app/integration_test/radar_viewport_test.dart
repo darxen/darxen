@@ -18,7 +18,7 @@ const _side = 400.0;
 const _mockRangeKm = 460.0; // mock_radar_frame: 460 bins × 1 km
 
 /// A vertical red line at x = 105 km from y = −20 to +20 km. It crosses the
-/// mock frame's range-folded ring (bins 100–109) on the east spoke, where the
+/// mock frame's 72.5 dBZ marker ring (bins 100–109) on the east spoke, where the
 /// radar itself is transparent.
 final _redLine = ProjectedOverlay(
   const OverlayStyle(asset: 'unused', color: Color(0xFFFF0000), strokeWidth: 3),
@@ -43,9 +43,9 @@ void main() {
         final px = await _capture(tester, key);
         final g = RadarGeometry.fromView(const Size(_side, _side), _mockRangeKm, matrix);
 
-        // Shader: range-folded purple 105 km due south.
+        // Shader: the purple marker ring 105 km due south.
         final south = g.kmToScreen(0, -105);
-        expect(_at(px, south), _near([0x77, 0x00, 0x7D, 0xFF]), reason: 'ring at $south');
+        expect(_at(px, south), _near([0x98, 0x54, 0xC6, 0xFF]), reason: 'ring at $south');
 
         // Overlay: red line 105 km due east, exactly where the geometry says.
         final east = g.kmToScreen(105, 0);
@@ -53,7 +53,7 @@ void main() {
 
         // Beside the line, still on the ring: r ≈ 103.1 km, azimuth ≈ 112.8°.
         final ringBeside = g.kmToScreen(95, -40);
-        expect(_at(px, ringBeside), _near([0x77, 0x00, 0x7D, 0xFF]), reason: 'ring at $ringBeside');
+        expect(_at(px, ringBeside), _near([0x98, 0x54, 0xC6, 0xFF]), reason: 'ring at $ringBeside');
       });
     }
 

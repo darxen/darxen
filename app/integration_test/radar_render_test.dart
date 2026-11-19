@@ -41,7 +41,7 @@ void main() {
     expectColor(5, 5, transparent, 'outside max range');
     expectColor(201, 50, transparent, 'north spoke (0.57°) is level 0');
     expectColor(350, 201, transparent, 'east spoke (90.57°) is level 0');
-    expectColor(200, 245, [0x77, 0x00, 0x7D, 0xFF], 'south, bin 104 is range-folded');
+    expectColor(200, 245, [0x98, 0x54, 0xC6, 0xFF], 'south, bin 104 is the 72.5 dBZ marker ring');
     expectColor(139, 200, [0x04, 0xE9, 0xE7, 0xFF], 'west, bin 139 = 6 dBZ');
     expectColor(79, 200, [0xE5, 0xBC, 0x00, 0xFF], 'west, bin 277 = 44 dBZ');
     expectColor(9, 200, [0xFD, 0xFD, 0xFD, 0xFF], 'west, bin 438 = 88.5 dBZ');

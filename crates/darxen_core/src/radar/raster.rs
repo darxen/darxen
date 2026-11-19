@@ -103,7 +103,8 @@ pub enum Units {
 }
 
 /// Level → value: level `n ≥ first_level` is `min + (n − first_level) × step`.
-/// Levels below `first_level` are below threshold (0) or range folded (1).
+/// Levels below `first_level` are below threshold (0), and missing
+/// (reflectivity) or range folded (velocity) (1).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ValueScale {
     pub first_level: u8,
@@ -116,7 +117,7 @@ pub struct ValueScale {
 }
 
 impl ValueScale {
-    /// Value of `level`, `None` for below threshold and range folded.
+    /// Value of `level`, `None` for below threshold and missing / range folded.
     pub fn value(&self, level: u8) -> Option<f32> {
         (level >= self.first_level).then(|| self.min + f32::from(level - self.first_level) * self.step)
     }
@@ -134,7 +135,7 @@ impl RadarRaster {
     }
 
     /// Value of `level` (see [`ValueScale`]); `None` for 0 (below threshold)
-    /// and 1 (range folded).
+    /// and 1 (missing, or range folded for velocity).
     pub fn value_of(&self, level: u8) -> Option<f32> {
         self.metadata.value_scale.value(level)
     }
@@ -145,11 +146,16 @@ impl RadarRaster {
         [self.palette_rgba[i], self.palette_rgba[i + 1], self.palette_rgba[i + 2], self.palette_rgba[i + 3]]
     }
 
+    /// The level of [`mock`](Self::mock)'s marker ring: 72.5 dBZ.
+    pub const MOCK_RING_LEVEL: u8 = 211;
+
     /// Synthetic 720 × 460 sweep at KTBW for scaffolding and render tests.
     ///
     /// * Level ramps linearly with range: bin `j` → level `2 + j × 253 / 459`.
     /// * 0°–1° and 90°–91° (north and east spokes) are level 0 (transparent).
-    /// * Bins 100–109 are level 1 (range-folded purple) all the way around.
+    /// * Bins 100–109 are a marker ring at [`Self::MOCK_RING_LEVEL`] (72.5 dBZ,
+    ///   opaque purple `#9854C6`) all the way around, where the ramp itself is
+    ///   still transparent.
     pub fn mock() -> Self {
         const ROWS: usize = 720;
         const BINS: usize = 460;
@@ -160,7 +166,7 @@ impl RadarRaster {
             for (bin, level) in radial.iter_mut().enumerate() {
                 *level = match (spoke, bin) {
                     (true, _) => 0,
-                    (false, 100..=109) => 1,
+                    (false, 100..=109) => Self::MOCK_RING_LEVEL,
                     (false, _) => (2 + bin * 253 / (BINS - 1)) as u8,
                 };
             }
@@ -336,11 +342,13 @@ fn digital_scale(min_raw: u16, step_raw: u16) -> (f32, f32) {
 }
 
 // ---------------------------------------------------------------------------
-// Palettes: level 0 = no data (transparent), level 1 = range folded (purple),
-// level n ≥ 2 = min + (n − 2) × step.
+// Palettes: level 0 = below threshold (transparent); level 1 = missing for
+// reflectivity (transparent) but range folded for velocity (purple), per ICD
+// 2620001 Table III notes; level n ≥ 2 = min + (n − 2) × step.
 // ---------------------------------------------------------------------------
 
 const RANGE_FOLDED: [u8; 4] = [0x77, 0x00, 0x7D, 0xFF];
+const TRANSPARENT: [u8; 4] = [0; 4];
 
 /// NWS-style reflectivity scale; values below 5 dBZ are transparent.
 fn reflectivity_palette(min_dbz: f32, step_dbz: f32) -> Vec<u8> {
@@ -361,7 +369,7 @@ fn reflectivity_palette(min_dbz: f32, step_dbz: f32) -> Vec<u8> {
         (70.0, [0x98, 0x54, 0xC6]),
         (75.0, [0xFD, 0xFD, 0xFD]),
     ];
-    build_palette(min_dbz, step_dbz, |dbz| {
+    build_palette(min_dbz, step_dbz, TRANSPARENT, |dbz| {
         STOPS
             .iter()
             .rev()
@@ -373,7 +381,7 @@ fn reflectivity_palette(min_dbz: f32, step_dbz: f32) -> Vec<u8> {
 
 /// Diverging velocity scale: green inbound (negative), red outbound (positive).
 fn velocity_palette(min_ms: f32, step_ms: f32) -> Vec<u8> {
-    build_palette(min_ms, step_ms, |v| {
+    build_palette(min_ms, step_ms, RANGE_FOLDED, |v| {
         let t = (v.abs() / 30.0).clamp(0.0, 1.0);
         let strong = (0x60 as f32 + t * 0x9F as f32) as u8;
         let weak = ((1.0 - t) * 0x40 as f32) as u8;
@@ -385,12 +393,13 @@ fn velocity_palette(min_ms: f32, step_ms: f32) -> Vec<u8> {
     })
 }
 
-fn build_palette(min: f32, step: f32, color: impl Fn(f32) -> [u8; 4]) -> Vec<u8> {
+/// `level_one`: missing (transparent) or range folded, by product kind.
+fn build_palette(min: f32, step: f32, level_one: [u8; 4], color: impl Fn(f32) -> [u8; 4]) -> Vec<u8> {
     let mut palette = Vec::with_capacity(256 * 4);
     for level in 0..256u16 {
         let rgba = match level {
-            0 => [0; 4],
-            1 => RANGE_FOLDED,
+            0 => TRANSPARENT,
+            1 => level_one,
             n => color(min + f32::from(n - 2) * step),
         };
         palette.extend_from_slice(&rgba);
@@ -407,10 +416,17 @@ mod tests {
         let p = reflectivity_palette(-32.0, 0.5);
         let entry = |l: usize| &p[l * 4..l * 4 + 4];
         assert_eq!(entry(0), &[0, 0, 0, 0]);
-        assert_eq!(entry(1), &RANGE_FOLDED);
+        assert_eq!(entry(1), &TRANSPARENT, "level 1 is missing data for reflectivity");
         assert_eq!(entry(2 + 64)[3], 0, "0 dBZ is transparent");
         assert_eq!(entry(2 + 104), &[0x02, 0xFD, 0x02, 0xFF], "20 dBZ is bright green");
         assert_eq!(entry(2 + 124), &[0x00, 0x8E, 0x00, 0xFF], "30 dBZ is dark green");
+    }
+
+    #[test]
+    fn velocity_level_one_is_range_folded() {
+        let p = velocity_palette(-63.5, 0.5);
+        assert_eq!(&p[4..8], &RANGE_FOLDED);
+        assert_eq!(&p[0..4], &TRANSPARENT);
     }
 
     #[test]
@@ -429,9 +445,12 @@ mod tests {
         assert_eq!(r.levels.len(), 720 * 460);
         assert_eq!(r.level(0, 200), 0); // north spoke
         assert_eq!(r.level(180, 200), 0); // east spoke (90°)
-        assert_eq!(r.level(360, 105), 1); // range-folded ring
+        assert_eq!(r.level(360, 105), RadarRaster::MOCK_RING_LEVEL); // marker ring
+        assert_eq!(r.value_of(RadarRaster::MOCK_RING_LEVEL), Some(72.5));
+        assert_eq!(r.color(RadarRaster::MOCK_RING_LEVEL), [0x98, 0x54, 0xC6, 0xFF]);
+        assert_eq!(r.color((2 + 105 * 253 / 459) as u8)[3], 0, "the ramp is transparent under the ring");
         assert_eq!(r.level(360, 0), 2);
         assert_eq!(r.level(360, 459), 255);
-        assert_eq!(r.color(1), RANGE_FOLDED);
+        assert_eq!(r.color(1), TRANSPARENT);
     }
 }

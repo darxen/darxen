@@ -212,7 +212,7 @@ mod tests {
         assert_eq!(frame.radial_bytes.len(), 720 * 460 * 4);
         assert_eq!(level(&frame, 0, 200), 0); // north spoke
         assert_eq!(level(&frame, 180, 200), 0); // east spoke (90°)
-        assert_eq!(level(&frame, 360, 105), 1); // range-folded ring
+        assert_eq!(level(&frame, 360, 105), RadarRaster::MOCK_RING_LEVEL); // marker ring
         assert_eq!(level(&frame, 360, 0), 2);
         assert_eq!(level(&frame, 360, 459), 255);
     }
