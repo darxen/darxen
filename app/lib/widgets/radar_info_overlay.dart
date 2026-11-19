@@ -1,0 +1,562 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:clock/clock.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+
+import '../src/rust/api/annotation.dart';
+import '../src/rust/api/radar.dart';
+import 'live_radar.dart';
+import 'radar_viewport.dart';
+
+// Metrics, in logical pixels. Keep in sync with
+// `crates/darxen_render/src/annotate.rs`, which draws the same layout into
+// `darxen-render` PNGs.
+
+/// Gap between the view edge and a block, and between stacked blocks.
+const kInfoMargin = 8.0;
+
+/// Inside a block's box, around the text.
+const kInfoPadding = 6.0;
+const kInfoFontSize = 12.5;
+
+/// Line advance as a multiple of [kInfoFontSize].
+const kInfoLineHeight = 1.3;
+const kInfoBoxColor = Color(0xB0000000);
+const kInfoTextColor = Color(0xFFFFFFFF);
+const kInfoErrorColor = Color(0xFFFF6E6E);
+const kLegendBarWidth = 14.0;
+const kLegendBarMaxHeight = 200.0;
+
+/// Legend bar height as a fraction of the view height, below the maximum.
+const kLegendBarHeightFraction = 0.4;
+const kLegendTickLength = 3.0;
+
+/// Gap between the bar and the tick labels (the tick mark sits in it).
+const kLegendLabelGap = 5.0;
+
+/// The bundled font (`assets/fonts/NotoSansMono-Regular.ttf`), the one
+/// `darxen-render` draws with too.
+const infoTextStyle = TextStyle(
+  fontFamily: 'NotoSansMono',
+  fontSize: kInfoFontSize,
+  height: kInfoLineHeight,
+  color: kInfoTextColor,
+);
+
+/// [annotateFrame]'s signature, so tests can run without the Rust library.
+typedef Annotator = Annotations Function({
+  required FrameInfo info,
+  Uint8List? paletteRgba,
+  required AnnotationConfig config,
+  String? siteIcao,
+  int? localOffsetSeconds,
+  String? localAbbrev,
+});
+
+/// The viewer's zone at a scan time: UTC offset in seconds and abbreviation.
+typedef LocalZoneAt = (int offsetSeconds, String abbrev) Function(
+  int epochSeconds,
+);
+
+/// The system zone at [epochSeconds], so a loop across a DST change labels
+/// every frame with its own offset.
+(int, String) systemZoneAt(int epochSeconds) {
+  final t = DateTime.fromMillisecondsSinceEpoch(epochSeconds * 1000);
+  return (t.timeZoneOffset.inSeconds, t.timeZoneName);
+}
+
+extension AnnotationConfigEdits on AnnotationConfig {
+  AnnotationConfig copyWith({
+    TimeDisplay? time,
+    VelocityUnits? velocityUnits,
+    bool? showSite,
+    bool? showTimes,
+    bool? showProduct,
+    bool? showLegend,
+  }) => AnnotationConfig(
+    time: time ?? this.time,
+    velocityUnits: velocityUnits ?? this.velocityUnits,
+    showSite: showSite ?? this.showSite,
+    showTimes: showTimes ?? this.showTimes,
+    showProduct: showProduct ?? this.showProduct,
+    showLegend: showLegend ?? this.showLegend,
+  );
+
+  /// Both → UTC → local → both.
+  AnnotationConfig withNextTimeDisplay() => copyWith(
+    time: switch (time) {
+      TimeDisplay.both => TimeDisplay.utc,
+      TimeDisplay.utc => TimeDisplay.local,
+      TimeDisplay.local => TimeDisplay.both,
+    },
+  );
+}
+
+/// `both`, `utc` or `local` (any case); anything else is [fallback].
+TimeDisplay parseTimeDisplay(
+  String value, {
+  TimeDisplay fallback = TimeDisplay.both,
+}) =>
+    TimeDisplay.values
+        .where((t) => t.name == value.toLowerCase())
+        .firstOrNull ??
+    fallback;
+
+/// A [RadarViewport] with a [RadarInfoOverlay] for whichever frame it shows.
+///
+/// The overlay sits outside the pan/zoom transform, so it stays put while the
+/// map moves, and it keeps the last frame's text until the next frame is
+/// drawn.
+class AnnotatedRadarViewport extends StatefulWidget {
+  const AnnotatedRadarViewport({
+    super.key,
+    required this.filePath,
+    required this.config,
+    this.siteIcao,
+    this.bottomRight,
+    this.annotate = annotateFrame,
+    this.localZone = systemZoneAt,
+  });
+
+  final String filePath;
+  final ValueListenable<AnnotationConfig> config;
+
+  /// Replaces the file's site id (live sources know theirs).
+  final String? siteIcao;
+
+  /// Drawn in the bottom-right corner (the live next-update line).
+  final Widget? bottomRight;
+  final Annotator annotate;
+  final LocalZoneAt localZone;
+
+  @override
+  State<AnnotatedRadarViewport> createState() => _AnnotatedRadarViewportState();
+}
+
+class _AnnotatedRadarViewportState extends State<AnnotatedRadarViewport> {
+  RadarFrame? _frame;
+
+  @override
+  Widget build(BuildContext context) {
+    final frame = _frame;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        RadarViewport(
+          filePath: widget.filePath,
+          onFrame: (frame) {
+            if (mounted) setState(() => _frame = frame);
+          },
+        ),
+        if (frame != null)
+          ValueListenableBuilder(
+            valueListenable: widget.config,
+            builder: (context, config, _) => RadarInfoOverlay(
+              frame: frame,
+              config: config,
+              siteIcao: widget.siteIcao,
+              bottomRight: widget.bottomRight,
+              annotate: widget.annotate,
+              localZone: widget.localZone,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// GRLevel3-style annotations over a radar view: site and VCP (top left),
+/// scan and product times (top right), product and maximum (bottom left), a
+/// colour legend under the site, and an optional [bottomRight] widget.
+///
+/// The text comes from Rust ([annotateFrame], shared with `darxen-render`)
+/// and is recomputed only when the frame, [config] or [siteIcao] changes.
+/// The overlay ignores pointer events, so gestures reach the map beneath.
+class RadarInfoOverlay extends StatefulWidget {
+  const RadarInfoOverlay({
+    super.key,
+    required this.frame,
+    required this.config,
+    this.siteIcao,
+    this.bottomRight,
+    this.annotate = annotateFrame,
+    this.localZone = systemZoneAt,
+  });
+
+  final RadarFrame frame;
+  final AnnotationConfig config;
+  final String? siteIcao;
+  final Widget? bottomRight;
+  final Annotator annotate;
+  final LocalZoneAt localZone;
+
+  @override
+  State<RadarInfoOverlay> createState() => _RadarInfoOverlayState();
+}
+
+class _RadarInfoOverlayState extends State<RadarInfoOverlay> {
+  RadarFrame? _frame;
+  AnnotationConfig? _config;
+  String? _siteIcao;
+  Annotations? _annotations;
+
+  Annotations get _current {
+    final cached = _annotations;
+    if (cached != null &&
+        identical(_frame, widget.frame) &&
+        _config == widget.config &&
+        _siteIcao == widget.siteIcao) {
+      return cached;
+    }
+    final config = widget.config;
+    final info = widget.frame.info;
+    final (offset, abbrev) = widget.localZone(info.volumeScanEpoch.toInt());
+    _frame = widget.frame;
+    _config = config;
+    _siteIcao = widget.siteIcao;
+    return _annotations = widget.annotate(
+      info: info,
+      paletteRgba: config.showLegend ? widget.frame.paletteRgba : null,
+      config: config,
+      siteIcao: widget.siteIcao,
+      localOffsetSeconds: offset,
+      localAbbrev: abbrev.isEmpty ? null : abbrev,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final annotations = _current;
+    List<String>? lines(Corner corner) =>
+        annotations.blocks.where((b) => b.corner == corner).firstOrNull?.lines;
+    final topLeft = lines(Corner.topLeft);
+    final topRight = lines(Corner.topRight);
+    final bottomLeft = lines(Corner.bottomLeft);
+    final legend = annotations.legend;
+    final bottomRight = widget.bottomRight;
+
+    return IgnorePointer(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final barHeight = math.min(
+            kLegendBarMaxHeight,
+            constraints.maxHeight * kLegendBarHeightFraction,
+          );
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              if (topLeft != null || legend != null)
+                Positioned(
+                  left: kInfoMargin,
+                  top: kInfoMargin,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (topLeft != null) InfoBlock(lines: topLeft),
+                      if (topLeft != null && legend != null)
+                        const SizedBox(height: kInfoMargin),
+                      if (legend != null)
+                        RadarLegend(
+                          legend: legend,
+                          paletteRgba: widget.frame.paletteRgba,
+                          barHeight: barHeight,
+                        ),
+                    ],
+                  ),
+                ),
+              if (topRight != null)
+                Positioned(
+                  right: kInfoMargin,
+                  top: kInfoMargin,
+                  child: InfoBlock(lines: topRight),
+                ),
+              if (bottomLeft != null)
+                Positioned(
+                  left: kInfoMargin,
+                  bottom: kInfoMargin,
+                  child: InfoBlock(lines: bottomLeft),
+                ),
+              if (bottomRight != null)
+                Positioned(
+                  right: kInfoMargin,
+                  bottom: kInfoMargin,
+                  child: bottomRight,
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Lines of text in a translucent box.
+class InfoBlock extends StatelessWidget {
+  const InfoBlock({
+    super.key,
+    required this.lines,
+    this.color = kInfoTextColor,
+  });
+
+  final List<String> lines;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return InfoBox(
+      child: Text(
+        lines.join('\n'),
+        textDirection: TextDirection.ltr,
+        softWrap: false,
+        style: infoTextStyle.copyWith(color: color),
+      ),
+    );
+  }
+}
+
+/// The translucent box behind every block.
+class InfoBox extends StatelessWidget {
+  const InfoBox({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(color: kInfoBoxColor),
+      child: Padding(padding: const EdgeInsets.all(kInfoPadding), child: child),
+    );
+  }
+}
+
+/// A vertical colour bar from [Legend.lastLevel] (top) to
+/// [Legend.firstLevel] (bottom) in the frame's own palette, with tick labels
+/// to its right and the units above.
+class RadarLegend extends StatelessWidget {
+  const RadarLegend({
+    super.key,
+    required this.legend,
+    required this.paletteRgba,
+    required this.barHeight,
+  });
+
+  final Legend legend;
+
+  /// The frame's 256 straight-alpha RGBA entries.
+  final Uint8List paletteRgba;
+  final double barHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = [
+      for (final tick in legend.ticks)
+        TextPainter(
+          text: TextSpan(text: tick.label, style: infoTextStyle),
+          textDirection: TextDirection.ltr,
+        )..layout(),
+    ];
+    final labelsWidth = labels.fold(0.0, (w, p) => math.max(w, p.width));
+    const line = kInfoFontSize * kInfoLineHeight;
+    return InfoBox(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            legend.units,
+            textDirection: TextDirection.ltr,
+            style: infoTextStyle,
+          ),
+          CustomPaint(
+            // Half a line below the bar for the lowest label to overhang.
+            size: Size(
+              kLegendBarWidth + kLegendLabelGap + labelsWidth,
+              barHeight + line / 2,
+            ),
+            painter: _LegendPainter(legend, paletteRgba, barHeight, labels),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LegendPainter extends CustomPainter {
+  _LegendPainter(this.legend, this.palette, this.barHeight, this.labels);
+
+  final Legend legend;
+  final Uint8List palette;
+  final double barHeight;
+  final List<TextPainter> labels;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final first = legend.firstLevel.toDouble();
+    final last = legend.lastLevel.toDouble();
+    final span = last - first + 1;
+    final paint = Paint();
+    final rows = barHeight.ceil();
+    for (var row = 0; row < rows; row++) {
+      final t = (row + 0.5) / barHeight;
+      final level = (last - t * span).floor().clamp(first, last).toInt();
+      final i = level * 4;
+      if (i + 3 >= palette.length) continue;
+      paint.color = Color.fromARGB(
+        palette[i + 3],
+        palette[i],
+        palette[i + 1],
+        palette[i + 2],
+      );
+      final bottom = math.min(row + 1.0, barHeight);
+      canvas.drawRect(
+        Rect.fromLTRB(0, row.toDouble(), kLegendBarWidth, bottom),
+        paint,
+      );
+    }
+
+    const line = kInfoFontSize * kInfoLineHeight;
+    paint.color = kInfoTextColor;
+    double yOf(int level) => (last - level + 0.5) / span * barHeight;
+    final (every, anchor) = labelStride(legend, yOf, line);
+    for (final (i, tick) in legend.ticks.indexed) {
+      final y = yOf(tick.level);
+      canvas.drawRect(
+        Rect.fromLTWH(kLegendBarWidth, y - 0.5, kLegendTickLength, 1),
+        paint,
+      );
+      if ((i - anchor) % every == 0) {
+        final label = labels[i];
+        label.paint(
+          canvas,
+          Offset(kLegendBarWidth + kLegendLabelGap, y - label.height / 2),
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_LegendPainter old) =>
+      old.legend != legend ||
+      old.palette != palette ||
+      old.barHeight != barHeight;
+}
+
+/// Which legend ticks get labels, as `(every, anchor)`: as many as fit
+/// [line] apart, evenly (every tick, every second, every third…), counted
+/// from the `0` tick (velocity) or the lowest. Mirrors `label_stride` in
+/// `crates/darxen_render/src/annotate.rs`.
+@visibleForTesting
+(int, int) labelStride(
+  Legend legend,
+  double Function(int level) yOf,
+  double line,
+) {
+  final ticks = legend.ticks;
+  final anchor = math.max(0, ticks.indexWhere((t) => t.label == '0'));
+  if (ticks.length < 2) return (1, anchor);
+  final spacing = (yOf(ticks[0].level) - yOf(ticks[1].level)).abs();
+  final every = spacing > 0 ? math.max(1, (line / spacing).ceil()) : 1;
+  return (every, anchor);
+}
+
+/// `Next update 02:23`, counting down to the live source's next check, with
+/// `offline (cached)` under it when the server is unreachable, or the error
+/// when there are no frames.
+///
+/// Ticks with its own one-second timer, so only this line rebuilds.
+class NextUpdateLine extends StatefulWidget {
+  const NextUpdateLine({super.key, required this.controller});
+
+  final LiveRadarController controller;
+
+  @override
+  State<NextUpdateLine> createState() => _NextUpdateLineState();
+}
+
+class _NextUpdateLineState extends State<NextUpdateLine> {
+  late final Timer _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.controller,
+      builder: (context, _) {
+        final controller = widget.controller;
+        final update = controller.lastUpdate;
+        final error = controller.streamError ?? update?.error;
+        if (update == null) {
+          return InfoBlock(lines: ['${controller.label} · loading…']);
+        }
+        if (controller.frames.isEmpty && error != null) {
+          return InfoBlock(lines: ['$error'], color: kInfoErrorColor);
+        }
+        final now = clock.now().millisecondsSinceEpoch ~/ 1000;
+        final remaining = update.nextCheckEpoch.toInt() - now;
+        return InfoBlock(
+          lines: [
+            remaining > 0 ? 'Next update ${countdown(remaining)}' : 'Checking…',
+            if (update.offline) 'offline (cached)',
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Seconds → `mm:ss` (`02:23`).
+@visibleForTesting
+String countdown(int seconds) {
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(seconds ~/ 60)}:${two(seconds % 60)}';
+}
+
+/// Keyboard shortcuts for the annotations: `T` cycles the time display
+/// (both → UTC → local), `L` shows or hides the legend.
+class RadarInfoShortcuts extends StatelessWidget {
+  const RadarInfoShortcuts({
+    super.key,
+    required this.config,
+    required this.child,
+  });
+
+  final ValueNotifier<AnnotationConfig> config;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Focus(
+      autofocus: true,
+      onKeyEvent: (node, event) {
+        if (event is! KeyDownEvent) return KeyEventResult.ignored;
+        final key = event.logicalKey;
+        if (key == LogicalKeyboardKey.keyT) {
+          config.value = config.value.withNextTimeDisplay();
+        } else if (key == LogicalKeyboardKey.keyL) {
+          config.value = config.value.copyWith(
+            showLegend: !config.value.showLegend,
+          );
+        } else {
+          return KeyEventResult.ignored;
+        }
+        return KeyEventResult.handled;
+      },
+      child: child,
+    );
+  }
+}

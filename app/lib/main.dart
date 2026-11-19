@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'src/rust/api/annotation.dart';
 import 'src/rust/frb_generated.dart';
 import 'widgets/live_radar.dart';
-import 'widgets/radar_viewport.dart';
+import 'widgets/radar_info_overlay.dart';
 
 /// Choose the product with `--dart-define=RADAR_FILE=...`:
 /// * a Level III file path;
@@ -13,13 +15,24 @@ import 'widgets/radar_viewport.dart';
 /// * `mock://` (the default), a synthetic frame generated in Rust.
 const radarFile = String.fromEnvironment('RADAR_FILE', defaultValue: 'mock://');
 
+/// Times in the overlay: `--dart-define=TIME_DISPLAY=both|utc|local`
+/// (default both). The `T` key cycles them at run time and `L` toggles the
+/// colour legend.
+const timeDisplay = String.fromEnvironment('TIME_DISPLAY', defaultValue: 'both');
+
 Future<void> main() async {
   await RustLib.init();
-  runApp(const DarxenApp());
+  // Until a settings screen exists, the overlay config lives here.
+  final config = ValueNotifier(
+    defaultAnnotationConfig().copyWith(time: parseTimeDisplay(timeDisplay)),
+  );
+  runApp(DarxenApp(config: config));
 }
 
 class DarxenApp extends StatelessWidget {
-  const DarxenApp({super.key});
+  const DarxenApp({super.key, required this.config});
+
+  final ValueNotifier<AnnotationConfig> config;
 
   @override
   Widget build(BuildContext context) {
@@ -27,9 +40,12 @@ class DarxenApp extends StatelessWidget {
       title: 'Darxen',
       home: Scaffold(
         backgroundColor: const Color(0xFF101418),
-        body: radarFile.toLowerCase().startsWith('live://')
-            ? const LiveRadarHome(uri: radarFile)
-            : const RadarViewport(filePath: radarFile),
+        body: RadarInfoShortcuts(
+          config: config,
+          child: radarFile.toLowerCase().startsWith('live://')
+              ? LiveRadarHome(uri: radarFile, config: config)
+              : AnnotatedRadarViewport(filePath: radarFile, config: config),
+        ),
       ),
     );
   }
@@ -37,9 +53,10 @@ class DarxenApp extends StatelessWidget {
 
 /// Owns the [LiveRadarController] for a `live://` source.
 class LiveRadarHome extends StatefulWidget {
-  const LiveRadarHome({super.key, required this.uri});
+  const LiveRadarHome({super.key, required this.uri, required this.config});
 
   final String uri;
+  final ValueListenable<AnnotationConfig> config;
 
   @override
   State<LiveRadarHome> createState() => _LiveRadarHomeState();
@@ -73,6 +90,6 @@ class _LiveRadarHomeState extends State<LiveRadarHome> {
         child: Text('${widget.uri}: $_error', style: const TextStyle(color: Color(0xFFFF6E6E))),
       );
     }
-    return LiveRadarViewport(controller: controller);
+    return LiveRadarViewport(controller: controller, config: widget.config);
   }
 }

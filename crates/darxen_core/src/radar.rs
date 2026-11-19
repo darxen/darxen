@@ -10,12 +10,15 @@
 //! 4. [`symbology`]: the radial display-data packets.
 //!
 //! [`RadarRaster`] then resamples a decoded sweep onto a regular polar grid
-//! with a colour palette, the form both renderers draw.
+//! with a colour palette, the form both renderers draw, and gathers the
+//! [`RadarMetadata`] displays label it with. [`product_info`] lists the
+//! products it supports.
 
 pub mod compression;
 mod error;
 pub mod header;
 pub mod pdb;
+pub mod product_info;
 mod raster;
 pub mod symbology;
 pub mod wmo;
@@ -25,7 +28,7 @@ use std::io::Cursor;
 use binrw::BinRead;
 
 pub use error::ParseError;
-pub use raster::{RadarRaster, RasterError};
+pub use raster::{MaxValue, RadarMetadata, RadarRaster, RasterError, Units, ValueScale};
 
 use compression::Compression;
 use header::{MessageHeader, MESSAGE_HEADER_LEN};

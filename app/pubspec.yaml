@@ -10,6 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   material_ui: ^1.1.0
+  clock: ^1.1.2
   darxen_bridge:
     path: rust_builder
   flutter_rust_bridge: 2.13.0
@@ -27,3 +28,7 @@ flutter:
     - shaders/radar.frag
   assets:
     - assets/shapefiles/
+  fonts:
+    - family: NotoSansMono
+      fonts:
+        - asset: assets/fonts/NotoSansMono-Regular.ttf

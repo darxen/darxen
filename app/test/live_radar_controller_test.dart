@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:darxen/src/rust/api/annotation.dart';
 import 'package:darxen/src/rust/api/live.dart';
 import 'package:darxen/widgets/live_radar.dart';
 import 'package:flutter/widgets.dart';
@@ -19,6 +20,15 @@ LiveUpdate update(List<LiveFrameInfo> frames, {bool offline = false, String? err
   nextCheckEpoch: 1794931200 + 3600,
   offline: offline,
   error: error,
+);
+
+const testAnnotationConfig = AnnotationConfig(
+  time: TimeDisplay.utc,
+  velocityUnits: VelocityUnits.knots,
+  showSite: true,
+  showTimes: true,
+  showProduct: true,
+  showLegend: true,
 );
 
 void main() {
@@ -99,48 +109,25 @@ void main() {
   test('labels come from the URI', () {
     expect(liveSourceLabel('live://ktbw/n0q'), 'KTBW N0Q');
     expect(liveSourceLabel('live://KTBW/'), 'KTBW');
-    expect(utcClock(DateTime.utc(2026, 11, 18, 14, 52, 31).millisecondsSinceEpoch ~/ 1000), '14:52Z');
   });
 
   group('LiveRadarViewport', () {
-    /// Lets the stream deliver (a microtask), then rebuilds.
-    Future<void> deliver(WidgetTester tester) async {
-      await tester.pump();
-      await tester.pump();
-    }
-
-    Widget host() => Directionality(
-      textDirection: TextDirection.ltr,
-      child: LiveRadarViewport(controller: controller),
-    );
-
     testWidgets('shows loading, then the error when nothing is cached', (tester) async {
-      await tester.pumpWidget(host());
-      expect(find.text('Loading KTBW N0Q…'), findsOneWidget);
-
-      updates.add(update(const [], error: 'LIST: connection refused'));
-      await deliver(tester);
-      expect(find.text('KTBW N0Q: LIST: connection refused'), findsOneWidget);
-    });
-
-    testWidgets('the status chip shows scan, next check and offline state', (tester) async {
-      final frames = window(0, 2);
       await tester.pumpWidget(
         Directionality(
           textDirection: TextDirection.ltr,
-          child: ListenableBuilder(
-            listenable: controller,
-            builder: (context, _) => LiveStatusChip(controller: controller),
+          child: LiveRadarViewport(
+            controller: controller,
+            config: ValueNotifier(testAnnotationConfig),
           ),
         ),
       );
-      expect(find.text('KTBW N0Q · loading…'), findsOneWidget);
+      expect(find.text('Loading KTBW N0Q…'), findsOneWidget);
 
-      updates.add(update(frames, offline: true));
-      await deliver(tester);
-      final scan = utcClock(frames.last.scanTimeEpoch.toInt());
-      final next = utcClock(1794931200 + 3600);
-      expect(find.text('KTBW N0Q · $scan · next $next · offline (cached)'), findsOneWidget);
+      updates.add(update(const [], error: 'LIST: connection refused'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('KTBW N0Q: LIST: connection refused'), findsOneWidget);
     });
   });
 }

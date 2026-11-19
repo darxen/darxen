@@ -1,0 +1,391 @@
+import 'dart:async';
+
+import 'package:clock/clock.dart';
+import 'package:darxen/src/rust/api/annotation.dart';
+import 'package:darxen/src/rust/api/live.dart';
+import 'package:darxen/src/rust/api/radar.dart';
+import 'package:darxen/widgets/live_radar.dart';
+import 'package:darxen/widgets/radar_info_overlay.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// A 1 × 1 frame with the mock sweep's metadata (no Rust needed).
+RadarFrame mockFrame({int scanEpoch = 0}) => RadarFrame(
+  siteId: 'MOCK',
+  siteLat: 27.705,
+  siteLon: -82.402,
+  info: FrameInfo(
+    siteIcao: 'MOCK',
+    productCode: 94,
+    vcp: 215,
+    operationalMode: 2,
+    elevationDeg: 0.5,
+    volumeScanEpoch: scanEpoch,
+    generationEpoch: scanEpoch + 30,
+    volumeScanNumber: 1,
+    radarHeightFt: 122,
+    maxDbz: 94.5,
+    scaleFirstLevel: 2,
+    scaleMin: -32,
+    scaleStep: 0.5,
+    scaleUnits: ValueUnits.dbz,
+    scaleApproximate: false,
+  ),
+  numRadials: 1,
+  numBins: 1,
+  firstBinKm: 0,
+  binSizeKm: 1,
+  maxRangeKm: 1,
+  radialBytes: Uint8List(4),
+  paletteRgba: Uint8List.fromList([
+    for (var l = 0; l < 256; l++) ...[l, 0, 0, l < 2 ? 0 : 255],
+  ]),
+);
+
+const baseConfig = AnnotationConfig(
+  time: TimeDisplay.both,
+  velocityUnits: VelocityUnits.knots,
+  showSite: true,
+  showTimes: true,
+  showProduct: true,
+  showLegend: true,
+);
+
+/// One recorded [Annotator] call.
+typedef Call = ({
+  FrameInfo info,
+  Uint8List? palette,
+  AnnotationConfig config,
+  String? siteIcao,
+  int? offset,
+  String? abbrev,
+});
+
+/// Stands in for Rust's `annotate_frame`: records each call and returns text
+/// that names the inputs, so tests can see what reached it.
+class FakeAnnotator {
+  final calls = <Call>[];
+
+  Annotations call({
+    required FrameInfo info,
+    Uint8List? paletteRgba,
+    required AnnotationConfig config,
+    String? siteIcao,
+    int? localOffsetSeconds,
+    String? localAbbrev,
+  }) {
+    calls.add((
+      info: info,
+      palette: paletteRgba,
+      config: config,
+      siteIcao: siteIcao,
+      offset: localOffsetSeconds,
+      abbrev: localAbbrev,
+    ));
+    return Annotations(
+      blocks: [
+        if (config.showSite)
+          AnnotationBlock(
+            corner: Corner.topLeft,
+            lines: [siteIcao ?? info.siteIcao, 'VCP ${info.vcp} · Precip'],
+          ),
+        if (config.showTimes)
+          AnnotationBlock(
+            corner: Corner.topRight,
+            lines: ['VT ${config.time.name}', 'date'],
+          ),
+        if (config.showProduct)
+          const AnnotationBlock(
+            corner: Corner.bottomLeft,
+            lines: ['BR 0.5° · max 95 dBZ'],
+          ),
+      ],
+      legend: paletteRgba == null
+          ? null
+          : const Legend(
+              units: 'DBZ',
+              firstLevel: 76,
+              lastLevel: 255,
+              ticks: [
+                LegendTick(level: 86, label: '10'),
+                LegendTick(level: 106, label: '20'),
+              ],
+            ),
+    );
+  }
+}
+
+(int, String) est(int epochSeconds) => (-5 * 3600, 'EST');
+
+void main() {
+  late FakeAnnotator annotator;
+
+  setUp(() => annotator = FakeAnnotator());
+
+  Widget overlay(
+    RadarFrame frame,
+    AnnotationConfig config, {
+    String? siteIcao,
+    Widget? bottomRight,
+  }) => Directionality(
+    textDirection: TextDirection.ltr,
+    child: SizedBox(
+      width: 800,
+      height: 600,
+      child: RadarInfoOverlay(
+        frame: frame,
+        config: config,
+        siteIcao: siteIcao,
+        bottomRight: bottomRight,
+        annotate: annotator.call,
+        localZone: est,
+      ),
+    ),
+  );
+
+  Rect boxOf(WidgetTester tester, String text) => tester.getRect(
+    find.ancestor(of: find.text(text), matching: find.byType(InfoBox)).first,
+  );
+
+  testWidgets('puts each block in its corner', (tester) async {
+    await tester.pumpWidget(overlay(mockFrame(), baseConfig));
+    final screen = tester.getRect(find.byType(RadarInfoOverlay));
+    final topLeft = boxOf(tester, 'MOCK\nVCP 215 · Precip');
+    final topRight = boxOf(tester, 'VT both\ndate');
+    final bottomLeft = boxOf(tester, 'BR 0.5° · max 95 dBZ');
+    expect(
+      topLeft.topLeft,
+      screen.topLeft + const Offset(kInfoMargin, kInfoMargin),
+    );
+    expect(
+      topRight.topRight,
+      screen.topRight + const Offset(-kInfoMargin, kInfoMargin),
+    );
+    expect(
+      bottomLeft.bottomLeft,
+      screen.bottomLeft + const Offset(kInfoMargin, -kInfoMargin),
+    );
+
+    // The legend sits under the site block, with the units above the bar.
+    final legend = tester.getRect(find.byType(RadarLegend));
+    expect(legend.left, topLeft.left);
+    expect(legend.top, topLeft.bottom + kInfoMargin);
+    expect(find.text('DBZ'), findsOneWidget);
+    // 40 % of 600 px is over the 200 px maximum.
+    const line = kInfoFontSize * kInfoLineHeight;
+    final bar = tester.getSize(
+      find.descendant(
+        of: find.byType(RadarLegend),
+        matching: find.byType(CustomPaint),
+      ),
+    );
+    expect(bar.height, kLegendBarMaxHeight + line / 2);
+
+    final call = annotator.calls.single;
+    expect((call.offset, call.abbrev, call.siteIcao), (-5 * 3600, 'EST', null));
+    expect(call.palette, isNotNull, reason: 'the legend needs the palette');
+  });
+
+  testWidgets('recomputes only when the frame, config or site changes', (
+    tester,
+  ) async {
+    final frame = mockFrame();
+    await tester.pumpWidget(overlay(frame, baseConfig));
+    await tester.pumpWidget(overlay(frame, baseConfig));
+    expect(annotator.calls, hasLength(1));
+
+    await tester.pumpWidget(
+      overlay(frame, baseConfig.copyWith(showLegend: false)),
+    );
+    expect(annotator.calls, hasLength(2));
+    expect(
+      annotator.calls.last.palette,
+      isNull,
+      reason: 'no palette copy without a legend',
+    );
+    expect(find.byType(RadarLegend), findsNothing);
+
+    await tester.pumpWidget(
+      overlay(frame, baseConfig.copyWith(showLegend: false), siteIcao: 'TJUA'),
+    );
+    expect(find.text('TJUA\nVCP 215 · Precip'), findsOneWidget);
+    await tester.pumpWidget(
+      overlay(
+        mockFrame(scanEpoch: 300),
+        baseConfig.copyWith(showLegend: false),
+        siteIcao: 'TJUA',
+      ),
+    );
+    expect(annotator.calls, hasLength(4));
+  });
+
+  testWidgets('hidden blocks leave their corners empty', (tester) async {
+    await tester.pumpWidget(
+      overlay(
+        mockFrame(),
+        baseConfig.copyWith(
+          showSite: false,
+          showTimes: false,
+          showLegend: false,
+        ),
+      ),
+    );
+    expect(find.byType(InfoBox), findsOneWidget);
+    expect(find.text('BR 0.5° · max 95 dBZ'), findsOneWidget);
+  });
+
+  group('NextUpdateLine', () {
+    late StreamController<LiveUpdate> updates;
+    late LiveRadarController controller;
+
+    setUp(() {
+      updates = StreamController<LiveUpdate>();
+      controller = LiveRadarController(updates.stream, label: 'KTBW N0Q');
+    });
+    tearDown(() => controller.dispose());
+
+    LiveUpdate update({
+      required int nextCheck,
+      bool offline = false,
+      String? error,
+      bool frames = true,
+    }) => LiveUpdate(
+      site: 'KTBW',
+      product: 'N0Q',
+      frames: [
+        if (frames)
+          LiveFrameInfo(path: '/cache/f0.sn', scanTimeEpoch: 0, seq: 0),
+      ],
+      newFrames: 0,
+      nextCheckEpoch: nextCheck,
+      offline: offline,
+      error: error,
+    );
+
+    Future<void> send(WidgetTester tester, LiveUpdate u) async {
+      updates.add(u);
+      await tester.pump();
+      await tester.pump();
+    }
+
+    Widget host() => Directionality(
+      textDirection: TextDirection.ltr,
+      child: Center(child: NextUpdateLine(controller: controller)),
+    );
+
+    testWidgets('counts down every second, then checks', (tester) async {
+      await tester.pumpWidget(host());
+      expect(find.text('KTBW N0Q · loading…'), findsOneWidget);
+
+      final now = clock.now().millisecondsSinceEpoch ~/ 1000;
+      await send(tester, update(nextCheck: now + 143));
+      expect(find.text('Next update 02:23'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Next update 02:22'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 142));
+      expect(find.text('Checking…'), findsOneWidget);
+    });
+
+    testWidgets(
+      'shows offline under the countdown, and errors without frames',
+      (tester) async {
+        await tester.pumpWidget(host());
+        final now = clock.now().millisecondsSinceEpoch ~/ 1000;
+        await send(tester, update(nextCheck: now + 60, offline: true));
+        expect(
+          find.text('Next update 01:00\noffline (cached)'),
+          findsOneWidget,
+        );
+
+        await send(
+          tester,
+          update(nextCheck: now + 60, frames: false, error: 'LIST: refused'),
+        );
+        final text = tester.widget<Text>(find.text('LIST: refused'));
+        expect(text.style?.color, kInfoErrorColor);
+      },
+    );
+
+    test('countdown format', () {
+      expect(countdown(143), '02:23');
+      expect(countdown(5), '00:05');
+      expect(countdown(3600), '60:00');
+    });
+  });
+
+  group('RadarInfoShortcuts', () {
+    testWidgets('T cycles the time display and L toggles the legend', (
+      tester,
+    ) async {
+      final config = ValueNotifier(baseConfig);
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: RadarInfoShortcuts(
+            config: config,
+            child: ValueListenableBuilder(
+              valueListenable: config,
+              builder: (context, c, _) => SizedBox(
+                width: 800,
+                height: 600,
+                child: RadarInfoOverlay(
+                  frame: mockFrame(),
+                  config: c,
+                  annotate: annotator.call,
+                  localZone: est,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('VT both\ndate'), findsOneWidget);
+
+      for (final expected in [
+        TimeDisplay.utc,
+        TimeDisplay.local,
+        TimeDisplay.both,
+      ]) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyT);
+        await tester.pump();
+        expect(config.value.time, expected);
+        expect(find.text('VT ${expected.name}\ndate'), findsOneWidget);
+      }
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyL);
+      await tester.pump();
+      expect(config.value.showLegend, isFalse);
+      expect(find.byType(RadarLegend), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyL);
+      await tester.pump();
+      expect(find.byType(RadarLegend), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyX);
+      expect(config.value, baseConfig, reason: 'other keys are ignored');
+    });
+
+    test('legend labels are evenly spaced from zero', () {
+      final legend = Legend(
+        units: 'KT',
+        firstLevel: 2,
+        lastLevel: 255,
+        ticks: [
+          for (var i = 0; i < 7; i++)
+            LegendTick(level: 10 + 10 * i, label: '${(i - 4) * 10}'),
+        ],
+      );
+      // Ticks 8 px apart, labels need 16.25 px: every third, through 0.
+      expect(labelStride(legend, (level) => -0.8 * level, 16.25), (3, 4));
+      expect(labelStride(legend, (level) => -2.0 * level, 16.25), (1, 4));
+    });
+
+    test('TIME_DISPLAY values', () {
+      expect(parseTimeDisplay('UTC'), TimeDisplay.utc);
+      expect(parseTimeDisplay('local'), TimeDisplay.local);
+      expect(parseTimeDisplay('both'), TimeDisplay.both);
+      expect(parseTimeDisplay('bogus'), TimeDisplay.both);
+      expect(baseConfig.withNextTimeDisplay().time, TimeDisplay.utc);
+    });
+  });
+}

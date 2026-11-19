@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../src/rust/api/annotation.dart';
 import '../src/rust/api/live.dart';
-import 'radar_viewport.dart';
+import 'radar_info_overlay.dart';
 
 /// The frame window of a watched `live://` source, and which frame is shown.
 ///
@@ -109,18 +111,17 @@ String liveSourceLabel(String uri) {
   return rest.split('/').where((part) => part.isNotEmpty).take(2).join(' ').toUpperCase();
 }
 
-const _errorColor = Color(0xFFFF6E6E);
-const _textColor = Color(0xFFE6E6E6);
-
-/// A [RadarViewport] on the selected frame of a [LiveRadarController], with a
-/// [LiveStatusChip] in the top-left corner.
+/// An [AnnotatedRadarViewport] on the selected frame of a
+/// [LiveRadarController], with the site from the live source and a
+/// [NextUpdateLine] in the bottom-right corner.
 ///
 /// The viewport stays mounted across updates, so pan and zoom survive, and
 /// the previous sweep stays on screen until the new one is uploaded.
 class LiveRadarViewport extends StatelessWidget {
-  const LiveRadarViewport({super.key, required this.controller});
+  const LiveRadarViewport({super.key, required this.controller, required this.config});
 
   final LiveRadarController controller;
+  final ValueListenable<AnnotationConfig> config;
 
   @override
   Widget build(BuildContext context) {
@@ -131,12 +132,11 @@ class LiveRadarViewport extends StatelessWidget {
         if (path == null) {
           return Center(child: _LiveMessage(controller));
         }
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            RadarViewport(filePath: path),
-            Positioned(top: 8, left: 8, child: LiveStatusChip(controller: controller)),
-          ],
+        return AnnotatedRadarViewport(
+          filePath: path,
+          config: config,
+          siteIcao: controller.lastUpdate?.site,
+          bottomRight: NextUpdateLine(controller: controller),
         );
       },
     );
@@ -157,60 +157,7 @@ class _LiveMessage extends StatelessWidget {
     return Text(
       error == null ? 'Loading $name…' : '$name: $error',
       textDirection: TextDirection.ltr,
-      style: TextStyle(color: error == null ? _textColor : _errorColor),
+      style: infoTextStyle.copyWith(color: error == null ? kInfoTextColor : kInfoErrorColor),
     );
   }
-}
-
-/// One line of live status: `KTBW N0Q · 14:32Z · next 14:38Z`, plus
-/// `· offline (cached)` when the server is unreachable, or the error when
-/// there are no frames at all.
-class LiveStatusChip extends StatelessWidget {
-  const LiveStatusChip({super.key, required this.controller});
-
-  final LiveRadarController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final update = controller.lastUpdate;
-    final frame = controller.selectedFrame;
-    final error = controller.streamError ?? update?.error;
-    final String text;
-    final bool isError;
-    if (update == null) {
-      (text, isError) = ('${controller.label} · loading…', false);
-    } else if (frame == null && error != null) {
-      (text, isError) = ('${update.site} ${update.product} · $error', true);
-    } else {
-      final parts = [
-        '${update.site} ${update.product}',
-        if (frame != null) utcClock(frame.scanTimeEpoch.toInt()),
-        'next ${utcClock(update.nextCheckEpoch.toInt())}',
-        if (update.offline) 'offline (cached)',
-      ];
-      (text, isError) = (parts.join(' · '), false);
-    }
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: const Color(0xB0000000),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-        child: Text(
-          text,
-          textDirection: TextDirection.ltr,
-          style: TextStyle(color: isError ? _errorColor : _textColor, fontSize: 12.5),
-        ),
-      ),
-    );
-  }
-}
-
-/// Unix seconds → `14:32Z`.
-@visibleForTesting
-String utcClock(int epochSeconds) {
-  final t = DateTime.fromMillisecondsSinceEpoch(epochSeconds * 1000, isUtc: true);
-  String two(int n) => n.toString().padLeft(2, '0');
-  return '${two(t.hour)}:${two(t.minute)}Z';
 }

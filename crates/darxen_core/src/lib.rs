@@ -4,6 +4,7 @@
 //!   renderer-neutral [`radar::RadarRaster`].
 //! * [`overlay`]: reading map shapefiles and projecting them into the same
 //!   radar-centred kilometre frame as the sweep.
+//! * [`annotation`]: the text and colour legend displays draw over a sweep.
 //!
 //! ```no_run
 //! use darxen_core::{overlay, radar};
@@ -18,5 +19,6 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
+pub mod annotation;
 pub mod overlay;
 pub mod radar;

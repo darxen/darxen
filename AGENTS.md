@@ -12,10 +12,10 @@ Darxen is a modern NEXRAD Level III weather radar parser, fetcher, headless WGPU
 
 This Cargo workspace (`resolver = "3"`, Rust 2024 edition for core crates) contains:
 
-* **`crates/darxen_core`**: Core library for parsing NEXRAD Level III radar files (WMO headers, Product Description Blocks, symbology packets, radial/raster data, bzip2 decompression), color palettes, map projections, and map overlay geometry (`Dxm` binary map format, shapefiles, radar site metadata).
+* **`crates/darxen_core`**: Core library for parsing NEXRAD Level III radar files (WMO headers, Product Description Blocks, symbology packets, radial/raster data, bzip2 decompression), color palettes, the supported-product table (`radar::product_info`), map projections, map overlay geometry (`Dxm` binary map format, shapefiles, radar site metadata), and the overlay text/legend content shared by the app and CLI (`annotation`).
 * **`crates/darxen_fetch`**: Live NEXRAD Level III data fetching from the NWS `tgftp.nws.noaa.gov` server (`suppaftp`), directory listing parsers, and a persistent on-disk radar cache (`RadarCache`).
   * *NWS server constraints*: Minimize `LIST`/`ls` calls, max 20 concurrent sessions, drop idle sessions before 5 minutes, provide a valid contact email as anonymous FTP password.
-* **`crates/darxen_render`**: Headless `wgpu` renderer (`radar.wgsl`, `lines.wgsl`) for rendering NEXRAD sweeps and map overlays to PNG (`darxen-render` CLI binary in `src/bin/darxen-render.rs`).
+* **`crates/darxen_render`**: Headless `wgpu` renderer (`radar.wgsl`, `lines.wgsl`) for rendering NEXRAD sweeps and map overlays to PNG (`darxen-render` CLI binary in `src/bin/darxen-render.rs`), with annotations drawn on the CPU by `annotate` (`ab_glyph`, using the app's bundled `app/assets/fonts/NotoSansMono-Regular.ttf`; keep its layout constants in sync with `app/lib/widgets/radar_info_overlay.dart`).
 * **`crates/darxen_mapprep`**: Tooling to preprocess Census/NWS shapefiles into optimized `.dxm` map overlay assets (invoked via `tools/prepare-map-assets.sh`).
 * **`app/` & `app/rust` (`darxen_bridge`)**: Flutter desktop/mobile UI (`app/lib/`) bridged to Rust via `flutter_rust_bridge` v2 (`app/rust/src/api/`). Note: `darxen_core` and `darxen_bridge` compile with `opt-level = 3` even in dev profiles because FFI buffer decoding and projection loops are hot.
 

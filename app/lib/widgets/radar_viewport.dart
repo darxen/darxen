@@ -5,6 +5,7 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import '../src/rust/api/radar.dart';
 import 'city_painter.dart';
 import 'overlay_painter.dart';
 import 'radar_view.dart';
@@ -64,9 +65,14 @@ class RadarViewport extends StatefulWidget {
     this.minScale = 0.5,
     this.maxScale = 100.0,
     this.resetDuration = const Duration(milliseconds: 250),
+    this.onFrame,
   });
 
   final String filePath;
+
+  /// Called with each newly decoded frame once it is on screen (see
+  /// [RadarView.onFrame]).
+  final ValueChanged<RadarFrame>? onFrame;
 
   /// Line layers above the radar, bottom to top.
   final List<OverlayStyle> overlays;
@@ -266,6 +272,7 @@ class _RadarViewportState extends State<RadarViewport> with TickerProviderStateM
             overlays: widget.overlays,
             cities: widget.cities,
             view: _controller,
+            onFrame: widget.onFrame,
           ),
         ),
       ),

@@ -33,11 +33,14 @@
 //! ```
 //!
 //! [`Renderer::render_rgba`], [`render_frame_rgba`] and [`render_frame_png`]
-//! do all of that for a single frame.
+//! do all of that for a single frame. [`annotate::draw_annotations`] then
+//! draws the site, time and product text and the colour legend over the
+//! readback on the CPU, matching the app's overlay.
 //!
 //! [`ParsedLayer`]: darxen_core::overlay::ParsedLayer
 //! [`RadarProjection`]: darxen_core::overlay::RadarProjection
 
+pub mod annotate;
 mod gpu;
 mod map;
 

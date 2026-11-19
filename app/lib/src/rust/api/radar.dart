@@ -4,6 +4,7 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
+import 'annotation.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
@@ -60,11 +61,8 @@ class RadarFrame {
   /// Radar longitude, decimal degrees (WGS84, negative = west).
   final double siteLon;
 
-  /// Level III product code (e.g. 94 = digital reflectivity).
-  final int productCode;
-
-  /// Volume scan start, Unix seconds (UTC).
-  final PlatformInt64 timestampEpoch;
+  /// Product, scan and value-scale details, for `annotate_frame`.
+  final FrameInfo info;
 
   /// Texture height: azimuth rows (360 or 720).
   final int numRadials;
@@ -91,8 +89,7 @@ class RadarFrame {
     required this.siteId,
     required this.siteLat,
     required this.siteLon,
-    required this.productCode,
-    required this.timestampEpoch,
+    required this.info,
     required this.numRadials,
     required this.numBins,
     required this.firstBinKm,
@@ -107,8 +104,7 @@ class RadarFrame {
       siteId.hashCode ^
       siteLat.hashCode ^
       siteLon.hashCode ^
-      productCode.hashCode ^
-      timestampEpoch.hashCode ^
+      info.hashCode ^
       numRadials.hashCode ^
       numBins.hashCode ^
       firstBinKm.hashCode ^
@@ -125,8 +121,7 @@ class RadarFrame {
           siteId == other.siteId &&
           siteLat == other.siteLat &&
           siteLon == other.siteLon &&
-          productCode == other.productCode &&
-          timestampEpoch == other.timestampEpoch &&
+          info == other.info &&
           numRadials == other.numRadials &&
           numBins == other.numBins &&
           firstBinKm == other.firstBinKm &&

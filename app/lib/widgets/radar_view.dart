@@ -24,12 +24,16 @@ class RadarView extends StatefulWidget {
     this.overlays = const [],
     this.cities,
     this.view,
+    this.onFrame,
   });
 
   final String filePath;
   final List<OverlayStyle> overlays;
   final CityStyle? cities;
   final ValueListenable<Matrix4>? view;
+
+  /// Called with each newly decoded frame once it is on screen.
+  final ValueChanged<RadarFrame>? onFrame;
 
   @override
   State<RadarView> createState() => _RadarViewState();
@@ -115,6 +119,7 @@ class _RadarViewState extends State<RadarView> {
         }
         _error = null;
       });
+      if (newSweep != null) widget.onFrame?.call(newSweep.frame);
     } catch (error) {
       if (stale()) return;
       setState(() => _error = error);

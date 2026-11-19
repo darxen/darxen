@@ -10,6 +10,8 @@ use std::{
 };
 
 use darxen_core::radar::{self, RadarRaster};
+
+use super::annotation::FrameInfo;
 use darxen_fetch::{default_cache_dir, CacheConfig, RadarCache, SourceId, LIVE_URI_SCHEME};
 
 /// Path prefix that makes [`parse_radar_file`] return a synthetic frame
@@ -42,10 +44,8 @@ pub struct RadarFrame {
     pub site_lat: f64,
     /// Radar longitude, decimal degrees (WGS84, negative = west).
     pub site_lon: f64,
-    /// Level III product code (e.g. 94 = digital reflectivity).
-    pub product_code: u16,
-    /// Volume scan start, Unix seconds (UTC).
-    pub timestamp_epoch: i64,
+    /// Product, scan and value-scale details, for `annotate_frame`.
+    pub info: FrameInfo,
     /// Texture height: azimuth rows (360 or 720).
     pub num_radials: u32,
     /// Texture width: range bins counted from the radar (0 km).
@@ -131,11 +131,10 @@ impl From<RadarRaster> for RadarFrame {
     fn from(r: RadarRaster) -> Self {
         RadarFrame {
             radial_bytes: levels_to_rgba(&r.levels),
+            info: FrameInfo::from(&r.metadata),
             site_id: r.site_id,
             site_lat: r.site_lat,
             site_lon: r.site_lon,
-            product_code: r.product_code,
-            timestamp_epoch: r.timestamp_epoch,
             num_radials: r.num_radials,
             num_bins: r.num_bins,
             first_bin_km: r.first_bin_km,
@@ -175,11 +174,12 @@ mod tests {
     fn p94_frame_is_azimuth_ordered_rgba() {
         let frame = parse_radar_file(fixture("p94r0-sample.sn")).unwrap();
         assert_eq!(frame.site_id, "TBW");
-        assert_eq!(frame.product_code, 94);
+        assert_eq!(frame.info.product_code, 94);
+        assert_eq!(frame.info.site_icao, "KTBW");
         assert_eq!((frame.site_lat, frame.site_lon), (27.705, -82.402));
         assert_eq!((frame.num_radials, frame.num_bins), (360, 460));
         assert_eq!(frame.max_range_km, 460.0);
-        assert_eq!(frame.timestamp_epoch, 1_663_526_912); // 2022-09-18T18:48:32Z
+        assert_eq!(frame.info.volume_scan_epoch, 1_663_526_912); // 2022-09-18T18:48:32Z
         assert_eq!(frame.radial_bytes.len(), 360 * 460 * 4);
         assert!(frame.radial_bytes.as_chunks::<4>().0.iter().all(|p| p[1] == 0 && p[2] == 0 && p[3] == 255));
         assert_eq!(frame.palette_rgba.len(), 1024);
@@ -200,7 +200,8 @@ mod tests {
     fn tdwr_frame_uses_its_own_bin_size() {
         let frame = parse_radar_file(fixture("tdwr-base-48nmi-sample.last")).unwrap();
         assert_eq!(frame.site_id, "TPA");
-        assert_eq!(frame.product_code, 180);
+        assert_eq!(frame.info.product_code, 180);
+        assert_eq!(frame.info.site_icao, "TTPA");
         assert_eq!(frame.bin_size_km, 0.15);
         assert!((frame.max_range_km - frame.num_bins as f32 * 0.15).abs() < 1e-3);
     }
@@ -223,7 +224,7 @@ mod tests {
         let from_file = parse_radar_file(path).unwrap();
         assert_eq!(from_bytes.radial_bytes, from_file.radial_bytes);
         assert_eq!(from_bytes.palette_rgba, from_file.palette_rgba);
-        assert_eq!((from_bytes.site_id, from_bytes.timestamp_epoch), (from_file.site_id, from_file.timestamp_epoch));
+        assert_eq!((from_bytes.site_id, from_bytes.info.volume_scan_epoch), (from_file.site_id, from_file.info.volume_scan_epoch));
         assert!(parse_radar_bytes(vec![1, 2, 3]).err().unwrap().starts_with("decoding"));
     }
 
@@ -244,9 +245,9 @@ mod tests {
         set_radar_cache_dir(dir.path().to_str().unwrap().into()).unwrap();
         let live = parse_radar_file("live://KTBW/P94R0".into()).unwrap();
         let file = parse_radar_file(fixture("p94r0-sample.sn")).unwrap();
-        assert_eq!((live.site_id, live.timestamp_epoch), (file.site_id, file.timestamp_epoch));
+        assert_eq!((live.site_id, live.info.volume_scan_epoch), (file.site_id, file.info.volume_scan_epoch));
         assert_eq!(live.radial_bytes, file.radial_bytes);
-        assert_eq!(parse_radar_file("live://tbw".into()).unwrap().timestamp_epoch, file.timestamp_epoch);
+        assert_eq!(parse_radar_file("live://tbw".into()).unwrap().info.volume_scan_epoch, file.info.volume_scan_epoch);
 
         let err = parse_radar_file("live://KT/N0Q".into()).err().unwrap();
         assert!(err.starts_with("live://KT/N0Q: invalid live URI"), "{err}");

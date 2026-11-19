@@ -3,8 +3,14 @@
 //! ```text
 //! darxen-render <level3-file> [-o out.png] [--size WxH] [--zoom Z]
 //!               [--center-km EAST,NORTH] [--overlays-dir DIR]
+//!               [--no-annotations] [--no-legend] [--time utc|local|both]
+//!               [--velocity-units kt|mps|mph]
 //! darxen-render --live SITE [--product PRODUCT] [--cache-dir DIR] [options]
 //! ```
+//!
+//! The site, times, product and a colour legend are drawn over the frame as
+//! in the app; `--no-annotations` leaves the bare render. `--time local`
+//! (and the default `both`) uses this machine's UTC offset at the scan time.
 //!
 //! `--live KTBW` renders the newest scan from the NWS server
 //! (`tgftp.nws.noaa.gov`), through the same on-disk cache the app uses: a
@@ -18,12 +24,19 @@
 
 use std::{path::PathBuf, process::ExitCode, time::Instant};
 
-use darxen_core::radar::{self, RadarRaster};
-use darxen_fetch::{default_cache_dir, CacheConfig, ProductSpec, RadarCache, SourceId};
-use darxen_render::{encode_png, standard_layers, FrameOptions, Overlay, Renderer, View};
+use darxen_core::{
+    annotation::{self, AnnotationConfig, LocalZone, TimeDisplay, VelocityUnits},
+    radar::{self, RadarMetadata, RadarRaster},
+};
+use darxen_fetch::{
+    chrono::{Local, TimeZone},
+    default_cache_dir, CacheConfig, ProductSpec, RadarCache, SourceId,
+};
+use darxen_render::{annotate::draw_annotations, encode_png, standard_layers, FrameOptions, Overlay, Renderer, View};
 
 const USAGE: &str = "usage: darxen-render (<level3-file> | --live SITE [--product PRODUCT] [--cache-dir DIR]) \
-[-o out.png] [--size WxH] [--zoom Z] [--center-km EAST,NORTH] [--overlays-dir DIR]";
+[-o out.png] [--size WxH] [--zoom Z] [--center-km EAST,NORTH] [--overlays-dir DIR] \
+[--no-annotations] [--no-legend] [--time utc|local|both] [--velocity-units kt|mps|mph]";
 
 #[derive(Debug, PartialEq)]
 enum Input {
@@ -39,6 +52,8 @@ struct Args {
     height: u32,
     view: View,
     overlays_dir: Option<PathBuf>,
+    /// `None` with `--no-annotations`.
+    annotations: Option<AnnotationConfig>,
 }
 
 fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
@@ -47,6 +62,8 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
     let (mut width, mut height) = (1024, 1024);
     let mut view = View::default();
     let mut overlays_dir = None;
+    let mut annotations = Some(AnnotationConfig::default());
+    let mut config = AnnotationConfig::default();
     let (mut live, mut product, mut cache_dir) = (None, None, None);
 
     while let Some(arg) = args.next() {
@@ -79,6 +96,24 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
             "--live" => live = Some(value(&arg)?),
             "--product" => product = Some(ProductSpec::parse(&value(&arg)?).map_err(|e| e.to_string())?),
             "--cache-dir" => cache_dir = Some(PathBuf::from(value(&arg)?)),
+            "--no-annotations" => annotations = None,
+            "--no-legend" => config.show_legend = false,
+            "--time" => {
+                config.time = match value(&arg)?.as_str() {
+                    "utc" => TimeDisplay::Utc,
+                    "local" => TimeDisplay::Local,
+                    "both" => TimeDisplay::Both,
+                    other => return Err(format!("--time: expected utc, local or both, got {other}")),
+                }
+            }
+            "--velocity-units" => {
+                config.velocity_units = match value(&arg)?.as_str() {
+                    "kt" => VelocityUnits::Knots,
+                    "mps" => VelocityUnits::MetersPerSecond,
+                    "mph" => VelocityUnits::Mph,
+                    other => return Err(format!("--velocity-units: expected kt, mps or mph, got {other}")),
+                }
+            }
             flag if flag.starts_with('-') => return Err(format!("unknown option {flag}\n{USAGE}")),
             path if input.is_none() => input = Some(PathBuf::from(path)),
             extra => return Err(format!("unexpected argument {extra}\n{USAGE}")),
@@ -98,7 +133,8 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
             cache_dir: cache_dir.unwrap_or_else(default_cache_dir),
         },
     };
-    Ok(Args { input, output, width, height, view, overlays_dir })
+    let annotations = annotations.map(|_| config);
+    Ok(Args { input, output, width, height, view, overlays_dir, annotations })
 }
 
 fn run(args: Args) -> Result<(), String> {
@@ -151,15 +187,23 @@ fn run(args: Args) -> Result<(), String> {
 
     let renderer = Renderer::new().map_err(|e| e.to_string())?;
     let options = FrameOptions::new(args.width, args.height).with_view(args.view);
-    let rgba = renderer.render_rgba(&raster, &overlays, &options).map_err(|e| e.to_string())?;
+    let mut rgba = renderer.render_rgba(&raster, &overlays, &options).map_err(|e| e.to_string())?;
+    let mut metadata = raster.metadata.clone();
+    if let Input::Live { source, .. } = &args.input {
+        // The AWIPS-derived id is wrong outside CONUS; the source knows.
+        metadata.site_icao = source.site().to_uppercase();
+    }
+    if let Some(config) = &args.annotations {
+        annotate(&mut rgba, args.width, args.height, &metadata, config, &raster.palette_rgba);
+    }
     let png = encode_png(args.width, args.height, &rgba).map_err(|e| e.to_string())?;
     std::fs::write(&output, png).map_err(|e| format!("writing {}: {e}", output.display()))?;
 
     eprintln!(
-        "{} product {} from K{} → {} ({}×{}, {} map layers, {} on {}) in {:.0?}",
+        "{} product {} from {} → {} ({}×{}, {} map layers, {} on {}) in {:.0?}",
         input.display(),
-        raster.product_code,
-        raster.site_id,
+        metadata.product_code,
+        metadata.site_icao,
         output.display(),
         args.width,
         args.height,
@@ -169,6 +213,18 @@ fn run(args: Args) -> Result<(), String> {
         started.elapsed()
     );
     Ok(())
+}
+
+/// Draws the corner text and legend for `metadata` over the frame.
+fn annotate(rgba: &mut [u8], width: u32, height: u32, metadata: &RadarMetadata, config: &AnnotationConfig, palette: &[u8]) {
+    let local = (config.time != TimeDisplay::Utc)
+        .then(|| Local.timestamp_opt(metadata.volume_scan_epoch, 0).single())
+        .flatten()
+        // chrono has no zone abbreviation; the zone shows as `UTC−5`.
+        .map(|t| LocalZone { offset_seconds: t.offset().local_minus_utc(), abbrev: None });
+    let blocks = annotation::annotate(metadata, config, local.as_ref());
+    let legend = annotation::legend(metadata, config, palette);
+    draw_annotations(rgba, width, height, &blocks, legend.as_ref().map(|l| (l, palette)), 1.0);
 }
 
 fn main() -> ExitCode {
@@ -195,6 +251,7 @@ mod tests {
         assert_eq!((a.width, a.height, a.view), (1024, 1024, View::default()));
         assert_eq!(a.input, Input::File(PathBuf::from("scan.sn")));
         assert_eq!(a.output, None, "next to the input");
+        assert_eq!(a.annotations, Some(AnnotationConfig::default()));
 
         let a = args(&["scan.sn", "--zoom", "6", "--center-km", "-10, 20", "--size", "800x600", "-o", "x.png"])
             .unwrap();
@@ -217,6 +274,21 @@ mod tests {
         assert!(args(&["scan.sn", "--product", "N0U"]).is_err(), "product without live");
         assert!(args(&["--live", "K/TBW"]).is_err());
         assert!(args(&["--live", "KTBW", "--product", "bogus!"]).is_err());
+    }
+
+    #[test]
+    fn annotation_flags() {
+        assert_eq!(args(&["scan.sn", "--no-annotations", "--time", "utc"]).unwrap().annotations, None);
+        let a = args(&["scan.sn", "--no-legend", "--time", "local", "--velocity-units", "mph"]).unwrap();
+        let expected = AnnotationConfig {
+            time: TimeDisplay::Local,
+            velocity_units: VelocityUnits::Mph,
+            show_legend: false,
+            ..Default::default()
+        };
+        assert_eq!(a.annotations, Some(expected));
+        assert!(args(&["scan.sn", "--time", "est"]).is_err());
+        assert!(args(&["scan.sn", "--velocity-units", "furlongs"]).is_err());
     }
 
     #[test]

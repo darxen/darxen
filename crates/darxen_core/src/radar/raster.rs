@@ -6,6 +6,8 @@
 use thiserror::Error;
 
 use super::{
+    pdb::{OperationalMode, ProductDescription},
+    product_info::{product_info, Network, ProductInfo, ProductKind},
     symbology::{RadialData, RadialEncoding},
     Level3Product,
 };
@@ -35,10 +37,8 @@ pub struct RadarRaster {
     pub site_lat: f64,
     /// Radar longitude, decimal degrees (WGS84, negative = west).
     pub site_lon: f64,
-    /// Level III product code (e.g. 94 = digital reflectivity).
-    pub product_code: u16,
-    /// Volume scan start, Unix seconds (UTC).
-    pub timestamp_epoch: i64,
+    /// Product, scan and value-scale details for annotations and legends.
+    pub metadata: RadarMetadata,
     /// Azimuth rows (360 or 720).
     pub num_radials: u32,
     /// Range bins counted from the radar (0 km).
@@ -55,6 +55,73 @@ pub struct RadarRaster {
     pub palette_rgba: Vec<u8>,
 }
 
+/// What a sweep shows and when it was scanned: everything a display needs to
+/// label it, read from the PDB and the product table.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RadarMetadata {
+    /// Four-letter radar id, e.g. `KTBW` or `TTPA`.
+    ///
+    /// Derived from the AWIPS id as `K` + id (WSR-88D) or `T` + id (TDWR),
+    /// which is wrong outside CONUS (`TJUA`, `PHKI`): callers that know the
+    /// source replace it.
+    pub site_icao: String,
+    /// Level III product code (PDB HW16).
+    pub product_code: i16,
+    /// Volume coverage pattern (HW18).
+    pub vcp: i16,
+    /// Operational mode (HW17).
+    pub mode: OperationalMode,
+    /// Elevation angle (HW30 ÷ 10).
+    pub elevation_deg: Option<f32>,
+    /// Volume scan start, Unix seconds (UTC).
+    pub volume_scan_epoch: i64,
+    /// Product generation time, Unix seconds (UTC).
+    pub generation_epoch: Option<i64>,
+    /// Volume scan number (HW20, 1–80).
+    pub volume_scan_number: u16,
+    /// Radar height above mean sea level (HW15).
+    pub radar_height_ft: i16,
+    /// Maximum value in the sweep, where the PDB carries one.
+    pub max_value: Option<MaxValue>,
+    /// How levels map to values.
+    pub value_scale: ValueScale,
+}
+
+/// A product's maximum value, from PDB HW47/HW48 (ICD Table V).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum MaxValue {
+    Reflectivity { dbz: f32 },
+    /// Maximum inbound (≤ 0) and outbound (≥ 0) velocities.
+    Velocity { inbound_kt: f32, outbound_kt: f32 },
+}
+
+/// Units of [`ValueScale`] values.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Units {
+    Dbz,
+    MetersPerSecond,
+}
+
+/// Level → value: level `n ≥ first_level` is `min + (n − first_level) × step`.
+/// Levels below `first_level` are below threshold (0) or range folded (1).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ValueScale {
+    pub first_level: u8,
+    pub min: f32,
+    pub step: f32,
+    pub units: Units,
+    /// The 16-level products' scale is an approximation, not read from the
+    /// product's own thresholds.
+    pub approximate: bool,
+}
+
+impl ValueScale {
+    /// Value of `level`, `None` for below threshold and range folded.
+    pub fn value(&self, level: u8) -> Option<f32> {
+        (level >= self.first_level).then(|| self.min + f32::from(level - self.first_level) * self.step)
+    }
+}
+
 impl RadarRaster {
     /// Rasterises the first radial packet of a decoded product.
     pub fn from_product(product: &Level3Product) -> Result<Self, RasterError> {
@@ -64,6 +131,12 @@ impl RadarRaster {
     /// Level at azimuth row `row`, range bin `bin`.
     pub fn level(&self, row: usize, bin: usize) -> u8 {
         self.levels[row * self.num_bins as usize + bin]
+    }
+
+    /// Value of `level` (see [`ValueScale`]); `None` for 0 (below threshold)
+    /// and 1 (range folded).
+    pub fn value_of(&self, level: u8) -> Option<f32> {
+        self.metadata.value_scale.value(level)
     }
 
     /// Palette entry for `level`, straight-alpha RGBA.
@@ -97,8 +170,25 @@ impl RadarRaster {
             // KTBW, so the mock sweep lines up with real Florida overlays.
             site_lat: 27.705,
             site_lon: -82.402,
-            product_code: 94,
-            timestamp_epoch: 0,
+            metadata: RadarMetadata {
+                site_icao: "MOCK".to_owned(),
+                product_code: 94,
+                vcp: 215,
+                mode: OperationalMode::Precipitation,
+                elevation_deg: Some(0.5),
+                volume_scan_epoch: 0,
+                generation_epoch: Some(30),
+                volume_scan_number: 1,
+                radar_height_ft: 122,
+                max_value: Some(MaxValue::Reflectivity { dbz: 94.5 }),
+                value_scale: ValueScale {
+                    first_level: 2,
+                    min: -32.0,
+                    step: 0.5,
+                    units: Units::Dbz,
+                    approximate: false,
+                },
+            },
             num_radials: ROWS as u32,
             num_bins: BINS as u32,
             first_bin_km: 0.0,
@@ -110,33 +200,10 @@ impl RadarRaster {
     }
 }
 
-/// Range-bin size and value scale for the products this renderer supports.
-#[derive(Debug, Clone, Copy, PartialEq)]
-enum ProductKind {
-    Reflectivity,
-    Velocity,
-}
-
-fn product_kind(code: i16) -> Result<(ProductKind, f32), RasterError> {
-    // (kind, bin size in km), ICD 2620001 Table III / product specification.
-    Ok(match code {
-        19 => (ProductKind::Reflectivity, 1.0),
-        20 => (ProductKind::Reflectivity, 2.0),
-        27 => (ProductKind::Velocity, 1.0),
-        94 => (ProductKind::Reflectivity, 1.0),
-        99 => (ProductKind::Velocity, 0.25),
-        153 => (ProductKind::Reflectivity, 0.25),
-        154 => (ProductKind::Velocity, 0.25),
-        180 => (ProductKind::Reflectivity, 0.15),
-        182 => (ProductKind::Velocity, 0.15),
-        186 => (ProductKind::Reflectivity, 0.3),
-        other => return Err(RasterError::UnsupportedProduct(other)),
-    })
-}
-
 fn frame_from_product(product: &Level3Product) -> Result<RadarRaster, RasterError> {
     let pdb = &product.description;
-    let (kind, bin_size_km) = product_kind(pdb.product_code)?;
+    let info = product_info(pdb.product_code).ok_or(RasterError::UnsupportedProduct(pdb.product_code))?;
+    let bin_size_km = info.bin_size_km;
     let data = product
         .symbology
         .as_ref()
@@ -147,19 +214,10 @@ fn frame_from_product(product: &Level3Product) -> Result<RadarRaster, RasterErro
     let num_bins = usize::from(data.first_bin) + usize::from(data.bin_count);
     let levels = resample_to_azimuth_grid(data, rows, num_bins);
 
-    let palette_rgba = match (data.encoding, kind) {
-        (RadialEncoding::Digital256Level, ProductKind::Reflectivity) => {
-            let (min, step) = digital_scale(pdb.thresholds[0], pdb.thresholds[1]);
-            reflectivity_palette(min, step)
-        }
-        (RadialEncoding::Digital256Level, ProductKind::Velocity) => {
-            let (min, step) = digital_scale(pdb.thresholds[0], pdb.thresholds[1]);
-            velocity_palette(min, step)
-        }
-        // 16-level products: approximate level n ≈ 5n dBZ (precipitation mode).
-        (RadialEncoding::Rle16Level, ProductKind::Reflectivity) => reflectivity_palette(-5.0, 5.0),
-        // 16-level velocity: levels 1–7 inbound, 8–14 outbound (approximate).
-        (RadialEncoding::Rle16Level, ProductKind::Velocity) => velocity_palette(-70.0, 10.0),
+    let value_scale = value_scale(data.encoding, info.kind, pdb);
+    let palette_rgba = match info.kind {
+        ProductKind::Reflectivity => reflectivity_palette(value_scale.min, value_scale.step),
+        ProductKind::Velocity => velocity_palette(value_scale.min, value_scale.step),
     };
 
     let site_id = product
@@ -170,15 +228,13 @@ fn frame_from_product(product: &Level3Product) -> Result<RadarRaster, RasterErro
         .filter(|id| !id.is_empty())
         .unwrap_or("UNKNOWN")
         .to_owned();
+    let metadata = metadata(pdb, info, &site_id, value_scale);
 
     Ok(RadarRaster {
         site_id,
         site_lat: pdb.latitude_deg(),
         site_lon: pdb.longitude_deg(),
-        product_code: pdb.product_code as u16,
-        timestamp_epoch: pdb
-            .volume_scan_timestamp()
-            .map_or(0, |t| t.timestamp()),
+        metadata,
         num_radials: rows as u32,
         num_bins: num_bins as u32,
         first_bin_km: f32::from(data.first_bin) * bin_size_km,
@@ -187,6 +243,58 @@ fn frame_from_product(product: &Level3Product) -> Result<RadarRaster, RasterErro
         levels,
         palette_rgba,
     })
+}
+
+/// Level → value scale. Digital products carry it in the PDB; 16-level ones
+/// get a fixed approximation.
+fn value_scale(encoding: RadialEncoding, kind: ProductKind, pdb: &ProductDescription) -> ValueScale {
+    let units = match kind {
+        ProductKind::Reflectivity => Units::Dbz,
+        ProductKind::Velocity => Units::MetersPerSecond,
+    };
+    let (min, step, approximate) = match (encoding, kind) {
+        (RadialEncoding::Digital256Level, _) => {
+            let (min, step) = digital_scale(pdb.thresholds[0], pdb.thresholds[1]);
+            (min, step, false)
+        }
+        // 16-level products: approximate level n ≈ 5n dBZ (precipitation mode).
+        (RadialEncoding::Rle16Level, ProductKind::Reflectivity) => (-5.0, 5.0, true),
+        // 16-level velocity: levels 1–7 inbound, 8–14 outbound (approximate).
+        (RadialEncoding::Rle16Level, ProductKind::Velocity) => (-70.0, 10.0, true),
+    };
+    ValueScale { first_level: 2, min, step, units, approximate }
+}
+
+/// [`RadarMetadata`] from the PDB, per ICD 2620001 Figure 3-6 and Table V.
+fn metadata(pdb: &ProductDescription, info: &ProductInfo, awips_site: &str, value_scale: ValueScale) -> RadarMetadata {
+    let site_icao = match (awips_site, info.network) {
+        ("UNKNOWN", _) => awips_site.to_owned(),
+        (id, Network::Wsr88d) => format!("K{id}"),
+        (id, Network::Tdwr) => format!("T{id}"),
+    };
+    // HW47 / HW48 are signed; -33 marks max reflectivity as unavailable (Table V, Note 6).
+    let (hw47, hw48) = (f32::from(pdb.p4 as i16), f32::from(pdb.p5 as i16));
+    let max_value = match info.kind {
+        _ if !info.max_value_in_pdb => None,
+        ProductKind::Reflectivity if hw47 == -33.0 => None,
+        ProductKind::Reflectivity => Some(MaxValue::Reflectivity { dbz: hw47 }),
+        ProductKind::Velocity => Some(MaxValue::Velocity { inbound_kt: hw47, outbound_kt: hw48 }),
+    };
+    RadarMetadata {
+        site_icao,
+        product_code: pdb.product_code,
+        vcp: pdb.vcp,
+        mode: pdb.operational_mode(),
+        // HW30 is the elevation angle × 10 for every elevation-based product
+        // (Figure 3-6), which every product in the table is.
+        elevation_deg: Some(f32::from(pdb.p3 as i16) / 10.0),
+        volume_scan_epoch: pdb.volume_scan_timestamp().map_or(0, |t| t.timestamp()),
+        generation_epoch: pdb.generation_timestamp().map(|t| t.timestamp()),
+        volume_scan_number: pdb.volume_scan_number,
+        radar_height_ft: pdb.height_ft,
+        max_value,
+        value_scale,
+    }
 }
 
 /// 720 rows for super-resolution (≤ 0.5°) data, 360 otherwise.
@@ -313,8 +421,13 @@ mod tests {
     }
 
     #[test]
-    fn unsupported_product_is_reported() {
-        assert_eq!(product_kind(58), Err(RasterError::UnsupportedProduct(58)));
+    fn value_scale_skips_threshold_and_folded_levels() {
+        let r = RadarRaster::mock();
+        assert_eq!(r.value_of(0), None);
+        assert_eq!(r.value_of(1), None);
+        assert_eq!(r.value_of(2), Some(-32.0));
+        assert_eq!(r.value_of(2 + 104), Some(20.0));
+        assert_eq!(r.value_of(255), Some(94.5));
     }
 
     #[test]

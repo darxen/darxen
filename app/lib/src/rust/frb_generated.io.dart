@@ -3,6 +3,7 @@
 
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
+import 'api/annotation.dart';
 import 'api/live.dart';
 import 'api/overlay.dart';
 import 'api/radar.dart';
@@ -77,13 +78,40 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String dco_decode_String(dynamic raw);
 
   @protected
+  AnnotationBlock dco_decode_annotation_block(dynamic raw);
+
+  @protected
+  AnnotationConfig dco_decode_annotation_config(dynamic raw);
+
+  @protected
+  Annotations dco_decode_annotations(dynamic raw);
+
+  @protected
   bool dco_decode_bool(dynamic raw);
+
+  @protected
+  AnnotationConfig dco_decode_box_autoadd_annotation_config(dynamic raw);
+
+  @protected
+  double dco_decode_box_autoadd_f_32(dynamic raw);
+
+  @protected
+  FrameInfo dco_decode_box_autoadd_frame_info(dynamic raw);
+
+  @protected
+  int dco_decode_box_autoadd_i_32(dynamic raw);
 
   @protected
   PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw);
 
   @protected
+  Legend dco_decode_box_autoadd_legend(dynamic raw);
+
+  @protected
   CityPoint dco_decode_city_point(dynamic raw);
+
+  @protected
+  Corner dco_decode_corner(dynamic raw);
 
   @protected
   double dco_decode_f_32(dynamic raw);
@@ -92,10 +120,34 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double dco_decode_f_64(dynamic raw);
 
   @protected
+  FrameInfo dco_decode_frame_info(dynamic raw);
+
+  @protected
+  int dco_decode_i_16(dynamic raw);
+
+  @protected
+  int dco_decode_i_32(dynamic raw);
+
+  @protected
   PlatformInt64 dco_decode_i_64(dynamic raw);
 
   @protected
+  Legend dco_decode_legend(dynamic raw);
+
+  @protected
+  LegendTick dco_decode_legend_tick(dynamic raw);
+
+  @protected
+  List<String> dco_decode_list_String(dynamic raw);
+
+  @protected
+  List<AnnotationBlock> dco_decode_list_annotation_block(dynamic raw);
+
+  @protected
   List<CityPoint> dco_decode_list_city_point(dynamic raw);
+
+  @protected
+  List<LegendTick> dco_decode_list_legend_tick(dynamic raw);
 
   @protected
   List<LiveFrameInfo> dco_decode_list_live_frame_info(dynamic raw);
@@ -119,7 +171,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String? dco_decode_opt_String(dynamic raw);
 
   @protected
+  double? dco_decode_opt_box_autoadd_f_32(dynamic raw);
+
+  @protected
+  int? dco_decode_opt_box_autoadd_i_32(dynamic raw);
+
+  @protected
   PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw);
+
+  @protected
+  Legend? dco_decode_opt_box_autoadd_legend(dynamic raw);
 
   @protected
   Uint8List? dco_decode_opt_list_prim_u_8_strict(dynamic raw);
@@ -129,6 +190,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   RadarFrame dco_decode_radar_frame(dynamic raw);
+
+  @protected
+  TimeDisplay dco_decode_time_display(dynamic raw);
 
   @protected
   int dco_decode_u_16(dynamic raw);
@@ -144,6 +208,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BigInt dco_decode_usize(dynamic raw);
+
+  @protected
+  ValueUnits dco_decode_value_units(dynamic raw);
+
+  @protected
+  VelocityUnits dco_decode_velocity_units(dynamic raw);
 
   @protected
   AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer);
@@ -193,13 +263,42 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String sse_decode_String(SseDeserializer deserializer);
 
   @protected
+  AnnotationBlock sse_decode_annotation_block(SseDeserializer deserializer);
+
+  @protected
+  AnnotationConfig sse_decode_annotation_config(SseDeserializer deserializer);
+
+  @protected
+  Annotations sse_decode_annotations(SseDeserializer deserializer);
+
+  @protected
   bool sse_decode_bool(SseDeserializer deserializer);
+
+  @protected
+  AnnotationConfig sse_decode_box_autoadd_annotation_config(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  double sse_decode_box_autoadd_f_32(SseDeserializer deserializer);
+
+  @protected
+  FrameInfo sse_decode_box_autoadd_frame_info(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_box_autoadd_i_32(SseDeserializer deserializer);
 
   @protected
   PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer);
 
   @protected
+  Legend sse_decode_box_autoadd_legend(SseDeserializer deserializer);
+
+  @protected
   CityPoint sse_decode_city_point(SseDeserializer deserializer);
+
+  @protected
+  Corner sse_decode_corner(SseDeserializer deserializer);
 
   @protected
   double sse_decode_f_32(SseDeserializer deserializer);
@@ -208,10 +307,36 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double sse_decode_f_64(SseDeserializer deserializer);
 
   @protected
+  FrameInfo sse_decode_frame_info(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_i_16(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_i_32(SseDeserializer deserializer);
+
+  @protected
   PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
 
   @protected
+  Legend sse_decode_legend(SseDeserializer deserializer);
+
+  @protected
+  LegendTick sse_decode_legend_tick(SseDeserializer deserializer);
+
+  @protected
+  List<String> sse_decode_list_String(SseDeserializer deserializer);
+
+  @protected
+  List<AnnotationBlock> sse_decode_list_annotation_block(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<CityPoint> sse_decode_list_city_point(SseDeserializer deserializer);
+
+  @protected
+  List<LegendTick> sse_decode_list_legend_tick(SseDeserializer deserializer);
 
   @protected
   List<LiveFrameInfo> sse_decode_list_live_frame_info(
@@ -237,7 +362,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String? sse_decode_opt_String(SseDeserializer deserializer);
 
   @protected
+  double? sse_decode_opt_box_autoadd_f_32(SseDeserializer deserializer);
+
+  @protected
+  int? sse_decode_opt_box_autoadd_i_32(SseDeserializer deserializer);
+
+  @protected
   PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer);
+
+  @protected
+  Legend? sse_decode_opt_box_autoadd_legend(SseDeserializer deserializer);
 
   @protected
   Uint8List? sse_decode_opt_list_prim_u_8_strict(SseDeserializer deserializer);
@@ -247,6 +381,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   RadarFrame sse_decode_radar_frame(SseDeserializer deserializer);
+
+  @protected
+  TimeDisplay sse_decode_time_display(SseDeserializer deserializer);
 
   @protected
   int sse_decode_u_16(SseDeserializer deserializer);
@@ -264,7 +401,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BigInt sse_decode_usize(SseDeserializer deserializer);
 
   @protected
-  int sse_decode_i_32(SseDeserializer deserializer);
+  ValueUnits sse_decode_value_units(SseDeserializer deserializer);
+
+  @protected
+  VelocityUnits sse_decode_velocity_units(SseDeserializer deserializer);
 
   @protected
   void sse_encode_AnyhowException(
@@ -324,7 +464,40 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_String(String self, SseSerializer serializer);
 
   @protected
+  void sse_encode_annotation_block(
+    AnnotationBlock self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_annotation_config(
+    AnnotationConfig self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_annotations(Annotations self, SseSerializer serializer);
+
+  @protected
   void sse_encode_bool(bool self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_annotation_config(
+    AnnotationConfig self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_f_32(double self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_frame_info(
+    FrameInfo self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_i_32(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_i_64(
@@ -333,7 +506,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_legend(Legend self, SseSerializer serializer);
+
+  @protected
   void sse_encode_city_point(CityPoint self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_corner(Corner self, SseSerializer serializer);
 
   @protected
   void sse_encode_f_32(double self, SseSerializer serializer);
@@ -342,11 +521,41 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_f_64(double self, SseSerializer serializer);
 
   @protected
+  void sse_encode_frame_info(FrameInfo self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_i_16(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_i_32(int self, SseSerializer serializer);
+
+  @protected
   void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_legend(Legend self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_legend_tick(LegendTick self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_String(List<String> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_annotation_block(
+    List<AnnotationBlock> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_city_point(
     List<CityPoint> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_legend_tick(
+    List<LegendTick> self,
     SseSerializer serializer,
   );
 
@@ -381,8 +590,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_String(String? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_f_32(double? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_i_32(int? self, SseSerializer serializer);
+
+  @protected
   void sse_encode_opt_box_autoadd_i_64(
     PlatformInt64? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_legend(
+    Legend? self,
     SseSerializer serializer,
   );
 
@@ -397,6 +618,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_radar_frame(RadarFrame self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_time_display(TimeDisplay self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_16(int self, SseSerializer serializer);
@@ -414,7 +638,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_usize(BigInt self, SseSerializer serializer);
 
   @protected
-  void sse_encode_i_32(int self, SseSerializer serializer);
+  void sse_encode_value_units(ValueUnits self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_velocity_units(VelocityUnits self, SseSerializer serializer);
 }
 
 // Section: wire_class
