@@ -274,3 +274,104 @@
   - Verified with `cargo test --workspace` (165 tests), clippy and `flutter analyze` (all clean), `flutter test` (56, including `sweep_cache_test` 7 and `radar_loop_player_test` 9), and `flutter test integration_test -d linux` (22). Those include the 3-frame loop swapping its sweep within one pump, all sweeps released on dispose, and directory vs file routing.
     - CLI: `--live KTBW --frames 12` wrote a 300 KiB 800 × 800 GIF in 2 s with 208 exact colours. Delays were 11 × 250 ms + 1500 ms, looping forever, and VT differs on every frame. `darxen-render sample_data/ -o s.gif` gives a 1-frame TTPA GIF (the sample folder holds one scan per site).
     - Not yet done: the GUI checks with `flutter run` (live `KTBW/N0Q` loop with Space and `]`, and `RADAR_FILE=sample_data`), and viewing the GIF in a browser.
+
+## Loop control bar: transport, scrubbing, speed, frame count and trim range
+- **Goal**: An on-screen bar docked under the map controls the loop: play, pause and step; scrubbing on a timeline with one slot per frame; speed; loop length (backfilling older scans for live sources); and start/end trim handles that limit which frames play. It works with a mouse and with touch. Builds on *Radar loop animation* (`RadarLoopPlayer`, `SweepCache`, keyboard shortcuts) and the metadata overlay (`AnnotationConfig` time format).
+- **Crate / File Targets**:
+  - `app/lib/widgets/radar_loop.dart`: add trim state and the trim keys to `RadarLoopPlayer` / `RadarLoopShortcuts`.
+  - `app/lib/widgets/loop_control_bar.dart` (new): `LoopControlBar`, `LoopTimeline` (a `CustomPainter` plus gesture handling), `SpeedMenu`, `FrameCountMenu`, `LiveBadge`.
+  - `app/lib/widgets/live_radar.dart` and `app/lib/main.dart`: lay out a `Column` of the viewport (`Expanded`) above the bar.
+  - `app/lib/widgets/radar_info_overlay.dart`: the frame label shows the trim range.
+  - `app/test/loop_control_bar_test.dart` and `app/test/radar_loop_trim_test.dart` (new).
+  - `app/integration_test/radar_loop_test.dart`: extend it.
+  - No Rust changes.
+- **Technical Design**:
+  - **Trim state** (`RadarLoopPlayer`):
+    - `trimStart` and `trimEnd` are **frame identities** (paths), not indices, so live updates that shift indices don't move them. `null` means *open*: the oldest frame for the start, the newest for the end.
+    - An open end is the default and keeps following new frames: a live scan that arrives joins the playing range. Dragging the end handle back to the newest slot opens it again, and likewise for the start handle and the oldest slot.
+    - A pinned start whose frame drops out of the window becomes open. A pinned end that drops out (only possible after shrinking the frame count) also becomes open.
+    - Getters `rangeStartIndex` and `rangeEndIndex` resolve the range against the current window. The invariant `start ≤ end` holds: moving one handle past the other pushes the other along.
+    - **Playback** wraps within `[start, end]`, and `last_dwell` applies to the frame at `end`, so a trimmed loop still pauses on its last frame. If play starts while the current frame is outside the range, it jumps to `start`.
+    - **Stepping and scrubbing** may visit any frame, including ones outside the range. Only playback is confined.
+    - **Preloading** gives the range priority: frames in `[start, end]` are obtained first, newest first, then the rest. Under the `SweepCache` budget, frames outside the range are evicted first.
+    - `setFrameCount` never removes frames inside a pinned range when it can avoid it. Shrinking below the range size clamps the range, starting from the oldest side.
+  - **Trim keys** (added to `RadarLoopShortcuts`): `I` sets the start to the current frame, `O` sets the end, and `X` clears both (open/open). These follow video-editor conventions.
+  - **Frame label**: `▶ 7/12 · 1×` gains the range when it's trimmed: `▶ 7/12 [4–9] · 1×`.
+  - **`LoopControlBar`** (docked; height 56 dp; background `0xFF181C20` with a 1 px top divider):
+    - It sits in a `Column` under the viewport, so it never covers radar or fights pan/zoom gestures, and the overlay corners don't move.
+    - It's hidden, taking no space, when the window has fewer than 2 frames.
+    - Left to right:
+      1. **Transport**, as `IconButton`s with 48 dp hit targets and tooltips that include the shortcut: oldest (Home), step back (←), play/pause (Space, and it shows a small spinner badge while `buffering`), step forward (→), newest (End).
+      2. **`LoopTimeline`** (`Expanded`).
+      3. **`SpeedMenu`**: a `PopupMenuButton` labelled `1×`, with 0.25× / 0.5× / 1× / 2× / 4×.
+      4. **`FrameCountMenu`**: labelled `12 frames · 58 min` (the span is the newest scan time minus the oldest), with 6, 12, 24, 36, 48 and 60. Values above `max_frames_per_product` are disabled. For a directory source, values above the number of files are disabled.
+      5. **`LiveBadge`**, for live sources only: `LIVE` in red while following the newest frame with an open end, grey otherwise. Tapping it selects the newest frame, opens the trim end, and resumes following.
+    - Every control reads from and calls `RadarLoopPlayer`. The keyboard and the bar stay in sync because they share that state.
+  - **`LoopTimeline`**:
+    - **Uniform slots**: the width is divided equally among the frames, oldest on the left.
+    - Each slot is a 4 dp-tall segment with a 2 dp gap, with a state colour:
+      - loaded: `0xFF8A9199`;
+      - loading: `0xFF3A4048` with a subtle pulse;
+      - failed: the error colour;
+      - outside the trim range: drawn at 35 % opacity.
+    - The current frame gets a 12 dp playhead knob above its slot.
+    - **Gap marks**: a small `≈` break symbol between two slots whose scan-time gap is greater than 2× the window's median gap.
+    - **Labels**: the oldest and newest scan times at the two ends, in 10.5 sp mono, using the overlay's `AnnotationConfig.time`:
+      - `Utc`: `19:17Z`;
+      - `Local`: `2:17 PM`;
+      - `Both`: UTC only here (no room), with the full time in the tooltip.
+      Use a Dart formatter, `formatScanClock(epoch, TimeDisplay)`, unit-tested against the Rust `annotate` output for the same instant.
+    - **Trim handles**: bracket-shaped handles `[` and `]` at the range edges. Each has a 24 × 40 dp hit area, larger than the visual, for touch. Dragging snaps to slot boundaries, and double-tapping a handle opens it.
+    - **Scrubbing**: a press or drag anywhere else on the track pauses playback and selects the slot under the pointer. The frames are preloaded, so the selection is immediate. A slot that isn't loaded yet shows the previous sweep, the same hold rule as playback. Releasing stays paused. Gesture arbitration: a horizontal drag that starts within a handle's hit area moves the handle; anywhere else it scrubs.
+    - **Hover** (mouse only): a tooltip over the hovered slot shows the full scan time in the configured format (e.g. `19:17:42Z  2:17:42 PM EST`), plus `loading…` if the frame isn't ready.
+    - **Accessibility**: a `Semantics` slider (`value: "frame 7 of 12, 19:17Z"`) with increase/decrease mapped to step forward and back.
+  - **Narrow widths** (< 520 dp, i.e. phones): the bar keeps play/pause, the timeline and an overflow `⋯` menu that holds step, speed, frame count and clearing the trim. The timeline then needs at least 160 dp.
+- **Verification / Done Criteria**:
+  - `flutter analyze` is clean and `flutter test` passes.
+  - `radar_loop_trim_test.dart` (pure player logic, with a fake `SweepCache` and `pump` time) covers:
+    - open/open playback across the whole window;
+    - `I`/`O` pinning a range, with playback wrapping inside it and dwelling on `end`;
+    - a live update adding a frame: it joins an open end, but not a pinned one;
+    - a pinned start dropping out of the window and becoming open;
+    - handles crossing each other and pushing;
+    - play starting outside the range jumping to `start`;
+    - `X` clearing;
+    - preload order putting range frames first.
+  - `loop_control_bar_test.dart` (widget tests on a mock player) covers:
+    - tapping the transport buttons (play icon toggling, step pausing);
+    - dragging across the timeline selecting the expected frame indices;
+    - dragging a handle snapping and updating `trimStart`;
+    - double-tapping a handle opening it;
+    - the speed and frame-count menus calling the player, with disabled entries above the cap;
+    - the `LIVE` badge state and tap behaviour;
+    - the hover tooltip text for each `TimeDisplay`;
+    - the bar hidden with 1 frame;
+    - the narrow-width layout switching to the overflow menu at 400 dp.
+  - `formatScanClock` agrees with the Rust `annotate` VT line for a fixed instant in each `TimeDisplay`. This test uses FFI, so it goes in the integration tests.
+  - `flutter test integration_test/radar_loop_test.dart -d linux` loads a 3-frame mock or fixture loop. Dragging across the timeline changes the drawn sweep within one frame per slot, and the bar's height is removed from the viewport, not overlaid on it.
+  - GUI: run `flutter run -d linux --dart-define=RADAR_FILE=live://KTBW/N0Q` and check that:
+    - play/pause works and scrubbing is smooth;
+    - grow the frame count to 24: the slots appear as loading and fill in as the backfill completes;
+    - trim to the middle 6 frames and play: it loops only those, with the dwell;
+    - `LIVE` returns to following;
+    - pan/zoom still works during playback;
+    - the window resized below 520 px shows the compact layout.
+
+- **Completed 2026-11-19.** Implementation notes:
+  - Player (`radar_loop.dart`):
+    - Trim state is held by path: `trimStart`/`trimEnd`, `rangeStartIndex`/`rangeEndIndex`, `setTrimStart`/`setTrimEnd` (the oldest or newest slot, or `null`, opens that end; crossing pushes the other handle), `markIn`/`markOut`/`clearTrim`, and `goLive` (pause, open end, newest frame).
+    - The range has its own schedule from the shared `FrameDurations`, so its end dwells. `play()` outside the range jumps to its start, and the ticker wraps within it. `seek(i)` scrubs (pausing), and `setSpeed` picks a speed directly.
+    - Frames that left the window open their pinned end before the range is recomputed. `setFrameCount` slices newest-first, so shrinking drops the oldest frames and a pinned start that falls out opens. That is the spec's "clamp from the oldest side".
+    - `frameState(i)` reports ready / loading / failed. Failures are recorded from preload errors, and each preload completion notifies, so the timeline repaints as backfill lands.
+    - Range frames preload first, newest first, then the rest. `FramePreloader` gains `priority`, and `SweepCache` evicts frames outside it first (then by distance from the focus).
+    - The `I`/`O`/`X` keys are wired up, and the frame label shows `[4–9]` when trimmed.
+  - `LoopSource` gains `maxFrameCount` (live: 60, the cache's per-product cap; directory: its file count) and `isLive`, which the frame-count menu and `LIVE` badge use.
+  - `loop_control_bar.dart`:
+    - It holds `LoopControlBar` (its own `Material`, so its ink works wherever it is docked), `LoopTimeline`, `SpeedMenu`, `FrameCountMenu`, `LiveBadge` (red when paused on the newest frame with an open end), `formatScanTime` / `formatScanClock` / `formatSpan`, and `kLoopBarCompactWidth`.
+    - The timeline uses a `Listener` for press-and-drag scrubbing, and `GestureDetector` handles with 24 × 40 hit areas that win the arena by being on top. The slots are inset by half a handle on each side so the end handles stay grabbable.
+    - Hover shows the full scan time in an `InfoBlock` above the slot. The semantics slider carries `increasedValue`/`decreasedValue`, which Flutter requires.
+    - The compact layout (< 520) drops the end time labels so the track keeps at least 160 dp.
+  - `RadarLoopView` lays out a `Column` (viewport `Expanded`, then the bar) inside both shortcut layers, so the bar is in every loop view (live and directory) without changes to `main.dart` / `live_radar.dart`.
+  - Verified with `flutter analyze` (clean), `flutter test` (75, including `radar_loop_trim_test` 8, `loop_control_bar_test` 10 and the new `SweepCache` priority test), and `flutter test integration_test -d linux` (24). The integration tests check that scrubbing swaps the drawn sweep each pumped frame, that the bar takes its height from the viewport, and that `formatScanTime` matches Rust's `VT` line for 3 zones × 3 time displays.
+    - Screenshots of the wide and compact bar (12 frames, trimmed to 4–10, with a 30 min gap mark) looked right. No Rust changes.
+    - Not yet done: the GUI checks with `flutter run` on `live://KTBW/N0Q`.

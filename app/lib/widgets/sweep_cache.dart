@@ -17,6 +17,9 @@ abstract interface class FramePreloader {
 
   /// The frame being shown or about to be; eviction starts farthest from it.
   set focus(String? path);
+
+  /// Frames to keep longest (a loop's trim range): others are evicted first.
+  set priority(Set<String> paths);
 }
 
 /// The GPU sweeps of one viewport's frames, keyed by file path.
@@ -73,6 +76,7 @@ class SweepCache<T extends Object> implements FramePreloader {
   List<String> _window = const [];
   String? _focus;
   String? _shown;
+  Set<String> _priority = const {};
   bool _disposed = false;
 
   /// Frames loaded and held.
@@ -137,6 +141,11 @@ class SweepCache<T extends Object> implements FramePreloader {
 
   String? get focus => _focus;
 
+  @override
+  set priority(Set<String> paths) {
+    _priority = Set.unmodifiable(paths);
+  }
+
   /// The frame a view is drawing: never released while shown. A previously
   /// shown frame that is no longer in the window is released.
   set shown(String? path) {
@@ -168,11 +177,14 @@ class SweepCache<T extends Object> implements FramePreloader {
       return i < 0 ? 1 << 30 : (i - focusIndex).abs();
     }
 
+    // Outside the priority set first, then farthest from the focus first.
+    int rank(String path) =>
+        (_priority.contains(path) ? 0 : 1 << 31) + distance(path);
     final candidates =
         _ready.keys
             .where((p) => p != _shown && p != _focus && p != keep)
             .toList()
-          ..sort((a, b) => distance(b).compareTo(distance(a)));
+          ..sort((a, b) => rank(b).compareTo(rank(a)));
     for (final path in candidates) {
       if (total <= budgetBytes) break;
       final resource = _ready.remove(path)!;

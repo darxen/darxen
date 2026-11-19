@@ -57,6 +57,14 @@ class LiveRadarController extends ChangeNotifier implements LoopSource {
   @override
   int get frameCount => _frameCount;
 
+  /// The cache keeps at most this many frames per product
+  /// (`CacheConfig::max_frames_per_product`).
+  @override
+  int get maxFrameCount => RadarLoopPlayer.maxFrameCount;
+
+  @override
+  bool get isLive => true;
+
   /// Asks the watch for [count] frames; older scans arrive with later updates.
   @override
   void setFrameCount(int count) {

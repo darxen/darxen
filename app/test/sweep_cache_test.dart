@@ -97,6 +97,21 @@ void main() {
     expect(c.bytes, 30);
   });
 
+  test('frames outside the priority set are evicted first', () async {
+    final c = cache(budget: 30);
+    final window = ['a', 'b', 'c', 'd', 'e'];
+    c.retainOnly(window);
+    c.focus = 'e';
+    c.priority = {'a', 'b'}; // a trimmed range far from the focus
+    for (final p in ['e', 'a', 'b', 'd', 'c']) {
+      unawaited(c.preload(p));
+      await finish(p);
+    }
+    // d and c are nearer the focus than a and b, but outside the range.
+    expect(released, ['d', 'c']);
+    expect(c.paths.toSet(), {'a', 'b', 'e'});
+  });
+
   test('a frame obtained for drawing survives its own arrival', () async {
     final c = cache(budget: 20);
     c.retainOnly(['a', 'b', 'c']);

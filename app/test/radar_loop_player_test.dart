@@ -41,6 +41,11 @@ class FakePreloader implements FramePreloader {
 
   @override
   set focus(String? path) => focused = path;
+
+  Set<String> prioritized = const {};
+
+  @override
+  set priority(Set<String> paths) => prioritized = paths;
 }
 
 void main() {

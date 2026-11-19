@@ -8,6 +8,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge.dart' show Int64List;
 import '../src/rust/api/animation.dart';
 import '../src/rust/api/annotation.dart';
 import '../src/rust/api/live.dart';
+import 'loop_control_bar.dart';
 import 'radar_info_overlay.dart';
 import 'radar_view.dart';
 import 'sweep_cache.dart';
@@ -25,6 +26,12 @@ abstract interface class LoopSource implements Listenable {
   /// Frames wanted in the window (live sources backfill up to it).
   int get frameCount;
   void setFrameCount(int count);
+
+  /// The largest [frameCount] worth asking for.
+  int get maxFrameCount;
+
+  /// Whether new frames arrive on their own (a live server source).
+  bool get isLive;
 }
 
 /// The newest [frameCount] of a fixed list of frames (a directory).
@@ -51,6 +58,12 @@ class StaticLoopSource extends ChangeNotifier implements LoopSource {
 
   @override
   int get frameCount => _frameCount;
+
+  @override
+  int get maxFrameCount => _all.length;
+
+  @override
+  bool get isLive => false;
 
   @override
   void select(int index) {
@@ -103,6 +116,12 @@ List<Duration> uniformFrameDurations(List<int> scanTimes) => [
 /// * **Live sources**: while playing, the player keeps its place when frames
 ///   arrive or drop out (a new scan just joins the loop); while stopped, the
 ///   source's own follow-latest and pinning rules apply.
+/// * **Trim**: [trimStart] and [trimEnd] pin the played range to frames by
+///   path, so they stay put as live frames shift the indices; `null` is open
+///   (the oldest / newest frame, following new arrivals). Playback wraps
+///   within the range and dwells on its last frame; stepping and selecting
+///   may still visit any frame. A pinned frame that leaves the window opens
+///   its end of the range. Range frames preload first and are evicted last.
 class RadarLoopPlayer extends ChangeNotifier {
   RadarLoopPlayer({
     required this.source,
@@ -134,6 +153,10 @@ class RadarLoopPlayer extends ChangeNotifier {
   int _speedIndex = speeds.indexOf(1.0);
   Duration _lastTick = Duration.zero;
   Duration _elapsed = Duration.zero;
+  String? _trimStart;
+  String? _trimEnd;
+  List<Duration> _rangeDurations = const [];
+  final _failed = <String>{};
 
   List<LiveFrameInfo> get frames => source.frames;
   int get length => source.frames.length;
@@ -145,13 +168,137 @@ class RadarLoopPlayer extends ChangeNotifier {
   double get speed => speeds[_speedIndex];
   int get frameCount => source.frameCount;
 
-  /// The current frame's display time at [speed].
-  Duration get currentDuration => index < _durations.length
-      ? _durations[index] * (1 / speed)
-      : Duration.zero;
+  /// The current frame's display time at [speed]: inside the range, the
+  /// range's own schedule (its last frame dwells); outside, the window's.
+  Duration get currentDuration {
+    final i = index;
+    final start = rangeStartIndex;
+    final base = i >= start && i - start < _rangeDurations.length
+        ? _rangeDurations[i - start]
+        : (i < _durations.length ? _durations[i] : Duration.zero);
+    return base * (1 / speed);
+  }
+
+  /// First frame of the trim range, by path; `null` is open (the oldest).
+  String? get trimStart => _trimStart;
+
+  /// Last frame of the trim range, by path; `null` is open (the newest).
+  String? get trimEnd => _trimEnd;
+
+  bool get isTrimmed => _trimStart != null || _trimEnd != null;
+
+  /// Index of the range's first frame.
+  int get rangeStartIndex {
+    final start = _trimStart;
+    return start == null
+        ? 0
+        : frames.indexWhere((f) => f.path == start).clamp(0, length);
+  }
+
+  /// Index of the range's last frame (−1 with no frames).
+  int get rangeEndIndex {
+    final end = _trimEnd;
+    return end == null ? length - 1 : frames.indexWhere((f) => f.path == end);
+  }
+
+  /// Whether frame [i] is ready to show, still loading, or failed to load.
+  FrameLoadState frameState(int i) {
+    final path = frames[i].path;
+    if (preloader.isReady(path)) return FrameLoadState.ready;
+    return _failed.contains(path)
+        ? FrameLoadState.failed
+        : FrameLoadState.loading;
+  }
+
+  /// Starts the range at frame [i]; the oldest frame (or `null`) opens it.
+  /// An end before it is pushed along.
+  void setTrimStart(int? i) {
+    if (length == 0) return;
+    final start = i?.clamp(0, length - 1);
+    _trimStart = start == null || start == 0 ? null : frames[start].path;
+    if (start != null && start > rangeEndIndex) {
+      _trimEnd = start == length - 1 ? null : frames[start].path;
+    }
+    _onRangeChanged();
+  }
+
+  /// Ends the range at frame [i]; the newest frame (or `null`) opens it.
+  /// A start after it is pushed along.
+  void setTrimEnd(int? i) {
+    if (length == 0) return;
+    final end = i?.clamp(0, length - 1);
+    _trimEnd = end == null || end == length - 1 ? null : frames[end].path;
+    if (end != null && end < rangeStartIndex) {
+      _trimStart = end == 0 ? null : frames[end].path;
+    }
+    _onRangeChanged();
+  }
+
+  /// `I`: the range starts at the current frame.
+  void markIn() => setTrimStart(index);
+
+  /// `O`: the range ends at the current frame.
+  void markOut() => setTrimEnd(index);
+
+  /// `X`: plays the whole window again.
+  void clearTrim() {
+    _trimStart = null;
+    _trimEnd = null;
+    _onRangeChanged();
+  }
+
+  /// Back to live: stops, opens the range's end and shows the newest frame,
+  /// which follows new scans again.
+  void goLive() {
+    pause();
+    _trimEnd = null;
+    _onRangeChanged();
+    last();
+  }
+
+  void _onRangeChanged() {
+    _updateRange();
+    notifyListeners();
+  }
+
+  /// Recomputes the range schedule and tells the preloader what to favour,
+  /// loading range frames first.
+  void _updateRange() {
+    final frames = this.frames;
+    if (frames.isEmpty) {
+      _rangeDurations = const [];
+      preloader.priority = const {};
+      return;
+    }
+    final range = frames.sublist(rangeStartIndex, rangeEndIndex + 1);
+    _rangeDurations = durations([
+      for (final f in range) f.scanTimeEpoch.toInt(),
+    ]);
+    preloader.priority = {for (final f in range) f.path};
+  }
+
+  void _preload(String path) {
+    unawaited(
+      preloader
+          .preload(path)
+          .then(
+            (_) {
+              _failed.remove(path);
+              notifyListeners();
+            },
+            onError: (Object _) {
+              _failed.add(path);
+              notifyListeners();
+            },
+          ),
+    );
+  }
 
   void play() {
     if (_playing || length < 2) return;
+    if (index < rangeStartIndex || index > rangeEndIndex) {
+      _select(rangeStartIndex);
+    }
     _playing = true;
     _elapsed = Duration.zero;
     _lastTick = Duration.zero;
@@ -175,11 +322,23 @@ class RadarLoopPlayer extends ChangeNotifier {
     if (length > 0) _select((index + delta).clamp(0, length - 1));
   }
 
+  /// Pauses on frame [i] (scrubbing), inside the trim range or not.
+  void seek(int i) {
+    pause();
+    if (length > 0) _select(i.clamp(0, length - 1));
+  }
+
   /// Pauses on the oldest frame.
   void first() => step(-length);
 
   /// Pauses on the newest frame (which follows new frames again).
   void last() => step(length);
+
+  /// Plays at [speed], one of [speeds].
+  void setSpeed(double speed) {
+    final i = speeds.indexOf(speed);
+    if (i >= 0) _setSpeedIndex(i);
+  }
 
   void faster() => _setSpeedIndex(_speedIndex + 1);
   void slower() => _setSpeedIndex(_speedIndex - 1);
@@ -213,10 +372,21 @@ class RadarLoopPlayer extends ChangeNotifier {
     if (!identical(frames, _window)) {
       _window = frames;
       _durations = durations([for (final f in frames) f.scanTimeEpoch.toInt()]);
+      // A pinned end of the range that left the window opens.
+      if (!frames.any((f) => f.path == _trimStart)) _trimStart = null;
+      if (!frames.any((f) => f.path == _trimEnd)) _trimEnd = null;
+      _updateRange();
       final paths = [for (final f in frames) f.path];
       preloader.retainOnly(paths);
-      for (final path in paths.reversed) {
-        unawaited(preloader.preload(path).catchError((Object _) {}));
+      _failed.retainAll(paths);
+      // The range first, newest first; then the rest, newest first.
+      final start = rangeStartIndex;
+      final end = rangeEndIndex;
+      for (var i = end; i >= start; i--) {
+        _preload(paths[i]);
+      }
+      for (var i = paths.length - 1; i >= 0; i--) {
+        if (i < start || i > end) _preload(paths[i]);
       }
     }
     if (_playing && !_selecting && frames.isNotEmpty) {
@@ -246,12 +416,14 @@ class RadarLoopPlayer extends ChangeNotifier {
     _elapsed += dt;
     final due = currentDuration;
     if (_elapsed < due) return;
-    final next = (index + 1) % length;
+    final start = rangeStartIndex;
+    final end = rangeEndIndex;
+    final next = index < start || index >= end ? start : index + 1;
     final path = frames[next].path;
     if (!preloader.isReady(path)) {
       if (!_buffering) {
         _buffering = true;
-        unawaited(preloader.preload(path).catchError((Object _) {}));
+        _preload(path);
         notifyListeners();
       }
       return;
@@ -271,11 +443,18 @@ class RadarLoopPlayer extends ChangeNotifier {
   }
 }
 
-/// `▶ 7/12 · 1×`, `❚❚ 7/12` or `buffering 5/12`; `null` for a single frame.
+/// Whether a frame can be shown yet.
+enum FrameLoadState { ready, loading, failed }
+
+/// `▶ 7/12 · 1×`, `❚❚ 7/12` or `buffering 5/12`, with the range when it is
+/// trimmed (`▶ 7/12 [4–9] · 1×`); `null` for a single frame.
 String? loopLabel(RadarLoopPlayer player) {
   final n = player.length;
   if (n < 2) return null;
-  final position = '${player.index + 1}/$n';
+  final range = player.isTrimmed
+      ? ' [${player.rangeStartIndex + 1}–${player.rangeEndIndex + 1}]'
+      : '';
+  final position = '${player.index + 1}/$n$range';
   if (player.buffering) return 'buffering $position';
   if (!player.playing) return '❚❚ $position';
   return '▶ $position · ${speedLabel(player.speed)}';
@@ -309,9 +488,19 @@ class ChangeFrameCountIntent extends Intent {
   final int delta;
 }
 
+/// `I` / `O` / `X`: trim the range to start or end at the current frame, or
+/// clear it.
+enum TrimAction { markIn, markOut, clear }
+
+class TrimIntent extends Intent {
+  const TrimIntent(this.action);
+  final TrimAction action;
+}
+
 /// Loop keys for everything below it (events bubble up from the focused
 /// widget): Space play/pause, ←/→ step (pauses), Home/End oldest/newest,
-/// `-`/`+` (`=`) speed, `[`/`]` frame count.
+/// `-`/`+` (`=`) speed, `[`/`]` frame count, `I`/`O` trim start/end at the
+/// current frame, `X` clear the trim.
 class RadarLoopShortcuts extends StatelessWidget {
   const RadarLoopShortcuts({
     super.key,
@@ -333,6 +522,9 @@ class RadarLoopShortcuts extends StatelessWidget {
     CharacterActivator('='): ChangeSpeedIntent(1),
     CharacterActivator('['): ChangeFrameCountIntent(-1),
     CharacterActivator(']'): ChangeFrameCountIntent(1),
+    SingleActivator(LogicalKeyboardKey.keyI): TrimIntent(TrimAction.markIn),
+    SingleActivator(LogicalKeyboardKey.keyO): TrimIntent(TrimAction.markOut),
+    SingleActivator(LogicalKeyboardKey.keyX): TrimIntent(TrimAction.clear),
   };
 
   @override
@@ -355,6 +547,13 @@ class RadarLoopShortcuts extends StatelessWidget {
           ),
           ChangeFrameCountIntent: CallbackAction<ChangeFrameCountIntent>(
             onInvoke: (i) => player.setFrameCount(player.frameCount + i.delta),
+          ),
+          TrimIntent: CallbackAction<TrimIntent>(
+            onInvoke: (i) => switch (i.action) {
+              TrimAction.markIn => player.markIn(),
+              TrimAction.markOut => player.markOut(),
+              TrimAction.clear => player.clearTrim(),
+            },
           ),
         },
         child: child,
@@ -383,9 +582,10 @@ class LoopStatusLine extends StatelessWidget {
   }
 }
 
-/// An annotated viewport that plays [source] as a loop: owns the
-/// [SweepCache] (released on dispose) and the [RadarLoopPlayer], and
-/// installs [RadarLoopShortcuts] and [RadarInfoShortcuts].
+/// An annotated viewport that plays [source] as a loop, with a
+/// [LoopControlBar] docked under it: owns the [SweepCache] (released on
+/// dispose) and the [RadarLoopPlayer], and installs [RadarLoopShortcuts] and
+/// [RadarInfoShortcuts].
 class RadarLoopView extends StatefulWidget {
   const RadarLoopView({
     super.key,
@@ -437,21 +637,30 @@ class RadarLoopViewState extends State<RadarLoopView>
       player: player,
       child: RadarInfoShortcuts(
         config: widget.config,
-        child: ListenableBuilder(
-          listenable: widget.source,
-          builder: (context, _) {
-            final frames = widget.source.frames;
-            if (frames.isEmpty) return const SizedBox.expand();
-            return AnnotatedRadarViewport(
-              filePath: frames[widget.source.selectedIndex].path,
-              config: widget.config,
-              sweeps: sweeps,
-              siteIcao: widget.siteIcao?.call(),
-              bottomRight:
-                  widget.bottomRight?.call(player) ??
-                  LoopStatusLine(player: player),
-            );
-          },
+        // The bar sits under the map, never over it: the map and its
+        // overlay corners shrink by the bar's height.
+        child: Column(
+          children: [
+            Expanded(
+              child: ListenableBuilder(
+                listenable: widget.source,
+                builder: (context, _) {
+                  final frames = widget.source.frames;
+                  if (frames.isEmpty) return const SizedBox.expand();
+                  return AnnotatedRadarViewport(
+                    filePath: frames[widget.source.selectedIndex].path,
+                    config: widget.config,
+                    sweeps: sweeps,
+                    siteIcao: widget.siteIcao?.call(),
+                    bottomRight:
+                        widget.bottomRight?.call(player) ??
+                        LoopStatusLine(player: player),
+                  );
+                },
+              ),
+            ),
+            LoopControlBar(player: player, config: widget.config),
+          ],
         ),
       ),
     );

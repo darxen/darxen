@@ -1,89 +1,6 @@
 
 # Ready to implement
 
-## Loop control bar: transport, scrubbing, speed, frame count and trim range
-- **Goal**: An on-screen bar docked under the map controls the loop: play, pause and step; scrubbing on a timeline with one slot per frame; speed; loop length (backfilling older scans for live sources); and start/end trim handles that limit which frames play. It works with a mouse and with touch. Builds on *Radar loop animation* (`RadarLoopPlayer`, `SweepCache`, keyboard shortcuts) and the metadata overlay (`AnnotationConfig` time format).
-- **Crate / File Targets**:
-  - `app/lib/widgets/radar_loop.dart`: add trim state and the trim keys to `RadarLoopPlayer` / `RadarLoopShortcuts`.
-  - `app/lib/widgets/loop_control_bar.dart` (new): `LoopControlBar`, `LoopTimeline` (a `CustomPainter` plus gesture handling), `SpeedMenu`, `FrameCountMenu`, `LiveBadge`.
-  - `app/lib/widgets/live_radar.dart` and `app/lib/main.dart`: lay out a `Column` of the viewport (`Expanded`) above the bar.
-  - `app/lib/widgets/radar_info_overlay.dart`: the frame label shows the trim range.
-  - `app/test/loop_control_bar_test.dart` and `app/test/radar_loop_trim_test.dart` (new).
-  - `app/integration_test/radar_loop_test.dart`: extend it.
-  - No Rust changes.
-- **Technical Design**:
-  - **Trim state** (`RadarLoopPlayer`):
-    - `trimStart` and `trimEnd` are **frame identities** (paths), not indices, so live updates that shift indices don't move them. `null` means *open*: the oldest frame for the start, the newest for the end.
-    - An open end is the default and keeps following new frames: a live scan that arrives joins the playing range. Dragging the end handle back to the newest slot opens it again, and likewise for the start handle and the oldest slot.
-    - A pinned start whose frame drops out of the window becomes open. A pinned end that drops out (only possible after shrinking the frame count) also becomes open.
-    - Getters `rangeStartIndex` and `rangeEndIndex` resolve the range against the current window. The invariant `start ≤ end` holds: moving one handle past the other pushes the other along.
-    - **Playback** wraps within `[start, end]`, and `last_dwell` applies to the frame at `end`, so a trimmed loop still pauses on its last frame. If play starts while the current frame is outside the range, it jumps to `start`.
-    - **Stepping and scrubbing** may visit any frame, including ones outside the range. Only playback is confined.
-    - **Preloading** gives the range priority: frames in `[start, end]` are obtained first, newest first, then the rest. Under the `SweepCache` budget, frames outside the range are evicted first.
-    - `setFrameCount` never removes frames inside a pinned range when it can avoid it. Shrinking below the range size clamps the range, starting from the oldest side.
-  - **Trim keys** (added to `RadarLoopShortcuts`): `I` sets the start to the current frame, `O` sets the end, and `X` clears both (open/open). These follow video-editor conventions.
-  - **Frame label**: `▶ 7/12 · 1×` gains the range when it's trimmed: `▶ 7/12 [4–9] · 1×`.
-  - **`LoopControlBar`** (docked; height 56 dp; background `0xFF181C20` with a 1 px top divider):
-    - It sits in a `Column` under the viewport, so it never covers radar or fights pan/zoom gestures, and the overlay corners don't move.
-    - It's hidden, taking no space, when the window has fewer than 2 frames.
-    - Left to right:
-      1. **Transport**, as `IconButton`s with 48 dp hit targets and tooltips that include the shortcut: oldest (Home), step back (←), play/pause (Space, and it shows a small spinner badge while `buffering`), step forward (→), newest (End).
-      2. **`LoopTimeline`** (`Expanded`).
-      3. **`SpeedMenu`**: a `PopupMenuButton` labelled `1×`, with 0.25× / 0.5× / 1× / 2× / 4×.
-      4. **`FrameCountMenu`**: labelled `12 frames · 58 min` (the span is the newest scan time minus the oldest), with 6, 12, 24, 36, 48 and 60. Values above `max_frames_per_product` are disabled. For a directory source, values above the number of files are disabled.
-      5. **`LiveBadge`**, for live sources only: `LIVE` in red while following the newest frame with an open end, grey otherwise. Tapping it selects the newest frame, opens the trim end, and resumes following.
-    - Every control reads from and calls `RadarLoopPlayer`. The keyboard and the bar stay in sync because they share that state.
-  - **`LoopTimeline`**:
-    - **Uniform slots**: the width is divided equally among the frames, oldest on the left.
-    - Each slot is a 4 dp-tall segment with a 2 dp gap, with a state colour:
-      - loaded: `0xFF8A9199`;
-      - loading: `0xFF3A4048` with a subtle pulse;
-      - failed: the error colour;
-      - outside the trim range: drawn at 35 % opacity.
-    - The current frame gets a 12 dp playhead knob above its slot.
-    - **Gap marks**: a small `≈` break symbol between two slots whose scan-time gap is greater than 2× the window's median gap.
-    - **Labels**: the oldest and newest scan times at the two ends, in 10.5 sp mono, using the overlay's `AnnotationConfig.time`:
-      - `Utc`: `19:17Z`;
-      - `Local`: `2:17 PM`;
-      - `Both`: UTC only here (no room), with the full time in the tooltip.
-      Use a Dart formatter, `formatScanClock(epoch, TimeDisplay)`, unit-tested against the Rust `annotate` output for the same instant.
-    - **Trim handles**: bracket-shaped handles `[` and `]` at the range edges. Each has a 24 × 40 dp hit area, larger than the visual, for touch. Dragging snaps to slot boundaries, and double-tapping a handle opens it.
-    - **Scrubbing**: a press or drag anywhere else on the track pauses playback and selects the slot under the pointer. The frames are preloaded, so the selection is immediate. A slot that isn't loaded yet shows the previous sweep, the same hold rule as playback. Releasing stays paused. Gesture arbitration: a horizontal drag that starts within a handle's hit area moves the handle; anywhere else it scrubs.
-    - **Hover** (mouse only): a tooltip over the hovered slot shows the full scan time in the configured format (e.g. `19:17:42Z  2:17:42 PM EST`), plus `loading…` if the frame isn't ready.
-    - **Accessibility**: a `Semantics` slider (`value: "frame 7 of 12, 19:17Z"`) with increase/decrease mapped to step forward and back.
-  - **Narrow widths** (< 520 dp, i.e. phones): the bar keeps play/pause, the timeline and an overflow `⋯` menu that holds step, speed, frame count and clearing the trim. The timeline then needs at least 160 dp.
-- **Verification / Done Criteria**:
-  - `flutter analyze` is clean and `flutter test` passes.
-  - `radar_loop_trim_test.dart` (pure player logic, with a fake `SweepCache` and `pump` time) covers:
-    - open/open playback across the whole window;
-    - `I`/`O` pinning a range, with playback wrapping inside it and dwelling on `end`;
-    - a live update adding a frame: it joins an open end, but not a pinned one;
-    - a pinned start dropping out of the window and becoming open;
-    - handles crossing each other and pushing;
-    - play starting outside the range jumping to `start`;
-    - `X` clearing;
-    - preload order putting range frames first.
-  - `loop_control_bar_test.dart` (widget tests on a mock player) covers:
-    - tapping the transport buttons (play icon toggling, step pausing);
-    - dragging across the timeline selecting the expected frame indices;
-    - dragging a handle snapping and updating `trimStart`;
-    - double-tapping a handle opening it;
-    - the speed and frame-count menus calling the player, with disabled entries above the cap;
-    - the `LIVE` badge state and tap behaviour;
-    - the hover tooltip text for each `TimeDisplay`;
-    - the bar hidden with 1 frame;
-    - the narrow-width layout switching to the overflow menu at 400 dp.
-  - `formatScanClock` agrees with the Rust `annotate` VT line for a fixed instant in each `TimeDisplay`. This test uses FFI, so it goes in the integration tests.
-  - `flutter test integration_test/radar_loop_test.dart -d linux` loads a 3-frame mock or fixture loop. Dragging across the timeline changes the drawn sweep within one frame per slot, and the bar's height is removed from the viewport, not overlaid on it.
-  - GUI: run `flutter run -d linux --dart-define=RADAR_FILE=live://KTBW/N0Q` and check that:
-    - play/pause works and scrubbing is smooth;
-    - grow the frame count to 24: the slots appear as loading and fill in as the backfill completes;
-    - trim to the middle 6 frames and play: it loops only those, with the dwell;
-    - `LIVE` returns to following;
-    - pan/zoom still works during playback;
-    - the window resized below 520 px shows the compact layout.
-
-
 ## Unlimited map extent with level-of-detail
 - **Goal**: Map layers (states, counties, rivers, highways, cities) are no longer clipped at the radar's range. The map fills the whole viewport at any zoom, and you can zoom out to a nationwide view, with smooth frame rates kept by level-of-detail geometry and per-layer zoom thresholds. Replaces the Known issue "expand map visibility radius". It's the base map for the radar site picker.
 - **Crate / File Targets**:
@@ -230,6 +147,93 @@
     - clicking back to KTBW returns to N0Q.
 
 
+## Product selector: readable product toolbar, tilts, dual-pol, SRV and SW
+- **Goal**: A toolbar above the map switches the product with plain-English names: Reflectivity, Velocity, Storm-relative velocity, Spectrum width, and the dual-pol products. It also switches the elevation tilt, showing the real angle. The three everyday products are one click or one key away, and switching back to the previous product is instant. Adds decoding and palettes for SRV, SW, ZDR, CC, KDP and HCA, and fixes the super-resolution directory names. Builds on the *Radar site picker* (`RadarSourceController`, network-aware products) and the *Loop control bar* (state carried across switches).
+- **Crate / File Targets**:
+  - `crates/darxen_core/src/radar/product_info.rs`: new kinds, families and rows.
+  - `crates/darxen_core/src/radar/raster.rs`: generic 16-level threshold decoding, scale/offset decoding and categorical palettes. Palette builders may move to a new `radar/palette.rs`.
+  - `crates/darxen_core/src/annotation.rs`: units, max values and a categorical legend.
+  - `crates/darxen_core/tests/fixtures/`: one live sample each of 56, 30, 159, 161, 163, 165 and 153. Capture them with `darxen-render --live … --cache-dir` and copy them from the cache.
+  - `crates/darxen_fetch/src/source.rs`: the product catalogue (family × tilt × resolution → directory), the corrected `PRODUCT_CODES` and new aliases.
+  - `app/rust/src/api/products.rs` (new). Then regenerate the bindings.
+  - `app/lib/widgets/product_toolbar.dart` (new): `ProductToolbar`, `TiltMenu`, `MoreProductsMenu`.
+  - `app/lib/widgets/radar_source_controller.dart` (or wherever the site picker put `RadarSourceController`): `selectProduct`, `selectTilt`, and the warm previous product.
+  - `app/lib/main.dart`: a `Column` of the toolbar, the viewport and the control bar.
+  - `app/test/product_toolbar_test.dart` and `app/test/product_switch_test.dart` (new).
+- **Technical Design**:
+  - **Families** (`product_info.rs`):
+    - `ProductFamily` is one of: `Reflectivity`, `Velocity`, `StormRelativeVelocity`, `SpectrumWidth`, `DifferentialReflectivity`, `CorrelationCoefficient`, `SpecificDifferentialPhase`, `HydrometeorClass`.
+    - Each family has a `display_name` ("Reflectivity", "Velocity", "Storm-relative velocity", "Spectrum width", "Differential reflectivity", "Correlation coefficient", "Specific differential phase", "Hydrometeor classification") and a `short` code (BR, BV, SRV, SW, ZDR, CC, KDP, HCA). The toolbar uses the display names, and the overlay keeps the compact labels.
+    - `ProductKind` is replaced by `family` plus `Units` (dBZ, m/s, dB, unitless, °/km, category).
+  - **New table rows**:
+    - 56 SRV and 30 SW are 16- and 8-level radial products.
+    - 159 ZDR, 161 CC and 163 KDP are 256-level digital products.
+    - 165 HCA is 256-level categorical.
+    - Take bin sizes, level counts and the max-value HWs from ICD 2620001 Tables III and V, and check them against the new fixtures. Don't carry over assumed values.
+  - **16-level thresholds** (fixes the existing approximations for 19 and 27, and covers 56 and 30): decode PDB HW31–46 as the ICD's data-level threshold codes. The high byte holds flags (bit 0 = no value / ND, bit 1 = RF, and the `<`, `>`, `+`, `−` bits); the low byte holds the value, with the scaling flags applied. The palette and the legend then use real values per level instead of `5n dBZ`. 8-level SW uses the same path.
+  - **Scale/offset products** (159/161/163): value = `(N − offset) / scale`, with scale = HW31–32 and offset = HW33–34 as IEEE-754 `f32`, read from the header of every product, never constants. The leading and trailing flag levels (HW36 max data level, and the count from the ICD table) are transparent. `RadarMetadata.value_scale` becomes `enum ValueScale { Linear { min, step }, ScaleOffset { scale, offset, first_data_level, last_data_level }, Categorical }`, and `value_of` follows it.
+  - **HCA**: the levels are the ICD class codes (0 ND, 10 BI, 20 GC, 30 IC, 40 DS, 50 WS, 60 RA, 70 HR, 80 BD, 90 GR, 100 HA, 110 LH, 120 GH, 140 UK, 150 RF). Confirm the rest of the table from the ICD past line 5531. Each class has a fixed colour, and every other level is transparent.
+  - **Palettes**:
+    - SRV uses the velocity palette.
+    - SW: a grey-to-orange ramp over 0–20 m/s.
+    - ZDR: a diverging ramp over −4…+8 dB, neutral at 0.
+    - CC: a ramp over 0.2…1.05, with the 0.8–0.97 band (debris and melting layer) clearly separated.
+    - KDP: a ramp over −2…+10 °/km.
+    - Colours are set in one palette module, and `darxen-render` shows the same palettes.
+  - **Legend**: `Legend` becomes `enum { Ticks(..), Categories(Vec<(level, short, long)>) }`. HCA draws a column of colour swatches with the short codes. The Dart and Rust drawers both handle it.
+  - **Max value**: the bottom-left overlay line shows max values only for the products whose PDB carries them, per Table V. Other products show just the label and tilt.
+  - **Product catalogue** (`darxen_fetch::catalog`):
+    - `ProductChoice { family, tilt: Tilt, high_res: bool }` maps to a `ProductSpec` directory per `Network`:
+      - WSR-88D tilts, lowest first: `0`, `a`, `1`, `b`, `2`, `3`, with the directory suffix `r0/ra/r1/rb/r2/r3` (`v…`, `x…`, `c…`, `k…`, `h…`, `rm0…3` for SRV: tilts 0–3 only).
+      - High-resolution reflectivity and velocity: `00n0b`, `00nab`, `00n1b`, `00nbb`, `00n2b`, `00n3b` / `00n0g`, `00nag`, `00n1g`. The velocity tilts are only those that exist on the server.
+      - SW: `p30sw`, tilt 0 only.
+      - TDWR: Reflectivity `180z0..z2` plus a `LongRange` pseudo-tilt `186zl`, and Velocity `182v0..v2`. The other families are unavailable on TDWR.
+    - `available_choices(network) -> Vec<ProductChoice>` builds the list for the toolbar.
+    - **Bug fix**: `PRODUCT_CODES` maps `00n0b`… to 153 and `00n0g`… to 154 (the `153r0`/`154v0` directories don't exist on tgftp), along with the codes for every new directory.
+    - New aliases: `N0B`, `N0G`, `N0S`, `N0X`, `N0C`, `N0K`, `N0H` and `NSW`, with the tilt variants generated from the catalogue. A test proves every catalogue directory parses and maps to its code.
+    - `ProductSpec::for_network` (from the site picker) maps a `ProductChoice` instead, so the family and nearest tilt carry over between networks.
+  - **Bridge `api/products.rs`**: `available_products(icao) -> Vec<ProductChoiceInfo { family, display_name, short, tilts: Vec<TiltInfo { id, nominal_deg, label }>, high_res_available }>` and `live_uri_for(icao, choice) -> String`. Both are sync.
+  - **Toolbar** (`ProductToolbar`, docked above the map, 44 dp, same background as the control bar):
+    - **Quick products**: three always-visible segmented chips, "Reflectivity", "Velocity" and "Storm-relative", with the selected one filled.
+    - **More products**: a "More ▾" menu grouped as *Dual-pol*: Differential reflectivity (ZDR), Correlation coefficient (CC), Specific differential phase (KDP), Hydrometeor classification (HCA); and *Doppler*: Spectrum width (SW). Each entry has a one-line description for less familiar users, e.g. "CC: how alike the targets are; low values can mean debris or hail". When one of these is selected, it shows as a fourth filled chip until you go back to a quick product.
+    - **Tilt menu**: `Tilt 0.5° ▾`. Entries are ordered lowest first and labelled by angle. The angle is the real `elevation_deg` from the newest frame seen for that tilt, cached per site and family; until a tilt has been seen, it shows the nominal angle with `~`. The lowest entry also says "lowest".
+    - **HD toggle**: a chip with tooltip "Super-resolution: 0.25 km bins, 0.5° beams". It only appears when the family and tilt have a high-resolution directory, and defaults on for Reflectivity and Velocity.
+    - Families and tilts the current network lacks are disabled with a tooltip ("Not available from TDWR sites").
+    - Under 520 dp, the toolbar collapses to two dropdowns: product (quick products first) and tilt.
+  - **Keys** (added to the existing shortcut wrapper; no clashes with T/L/S/I/O/X/Space/arrows/[ ]/−/+):
+    - `1` Reflectivity, `2` Velocity, `3` Storm-relative, `4` Spectrum width, `5` ZDR, `6` CC, `7` KDP, `8` HCA.
+    - PageUp / PageDown: tilt up / down.
+    - `` ` ``: previous product (family, tilt and HD), like a TV's "last channel".
+    - `H`: toggle HD.
+  - **Switching** (`RadarSourceController.selectProduct(choice)` / `selectTilt` / `previousProduct`):
+    - It keeps the site, the projected map (`SiteMapResource` hits) and the view transform, carries over the frame count and play/pause state, and clears the trim.
+    - The old picture stays until the new product's first frame is ready, with `Loading Velocity 0.5°…` in the overlay's bottom-right block.
+    - **Warm previous product**: the previously viewed product's controller, monitor and `SweepCache` entries stay alive for 5 minutes after you switch away. Switching back within that time is instant and keeps its loop position. Older warm products are disposed. Both caches share the global sweep budget, with the warm product's frames evicted first. Two watched products cost at most one extra `LIST` per volume scan on the shared connection.
+    - **Stale tilts**: some tilt directories (e.g. `ra`/`rb`) only update in certain VCPs. If a product's newest frame is more than 20 minutes older than the newest frame of tilt 0, the overlay shows `No recent scans at this tilt (VCP 35)`, and the tilt menu marks that entry as stale.
+  - **CLI**: `--product` accepts the new aliases. `darxen-render` renders every new product with its palette and legend, with no CLI-specific code beyond aliases.
+- **Verification / Done Criteria**:
+  - `cargo test -p darxen_core`, using each new fixture:
+    - 16-level threshold decoding gives the documented values on the 19, 27 and 56 fixtures, compared against levels and values written down by hand from the PDB in the test.
+    - Scale/offset decoding uses the header floats. A test asserts that the fixture's scale and offset are read from HW31–34, and that a synthetic header with different floats changes `value_of`.
+    - HCA class codes map to the categorical legend.
+    - Every `PRODUCTS` row has a palette, and no non-flag level is transparent for a linear product.
+    - The annotation lines for each new family are right.
+  - `cargo test -p darxen_fetch`:
+    - Every catalogue entry's directory parses and has a code.
+    - `00n0b` → 153.
+    - `available_choices(Tdwr)` contains only Reflectivity (3 tilts and LR) and Velocity (3 tilts).
+    - `for_network` keeps the family and picks the nearest tilt.
+  - CLI: `darxen-render --live KTBW --product <alias>` writes a PNG for N0X, N0C, N0K, N0H, N0S, NSW and N0B. Check each against the GRLevel3 colour conventions for that product.
+  - `cargo clippy --workspace --all-targets` is clean, `flutter_rust_bridge_codegen generate` succeeds, and `flutter test` passes:
+    - `product_toolbar_test.dart`: the quick chips select; "More" shows grouped entries with descriptions; a selected "More" product appears as a fourth chip; tilt labels show the real angle once known and `~` before; TDWR disables families; HD only shows where available; the narrow layout collapses to two dropdowns; keys 1–8, PageUp/PageDown, `` ` `` and `H`.
+    - `product_switch_test.dart`: the site, map and view are kept; the old picture stays until the first frame; switching back within 5 min reuses the warm controller (no new watch) and keeps its loop position; the warm product is disposed after 5 min and when a third product is chosen; the stale-tilt message shows.
+  - GUI: with `flutter run -d linux --dart-define=RADAR_FILE=live://KTBW/N0Q`, check that:
+    - `1`/`2`/`3` and `` ` `` flip between reflectivity, velocity and SRV with no reload flash after the first visit;
+    - PageUp walks the tilts with real angles in the menu;
+    - CC and HCA render with readable legends;
+    - switching to TTPA disables the dual-pol chips and keeps Velocity selected if it was.
+
+
 
 # Planning
 
@@ -249,7 +253,8 @@ TODO:
  * settings screen with persisted preferences (overlay `AnnotationConfig`, map layers, default site/product), replacing the temporary dart-define and keyboard toggles
  * in-app animation export: write the trimmed loop range to GIF from the GUI (save dialog, or the share sheet on mobile), reusing `darxen_render::animation` through the bridge
  * radar smoothing with marching squares (+ gui toggle)
- * GUI controls for selecting other radial products
+ * SAILS / MESO-SAILS merged lowest-tilt loop (GRLevel3's AVSET/SAILS view): watch `p94r0` together with its supplemental 0.5° cuts (`p94rx/ry/rz`, and the matching velocity/dual-pol `x/y/z` directories) as one time-ordered frame window, giving 2–4× the frame rate in severe weather. Needs a multi-directory monitor in `darxen_fetch` and a toggle on tilt 0. Design soon after the product selector.
+ * precipitation and derived radial products (GRLevel3's RAINFALL / DERIVED menus): DSP 138, DAA 170, DTA 172, DPR 176 (generic packet 28), DVL 134, EET 135, DHR 32, plus the 16-level OHP/THP/STP (78/79/80). Each needs a palette and legend, and accumulations need an "inches" unit setting. Add them as a third group under "More".
  * support for raster products
  * support for storm tracks
  * support for warning/watch polygons

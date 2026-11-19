@@ -2,12 +2,14 @@ import 'package:darxen/main.dart';
 import 'package:darxen/src/rust/api/annotation.dart';
 import 'package:darxen/src/rust/api/live.dart';
 import 'package:darxen/src/rust/frb_generated.dart';
+import 'package:darxen/widgets/loop_control_bar.dart';
 import 'package:darxen/widgets/radar_info_overlay.dart';
 import 'package:darxen/widgets/radar_loop.dart';
 import 'package:darxen/widgets/radar_view.dart';
-import 'package:flutter/widgets.dart';
+import 'package:darxen/widgets/radar_viewport.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Three distinct paths; every `mock://` path decodes to the mock sweep.
 final _frames = [
@@ -15,49 +17,58 @@ final _frames = [
     LiveFrameInfo(path: 'mock://loop$i', scanTimeEpoch: 300 * i, seq: 0),
 ];
 
+/// [child] in a 400 × 400 box inside a `MaterialApp` (the bar's buttons
+/// and menus need one, as in the app).
+Widget _host(Widget child) => MaterialApp(
+  home: Align(
+    alignment: Alignment.topLeft,
+    child: SizedBox(width: 400, height: 400, child: child),
+  ),
+);
+
+RadarPainter? radarPainterOrNull(WidgetTester tester) => tester
+    .widgetList<CustomPaint>(find.byType(CustomPaint))
+    .map((p) => p.painter)
+    .whereType<RadarPainter>()
+    .firstOrNull;
+
+Future<void> _waitUntil(WidgetTester tester, bool Function() condition) async {
+  for (var i = 0; i < 400 && !condition(); i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 25)),
+    );
+    await tester.pump();
+  }
+  expect(condition(), isTrue, reason: 'condition never became true');
+}
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async => RustLib.init());
 
-  RadarPainter radarPainter(WidgetTester tester) => tester
-      .widgetList<CustomPaint>(find.byType(CustomPaint))
-      .map((p) => p.painter)
-      .whereType<RadarPainter>()
-      .single;
+  RadarPainter radarPainter(WidgetTester tester) => radarPainterOrNull(tester)!;
+
+  /// Pumps a 3-frame mock loop and waits until every frame is preloaded.
+  Future<RadarLoopViewState> pumpLoop(WidgetTester tester) async {
+    final source = StaticLoopSource(_frames);
+    addTearDown(source.dispose);
+    final config = ValueNotifier(defaultAnnotationConfig());
+    await tester.pumpWidget(
+      _host(RadarLoopView(source: source, config: config)),
+    );
+    final state = tester.state<RadarLoopViewState>(find.byType(RadarLoopView));
+    await _waitUntil(
+      tester,
+      () => state.sweeps.length == 3 && radarPainterOrNull(tester) != null,
+    );
+    return state;
+  }
 
   testWidgets(
     'preloaded frames swap in within one frame, and dispose releases them',
     (tester) async {
       final baseline = RadarSweepResource.liveCount;
-      final source = StaticLoopSource(_frames);
-      addTearDown(source.dispose);
-      final config = ValueNotifier(defaultAnnotationConfig());
-      await tester.pumpWidget(
-        Directionality(
-          textDirection: TextDirection.ltr,
-          child: SizedBox(
-            width: 400,
-            height: 400,
-            child: RadarLoopView(source: source, config: config),
-          ),
-        ),
-      );
-      final state = tester.state<RadarLoopViewState>(
-        find.byType(RadarLoopView),
-      );
-
-      for (
-        var i = 0;
-        i < 400 &&
-            (state.sweeps.length < 3 || radarPainterOrNull(tester) == null);
-        i++
-      ) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 25)),
-        );
-        await tester.pump();
-      }
-      expect(state.sweeps.length, 3, reason: 'every frame preloaded');
+      final state = await pumpLoop(tester);
       expect(
         RadarSweepResource.liveCount - baseline,
         3,
@@ -98,27 +109,88 @@ void main() {
     },
   );
 
+  testWidgets(
+    'scrubbing the timeline swaps the sweep slot by slot; the bar sits under the map',
+    (tester) async {
+      final state = await pumpLoop(tester);
+
+      // The bar takes its height from the map instead of covering it.
+      final viewport = tester.getRect(find.byType(RadarViewport));
+      final bar = tester.getRect(find.byType(LoopControlBar));
+      expect(bar.height, kLoopBarHeight);
+      expect(viewport.height, 400 - kLoopBarHeight);
+      expect(bar.top, viewport.bottom);
+
+      final track = tester.getRect(find.byKey(LoopTimeline.trackKey));
+      Offset slot(int i) =>
+          Offset(track.left + (i + 0.5) * track.width / 3, track.center.dy);
+      final gesture = await tester.startGesture(slot(0));
+      await tester.pump();
+      expect(
+        radarPainter(tester).sweep,
+        same(state.sweeps.ready('mock://loop0')),
+      );
+      for (final i in [1, 2, 1]) {
+        await gesture.moveTo(slot(i));
+        await tester.pump(); // one frame per slot
+        expect(
+          radarPainter(tester).sweep,
+          same(state.sweeps.ready('mock://loop$i')),
+          reason: 'slot $i',
+        );
+      }
+      await gesture.up();
+      expect(state.player.playing, isFalse);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets('the timeline formats times as the overlay does', (tester) async {
+    // 2026-11-18 03:22:22Z: the previous day in EST.
+    const epoch = 1794971542;
+    final info = FrameInfo(
+      siteIcao: 'KTBW',
+      productCode: 94,
+      vcp: 215,
+      operationalMode: 2,
+      volumeScanEpoch: epoch,
+      volumeScanNumber: 1,
+      radarHeightFt: 0,
+      scaleFirstLevel: 2,
+      scaleMin: -32,
+      scaleStep: 0.5,
+      scaleUnits: ValueUnits.dbz,
+      scaleApproximate: false,
+    );
+    for (final (offset, abbrev) in [
+      (-5 * 3600, 'EST'),
+      (-4 * 3600, ''),
+      (5 * 3600 + 1800, 'IST'),
+    ]) {
+      for (final time in TimeDisplay.values) {
+        final config = defaultAnnotationConfig().copyWith(time: time);
+        final vt = annotateFrame(
+          info: info,
+          config: config,
+          localOffsetSeconds: offset,
+          localAbbrev: abbrev.isEmpty ? null : abbrev,
+        ).blocks.firstWhere((b) => b.corner == Corner.topRight).lines.first;
+        expect(
+          'VT ${formatScanTime(epoch, time, zoneAt: (_) => (offset, abbrev))}',
+          vt,
+          reason: '$time at UTC offset $offset',
+        );
+      }
+    }
+  });
+
   testWidgets('a directory plays as a loop, a file as a single view', (
     tester,
   ) async {
     final config = ValueNotifier(defaultAnnotationConfig());
     Future<void> show(String path) async {
-      await tester.pumpWidget(
-        Directionality(
-          textDirection: TextDirection.ltr,
-          child: SizedBox(
-            width: 400,
-            height: 400,
-            child: FileRadarHome(path: path, config: config),
-          ),
-        ),
-      );
-      for (var i = 0; i < 400 && radarPainterOrNull(tester) == null; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 25)),
-        );
-        await tester.pump();
-      }
+      await tester.pumpWidget(_host(FileRadarHome(path: path, config: config)));
+      await _waitUntil(tester, () => radarPainterOrNull(tester) != null);
     }
 
     await show('../crates/darxen_core/tests/fixtures');
@@ -128,6 +200,11 @@ void main() {
       'TPA',
       reason: 'the newest group',
     );
+    expect(
+      tester.getSize(find.byType(LoopControlBar)).height,
+      0,
+      reason: 'one frame: no bar',
+    );
 
     await show('../crates/darxen_core/tests/fixtures/p94r0-sample.sn');
     expect(find.byType(RadarLoopView), findsNothing);
@@ -136,9 +213,3 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 }
-
-RadarPainter? radarPainterOrNull(WidgetTester tester) => tester
-    .widgetList<CustomPaint>(find.byType(CustomPaint))
-    .map((p) => p.painter)
-    .whereType<RadarPainter>()
-    .firstOrNull;
