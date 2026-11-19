@@ -109,10 +109,12 @@ fn state_lines_are_drawn_where_projected_and_nowhere_else() {
     // The same segments the renderer projected, in pixels.
     let g = options.view.geometry(SIZE, SIZE, raster.max_range_km);
     let detail = MapDetail::for_view(&options.view, SIZE, SIZE, raster.max_range_km);
-    assert_eq!(detail.tolerance_km, 0.0, "full detail at zoom 1");
+    // 0.65 px/km: the 0.5 km level, a third of a pixel at most.
+    assert_eq!(detail.tolerance_km, 0.5);
     let projection = RadarProjection::new(raster.site_lat, raster.site_lon, detail.extent).unwrap();
     let segments: Vec<[f32; 4]> = layer
-        .project(&projection)
+        .project_lod(&projection, &[detail.tolerance_km])
+        .remove(0)
         .coords
         .as_chunks::<4>()
         .0
@@ -234,11 +236,12 @@ fn map_detail_follows_the_view() {
         MapDetail::for_view(&View { zoom, center_km: [0.0, 0.0] }, width, height, 460.0)
     };
     let full = at(1.0, 1024, 1024);
-    assert_eq!(full.tolerance_km, 0.0);
+    assert_eq!(full.tolerance_km, 0.25, "1.11 px/km: a quarter km is 0.28 px");
+    assert_eq!(at(2.0, 1024, 1024).tolerance_km, 0.0, "2.2 px/km: full detail");
     // Square frame at zoom 1: the corners are 460 √2 km out, plus 5 %.
     let darxen_core::overlay::MapExtent::Range(r) = full.extent else { panic!("{full:?}") };
     assert!((r - 460.0 * 2f64.sqrt() * 1.05).abs() < 0.5, "{r}");
-    assert_eq!(at(0.2, 1024, 1024).tolerance_km, 1.0); // 0.22 px/km
+    assert_eq!(at(0.2, 1024, 1024).tolerance_km, 2.0); // 0.22 px/km
     assert_eq!(at(0.02, 1024, 1024).tolerance_km, 16.0);
     assert_eq!(at(0.02, 1024, 1024).extent, darxen_core::overlay::MapExtent::Hemisphere);
 }

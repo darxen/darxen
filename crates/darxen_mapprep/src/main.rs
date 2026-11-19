@@ -25,6 +25,11 @@
 //! emitted once, split at junctions, then simplified once. Neighbouring
 //! counties therefore share identical simplified borders (no slivers), and
 //! each border is drawn once, which keeps dashed county lines clean.
+//!
+//! After simplification, parts that cannot show at the viewer's maximum zoom
+//! are dropped ([`keep_part`]): fewer than 2 distinct vertices, open parts
+//! shorter than the tolerance, and closed rings with a perimeter under 4×
+//! the tolerance. Each output line reports how many it dropped.
 
 use std::{
     collections::{HashMap, HashSet},
@@ -61,11 +66,13 @@ fn main() -> Result<()> {
     let report = |name: &str, stats: Stats| {
         let size = fs::metadata(output.join(name)).map(|m| m.len()).unwrap_or(0);
         println!(
-            "{name:<14} {:>8} features → {:>7} lines, {:>9} → {:>8} vertices, {:>6.2} MB",
+            "{name:<14} {:>8} features → {:>7} lines, {:>9} → {:>8} vertices, {:>8} segments, {:>6} parts dropped, {:>6.2} MB",
             stats.features_in,
             stats.lines_out,
             stats.vertices_in,
             stats.vertices_out,
+            stats.segments_out,
+            stats.parts_dropped,
             size as f64 / 1e6
         );
     };
@@ -98,6 +105,29 @@ struct Stats {
     vertices_in: usize,
     lines_out: usize,
     vertices_out: usize,
+    /// Line segments written (vertices − 1 per part).
+    segments_out: usize,
+    /// Parts removed by [`keep_part`].
+    parts_dropped: usize,
+}
+
+/// Whether a simplified part is worth drawing: at least 2 distinct vertices,
+/// and either a closed ring with a perimeter of at least 4 × `tolerance` or
+/// an open part at least `tolerance` long (same units as the coordinates).
+fn keep_part(part: &[(f64, f64)], tolerance: f64) -> bool {
+    let mut distinct = part.to_vec();
+    distinct.dedup();
+    if distinct.len() < 2 {
+        return false;
+    }
+    let length: f64 = part.windows(2).map(|w| (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1)).sum();
+    let closed = part.len() > 2 && part.first() == part.last();
+    length >= if closed { 4.0 * tolerance } else { tolerance }
+}
+
+/// Segments in `parts` (vertices − 1 each).
+fn segment_count(parts: &[Vec<(f64, f64)>]) -> usize {
+    parts.iter().map(|p| p.len().saturating_sub(1)).sum()
 }
 
 /// Finds `<dir>/<prefix>*<suffix>/<same>.shp`, e.g. the Census year-stamped `cb_2025_us_state_500k`.
@@ -231,19 +261,20 @@ fn polygon_rings(shape: &Shape) -> Vec<Vec<(f64, f64)>> {
     }
 }
 
-fn boundary_arcs(polygons: &[Vec<Vec<(f64, f64)>>], tolerance: f64) -> Vec<Vec<(f64, f64)>> {
+/// The shared-border arcs of `polygons`, simplified, with undrawable arcs
+/// dropped; returns the arcs and how many were dropped.
+fn boundary_arcs(polygons: &[Vec<Vec<(f64, f64)>>], tolerance: f64) -> (Vec<Vec<(f64, f64)>>, usize) {
     let mut topology = Topology::default();
     for rings in polygons {
         for ring in rings {
             topology.add_ring(ring);
         }
     }
-    topology
-        .arcs()
-        .into_iter()
-        .map(|arc| simplify(&arc, tolerance))
-        .filter(|arc| arc.len() >= 2)
-        .collect()
+    let simplified: Vec<_> = topology.arcs().into_iter().map(|arc| simplify(&arc, tolerance)).collect();
+    let total = simplified.len();
+    let kept: Vec<_> = simplified.into_iter().filter(|arc| keep_part(arc, tolerance)).collect();
+    let dropped = total - kept.len();
+    (kept, dropped)
 }
 
 fn write_boundaries(input: &Path, output: &Path, tolerance: f64) -> Result<Stats> {
@@ -256,9 +287,11 @@ fn write_boundaries(input: &Path, output: &Path, tolerance: f64) -> Result<Stats
         stats.vertices_in += rings.iter().map(Vec::len).sum::<usize>();
         polygons.push(rings);
     }
-    let arcs = boundary_arcs(&polygons, tolerance);
+    let (arcs, dropped) = boundary_arcs(&polygons, tolerance);
     stats.lines_out = arcs.len();
     stats.vertices_out = arcs.iter().map(Vec::len).sum();
+    stats.segments_out = segment_count(&arcs);
+    stats.parts_dropped = dropped;
     write_polylines(output, &arcs)?;
     Ok(stats)
 }
@@ -287,17 +320,18 @@ fn write_lines(input: &Path, output: &Path, tolerance: f64) -> Result<Stats> {
         let parts = polyline_parts(&shape?);
         stats.features_in += 1;
         stats.vertices_in += parts.iter().map(Vec::len).sum::<usize>();
-        let simplified: Vec<Vec<Point>> = parts
-            .iter()
-            .map(|part| simplify(part, tolerance))
-            .filter(|part| part.len() >= 2)
-            .map(|part| part.into_iter().map(|(x, y)| Point::new(x, y)).collect())
-            .collect();
-        if simplified.is_empty() {
+        let simplified: Vec<Vec<(f64, f64)>> = parts.iter().map(|part| simplify(part, tolerance)).collect();
+        let total = simplified.len();
+        let kept: Vec<_> = simplified.into_iter().filter(|part| keep_part(part, tolerance)).collect();
+        stats.parts_dropped += total - kept.len();
+        if kept.is_empty() {
             continue;
         }
         stats.lines_out += 1;
-        stats.vertices_out += simplified.iter().map(Vec::len).sum::<usize>();
+        stats.vertices_out += kept.iter().map(Vec::len).sum::<usize>();
+        stats.segments_out += segment_count(&kept);
+        let simplified: Vec<Vec<Point>> =
+            kept.into_iter().map(|part| part.into_iter().map(|(x, y)| Point::new(x, y)).collect()).collect();
         writer.write_shape(&Polyline::with_parts(simplified))?;
     }
     writer.finalize()?;
@@ -367,7 +401,7 @@ mod tests {
     fn shared_border_is_emitted_once() {
         // Two unit squares sharing the edge x = 1: 7 unique edges, not 8.
         let polygons = vec![vec![square(0.0, 0.0, 1.0)], vec![square(1.0, 0.0, 1.0)]];
-        let arcs = boundary_arcs(&polygons, 0.0);
+        let (arcs, _) = boundary_arcs(&polygons, 0.0);
         let e = edges(&arcs);
         assert_eq!(e.len(), 7);
         let mut dedup = e.clone();
@@ -379,7 +413,7 @@ mod tests {
 
     #[test]
     fn isolated_ring_becomes_one_closed_arc() {
-        let arcs = boundary_arcs(&[vec![square(5.0, 5.0, 2.0)]], 0.0);
+        let (arcs, _) = boundary_arcs(&[vec![square(5.0, 5.0, 2.0)]], 0.0);
         assert_eq!(arcs.len(), 1);
         assert_eq!(arcs[0].first(), arcs[0].last(), "closed");
         assert_eq!(edges(&arcs).len(), 4);
@@ -399,7 +433,7 @@ mod tests {
         right.extend(wiggle.iter().rev().copied());
         right.push((2.0, 0.0));
 
-        let arcs = boundary_arcs(&[vec![left], vec![right]], 0.001);
+        let (arcs, _) = boundary_arcs(&[vec![left], vec![right]], 0.001);
         let border: Vec<_> = arcs.iter().filter(|a| a.iter().all(|p| (p.0 - 1.0).abs() < 0.01)).collect();
         assert_eq!(border.len(), 1, "one shared border arc");
         assert_eq!(border[0].len(), 2, "wiggle simplified away to a single segment");
@@ -409,6 +443,26 @@ mod tests {
     fn float_noise_does_not_split_shared_vertices() {
         let a = square(0.0, 0.0, 1.0);
         let b: Vec<_> = square(1.0, 0.0, 1.0).into_iter().map(|(x, y)| (x + 1e-12, y - 1e-12)).collect();
-        assert_eq!(edges(&boundary_arcs(&[vec![a], vec![b]], 0.0)).len(), 7);
+        assert_eq!(edges(&boundary_arcs(&[vec![a], vec![b]], 0.0).0).len(), 7);
+    }
+
+    #[test]
+    fn undrawable_parts_are_dropped() {
+        let t = 0.001;
+        assert!(!keep_part(&[(0.0, 0.0)], t), "one vertex");
+        assert!(!keep_part(&[(0.0, 0.0), (0.0, 0.0)], t), "one distinct vertex");
+        assert!(!keep_part(&[(0.0, 0.0), (0.0005, 0.0)], t), "shorter than the tolerance");
+        assert!(keep_part(&[(0.0, 0.0), (0.002, 0.0)], t));
+        // Closed rings need a perimeter of 4 × tolerance.
+        assert!(!keep_part(&square(0.0, 0.0, 0.0009), t), "3.6 × tolerance around");
+        assert!(keep_part(&square(0.0, 0.0, 0.0011), t));
+    }
+
+    #[test]
+    fn tiny_islands_are_dropped_from_boundaries() {
+        let (arcs, dropped) =
+            boundary_arcs(&[vec![square(0.0, 0.0, 1.0)], vec![square(5.0, 5.0, 0.0001)]], 0.001);
+        assert_eq!((arcs.len(), dropped), (1, 1));
+        assert_eq!(segment_count(&arcs), 4);
     }
 }

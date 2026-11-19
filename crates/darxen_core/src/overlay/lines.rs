@@ -23,8 +23,10 @@ pub struct OverlayStats {
     pub shapes_ignored: usize,
     /// Segments emitted.
     pub segments: usize,
-    /// Segments projected but entirely outside `max_range_km`.
+    /// Segments projected but entirely outside the projection's extent.
     pub segments_culled: usize,
+    /// Simplified parts dropped as smaller than their level's tolerance.
+    pub parts_pruned: usize,
 }
 
 /// Projected line segments ready for GPU batch drawing.
@@ -150,7 +152,11 @@ impl ParsedLayer {
     ///
     /// Coarse levels are for zoomed-out views: [`DEFAULT_LOD_TOLERANCES_KM`]
     /// pairs with a renderer that picks the coarsest level whose tolerance
-    /// is at most half a pixel.
+    /// is under a pixel on screen. At those levels, parts that would draw as
+    /// sub-pixel dots or slivers (see `is_sub_tolerance`) are dropped
+    /// entirely: Douglas–Peucker always keeps a part's two ends, so
+    /// thousands of short spurs and islets would otherwise survive every
+    /// level.
     pub fn project_lod(&self, projection: &RadarProjection, tolerances_km: &[f64]) -> Vec<LineSegments> {
         let mut levels = vec![LineSegments::default(); tolerances_km.len()];
         let mut projected = Vec::new();
@@ -174,6 +180,10 @@ impl ParsedLayer {
                     if tolerance > 0.0 {
                         kept.clear();
                         kept.extend(simplify(&projected, tolerance).into_iter().map(|i| projected[i]));
+                        if is_sub_tolerance(&kept, tolerance) {
+                            level.stats.parts_pruned += 1;
+                            continue;
+                        }
                         projection.append_projected(&kept, level);
                     } else {
                         projection.append_projected(&projected, level);
@@ -186,9 +196,29 @@ impl ParsedLayer {
 }
 
 /// Simplification tolerances (km) for [`ParsedLayer::project_lod`]: full
-/// detail, then levels for views of roughly 2, 8 and 32 km per pixel, where
-/// each tolerance is about half a pixel.
-pub const DEFAULT_LOD_TOLERANCES_KM: [f64; 4] = [0.0, 1.0, 4.0, 16.0];
+/// detail, then one level per halving of the scale, so a renderer picking
+/// the coarsest level under a fixed on-screen error (half a pixel in
+/// `darxen-render`, ¾ px in the app) simplifies from about 2–3 px/km down
+/// and every factor of 2 in zoom has its own level.
+pub const DEFAULT_LOD_TOLERANCES_KM: [f64; 8] = [0.0, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0];
+
+/// Whether a simplified part would draw as a sub-tolerance dot or sliver: a
+/// lone segment shorter than `tolerance`, or a closed ring whose bounding
+/// box diagonal is under 2 × `tolerance` (at the half-pixel rule, under a
+/// pixel across).
+fn is_sub_tolerance(part: &[(f64, f64)], tolerance: f64) -> bool {
+    let (Some(&first), Some(&last)) = (part.first(), part.last()) else {
+        return true;
+    };
+    if part.len() > 2 && first == last {
+        let (mut x0, mut y0, mut x1, mut y1) = (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
+        for &(x, y) in part {
+            (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x), y1.max(y));
+        }
+        return (x1 - x0).hypot(y1 - y0) < 2.0 * tolerance;
+    }
+    part.len() <= 2 && (last.0 - first.0).hypot(last.1 - first.1) < tolerance
+}
 
 /// Douglas–Peucker: indices of the vertices of `points` to keep so that no
 /// dropped vertex lies more than `tolerance` from the simplified polyline.
@@ -270,5 +300,15 @@ mod tests {
         let square = [(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0), (0.0, 0.0)];
         assert_eq!(simplify(&square, 1.0), [0, 1, 2, 3, 4]);
     }
-}
 
+    #[test]
+    fn sub_tolerance_parts_are_recognised() {
+        let t = 4.0;
+        assert!(is_sub_tolerance(&[(0.0, 0.0), (3.0, 0.0)], t), "3 km spur");
+        assert!(!is_sub_tolerance(&[(0.0, 0.0), (100.0, 0.0)], t), "100 km straight border");
+        let ring = |size: f64| vec![(0.0, 0.0), (size, 0.0), (size, size), (0.0, size), (0.0, 0.0)];
+        assert!(is_sub_tolerance(&ring(5.0), t), "5 km islet: 7 km diagonal");
+        assert!(!is_sub_tolerance(&ring(6.0), t), "8.5 km diagonal");
+        assert!(!is_sub_tolerance(&[(0.0, 0.0), (1.0, 2.0), (2.0, 0.0)], t), "3 kept vertices: not a sliver");
+    }
+}

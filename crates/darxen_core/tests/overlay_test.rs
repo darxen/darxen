@@ -292,12 +292,39 @@ fn lod_level_zero_is_full_detail() {
     for extent in [MapExtent::Range(460.0), MapExtent::Hemisphere] {
         let p = RadarProjection::new(KTBW.0, KTBW.1, extent).unwrap();
         let levels = states.project_lod(&p, &DEFAULT_LOD_TOLERANCES_KM);
-        assert_eq!(levels.len(), 4);
+        assert_eq!(levels.len(), DEFAULT_LOD_TOLERANCES_KM.len());
         assert_eq!(levels[0], states.project(&p));
         let counts: Vec<_> = levels.iter().map(LineSegments::segment_count).collect();
         assert!(counts.windows(2).all(|w| w[0] >= w[1]), "coarser levels are smaller: {counts:?}");
-        assert!(counts[3] < counts[0] / 4, "{extent:?}: {counts:?}");
+        assert!(counts[7] < counts[0] / 4, "{extent:?}: {counts:?}");
     }
+}
+
+#[test]
+fn coarse_levels_drop_sub_tolerance_parts() {
+    let p = ktbw(460.0);
+    let km = |x: f64, y: f64| Point::new(KTBW.1 + x / (KM_PER_DEGREE * KTBW.0.to_radians().cos()), KTBW.0 + y / KM_PER_DEGREE);
+    let square = |x: f64, y: f64, side: f64| {
+        Polygon::new(PolygonRing::Outer(vec![km(x, y), km(x, y + side), km(x + side, y + side), km(x + side, y), km(x, y)]))
+    };
+    let lines = write_shapefile(&[
+        Polyline::new(vec![km(0.0, 0.0), km(3.0, 0.0)]),   // 3 km spur: dropped at 4 km
+        Polyline::new(vec![km(0.0, 50.0), km(100.0, 50.0)]), // 100 km straight border: kept
+    ]);
+    let rings = write_shapefile(&[square(-50.0, -50.0, 5.0), square(50.0, -50.0, 20.0)]); // 7 km and 28 km across
+    let levels_of = |bytes: &[u8]| ParsedLayer::parse_bytes(bytes).unwrap().project_lod(&p, &[0.0, 4.0]);
+
+    let open = levels_of(&lines);
+    assert_eq!(open[0].segment_count(), 2, "full detail keeps everything");
+    assert_eq!(open[1].segment_count(), 1, "the spur is gone, the border stays");
+    assert_eq!(open[1].stats.parts_pruned, 1);
+    let (x1, x2) = (open[1].coords[0], open[1].coords[2]);
+    assert!((x2 - x1).abs() > 95.0, "kept the long border: {x1}..{x2}");
+
+    let closed = levels_of(&rings);
+    assert_eq!(closed[0].segment_count(), 8);
+    assert_eq!(closed[1].segment_count(), 4, "the 7 km islet is gone");
+    assert_eq!(closed[1].stats.parts_pruned, 1);
 }
 
 /// `cargo test -p darxen_core --release --test overlay_test -- --ignored --nocapture`
@@ -322,5 +349,6 @@ fn lod_benchmark_standard_layers_from_ktbw() {
             bytes as f64 / 1e6
         );
     }
-    println!("total {:.1} MB in {total_time:.0?} (targets: < 25 MB, < 400 ms in release)", total_bytes as f64 / 1e6);
+    println!("total {:.1} MB in {total_time:.0?} (targets: < 35 MB, < 400 ms in release)", total_bytes as f64 / 1e6);
+    assert!(total_bytes < 35_000_000, "over the 35 MB budget");
 }

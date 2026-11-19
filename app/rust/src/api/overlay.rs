@@ -102,7 +102,7 @@ mod tests {
     fn states_project_at_every_level_across_the_country() {
         let states = ShapefileSource::new(asset("states.shp"), None).unwrap();
         let levels = states.project_lines_lod(27.705, -82.402, default_lod_tolerances_km()).unwrap();
-        assert_eq!(levels.len(), 4);
+        assert_eq!(levels.len(), 8);
         assert!(levels.iter().all(|l| l.len() % 4 == 0));
         let counts: Vec<_> = levels.iter().map(|l| l.len() / 4).collect();
         assert!(counts.windows(2).all(|w| w[0] > w[1]), "{counts:?}");

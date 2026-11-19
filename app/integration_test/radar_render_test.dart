@@ -4,7 +4,9 @@ import 'dart:ui' as ui;
 
 import 'package:darxen/src/rust/frb_generated.dart';
 import 'package:darxen/widgets/overlay_painter.dart';
+import 'package:darxen/widgets/radar_geometry.dart';
 import 'package:darxen/widgets/radar_view.dart';
+import 'package:darxen/widgets/radar_viewport.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,7 +19,8 @@ void main() {
   setUpAll(() async => RustLib.init());
 
   // Mock frame (see mock_radar_frame in rust/src/api/radar.rs): 720 rows × 460
-  // bins, level = 2 + bin·253/459, north/east 1° spokes = 0, bins 100–109 = 1.
+  // bins, level = 2 + bin·253/459, north/east 1° spokes = 0, bins 100–109 = the
+  // 72.5 dBZ marker ring.
   // Canvas 400 × 400 → centre (200, 200), max range 200 px.
   testWidgets('shader maps azimuth, range and palette exactly', (tester) async {
     final key = GlobalKey();
@@ -146,6 +149,75 @@ void main() {
     final out = File('build/radar_p94_overlays.png')..createSync(recursive: true);
     out.writeAsBytesSync(png.buffer.asUint8List());
     debugPrint('wrote ${out.absolute.path} ($white white px)');
+  });
+
+  // The worst cases for map paint: just above the rivers/highways/counties
+  // cut-offs, with every visible layer at its coarsest exact level.
+  group('map paint at wide zoom', () {
+    const canvas = Size(1200, 900);
+    late List<ProjectedOverlay> overlays;
+    setUpAll(() async {
+      overlays = await Future.wait([
+        for (final style in standardMapOverlays)
+          ProjectedOverlay.load(style, siteLat: 27.705, siteLon: -82.402),
+      ]);
+    });
+
+    for (final (pxPerKm, layers) in [(0.51, 4), (0.36, 2)]) {
+      testWidgets('$pxPerKm px/km: $layers layers, < 30,000 segments, < 4 ms', (tester) async {
+        // Centred on the radar; 460 km fills the shorter side at zoom 1.
+        final base = canvas.shortestSide / 2 / 460;
+        final zoom = pxPerKm / base;
+        final view = Matrix4.translationValues(canvas.width / 2 * (1 - zoom), canvas.height / 2 * (1 - zoom), 0)
+          ..multiply(Matrix4.diagonal3Values(zoom, zoom, 1));
+        final geometry = RadarGeometry.fromView(canvas, 460, view);
+        expect(geometry.pxPerKm, closeTo(pxPerKm, 1e-9));
+
+        final visible = [for (final o in overlays) if (o.style.visibleAt(pxPerKm)) o];
+        expect(visible, hasLength(layers));
+        var segments = 0;
+        for (final o in visible) {
+          final n = o.segmentsFor(geometry, canvas).length ~/ 4;
+          debugPrint('  ${o.style.asset.split('/').last}: level ${o.lastLevel}, $n segments');
+          segments += n;
+        }
+
+        final painter = OverlayPainter(overlays: overlays, maxRangeKm: 460, view: ValueNotifier(view));
+        final record = <int>[], raster = <int>[];
+        for (var i = 0; i < 30; i++) {
+          final recorder = ui.PictureRecorder();
+          final watch = Stopwatch()..start();
+          painter.paint(Canvas(recorder), canvas);
+          final picture = recorder.endRecording();
+          record.add(watch.elapsedMicroseconds);
+          // Rasterise too: the stroke count is what the GPU pays for.
+          final image = await tester.runAsync(() => picture.toImage(canvas.width.toInt(), canvas.height.toInt()));
+          raster.add(watch.elapsedMicroseconds);
+          image!.dispose();
+          picture.dispose();
+        }
+        // The same readback with nothing drawn: toImage's own overhead.
+        final empty = <int>[];
+        for (var i = 0; i < 10; i++) {
+          final watch = Stopwatch()..start();
+          final recorder = ui.PictureRecorder();
+          Canvas(recorder);
+          final picture = recorder.endRecording();
+          final image = await tester.runAsync(() => picture.toImage(canvas.width.toInt(), canvas.height.toInt()));
+          empty.add(watch.elapsedMicroseconds);
+          image!.dispose();
+          picture.dispose();
+        }
+        int median(List<int> xs) => (xs.toList()..sort())[xs.length ~/ 2];
+        debugPrint('empty picture → image median ${median(empty) / 1000} ms');
+        debugPrint(
+          '$pxPerKm px/km: $segments segments; paint (record) median ${median(record) / 1000} ms, '
+          'record + rasterise median ${median(raster) / 1000} ms',
+        );
+        expect(segments, lessThan(30000));
+        expect(median(record), lessThan(4000), reason: 'paint under 4 ms');
+      });
+    }
   });
 }
 

@@ -70,11 +70,24 @@ class OverlayStyle {
 /// Douglas–Peucker tolerances (km) of the detail levels lines are projected
 /// at, full detail first. Mirrors `darxen_core`'s
 /// `DEFAULT_LOD_TOLERANCES_KM` (the bridge's `defaultLodTolerancesKm()`; an integration test checks they agree).
-const lodTolerancesKm = [0.0, 1.0, 4.0, 16.0];
+const lodTolerancesKm = [0.0, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0];
 
-/// A detail level's tolerance may be at most this many pixels on screen, so
-/// simplification never shows.
-const maxLodTolerancePx = 0.5;
+/// Below this scale dashed layers are stroked solid: a dash period (7 px)
+/// would be longer than the features it dashes.
+const minDashPxPerKm = 0.5;
+
+/// Grid cell size for a detail level with [toleranceKm]: 40 tolerances, at
+/// least 20 km, so coarse levels use coarse cells without the top of the
+/// ladder growing to continent-sized ones.
+double lodCellKm(double toleranceKm) => math.max(20.0, toleranceKm * 40.0);
+
+/// A detail level's tolerance may be at most this many pixels on screen.
+///
+/// ¾ px rather than ½: at the widest all-layers view (0.51 px/km) it picks
+/// the 1 km level instead of 0.5 km, which halves the strokes (34k → 21k
+/// on a 1200 × 900 canvas around KTBW) for a deviation still under a pixel
+/// on antialiased lines.
+const maxLodTolerancePx = 0.75;
 
 /// The coarsest level of [tolerancesKm] (ascending) whose tolerance is at
 /// most [maxLodTolerancePx] at [pxPerKm].
@@ -90,10 +103,10 @@ int lodLevelFor(double pxPerKm, [List<double> tolerancesKm = lodTolerancesKm]) {
 /// detail.
 ///
 /// Each level's segments are bucketed into a [SegmentGrid] once (coarser
-/// levels in larger cells: `20 × 4^level` km), so each frame strokes only the
+/// levels in larger cells: [lodCellKm]), so each frame strokes only the
 /// cells near the visible area, at the coarsest level that still looks
 /// exact ([lodLevelFor]). Dashed styles are dashed lazily per cell, level and
-/// zoom octave.
+/// zoom octave, and stroked solid below [minDashPxPerKm].
 ///
 /// The buffer handed to the canvas is rebuilt only when the level, visible
 /// cell range or dash octave changes, not on every paint.
@@ -107,7 +120,7 @@ class ProjectedOverlay {
     : assert(levelSegments.length == tolerancesKm.length && levelSegments.isNotEmpty),
       grids = [
         for (var i = 0; i < levelSegments.length; i++)
-          SegmentGrid(levelSegments[i], cellKm: 20.0 * math.pow(4, i)),
+          SegmentGrid(levelSegments[i], cellKm: lodCellKm(tolerancesKm[i])),
       ];
 
   final OverlayStyle style;
@@ -154,6 +167,10 @@ class ProjectedOverlay {
   @visibleForTesting
   Iterable<int> get cachedDashOctaves => _dashed.keys.map(_octaveOf);
 
+  /// Whether this layer is dashed at [pxPerKm] (dashed styles go solid
+  /// below [minDashPxPerKm]).
+  bool isDashedAt(double pxPerKm) => style.dash != null && pxPerKm >= minDashPxPerKm;
+
   /// Dash caches are keyed by level and octave.
   static int _dashKey(int level, int octave) => (octave + 64) * 16 + level;
   static int _octaveOf(int key) => key ~/ 16 - 64;
@@ -177,7 +194,7 @@ class ProjectedOverlay {
       math.max(y0, y1),
     ));
 
-    final dash = style.dash;
+    final dash = isDashedAt(geometry.pxPerKm) ? style.dash : null;
     int? octave;
     if (dash != null) {
       if (_dashedBasePxPerKm != geometry.basePxPerKm) {
@@ -483,7 +500,7 @@ class OverlayPainter extends CustomPainter {
 
     for (final overlay in overlays) {
       if (!overlay.style.visibleAt(pxPerKm)) continue;
-      final dashed = overlay.style.dash != null;
+      final dashed = overlay.isDashedAt(pxPerKm);
       final paint = Paint()
         ..color = overlay.style.color
         ..style = PaintingStyle.stroke

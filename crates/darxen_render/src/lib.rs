@@ -141,7 +141,8 @@ impl MapDetail {
     /// The map for one view: out to the frame's farthest corner (plus 5 %),
     /// so the whole frame is covered and nothing off-frame is projected, at
     /// the coarsest [`DEFAULT_LOD_TOLERANCES_KM`] level that stays under half
-    /// a pixel (full detail at zoom 1 on 1024 px).
+    /// a pixel (the 0.25 km level at zoom 1 on 1024 px; full detail from
+    /// 2 px/km).
     pub fn for_view(view: &View, width: u32, height: u32, max_range_km: f32) -> Self {
         let geometry = view.geometry(width, height, max_range_km);
         let corners = [[0.0, 0.0], [width as f32, 0.0], [0.0, height as f32], [width as f32, height as f32]];

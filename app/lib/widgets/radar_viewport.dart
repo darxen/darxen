@@ -22,20 +22,21 @@ const standardMapOverlays = <OverlayStyle>[
     asset: 'assets/shapefiles/rivers.shp',
     color: Color(0xB34A90E2),
     strokeWidth: 1.0,
-    minPxPerKm: 0.3,
+    minPxPerKm: 0.5,
   ),
   OverlayStyle(
     asset: 'assets/shapefiles/highways.shp',
     color: Color(0x80A8A8A8),
     strokeWidth: 1.0,
-    minPxPerKm: 0.3,
+    minPxPerKm: 0.4,
   ),
   OverlayStyle(
     asset: 'assets/shapefiles/counties.shp',
     color: Color(0x99B3B3B3),
     strokeWidth: 0.75,
     dash: DashPattern(4, 3),
-    minPxPerKm: 0.15,
+    // A 40 km county is ~14 px across here: about two dash periods.
+    minPxPerKm: 0.35,
   ),
   OverlayStyle(
     asset: 'assets/shapefiles/states.shp',

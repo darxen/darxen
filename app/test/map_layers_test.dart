@@ -13,11 +13,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'radar_info_overlay_test.dart' show mockFrame;
 
 Matrix4 view(double scale, double tx, double ty) =>
-    Matrix4.translationValues(tx, ty, 0)..multiply(Matrix4.diagonal3Values(scale, scale, 1));
+    Matrix4.translationValues(tx, ty, 0)
+      ..multiply(Matrix4.diagonal3Values(scale, scale, 1));
 
 /// 400 × 400 canvas, 200 km range → 1 px/km at zoom 1, radar at (200, 200).
-RadarGeometry geometryAt(double zoom) =>
-    RadarGeometry.fromView(const Size(400, 400), 200, view(zoom, 200 - 200 * zoom, 200 - 200 * zoom));
+RadarGeometry geometryAt(double zoom) => RadarGeometry.fromView(
+  const Size(400, 400),
+  200,
+  view(zoom, 200 - 200 * zoom, 200 - 200 * zoom),
+);
 
 CityPoint city(String name, int population, double x, double y) =>
     CityPoint(name: name, dxKm: x, dyKm: y, population: population);
@@ -25,7 +29,9 @@ CityPoint city(String name, int population, double x, double y) =>
 double totalLength(Float32List s) {
   var sum = 0.0;
   for (var i = 0; i < s.length; i += 4) {
-    sum += math.sqrt(math.pow(s[i + 2] - s[i], 2) + math.pow(s[i + 3] - s[i + 1], 2));
+    sum += math.sqrt(
+      math.pow(s[i + 2] - s[i], 2) + math.pow(s[i + 3] - s[i + 1], 2),
+    );
   }
   return sum;
 }
@@ -35,26 +41,42 @@ void main() {
     test('splits a segment into on/off runs', () {
       final dashed = dashSegments(Float32List.fromList([0, 0, 10, 0]), 2, 1);
       // on [0,2] [3,5] [6,8] [9,10]
-      expect(dashed, Float32List.fromList([0, 0, 2, 0, 3, 0, 5, 0, 6, 0, 8, 0, 9, 0, 10, 0]));
+      expect(
+        dashed,
+        Float32List.fromList([0, 0, 2, 0, 3, 0, 5, 0, 6, 0, 8, 0, 9, 0, 10, 0]),
+      );
     });
 
     test('phase carries across a joined polyline vertex', () {
       // 3 + 3 units with on=2/off=2: the first segment draws 0–2 and is 1 unit
       // into the gap at the vertex; the second finishes that gap (1 more unit)
       // and then draws from y=1 to y=3. A restarted phase would draw y=0–2.
-      final dashed = dashSegments(Float32List.fromList([0, 0, 3, 0, 3, 0, 3, 3]), 2, 2);
+      final dashed = dashSegments(
+        Float32List.fromList([0, 0, 3, 0, 3, 0, 3, 3]),
+        2,
+        2,
+      );
       expect(dashed, Float32List.fromList([0, 0, 2, 0, 3, 1, 3, 3]));
     });
 
     test('phase restarts on a disconnected segment', () {
-      final dashed = dashSegments(Float32List.fromList([0, 0, 3, 0, 10, 0, 13, 0]), 2, 2);
+      final dashed = dashSegments(
+        Float32List.fromList([0, 0, 3, 0, 10, 0, 13, 0]),
+        2,
+        2,
+      );
       expect(dashed, Float32List.fromList([0, 0, 2, 0, 10, 0, 12, 0]));
     });
 
     test('drawn length is on/(on+off) of the total', () {
       final rng = math.Random(7);
       final segs = Float32List.fromList([
-        for (var i = 0; i < 200; i++) ...[0, i * 1.0, rng.nextDouble() * 100, i * 1.0],
+        for (var i = 0; i < 200; i++) ...[
+          0,
+          i * 1.0,
+          rng.nextDouble() * 100,
+          i * 1.0,
+        ],
       ]);
       final ratio = totalLength(dashSegments(segs, 3, 1)) / totalLength(segs);
       expect(ratio, closeTo(0.75, 0.03));
@@ -62,7 +84,11 @@ void main() {
 
     test('dashes stay within 1-2x nominal on-screen length across zoom', () {
       final overlay = ProjectedOverlay(
-        const OverlayStyle(asset: 'x', color: Color(0xFFFFFFFF), dash: DashPattern(4, 4)),
+        const OverlayStyle(
+          asset: 'x',
+          color: Color(0xFFFFFFFF),
+          dash: DashPattern(4, 4),
+        ),
         Float32List.fromList([0, 0, 0, 150]),
       );
       for (final zoom in [1.0, 1.5, 2.0, 3.9, 8.0, 50.0]) {
@@ -75,39 +101,66 @@ void main() {
         final s = overlay.segmentsFor(g, const Size(400, 400));
         expect(s, isNotEmpty, reason: 'zoom $zoom');
         final firstDashPx = (s[3] - s[1]) * g.pxPerKm;
-        expect(firstDashPx, inInclusiveRange(4.0 - 1e-6, 8.0 + 1e-6), reason: 'zoom $zoom');
+        expect(
+          firstDashPx,
+          inInclusiveRange(4.0 - 1e-6, 8.0 + 1e-6),
+          reason: 'zoom $zoom',
+        );
       }
     });
   });
 
   group('SegmentGrid', () {
     test('returns only cells near the visible area', () {
-      final grid = SegmentGrid(Float32List.fromList([
-        0, 0, 1, 1, // near the radar
-        300, 300, 301, 301, // far north-east
-      ]));
-      final near = grid.concat(grid.cellsOverlapping(const Rect.fromLTRB(-5, -5, 5, 5)), grid.segmentsIn);
+      final grid = SegmentGrid(
+        Float32List.fromList([
+          0, 0, 1, 1, // near the radar
+          300, 300, 301, 301, // far north-east
+        ]),
+      );
+      final near = grid.concat(
+        grid.cellsOverlapping(const Rect.fromLTRB(-5, -5, 5, 5)),
+        grid.segmentsIn,
+      );
       expect(near, Float32List.fromList([0, 0, 1, 1]));
     });
 
     test('long segments are split so a crossing is never missed', () {
       // 400 km east-west line whose endpoints are far outside a 10 km window.
       final grid = SegmentGrid(Float32List.fromList([-200, 3, 200, 3]));
-      final visible = grid.concat(grid.cellsOverlapping(const Rect.fromLTRB(-5, -5, 5, 5)), grid.segmentsIn);
+      final visible = grid.concat(
+        grid.cellsOverlapping(const Rect.fromLTRB(-5, -5, 5, 5)),
+        grid.segmentsIn,
+      );
       expect(visible, isNotEmpty);
       var crossesWindow = false;
       for (var i = 0; i < visible.length; i += 4) {
-        if (math.min(visible[i], visible[i + 2]) <= 5 && math.max(visible[i], visible[i + 2]) >= -5) {
+        if (math.min(visible[i], visible[i + 2]) <= 5 &&
+            math.max(visible[i], visible[i + 2]) >= -5) {
           crossesWindow = true;
         }
       }
       expect(crossesWindow, isTrue);
-      final all = grid.concat(grid.cellsOverlapping(const Rect.fromLTRB(-1000, -1000, 1000, 1000)), grid.segmentsIn);
-      expect(totalLength(all), closeTo(400, 1e-3), reason: 'splitting preserves geometry');
+      final all = grid.concat(
+        grid.cellsOverlapping(const Rect.fromLTRB(-1000, -1000, 1000, 1000)),
+        grid.segmentsIn,
+      );
+      expect(
+        totalLength(all),
+        closeTo(400, 1e-3),
+        reason: 'splitting preserves geometry',
+      );
     });
 
     test('cell keys round-trip in every quadrant without a sign bit', () {
-      for (final (ix, iy) in [(0, 0), (1, 0), (40, -3), (-40, 3), (-1, -1), (32767, -32768)]) {
+      for (final (ix, iy) in [
+        (0, 0),
+        (1, 0),
+        (40, -3),
+        (-40, 3),
+        (-1, -1),
+        (32767, -32768),
+      ]) {
         final key = packCell(ix, iy);
         expect(key, inInclusiveRange(0, 0xFFFFFFFF), reason: '($ix, $iy)');
         expect((cellColumn(key), cellRow(key)), (ix, iy));
@@ -116,43 +169,73 @@ void main() {
 
     test('eastern (positive column) cells are found by both query paths', () {
       // One short segment in each quadrant, 200 km out.
-      final grid = SegmentGrid(Float32List.fromList([
-        200, 200, 201, 201, // NE: column +10
-        200, -200, 201, -201, // SE
-        -200, 200, -201, 201, // NW
-        -200, -200, -201, -201, // SW
-      ]));
-      Set<(int, int)> cells(Rect km) =>
-          {for (final k in grid.cellsOverlapping(km)) (cellColumn(k), cellRow(k))};
+      final grid = SegmentGrid(
+        Float32List.fromList([
+          200, 200, 201, 201, // NE: column +10
+          200, -200, 201, -201, // SE
+          -200, 200, -201, 201, // NW
+          -200, -200, -201, -201, // SW
+        ]),
+      );
+      Set<(int, int)> cells(Rect km) => {
+        for (final k in grid.cellsOverlapping(km)) (cellColumn(k), cellRow(k)),
+      };
 
       // A window around the east side alone (grid enumeration path).
       expect(cells(const Rect.fromLTRB(190, 190, 210, 210)), {(10, 10)});
       expect(cells(const Rect.fromLTRB(190, -210, 210, -190)), {(10, -11)});
       // A window covering everything (populated-cell walk path).
-      expect(cells(const Rect.fromLTRB(-1000, -1000, 1000, 1000)),
-          {(10, 10), (10, -11), (-11, 10), (-11, -11)});
-      final east = grid.concat(grid.cellsOverlapping(const Rect.fromLTRB(150, -250, 250, 250)), grid.segmentsIn);
+      expect(cells(const Rect.fromLTRB(-1000, -1000, 1000, 1000)), {
+        (10, 10),
+        (10, -11),
+        (-11, 10),
+        (-11, -11),
+      });
+      final east = grid.concat(
+        grid.cellsOverlapping(const Rect.fromLTRB(150, -250, 250, 250)),
+        grid.segmentsIn,
+      );
       expect(east.length, 8, reason: 'both eastern segments, no western ones');
-      expect([for (var i = 0; i < east.length; i += 2) east[i]].every((x) => x > 0), isTrue);
+      expect(
+        [for (var i = 0; i < east.length; i += 2) east[i]].every((x) => x > 0),
+        isTrue,
+      );
     });
 
     test('views larger than the data clip to one stable cell range', () {
       final grid = SegmentGrid(Float32List.fromList([-100, -100, 100, 100]));
-      expect(grid.cellRangeFor(const Rect.fromLTRB(-900, -900, 900, 900)),
-          grid.cellRangeFor(const Rect.fromLTRB(-950, -870, 880, 940)));
-      expect(grid.cellRangeFor(const Rect.fromLTRB(500, 500, 600, 600)).isEmpty, isTrue);
+      expect(
+        grid.cellRangeFor(const Rect.fromLTRB(-900, -900, 900, 900)),
+        grid.cellRangeFor(const Rect.fromLTRB(-950, -870, 880, 940)),
+      );
+      expect(
+        grid.cellRangeFor(const Rect.fromLTRB(500, 500, 600, 600)).isEmpty,
+        isTrue,
+      );
     });
   });
 
   group('ProjectedOverlay per-frame caching', () {
-    final segments = Float32List.fromList([for (var i = -150; i < 150; i += 10) ...[i.toDouble(), 0, i + 10.0, 0]]);
+    final segments = Float32List.fromList([
+      for (var i = -150; i < 150; i += 10) ...[i.toDouble(), 0, i + 10.0, 0],
+    ]);
 
     test('repaints with an unchanged view reuse the same buffer', () {
-      final overlay = ProjectedOverlay(const OverlayStyle(asset: 'x', color: Color(0xFFFFFFFF)), segments);
+      final overlay = ProjectedOverlay(
+        const OverlayStyle(asset: 'x', color: Color(0xFFFFFFFF)),
+        segments,
+      );
       final a = overlay.segmentsFor(geometryAt(1), const Size(400, 400));
       // A sub-cell pan keeps the visible cell range: no new buffer.
-      final panned = RadarGeometry.fromView(const Size(400, 400), 200, view(1, 3, -2));
-      expect(identical(overlay.segmentsFor(panned, const Size(400, 400)), a), isTrue);
+      final panned = RadarGeometry.fromView(
+        const Size(400, 400),
+        200,
+        view(1, 3, -2),
+      );
+      expect(
+        identical(overlay.segmentsFor(panned, const Size(400, 400)), a),
+        isTrue,
+      );
       // Zooming in to a few cells builds a smaller one.
       final zoomed = overlay.segmentsFor(geometryAt(8), const Size(400, 400));
       expect(identical(zoomed, a), isFalse);
@@ -161,60 +244,174 @@ void main() {
 
     test('dash cache keeps only the two most recent octaves', () {
       final overlay = ProjectedOverlay(
-        const OverlayStyle(asset: 'x', color: Color(0xFFFFFFFF), dash: DashPattern(4, 3)),
+        const OverlayStyle(
+          asset: 'x',
+          color: Color(0xFFFFFFFF),
+          dash: DashPattern(4, 3),
+        ),
         segments,
       );
       for (final zoom in [1.0, 2.0, 4.0, 8.0, 4.0]) {
         overlay.segmentsFor(geometryAt(zoom), const Size(400, 400));
       }
-      expect(overlay.cachedDashOctaves, [3, 2], reason: 'LRU order: 8x, then 4x');
+      expect(overlay.cachedDashOctaves, [
+        3,
+        2,
+      ], reason: 'LRU order: 8x, then 4x');
     });
   });
 
   group('levels of detail', () {
-    test('the coarsest level under half a pixel is chosen', () {
-      expect(lodLevelFor(2.0), 0, reason: '1 km = 2 px');
-      expect(lodLevelFor(0.5), 1, reason: '1 km = 0.5 px');
-      expect(lodLevelFor(0.2), 1, reason: '4 km = 0.8 px');
-      expect(lodLevelFor(0.125), 2, reason: '4 km = 0.5 px');
-      expect(lodLevelFor(0.03), 3);
-      expect(lodLevelFor(0.0001), 3);
+    test(
+      'the coarsest level under half a pixel is chosen, one per zoom octave',
+      () {
+        for (final (pxPerKm, level) in [
+        (4.0, 0),
+        (3.01, 0),
+        (3.0, 1), // 0.25 km = 0.75 px
+        (2.0, 1),
+        (1.0, 2),
+        (0.75, 3),
+        (0.51, 3), // the all-layers worst case: 1 km = 0.51 px
+        (0.375, 4),
+        (0.1875, 5),
+        (0.09375, 6),
+        (0.046875, 7),
+        (0.0001, 7),
+      ]) {
+          expect(lodLevelFor(pxPerKm), level, reason: '$pxPerKm px/km');
+        }
+      },
+    );
+
+    test('grid cells stay bounded across the ladder', () {
+      expect(lodTolerancesKm.map(lodCellKm), [
+        20,
+        20,
+        20,
+        40,
+        80,
+        160,
+        320,
+        640,
+      ]);
     });
 
-    test('an overlay draws from the level for the view, each in its own grid', () {
-      final full = Float32List.fromList([for (var i = -150; i < 150; i += 1) ...[i.toDouble(), 0, i + 1.0, 0]]);
-      final coarse = Float32List.fromList([-150, 0, 150, 0]);
-      final overlay = ProjectedOverlay.levels(
-        const OverlayStyle(asset: 'x', color: Color(0xFFFFFFFF)),
-        [full, full, full, coarse],
-        lodTolerancesKm,
-      );
-      expect(overlay.grids.map((g) => g.cellKm), [20, 80, 320, 1280]);
-      expect(overlay.segmentsFor(geometryAt(1), const Size(400, 400)).length, greaterThan(400));
-      expect(overlay.lastLevel, 0, reason: '400 px over 400 km: 1 px/km');
-      // 0.02 px/km: 16 km is 0.32 px.
-      expect(overlay.segmentsFor(geometryAt(0.02), const Size(400, 400)), coarse);
-      expect(overlay.lastLevel, 3);
-    });
+    test(
+      'an overlay draws from the level for the view, each in its own grid',
+      () {
+        final full = Float32List.fromList([
+          for (var i = -150; i < 150; i += 1) ...[i.toDouble(), 0, i + 1.0, 0],
+        ]);
+        final coarse = Float32List.fromList([-150, 0, 150, 0]);
+        final overlay = ProjectedOverlay.levels(
+          const OverlayStyle(asset: 'x', color: Color(0xFFFFFFFF)),
+          [for (var i = 0; i < 7; i++) full, coarse],
+          lodTolerancesKm,
+        );
+        expect(
+          overlay.grids.map((g) => g.cellKm),
+          lodTolerancesKm.map(lodCellKm),
+        );
+        expect(
+          overlay.segmentsFor(geometryAt(1), const Size(400, 400)).length,
+          greaterThan(400),
+        );
+        expect(overlay.lastLevel, 2, reason: '400 px over 400 km: 1 px/km');
+        // 0.02 px/km: 16 km is 0.32 px.
+        expect(
+          overlay.segmentsFor(geometryAt(0.02), const Size(400, 400)),
+          coarse,
+        );
+        expect(overlay.lastLevel, 7);
+      },
+    );
 
     test('finer layers hide when zoomed out', () {
-      final byAsset = {for (final s in standardMapOverlays) s.asset.split('/').last: s};
-      Set<String> drawnAt(double pxPerKm) =>
-          {for (final MapEntry(:key, :value) in byAsset.entries) if (value.visibleAt(pxPerKm)) key};
-      expect(drawnAt(1), {'rivers.shp', 'highways.shp', 'counties.shp', 'states.shp'});
-      expect(drawnAt(0.2), {'counties.shp', 'states.shp'});
-      expect(drawnAt(0.1), {'states.shp'});
+      final byAsset = {
+        for (final s in standardMapOverlays) s.asset.split('/').last: s,
+      };
+      Set<String> drawnAt(double pxPerKm) => {
+        for (final MapEntry(:key, :value) in byAsset.entries)
+          if (value.visibleAt(pxPerKm)) key,
+      };
+      expect(drawnAt(0.51), {
+        'rivers.shp',
+        'highways.shp',
+        'counties.shp',
+        'states.shp',
+      });
+      expect(drawnAt(0.45), {'highways.shp', 'counties.shp', 'states.shp'});
+      expect(drawnAt(0.36), {'counties.shp', 'states.shp'});
+      expect(drawnAt(0.3), {'states.shp'});
       expect(RadarViewport.minScaleForRange(460), closeTo(0.153, 0.001));
+    });
+
+    test('dashed layers go solid when zoomed out', () {
+      final counties = ProjectedOverlay(
+        const OverlayStyle(
+          asset: 'x',
+          color: Color(0xFFFFFFFF),
+          dash: DashPattern(4, 3),
+        ),
+        Float32List.fromList([0, 0, 150, 0]),
+      );
+      double drawnKm(Float32List s) {
+        var total = 0.0;
+        for (var i = 0; i + 3 < s.length; i += 4) {
+          total += math.sqrt(
+            math.pow(s[i + 2] - s[i], 2) + math.pow(s[i + 3] - s[i + 1], 2),
+          );
+        }
+        return total;
+      }
+
+      expect(counties.isDashedAt(0.5), isTrue);
+      expect(counties.isDashedAt(0.49), isFalse);
+      // 400 px over 1600 km: 0.25 px/km. Solid: all 150 km drawn.
+      expect(
+        drawnKm(counties.segmentsFor(geometryAt(0.25), const Size(400, 400))),
+        closeTo(150, 1e-3),
+      );
+      // 1 px/km: dashed (the phase restarts per grid cell, so roughly half).
+      final dashed = drawnKm(
+        counties.segmentsFor(geometryAt(1), const Size(400, 400)),
+      );
+      expect(dashed, inInclusiveRange(0.4 * 150, 0.8 * 150));
     });
   });
 
   test('a site map fits every product from its radar, whatever the range', () {
     final frame = mockFrame(); // KTBW, 1 km range
-    final site = SiteMapResource(27.705, -82.402, standardMapOverlays, null, const [], null);
-    expect(site.matches(frame, overlays: standardMapOverlays, cities: null), isTrue);
-    final elsewhere = SiteMapResource(40.866, -72.864, standardMapOverlays, null, const [], null);
-    expect(elsewhere.matches(frame, overlays: standardMapOverlays, cities: null), isFalse);
-    expect(site.matches(frame, overlays: const [], cities: null), isFalse, reason: 'other styles');
+    final site = SiteMapResource(
+      27.705,
+      -82.402,
+      standardMapOverlays,
+      null,
+      const [],
+      null,
+    );
+    expect(
+      site.matches(frame, overlays: standardMapOverlays, cities: null),
+      isTrue,
+    );
+    final elsewhere = SiteMapResource(
+      40.866,
+      -72.864,
+      standardMapOverlays,
+      null,
+      const [],
+      null,
+    );
+    expect(
+      elsewhere.matches(frame, overlays: standardMapOverlays, cities: null),
+      isFalse,
+    );
+    expect(
+      site.matches(frame, overlays: const [], cities: null),
+      isFalse,
+      reason: 'other styles',
+    );
   });
 
   test('Float32Builder grows without losing data', () {
@@ -236,11 +433,11 @@ void main() {
     const label = Size(40, 12);
 
     List<String> shown(double zoom) => placeCities(
-          cities: cities,
-          geometry: geometryAt(zoom),
-          canvasSize: const Size(400, 400),
-          labelSize: (_) => label,
-        ).map((p) => cities[p.index].name).toList();
+      cities: cities,
+      geometry: geometryAt(zoom),
+      canvasSize: const Size(400, 400),
+      labelSize: (_) => label,
+    ).map((p) => cities[p.index].name).toList();
 
     test('population thresholds follow zoom', () {
       expect(minimumPopulationForView(1, 1), 250000);
@@ -269,12 +466,20 @@ void main() {
       // At 4x about the radar, ±50 km is ±200 px: Big lands at x=0, Mid at
       // x=400 (just outside a [0, 400) canvas).
       expect(shown(4), ['Big']);
-      final g = RadarGeometry.fromView(const Size(400, 400), 200, view(4, -600, -600));
+      final g = RadarGeometry.fromView(
+        const Size(400, 400),
+        200,
+        view(4, -600, -600),
+      );
       expect(g.kmToScreen(-50, 0), const Offset(0, 200));
     });
 
     test('all cities above 10x when on screen', () {
-      final g = RadarGeometry.fromView(const Size(400, 400), 200, view(11, 200 - 11 * 200, 200 - 11 * 200 - 400));
+      final g = RadarGeometry.fromView(
+        const Size(400, 400),
+        200,
+        view(11, 200 - 11 * 200, 200 - 11 * 200 - 400),
+      );
       final placed = placeCities(
         cities: cities,
         geometry: g,
@@ -300,19 +505,30 @@ void main() {
       expect(placed.map((p) => p.label != null), [true, false, true]);
       final boxes = placed.map((p) => p.label).whereType<Rect>().toList();
       expect(boxes[0].overlaps(boxes[1]), isFalse);
-      expect(boxes[0].left, placed[0].marker.dx + 4, reason: 'label sits right of the marker');
-      expect(boxes[0].center.dy, placed[0].marker.dy, reason: 'vertically centred');
+      expect(
+        boxes[0].left,
+        placed[0].marker.dx + 4,
+        reason: 'label sits right of the marker',
+      );
+      expect(
+        boxes[0].center.dy,
+        placed[0].marker.dy,
+        reason: 'vertically centred',
+      );
     });
 
-    test('larger cities win label space regardless of list position in space', () {
-      final placed = placeCities(
-        cities: [city('Large', 900000, 10, 0), city('Small', 800000, 0, 0)],
-        geometry: geometryAt(1),
-        canvasSize: const Size(400, 400),
-        labelSize: (_) => const Size(60, 12),
-      );
-      expect(placed.map((p) => p.label != null), [true, false]);
-    });
+    test(
+      'larger cities win label space regardless of list position in space',
+      () {
+        final placed = placeCities(
+          cities: [city('Large', 900000, 10, 0), city('Small', 800000, 0, 0)],
+          geometry: geometryAt(1),
+          canvasSize: const Size(400, 400),
+          labelSize: (_) => const Size(60, 12),
+        );
+        expect(placed.map((p) => p.label != null), [true, false]);
+      },
+    );
   });
 
   test('RadarGeometry exposes zoom and base scale', () {

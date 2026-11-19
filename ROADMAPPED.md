@@ -472,3 +472,64 @@
     - map paint (overlays + cities, recorded off screen) taking a median 0.13 ms (first 0.35 ms) on this machine, against the 8 ms target;
     - the Dart tolerance list matching Rust's.
     - Not yet done: the GUI check with `flutter run` (zoom out from KTBW to the Gulf-to-Great-Lakes view, pan at every zoom).
+
+## Map rendering performance at wide zoom (multi-tier LOD, feature pruning, county dash cutoff)
+- **Goal**: Keep map panning and zooming above 60 FPS (< 8 ms per frame) across the entire zoom range, specifically eliminating the < 1 FPS stall when zoomed out to the widest views where rivers, highways and counties are all still visible (`pxPerKm` 0.15–0.8).
+- **Crate / File Targets**:
+  - `crates/darxen_mapprep/src/main.rs`: prune sub-tolerance micro-features and short dead-end river/highway fragments; report segment counts per layer.
+  - `app/assets/shapefiles/*`: regenerate the checked-in pre-simplified assets by running `tools/prepare-map-assets.sh ../shapefiles`.
+  - `crates/darxen_core/src/overlay/lines.rs`: add finer intermediate LOD tiers and sub-pixel feature/part pruning in `project_lod`.
+  - `app/lib/widgets/overlay_painter.dart`: update `lodTolerancesKm`, add a solid-stroke fallback for dashed layers at low `pxPerKm`, and bound `SegmentGrid` cell sizes across the expanded LOD ladder.
+  - `app/lib/widgets/radar_viewport.dart`: tune `standardMapOverlays` `minPxPerKm` thresholds so layers hide before their features collapse below a few pixels.
+  - `app/test/map_layers_test.dart` & `app/integration_test/radar_render_test.dart`: add a worst-case benchmark right above the rivers/highways/counties visibility cutoffs.
+- **Technical Design**:
+  - **Why FPS drops below 1 today**:
+    1. `DEFAULT_LOD_TOLERANCES_KM` is `[0.0, 1.0, 4.0, 16.0]` with `maxLodTolerancePx = 0.5`. At `pxPerKm = 0.51` (a ~2,000 km view), `1.0 * 0.51 > 0.5`, so `lodLevelFor` picks **level 0 (zero simplification, ~783k segments)**. Even at `pxPerKm = 0.30` (where rivers and highways hide, spanning ~4,000 km across a desktop window), it only picks level 1 (`1.0 km`).
+    2. Douglas–Peucker (`simplify`) always keeps the first and last vertex of every polyline part. Thousands of short rivers, highway spurs and small island rings therefore never drop below 1 segment (2 vertices) at any tolerance, flooding Skia/Impeller with tens of thousands of 1–2 px strokes.
+    3. Counties stay visible and **dashed** down to `pxPerKm = 0.15`, where a typical 40 km county is 6 px wide (less than one 4+3 px dash period), forcing `dashSegments` to slice and draw virtually the entire CONUS county grid.
+  - **`darxen-mapprep` cleanup & asset regeneration**:
+    - Filter out degenerate polyline parts (`< 2` distinct vertices or total arc length `< tolerance`) and tiny closed rings (perimeter `< 4.0 * tolerance`) in `write_lines` and `boundary_arcs`.
+    - Run `tools/prepare-map-assets.sh ../shapefiles` to regenerate `app/assets/shapefiles/*.{shp,shx,dbf}` and include the updated assets in the commit.
+  - **Expanded LOD ladder & feature pruning (`darxen_core::overlay::lines`)**:
+    - Change `DEFAULT_LOD_TOLERANCES_KM` to `[0.0, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0]`. Now simplification engages as soon as `pxPerKm <= 2.0` (around zoom 0.7× on a 1000 px window) and steps smoothly every factor of 2 in zoom.
+    - **Sub-pixel part culling in `project_lod`**: when `tolerance > 0.0`, after simplifying a part, if the simplified part has only 2 vertices (`kept.len() == 2`) and the distance between its endpoints is `< tolerance` (i.e. < 0.5 px on screen) — or for a closed ring (`first == last`), its bounding-box diagonal is `< 2.0 * tolerance` — drop the part entirely instead of emitting a sub-pixel dot/sliver.
+  - **Layer visibility & dash cutoffs (`radar_viewport.dart` / `overlay_painter.dart`)**:
+    - Raise `minPxPerKm` in `standardMapOverlays` to match readable feature sizes:
+      - `rivers.shp`: `0.5` (was `0.3`)
+      - `highways.shp`: `0.4` (was `0.3`)
+      - `counties.shp`: `0.35` (was `0.15`; at 0.35 px/km a 40 km county is ~14 px wide, ~2 dash periods)
+      - `states.shp`: `0.0` (always visible)
+    - In `ProjectedOverlay.segmentsFor`, only dash a layer when `geometry.pxPerKm >= 0.5` (or octave `>= -1`), falling back to solid lines if a dashed layer is viewed at wider zoom.
+    - Size `SegmentGrid` cells per level as `max(20.0, tolerance_km * 40.0)` so the 8-level ladder doesn't create oversized cells at `20 × 4^7`.
+- **Verification / Done Criteria**:
+  - `tools/prepare-map-assets.sh ../shapefiles` runs cleanly and updates `app/assets/shapefiles/`.
+  - `cargo test -p darxen_core` & `cargo test -p darxen_mapprep`:
+    - `project_lod` at `tolerance = 4.0` drops open 2-point parts shorter than 4 km and closed rings smaller than 8 km, while keeping long straight segments (e.g. a 100 km straight state border of 2 vertices).
+    - The `--ignored` hemisphere LOD benchmark reports total segment counts at each of the 8 levels and stays under 35 MB total across all 8 levels.
+  - `flutter_rust_bridge_codegen generate` (if any bridge signature changed), `cargo clippy --workspace --all-targets`, and `flutter test` pass:
+    - `lodLevelFor` selects the expected tier across the 8-level ladder.
+    - `SegmentGrid` cell sizes stay bounded across all 8 levels.
+  - `flutter test integration_test -d linux`:
+    - Add a benchmark at the **worst-case all-layers threshold** (`pxPerKm = 0.51`, all 4 layers visible on a 1200×900 canvas) and just above the counties threshold (`pxPerKm = 0.36`): total segments passed to `drawRawPoints` per frame must be `< 30,000`, and median paint time must be `< 4 ms` (> 120 FPS headroom).
+
+- **Completed 2026-11-19.** Implementation notes:
+  - `darxen-mapprep`:
+    - `keep_part` drops parts with fewer than 2 distinct vertices, open parts shorter than the tolerance, and closed rings with a perimeter under 4 × tolerance, in both `write_lines` and `boundary_arcs`. The report adds segments and parts dropped.
+    - Regenerated from `../shapefiles`: counties 26 arcs dropped (389,615 segments), rivers 28 parts (180,670), highways 2 (58,780), states 0.
+    - `cities.dbf` came out identical apart from its header date byte, so the committed copy was kept.
+  - `darxen_core::overlay`:
+    - `DEFAULT_LOD_TOLERANCES_KM = [0, 0.25, 0.5, 1, 2, 4, 8, 16]`.
+    - `project_lod` drops simplified parts that are a lone segment shorter than the tolerance, or a closed ring whose bbox diagonal is under 2 × tolerance. These are counted in the new `OverlayStats::parts_pruned`.
+    - Hemisphere benchmark from KTBW: 25.5 MB across 8 levels in 263 ms (release). The coarsest river level fell from 16,801 to 3,195 segments.
+  - App:
+    - `lodCellKm(t) = max(20, 40 t)` gives cells of 20/20/20/40/80/160/320/640 km.
+    - Dashed layers are stroked solid below `minDashPxPerKm = 0.5` via `ProjectedOverlay.isDashedAt`, which the painter also uses for the stroke cap.
+    - Thresholds: rivers 0.5, highways 0.4, counties 0.35, states 0.
+  - **Spec deviation**: the app's level rule is `maxLodTolerancePx = 0.75`, not 0.5. With 0.5, the 0.51 px/km all-layers view on 1200 × 900 around KTBW picks the 0.5 km level: 34,084 segments, over the 30,000 target. With 0.75 it picks 1 km: 21,004 segments (rivers 7,090, highways 1,186, counties 10,560, states 2,168). The 0.36 px/km view draws 14,212.
+  - The CLI's `MapDetail::for_view` keeps the 0.5 px rule on the new ladder, so a default 1024² render now uses the 0.25 km level (≤ 0.28 px of deviation). The CLI tests were updated accordingly.
+  - Verified with `cargo check`/`clippy` (clean), `cargo test --workspace` (176 tests), `flutter analyze`, `flutter test` (82) and `flutter test integration_test -d linux` (28).
+    - The new benchmark in `radar_render_test.dart` passes both cases (< 30,000 segments; paint/record median 0.38 ms at 0.51 px/km and 0.24 ms at 0.36).
+  - **Open finding (not solved here)**: rasterising those strokes with `Picture.toImage` measured a median 67 ms at 0.51 px/km (47 ms at 0.36). That is about 3 µs per antialiased segment; the readback alone is about 1.4 ms.
+    - A one-off comparison found the stroke style made no difference (km-scaled vs screen-space, round/butt caps, hairlines: all about 70 ms). Un-antialiased triangles via `drawVertices` took about 21 ms, including building them.
+    - `toImage` may not match on-screen rasterisation, and `FrameTiming` in the integration harness does not reflect real raster work. So whether the GUI now holds 60 FPS at the widest views still needs the GUI check.
+    - If it does not, the next steps are GPU-friendly line meshes (pre-built `Vertices` per cell) or caching the map layer as an image while panning.
