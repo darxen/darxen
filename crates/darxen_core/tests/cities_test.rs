@@ -1,7 +1,7 @@
 use std::io::Cursor;
 
 use darxen_core::overlay::{
-    clean_city_name, parse_cities_bytes, project_cities, CityPoint, OverlayError, RadarProjection,
+    clean_city_name, parse_cities_bytes, project_cities, CityPoint, MapExtent, OverlayError, RadarProjection,
 };
 use shapefile::{
     dbase::{FieldName, FieldValue, Record, TableWriterBuilder},
@@ -12,7 +12,7 @@ use shapefile::{
 const KTBW: (f64, f64) = (27.705, -82.402);
 
 fn ktbw(max_range_km: f64) -> RadarProjection {
-    RadarProjection::new(KTBW.0, KTBW.1, max_range_km).unwrap()
+    RadarProjection::new(KTBW.0, KTBW.1, MapExtent::Range(max_range_km)).unwrap()
 }
 
 /// Parses a `.shp` + `.dbf` pair and projects it around `p`.
@@ -180,7 +180,7 @@ fn parsed_cities_are_cleaned_sorted_and_reprojected_per_site() {
     let tampa = project_cities(&parsed, &ktbw(460.0));
     assert_eq!(tampa, project_bytes(&shp, &dbf, &ktbw(460.0)).unwrap());
     assert_eq!(tampa.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["Tampa", "Orlando"]);
-    let kenx = RadarProjection::new(42.586, -74.064, 230.0).unwrap();
+    let kenx = RadarProjection::new(42.586, -74.064, MapExtent::Range(230.0)).unwrap();
     let albany = project_cities(&parsed, &kenx);
     assert_eq!(albany.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["Albany"]);
 }

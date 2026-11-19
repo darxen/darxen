@@ -14,22 +14,28 @@ import 'sweep_cache.dart';
 /// The standard map stack, drawn bottom to top above the radar:
 /// rivers → highways → counties (dashed) → states. Cities go on top
 /// ([standardCities]). Assets come from `tools/prepare-map-assets.sh`.
+///
+/// Zoomed out, the finer layers drop away ([OverlayStyle.minPxPerKm]): a
+/// whole-CONUS view draws only states (and the largest cities).
 const standardMapOverlays = <OverlayStyle>[
   OverlayStyle(
     asset: 'assets/shapefiles/rivers.shp',
     color: Color(0xB34A90E2),
     strokeWidth: 1.0,
+    minPxPerKm: 0.3,
   ),
   OverlayStyle(
     asset: 'assets/shapefiles/highways.shp',
     color: Color(0x80A8A8A8),
     strokeWidth: 1.0,
+    minPxPerKm: 0.3,
   ),
   OverlayStyle(
     asset: 'assets/shapefiles/counties.shp',
     color: Color(0x99B3B3B3),
     strokeWidth: 0.75,
     dash: DashPattern(4, 3),
+    minPxPerKm: 0.15,
   ),
   OverlayStyle(
     asset: 'assets/shapefiles/states.shp',
@@ -63,7 +69,7 @@ class RadarViewport extends StatefulWidget {
     this.overlays = standardMapOverlays,
     this.cities = standardCities,
     this.controller,
-    this.minScale = 0.5,
+    this.minScale,
     this.maxScale = 100.0,
     this.resetDuration = const Duration(milliseconds: 250),
     this.onFrame,
@@ -87,7 +93,16 @@ class RadarViewport extends StatefulWidget {
 
   /// Optional external controller (e.g. to read or set the view in tests).
   final TransformationController? controller;
-  final double minScale;
+  /// Smallest zoom; `null` (the default) zooms out until [minViewKm] spans
+  /// the shorter side, from the frame's range ([minScaleForRange]).
+  final double? minScale;
+
+  /// Distance across the shorter side when fully zoomed out by default.
+  static const minViewKm = 6000.0;
+
+  /// The zoom at which [minViewKm] spans the shorter side, for a frame whose
+  /// range ([maxRangeKm]) spans it at zoom 1: about 0.15 for 460 km.
+  static double minScaleForRange(double maxRangeKm) => maxRangeKm * 2 / minViewKm;
   final double maxScale;
   final Duration resetDuration;
 
@@ -102,6 +117,16 @@ const double _kFlingDrag = 0.0000135;
 const double _kWheelScaleFactor = 200.0;
 
 class _RadarViewportState extends State<RadarViewport> with TickerProviderStateMixin {
+  /// The shown frame's range; 460 km until the first frame arrives.
+  double _maxRangeKm = 460;
+
+  double get _minScale => widget.minScale ?? RadarViewport.minScaleForRange(_maxRangeKm);
+
+  void _onFrame(RadarFrame frame) {
+    _maxRangeKm = frame.maxRangeKm;
+    widget.onFrame?.call(frame);
+  }
+
   TransformationController? _ownController;
   late final AnimationController _resetAnimation;
   Animation<Matrix4>? _resetTween;
@@ -169,7 +194,7 @@ class _RadarViewportState extends State<RadarViewport> with TickerProviderStateM
 
   /// Sets the scale (clamped) so that [sceneFocal] lands on [screenFocal].
   void _zoomAbout(double scale, Offset sceneFocal, Offset screenFocal) {
-    final clamped = scale.clamp(widget.minScale, widget.maxScale);
+    final clamped = scale.clamp(_minScale, widget.maxScale);
     _setView(clamped, screenFocal - sceneFocal * clamped);
   }
 
@@ -277,7 +302,7 @@ class _RadarViewportState extends State<RadarViewport> with TickerProviderStateM
             overlays: widget.overlays,
             cities: widget.cities,
             view: _controller,
-            onFrame: widget.onFrame,
+            onFrame: _onFrame,
             sweeps: widget.sweeps,
           ),
         ),

@@ -18,10 +18,11 @@
 //!
 //! ```no_run
 //! # use darxen_core::radar::RadarRaster;
-//! # use darxen_render::{FrameOptions, Overlay, Renderer, RenderError, View};
+//! # use darxen_render::{FrameOptions, MapDetail, Overlay, Renderer, RenderError, View};
 //! # fn demo(renderer: &Renderer, sweeps: &[RadarRaster], overlays: &[Overlay<'_>]) -> Result<(), RenderError> {
 //! let first = &sweeps[0];
-//! let site = renderer.prepare_site(first.site_lat, first.site_lon, first.max_range_km, overlays)?;
+//! let detail = MapDetail::for_view(&View::default(), 800, 800, first.max_range_km);
+//! let site = renderer.prepare_site(first.site_lat, first.site_lon, detail, overlays)?;
 //! for raster in sweeps {
 //!     let sweep = renderer.prepare_sweep(raster);
 //!     for zoom in [1.0, 2.0, 4.0] {
@@ -47,14 +48,14 @@ mod gpu;
 mod map;
 
 use darxen_core::{
-    overlay::OverlayError,
+    overlay::{MapExtent, OverlayError, DEFAULT_LOD_TOLERANCES_KM},
     radar::{Level3Product, RadarRaster, RasterError},
 };
 use thiserror::Error;
 
 pub use gpu::{
     dash_octave, PreparedSite, PreparedSweep, Renderer, MAX_CACHED_DASH_OCTAVES, MAX_DASH_OCTAVE, MIN_DASH_OCTAVE,
-    RANGE_TOLERANCE_KM, SITE_TOLERANCE_DEG,
+    SITE_TOLERANCE_DEG,
 };
 pub use map::{standard_layers, LineStyle, Overlay, STANDARD_LAYERS};
 
@@ -82,11 +83,9 @@ pub enum RenderError {
     /// A [`PreparedSweep`] or [`PreparedSite`] from another [`Renderer`].
     #[error("prepared resource belongs to a different Renderer")]
     ForeignResource,
-    /// The [`PreparedSite`] was projected for a different radar site or range.
-    #[error(
-        "map prepared for site {site:?} ({site_range_km} km) does not match sweep from {sweep:?} ({sweep_range_km} km)"
-    )]
-    SiteMismatch { site: [f64; 2], site_range_km: f32, sweep: [f64; 2], sweep_range_km: f32 },
+    /// The [`PreparedSite`] was projected around a different radar site.
+    #[error("map prepared for site {site:?} does not match sweep from {sweep:?}")]
+    SiteMismatch { site: [f64; 2], sweep: [f64; 2] },
     /// Reading the frame back from the GPU failed.
     #[error("reading back the frame: {0}")]
     Readback(String),
@@ -127,6 +126,45 @@ impl View {
             px_per_km,
             max_range_km,
         }
+    }
+}
+
+/// How far a prepared map reaches and how much it is simplified.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MapDetail {
+    pub extent: MapExtent,
+    /// Douglas–Peucker tolerance; 0 keeps every vertex.
+    pub tolerance_km: f64,
+}
+
+impl MapDetail {
+    /// The map for one view: out to the frame's farthest corner (plus 5 %),
+    /// so the whole frame is covered and nothing off-frame is projected, at
+    /// the coarsest [`DEFAULT_LOD_TOLERANCES_KM`] level that stays under half
+    /// a pixel (full detail at zoom 1 on 1024 px).
+    pub fn for_view(view: &View, width: u32, height: u32, max_range_km: f32) -> Self {
+        let geometry = view.geometry(width, height, max_range_km);
+        let corners = [[0.0, 0.0], [width as f32, 0.0], [0.0, height as f32], [width as f32, height as f32]];
+        let farthest = corners
+            .iter()
+            .map(|&[x, y]| {
+                let [dx, dy] = geometry.px_to_km(x, y);
+                f64::from(dx).hypot(f64::from(dy))
+            })
+            .fold(0.0, f64::max);
+        let px_per_km = f64::from(geometry.px_per_km);
+        let tolerance_km = DEFAULT_LOD_TOLERANCES_KM
+            .iter()
+            .copied()
+            .filter(|t| t * px_per_km <= 0.5)
+            .fold(0.0, f64::max);
+        let radius = (farthest * 1.05).max(f64::from(max_range_km));
+        let extent = if radius >= MapExtent::Hemisphere.radius_km() {
+            MapExtent::Hemisphere
+        } else {
+            MapExtent::Range(radius)
+        };
+        MapDetail { extent, tolerance_km }
     }
 }
 

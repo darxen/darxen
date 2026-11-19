@@ -375,3 +375,100 @@
   - Verified with `flutter analyze` (clean), `flutter test` (75, including `radar_loop_trim_test` 8, `loop_control_bar_test` 10 and the new `SweepCache` priority test), and `flutter test integration_test -d linux` (24). The integration tests check that scrubbing swaps the drawn sweep each pumped frame, that the bar takes its height from the viewport, and that `formatScanTime` matches Rust's `VT` line for 3 zones × 3 time displays.
     - Screenshots of the wide and compact bar (12 frames, trimmed to 4–10, with a 30 min gap mark) looked right. No Rust changes.
     - Not yet done: the GUI checks with `flutter run` on `live://KTBW/N0Q`.
+
+## Unlimited map extent with level-of-detail
+- **Goal**: Map layers (states, counties, rivers, highways, cities) are no longer clipped at the radar's range. The map fills the whole viewport at any zoom, and you can zoom out to a nationwide view, with smooth frame rates kept by level-of-detail geometry and per-layer zoom thresholds. Replaces the Known issue "expand map visibility radius". It's the base map for the radar site picker.
+- **Crate / File Targets**:
+  - `crates/darxen_core/src/overlay/projection.rs`: add an unlimited extent, plus `unproject` (shared with the site picker spec).
+  - `crates/darxen_core/src/overlay/lines.rs`: polyline simplification and multi-level projection.
+  - `crates/darxen_core/src/overlay/cities.rs`: unlimited projection.
+  - `app/rust/src/api/overlay.rs`: LOD projection API.
+  - `app/lib/widgets/overlay_painter.dart`: one `SegmentGrid` per LOD level, and per-layer zoom thresholds.
+  - `app/lib/widgets/city_painter.dart`: a population cut-off for wide views.
+  - `app/lib/widgets/map_sources.dart`: per-layer thresholds in `standardMapOverlays`.
+  - `app/lib/widgets/radar_viewport.dart`: a lower `minScale`.
+  - `app/lib/widgets/radar_view.dart`: `SiteMapResource.matches` no longer compares range.
+  - `crates/darxen_render/src/gpu.rs`, `crates/darxen_render/src/lib.rs`: the CLI culls to the frame's visible area.
+  - Tests in each crate.
+- **Technical Design**:
+  - **Projection extent**:
+    - `RadarProjection::new(lat, lon, extent: MapExtent)`, where `enum MapExtent { Range(f64), Hemisphere }`. Replace `max_range_km` with `extent` everywhere.
+    - `Hemisphere` keeps everything within a central angle of 90° (about 10,000 km) of the site. Beyond that, the azimuthal equidistant projection smears toward the antipode. This only matters for remote sites such as PGUA (Guam) viewing CONUS, and is documented.
+    - Culling helpers (`may_intersect`, `segment_in_range`) treat `Hemisphere` as a radius of `EARTH_RADIUS_KM × π/2`.
+  - **Inverse projection**:
+    - `RadarProjection::unproject(dx_km, dy_km) -> (lon_deg, lat_deg)`, the closed-form spherical inverse:
+      - `c = ρ / R`, `θ = atan2(dx, dy)`;
+      - `lat = asin(sin φ0 cos c + cos φ0 sin c cos θ)`;
+      - `lon = λ0 + atan2(sin θ sin c cos φ0, cos c − sin φ0 sin lat)`, normalized to [−180, 180].
+    - At `ρ = 0` it returns the site.
+    - Implemented here so both this spec and the site picker use it.
+  - **Level of detail** (`lines.rs`):
+    - `ParsedLayer::project_lod(&self, projection, tolerances_km: &[f64]) -> Vec<LineSegments>` projects each shape part's polyline once, then for each tolerance runs Douglas–Peucker on the **projected** polyline (tolerance 0 = no simplification) before splitting into segments.
+    - The default tolerances are `[0.0, 1.0, 4.0, 16.0]` km. Each is about 0.5 px at the zoom where that level takes over (see below), so simplification is invisible.
+    - Measure and log the point count and projection time per layer and level in a test. The target for all standard layers at `Hemisphere` from KTBW is < 400 ms (release) and < 25 MB of segments in total.
+  - **Bridge**: `ShapefileSource::project_lines_lod(site_lat, site_lon, tolerances_km: Vec<f64>) -> Vec<Float32List>` and `project_cities(site_lat, site_lon)` with no range argument. Old range-limited entry points that are no longer used get deleted, not kept alongside.
+  - **Flutter painting**:
+    - `ProjectedOverlay` keeps one `SegmentGrid` per LOD level, with `cellKm = 20 × 4^level`, so wide views visit few cells.
+    - At paint time it picks the coarsest level whose tolerance is ≤ 0.5 px (`tolerance_km × pxPerKm ≤ 0.5`).
+    - `OverlayStyle` gains `minPxPerKm` (default 0), below which the layer isn't drawn. Standard values:
+      - states: 0, always drawn;
+      - counties: 0.15;
+      - rivers and highways: 0.3.
+      A whole-CONUS view therefore draws only states, plus cities above the population cut-off.
+    - Dash octaves keep working per level.
+    - `minimumPopulationForZoom` becomes px-per-km based: below 0.15 px/km, only cities over 1,000,000 are shown; the existing thresholds apply above that.
+  - **Viewport**:
+    - `RadarViewport.minScale` defaults to the scale at which 6000 km spans the shorter side, computed from the frame's range: `minScale = maxRangeKm × 2 / 6000`, about 0.15 for a 460 km product.
+    - The radar shader already discards outside the range circle, so only the map extends.
+  - **Site map resource**: `SiteMapResource.matches` drops the range comparison, because the map no longer depends on range. Switching between products of different range at the same site keeps the projected map.
+  - **CLI**:
+    - `prepare_site(lat, lon, extent: MapExtent, overlays)` and `PreparedSite::matches` compare only the site.
+    - `darxen-render` passes `MapExtent::Range(r)`, where `r` is the distance from the radar to the farthest frame corner for the current `View`, plus 5 %. A zoomed-out PNG (`--zoom 0.2`) therefore shows the wide map, and a normal render does no extra work.
+    - A per-render LOD level is picked by the same 0.5 px rule.
+- **Verification / Done Criteria**:
+  - `cargo test -p darxen_core`:
+    - `unproject(project(p)) ≈ p` within 1e-6° for random points up to 9,000 km from sites at 0°, 27°N, 61°N and 13°N 145°E (Guam), and for `ρ = 0`.
+    - `Hemisphere` keeps a segment 3,000 km away and drops one past 90°.
+    - Douglas–Peucker never moves a point by more than its tolerance; level 0 equals the old full-detail output.
+    - Existing projection tests still pass with `MapExtent::Range`.
+    - The LOD benchmark test (ignored by default, run with `--ignored`) prints counts and times against the stated targets.
+  - `cargo test -p darxen_render`:
+    - The site-match test passes with differing ranges.
+    - A render at `--zoom 0.2` has map pixels outside the old 460 km circle.
+    - A default render is byte-identical to the current output, since the cull radius covers the old circle, and LOD level 0 is chosen at zoom 1 on 1024 px.
+  - `flutter test`:
+    - The LOD level selection picks the expected level per `pxPerKm`.
+    - `minPxPerKm` hides counties when zoomed out.
+    - The city cut-off at wide zoom.
+    - `SiteMapResource.matches` ignores range.
+  - `flutter test integration_test -d linux`: the existing map layer tests pass. A zoom-out to `minScale` paints state lines across the whole canvas, and paint time stays under 8 ms on the Linux CI machine (record the measured number).
+  - GUI: from KTBW, zoom out until the Gulf coast to the Great Lakes is visible. States are drawn everywhere and counties appear as you zoom in. No stutter while panning at any zoom, and no visible simplification artefacts at level transitions.
+
+- **Completed 2026-11-19.** Implementation notes:
+  - `darxen_core::overlay`:
+    - `MapExtent { Range(km), Hemisphere }` replaces `max_range_km` in `RadarProjection::new`, with `extent()` / `radius_km()`. `unproject` is the closed-form inverse.
+    - `Hemisphere` keeps a segment only when **both** ends are within a quarter great circle, so nothing smeared past 90° is drawn. `Range` keeps the chord test.
+    - `ParsedLayer::project_lod(projection, tolerances)` projects each part once and runs Douglas–Peucker (iterative) per level on the projected polyline. `project` is level 0 of it. `DEFAULT_LOD_TOLERANCES_KM = [0, 1, 4, 16]`.
+    - `project_cities` keeps cities within the extent.
+  - Benchmark: all four standard layers at `Hemisphere` from KTBW total 15.7 MB of segments in 137 ms (release, `--ignored` test). Per level (states / counties / rivers / highways):
+    - level 0: 155k / 388k / 181k / 59k segments;
+    - level 3: 2.5k / 12k / 17k / 3k.
+  - Bridge: `ShapefileSource::project_lines_lod(lat, lon, tolerances) -> List<Float32List>` and `project_cities(lat, lon)`, both at `Hemisphere`, plus `default_lod_tolerances_km()`. `OverlayLines`, `project_overlay`, the free `project_cities` and the range-taking `project_lines` were deleted.
+  - Flutter:
+    - `ProjectedOverlay.levels` holds one `SegmentGrid` per level (`20 × 4^level` km cells) and picks the level with `lodLevelFor(pxPerKm)` (coarsest tolerance ≤ 0.5 px). Dash caches are keyed by level and octave, and `minDashOctave` is now −3 for the wider zoom range.
+    - `OverlayStyle.minPxPerKm` / `visibleAt`: rivers and highways 0.3, counties 0.15, states 0.
+    - `minimumPopulationForView(zoom, pxPerKm)` shows only cities over 1,000,000 below 0.15 px/km.
+    - `RadarViewport.minScale` is now nullable and defaults to `minScaleForRange(frame range)` (6000 km across; 0.153 for 460 km).
+    - `SiteMapResource` drops its range (and `rangeToleranceKm`) and its constructor is public.
+    - **The overlay painter no longer clips to the range circle.** That clip was the other half of "clipped at range", along with the CLI line shader's discard, which is also gone.
+  - CLI: `prepare_site(lat, lon, MapDetail, overlays)`. `MapDetail::for_view` gives `Range(farthest frame corner × 1.05)`, or `Hemisphere` when that exceeds it, and the coarsest LOD under 0.5 px. `PreparedSite::matches` compares only the site; `detail()` replaces `max_range_km()`, and `RANGE_TOLERANCE_KM` is gone. `render_animation` re-prepares when a frame's site or detail changes.
+  - **Spec deviation, default renders**: they are *not* byte-identical. With the map filling the frame, a square frame's corners outside the range circle now show map lines (4,855 changed pixels at 1024²).
+    - Checked against the previous binary: inside the range circle, states, rivers and highways are byte-identical.
+    - Only the dashed counties change inside it (279 px), because a county line's dash phase now starts outside the circle.
+    - `--zoom 0.2` draws the eastern US out to New England and Puerto Rico.
+  - Verified with `cargo test --workspace` (172 tests), clippy and `flutter analyze` (all clean), `flutter test` (80), and `flutter test integration_test -d linux` (26). The integration tests include:
+    - the min-zoom view drawing state lines past 1,000 km in every quadrant (NW 5,709 px, NE 2,150);
+    - only states drawn at that scale;
+    - map paint (overlays + cities, recorded off screen) taking a median 0.13 ms (first 0.35 ms) on this machine, against the 8 ms target;
+    - the Dart tolerance list matching Rust's.
+    - Not yet done: the GUI check with `flutter run` (zoom out from KTBW to the Gulf-to-Great-Lakes view, pan at every zoom).

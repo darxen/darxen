@@ -5,8 +5,12 @@ import 'package:darxen/src/rust/api/overlay.dart';
 import 'package:darxen/widgets/city_painter.dart';
 import 'package:darxen/widgets/overlay_painter.dart';
 import 'package:darxen/widgets/radar_geometry.dart';
+import 'package:darxen/widgets/radar_view.dart';
+import 'package:darxen/widgets/radar_viewport.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'radar_info_overlay_test.dart' show mockFrame;
 
 Matrix4 view(double scale, double tx, double ty) =>
     Matrix4.translationValues(tx, ty, 0)..multiply(Matrix4.diagonal3Values(scale, scale, 1));
@@ -167,6 +171,52 @@ void main() {
     });
   });
 
+  group('levels of detail', () {
+    test('the coarsest level under half a pixel is chosen', () {
+      expect(lodLevelFor(2.0), 0, reason: '1 km = 2 px');
+      expect(lodLevelFor(0.5), 1, reason: '1 km = 0.5 px');
+      expect(lodLevelFor(0.2), 1, reason: '4 km = 0.8 px');
+      expect(lodLevelFor(0.125), 2, reason: '4 km = 0.5 px');
+      expect(lodLevelFor(0.03), 3);
+      expect(lodLevelFor(0.0001), 3);
+    });
+
+    test('an overlay draws from the level for the view, each in its own grid', () {
+      final full = Float32List.fromList([for (var i = -150; i < 150; i += 1) ...[i.toDouble(), 0, i + 1.0, 0]]);
+      final coarse = Float32List.fromList([-150, 0, 150, 0]);
+      final overlay = ProjectedOverlay.levels(
+        const OverlayStyle(asset: 'x', color: Color(0xFFFFFFFF)),
+        [full, full, full, coarse],
+        lodTolerancesKm,
+      );
+      expect(overlay.grids.map((g) => g.cellKm), [20, 80, 320, 1280]);
+      expect(overlay.segmentsFor(geometryAt(1), const Size(400, 400)).length, greaterThan(400));
+      expect(overlay.lastLevel, 0, reason: '400 px over 400 km: 1 px/km');
+      // 0.02 px/km: 16 km is 0.32 px.
+      expect(overlay.segmentsFor(geometryAt(0.02), const Size(400, 400)), coarse);
+      expect(overlay.lastLevel, 3);
+    });
+
+    test('finer layers hide when zoomed out', () {
+      final byAsset = {for (final s in standardMapOverlays) s.asset.split('/').last: s};
+      Set<String> drawnAt(double pxPerKm) =>
+          {for (final MapEntry(:key, :value) in byAsset.entries) if (value.visibleAt(pxPerKm)) key};
+      expect(drawnAt(1), {'rivers.shp', 'highways.shp', 'counties.shp', 'states.shp'});
+      expect(drawnAt(0.2), {'counties.shp', 'states.shp'});
+      expect(drawnAt(0.1), {'states.shp'});
+      expect(RadarViewport.minScaleForRange(460), closeTo(0.153, 0.001));
+    });
+  });
+
+  test('a site map fits every product from its radar, whatever the range', () {
+    final frame = mockFrame(); // KTBW, 1 km range
+    final site = SiteMapResource(27.705, -82.402, standardMapOverlays, null, const [], null);
+    expect(site.matches(frame, overlays: standardMapOverlays, cities: null), isTrue);
+    final elsewhere = SiteMapResource(40.866, -72.864, standardMapOverlays, null, const [], null);
+    expect(elsewhere.matches(frame, overlays: standardMapOverlays, cities: null), isFalse);
+    expect(site.matches(frame, overlays: const [], cities: null), isFalse, reason: 'other styles');
+  });
+
   test('Float32Builder grows without losing data', () {
     final b = Float32Builder(4);
     for (var i = 0; i < 100; i++) {
@@ -193,12 +243,26 @@ void main() {
         ).map((p) => cities[p.index].name).toList();
 
     test('population thresholds follow zoom', () {
-      expect(minimumPopulationForZoom(1), 250000);
-      expect(minimumPopulationForZoom(2.99), 250000);
-      expect(minimumPopulationForZoom(3), 50000);
-      expect(minimumPopulationForZoom(10), 50000);
-      expect(minimumPopulationForZoom(10.01), -1);
+      expect(minimumPopulationForView(1, 1), 250000);
+      expect(minimumPopulationForView(2.99, 1), 250000);
+      expect(minimumPopulationForView(3, 1), 50000);
+      expect(minimumPopulationForView(10, 1), 50000);
+      expect(minimumPopulationForView(10.01, 1), -1);
       expect(shown(1), ['Big']);
+    });
+
+    test('wide views show only cities over a million', () {
+      expect(minimumPopulationForView(0.3, 0.149), 1000000);
+      expect(minimumPopulationForView(0.3, 0.15), 250000);
+      // 0.1 px/km: the 800,000 city is hidden, a 2,000,000 one shown.
+      final wide = [city('Huge', 2000000, 300, 0), ...cities];
+      final placed = placeCities(
+        cities: wide,
+        geometry: geometryAt(0.1),
+        canvasSize: const Size(400, 400),
+        labelSize: (_) => label,
+      ).map((p) => wide[p.index].name);
+      expect(placed, ['Huge']);
     });
 
     test('cities off the canvas are skipped', () {

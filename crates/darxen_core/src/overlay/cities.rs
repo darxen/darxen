@@ -89,16 +89,15 @@ pub fn parse_cities_bytes(shp_bytes: &[u8], dbf_bytes: &[u8]) -> Result<Vec<Pars
     parse_cities(Cursor::new(shp_bytes), Cursor::new(dbf_bytes))
 }
 
-/// Projects parsed cities and keeps those within `max_range_km` of the radar,
+/// Projects parsed cities and keeps those within the projection's extent,
 /// in input order (population order when the input came from [`parse_cities`]).
 pub fn project_cities(cities: &[ParsedCity], projection: &RadarProjection) -> Vec<CityPoint> {
-    let max2 = projection.max_range_km().powi(2);
     cities
         .iter()
         .filter(|c| projection.lat_band_contains(c.lat_deg))
         .filter_map(|c| {
             let (dx, dy) = projection.project(c.lon_deg, c.lat_deg);
-            (dx * dx + dy * dy <= max2).then(|| CityPoint {
+            projection.point_in_range((dx, dy)).then(|| CityPoint {
                 name: c.name.clone(),
                 dx_km: dx as f32,
                 dy_km: dy as f32,

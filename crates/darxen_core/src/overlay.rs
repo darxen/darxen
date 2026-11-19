@@ -8,10 +8,15 @@
 //! line up at every range. (A plain equirectangular projection drifts by
 //! kilometres at 460 km range.)
 //!
+//! A [`MapExtent`] bounds what is kept: a range around the site, or the
+//! whole [`MapExtent::Hemisphere`] for a map that fills any view.
+//! [`RadarProjection::unproject`] maps km back to latitude and longitude.
+//!
 //! Layers are parsed once and projected around any number of sites:
 //!
 //! * lines and polygon outlines: [`ParsedLayer::parse`], then
-//!   [`ParsedLayer::project`] into [`LineSegments`], a flat
+//!   [`ParsedLayer::project`] (or [`ParsedLayer::project_lod`] for several
+//!   simplified levels of detail) into [`LineSegments`], a flat
 //!   `[x1, y1, x2, y2, …]` buffer in kilometres, x east and y **north** (flip y
 //!   for screen space), ready for batched line drawing;
 //! * cities: [`parse_cities`], then [`project_cities`] into [`CityPoint`]s.
@@ -24,8 +29,8 @@ use shapefile::dbase;
 use thiserror::Error;
 
 pub use cities::{clean_city_name, parse_cities, parse_cities_bytes, project_cities, CityPoint, ParsedCity};
-pub use lines::{LineSegments, OverlayStats, ParsedLayer};
-pub use projection::{RadarProjection, EARTH_RADIUS_KM};
+pub use lines::{LineSegments, OverlayStats, ParsedLayer, DEFAULT_LOD_TOLERANCES_KM};
+pub use projection::{MapExtent, RadarProjection, EARTH_RADIUS_KM};
 
 /// Overlay construction failures.
 #[derive(Debug, Error)]

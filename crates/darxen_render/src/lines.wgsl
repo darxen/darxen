@@ -47,10 +47,8 @@ fn vs_line(@builtin(vertex_index) vi: u32, @location(0) seg: vec4<f32>) -> @buil
 }
 
 @fragment
-fn fs_line(@builtin(position) frag: vec4<f32>) -> @location(0) vec4<f32> {
-    // Clip to the range circle, like the Flutter overlay painter.
-    if length(frag.xy - view.origin) > view.max_range_km * view.px_per_km {
-        discard;
-    }
+fn fs_line() -> @location(0) vec4<f32> {
+    // The map is not clipped to the range circle: it fills the frame, as in
+    // the app (the CLI culls it to the frame when preparing the site).
     return style.color;
 }

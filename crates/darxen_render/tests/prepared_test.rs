@@ -6,10 +6,28 @@
 use std::path::{Path, PathBuf};
 
 use darxen_core::{
-    overlay::ParsedLayer,
+    overlay::{MapExtent, ParsedLayer},
     radar::{self, RadarRaster},
 };
-use darxen_render::{FrameOptions, LineStyle, Overlay, RenderError, Renderer, View, MAX_CACHED_DASH_OCTAVES};
+use darxen_render::{
+    FrameOptions, LineStyle, MapDetail, Overlay, PreparedSite, RenderError, Renderer, View, MAX_CACHED_DASH_OCTAVES,
+};
+
+/// One map for every view these tests use: the whole hemisphere, full detail.
+const WHOLE_MAP: MapDetail = MapDetail { extent: MapExtent::Hemisphere, tolerance_km: 0.0 };
+
+/// Renders `raster` from scratch on `renderer`, with the map at `detail`.
+fn fresh_render(
+    renderer: &Renderer,
+    raster: &RadarRaster,
+    overlays: &[Overlay<'_>],
+    detail: MapDetail,
+    options: &FrameOptions,
+) -> Vec<u8> {
+    let sweep = renderer.prepare_sweep(raster);
+    let site: PreparedSite = renderer.prepare_site(raster.site_lat, raster.site_lon, detail, overlays).unwrap();
+    renderer.render_prepared_rgba(&sweep, Some(&site), options).unwrap()
+}
 
 fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../darxen_core/tests/fixtures").join(name)
@@ -62,7 +80,7 @@ fn prepared_frames_match_fresh_renders_across_views_and_sizes() {
     let fresh = Renderer::new().unwrap();
 
     let sweep = renderer.prepare_sweep(&raster);
-    let site = renderer.prepare_site(raster.site_lat, raster.site_lon, raster.max_range_km, &overlays).unwrap();
+    let site = renderer.prepare_site(raster.site_lat, raster.site_lon, WHOLE_MAP, &overlays).unwrap();
     assert_eq!(site.layer_count(), 2);
 
     // (frame, dash builds so far): pans and zooms within an octave reuse the
@@ -83,7 +101,7 @@ fn prepared_frames_match_fresh_renders_across_views_and_sizes() {
     let bare = fresh.render_rgba(&raster, &[], &frames[0].0).unwrap();
     for (i, (options, builds)) in frames.iter().enumerate() {
         let reused = renderer.render_prepared_rgba(&sweep, Some(&site), options).unwrap();
-        let expected = fresh.render_rgba(&raster, &overlays, options).unwrap();
+        let expected = fresh_render(&fresh, &raster, &overlays, WHOLE_MAP, options);
         assert_eq!(reused.len(), (options.width * options.height * 4) as usize);
         let differing = reused.iter().zip(&expected).filter(|(a, b)| a != b).count();
         assert_eq!(differing, 0, "frame {i} {options:?}: {differing} bytes differ from a fresh render");
@@ -101,7 +119,7 @@ fn dash_octaves_are_cached_least_recently_used_first() {
     let map = Map::load();
     let renderer = Renderer::new().expect("a GPU adapter is required for this test");
     let sweep = renderer.prepare_sweep(&raster);
-    let site = renderer.prepare_site(raster.site_lat, raster.site_lon, raster.max_range_km, &map.overlays()).unwrap();
+    let site = renderer.prepare_site(raster.site_lat, raster.site_lon, WHOLE_MAP, &map.overlays()).unwrap();
 
     let at = |zoom| {
         renderer.render_prepared_rgba(&sweep, Some(&site), &frame(200, 200, zoom, [0.0, 0.0])).unwrap();
@@ -124,16 +142,20 @@ fn sweeps_from_one_radar_share_a_prepared_site() {
     let renderer = Renderer::new().expect("a GPU adapter is required for this test");
     let fresh = Renderer::new().unwrap();
 
-    let site = renderer.prepare_site(p94.site_lat, p94.site_lon, p94.max_range_km, &overlays).unwrap();
+    let site = renderer.prepare_site(p94.site_lat, p94.site_lon, WHOLE_MAP, &overlays).unwrap();
     let sweeps = [renderer.prepare_sweep(&p94), renderer.prepare_sweep(&mock)];
     assert!(sweeps.iter().all(|s| site.matches(s)));
+    // A product with another range from the same radar shares the map too.
+    let mut short = p94.clone();
+    short.max_range_km = 230.0;
+    assert!(site.matches(&renderer.prepare_sweep(&short)), "range does not matter");
 
     // Scrub the two-frame loop back and forth at two views.
     let mut frames = Vec::new();
     for options in [frame(500, 400, 2.0, [-20.0, 10.0]), frame(500, 400, 2.0, [25.0, -15.0])] {
         for (sweep, raster) in sweeps.iter().zip([&p94, &mock]).chain(sweeps.iter().zip([&p94, &mock])) {
             let reused = renderer.render_prepared_rgba(sweep, Some(&site), &options).unwrap();
-            let expected = fresh.render_rgba(raster, &overlays, &options).unwrap();
+            let expected = fresh_render(&fresh, raster, &overlays, WHOLE_MAP, &options);
             assert!(reused == expected, "{} at {options:?} differs from a fresh render", raster.site_id);
             frames.push(reused);
         }
@@ -164,6 +186,6 @@ fn invalid_dash_lengths_are_rejected() {
         layer: &map.states,
         style: LineStyle { color: [0xFF; 4], width_px: 1.0, dash_px: Some([4.0, 0.0]) },
     };
-    let err = renderer.prepare_site(raster.site_lat, raster.site_lon, raster.max_range_km, &[bad]);
+    let err = renderer.prepare_site(raster.site_lat, raster.site_lon, WHOLE_MAP, &[bad]);
     assert!(matches!(err, Err(RenderError::InvalidStyle(_))));
 }

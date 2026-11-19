@@ -17,7 +17,7 @@ use gif::{DisposalMethod, Frame, Repeat};
 
 use darxen_core::radar::RadarRaster;
 
-use crate::{FrameOptions, Overlay, PreparedSite, RenderError, Renderer};
+use crate::{FrameOptions, MapDetail, Overlay, PreparedSite, RenderError, Renderer};
 
 /// Receives straight-alpha RGBA frames in display order.
 pub trait AnimationEncoder {
@@ -242,8 +242,9 @@ pub struct AnimationReport {
 /// included) are rendered for the palette, then every frame is rendered and
 /// encoded in turn. `load(i)` decodes frame `i` (it is called again for
 /// sampled frames), and `decorate(i, raster, rgba)` draws over a rendered
-/// frame (annotations). The map is projected once, and again only when a
-/// frame's site or range differs.
+/// frame (annotations). The map is projected once for the view
+/// ([`MapDetail::for_view`]), and again only when a frame's site, or the
+/// detail its range calls for, differs.
 #[allow(clippy::too_many_arguments)]
 pub fn render_animation(
     renderer: &Renderer,
@@ -265,13 +266,10 @@ pub fn render_animation(
     let mut render = |i: usize| -> Result<Vec<u8>, RenderError> {
         let raster = load(i)?;
         let sweep = renderer.prepare_sweep(&raster);
-        if !overlays.is_empty() && !site.as_ref().is_some_and(|s| s.matches(&sweep)) {
-            site = Some(renderer.prepare_site(
-                raster.site_lat,
-                raster.site_lon,
-                raster.max_range_km,
-                overlays,
-            )?);
+        let detail = MapDetail::for_view(&options.view, options.width, options.height, raster.max_range_km);
+        let reusable = site.as_ref().is_some_and(|s| s.matches(&sweep) && s.detail() == detail);
+        if !overlays.is_empty() && !reusable {
+            site = Some(renderer.prepare_site(raster.site_lat, raster.site_lon, detail, overlays)?);
         }
         let mut rgba = renderer.render_prepared_rgba(&sweep, site.as_ref(), options)?;
         decorate(i, &raster, &mut rgba);

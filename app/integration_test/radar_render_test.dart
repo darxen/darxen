@@ -68,13 +68,13 @@ void main() {
   });
 
   // Canvas 400 × 400, max range 200 km → 1 px per km, radar at (200, 200).
-  testWidgets('overlay maps km to pixels, north up, clipped to range', (tester) async {
+  testWidgets('overlay maps km to pixels, north up, and is not clipped to range', (tester) async {
     final key = GlobalKey();
     final overlay = ProjectedOverlay(
       const OverlayStyle(asset: 'unused', color: Color(0xFFFF0000), strokeWidth: 3),
       Float32List.fromList([
         0, 0, 0, 100, // 100 km due north → (200, 200)–(200, 100)
-        150, 150, 190, 150, // NE, entirely beyond 200 km → clipped away
+        150, 150, 190, 150, // NE, entirely beyond 200 km: the map fills the view
       ]),
     );
     await tester.pumpWidget(
@@ -95,7 +95,7 @@ void main() {
     expect(_rgba(px, 400, 200, 150), [255, 0, 0, 255], reason: 'on the north segment');
     expect(_rgba(px, 400, 200, 250)[3], 0, reason: 'south of the radar: y must be flipped');
     expect(_rgba(px, 400, 210, 150)[3], 0, reason: '10 px east of a 3 px line');
-    expect(_rgba(px, 400, 370, 50)[3], 0, reason: 'beyond max range: clipped');
+    expect(_rgba(px, 400, 370, 50), [255, 0, 0, 255], reason: 'beyond max range: still drawn');
   });
 
   testWidgets('renders KTBW P94 with state and county overlays', (tester) async {

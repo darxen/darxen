@@ -15,7 +15,8 @@
 //! let raster = radar::RadarRaster::from_product(&product)?;
 //!
 //! let states = overlay::ParsedLayer::parse_bytes(&std::fs::read("states.shp")?)?;
-//! let projection = overlay::RadarProjection::new(raster.site_lat, raster.site_lon, raster.max_range_km.into())?;
+//! let extent = overlay::MapExtent::Range(raster.max_range_km.into());
+//! let projection = overlay::RadarProjection::new(raster.site_lat, raster.site_lon, extent)?;
 //! let lines = states.project(&projection);
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```

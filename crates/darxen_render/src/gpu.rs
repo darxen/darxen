@@ -22,12 +22,16 @@ use bytemuck::{Pod, Zeroable};
 use darxen_core::{overlay::RadarProjection, radar::RadarRaster};
 use wgpu::util::DeviceExt;
 
-use crate::{base_px_per_km, map::dash_segments, FrameOptions, Geometry, Overlay, RenderError};
+use crate::{base_px_per_km, map::dash_segments, FrameOptions, Geometry, MapDetail, Overlay, RenderError};
 
 /// Framebuffer format: plain (non-sRGB) RGBA8, so palette bytes come out
 /// unchanged, matching the Flutter renderer.
 const TARGET_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 const SAMPLES: u32 = 4;
+
+/// How far apart two sites may be and still share a [`PreparedSite`]: the
+/// same tolerance as the app's `SiteMapResource`.
+pub const SITE_TOLERANCE_DEG: f64 = 1e-4;
 
 /// Coarsest and finest zoom octaves that get their own dash lengths, as in the
 /// app's `ProjectedOverlay`. Within an octave dashes are 1–2× nominal length.
@@ -38,11 +42,6 @@ pub const MAX_DASH_OCTAVE: i32 = 6;
 /// one octave boundary does not re-dash.
 pub const MAX_CACHED_DASH_OCTAVES: usize = 2;
 
-/// How far apart two sites may be and still share a [`PreparedSite`]: the
-/// same tolerances as the app's `SiteMapResource`.
-pub const SITE_TOLERANCE_DEG: f64 = 1e-4;
-/// See [`SITE_TOLERANCE_DEG`].
-pub const RANGE_TOLERANCE_KM: f32 = 1e-3;
 
 /// The dash octave for `zoom`: `floor(log2(zoom))`, clamped to
 /// [`MIN_DASH_OCTAVE`]..=[`MAX_DASH_OCTAVE`].
@@ -312,14 +311,17 @@ impl Renderer {
     ///
     /// Solid layers are uploaded now. Dashed layers keep their km geometry
     /// and are dashed and uploaded on first use at each zoom octave.
+    ///
+    /// `detail` sets how far the map reaches and how much it is simplified;
+    /// [`MapDetail::for_view`] fits both to one view.
     pub fn prepare_site(
         &self,
         site_lat: f64,
         site_lon: f64,
-        max_range_km: f32,
+        detail: MapDetail,
         overlays: &[Overlay<'_>],
     ) -> Result<PreparedSite, RenderError> {
-        let projection = RadarProjection::new(site_lat, site_lon, f64::from(max_range_km))?;
+        let projection = RadarProjection::new(site_lat, site_lon, detail.extent)?;
         let mut layers = Vec::with_capacity(overlays.len());
         for overlay in overlays {
             let style = overlay.style;
@@ -328,7 +330,10 @@ impl Renderer {
             {
                 return Err(RenderError::InvalidStyle(format!("dash lengths must be positive, got {on}/{off}")));
             }
-            let coords = overlay.layer.project(&projection).coords;
+            let coords = match detail.tolerance_km {
+                0.0 => overlay.layer.project(&projection).coords,
+                tolerance => overlay.layer.project_lod(&projection, &[tolerance]).remove(0).coords,
+            };
             if coords.is_empty() {
                 continue; // nothing of this layer within range
             }
@@ -342,7 +347,7 @@ impl Renderer {
             renderer_id: self.id,
             site_lat,
             site_lon,
-            max_range_km,
+            detail,
             layers,
             dashed: Mutex::new(VecDeque::new()),
             dash_builds: AtomicUsize::new(0),
@@ -366,7 +371,10 @@ impl Renderer {
         let sweep = self.prepare_sweep(raster);
         let site = match overlays {
             [] => None,
-            _ => Some(self.prepare_site(raster.site_lat, raster.site_lon, raster.max_range_km, overlays)?),
+            _ => {
+                let detail = MapDetail::for_view(&options.view, options.width, options.height, raster.max_range_km);
+                Some(self.prepare_site(raster.site_lat, raster.site_lon, detail, overlays)?)
+            }
         };
         self.render_prepared_rgba(&sweep, site.as_ref(), options)
     }
@@ -391,9 +399,7 @@ impl Renderer {
         {
             return Err(RenderError::SiteMismatch {
                 site: [site.site_lat, site.site_lon],
-                site_range_km: site.max_range_km,
                 sweep: [sweep.site_lat, sweep.site_lon],
-                sweep_range_km: sweep.max_range_km,
             });
         }
         let (width, height) = (options.width, options.height);
@@ -725,7 +731,7 @@ pub struct PreparedSite {
     renderer_id: u64,
     site_lat: f64,
     site_lon: f64,
-    max_range_km: f32,
+    detail: MapDetail,
     /// Non-empty layers, bottom to top.
     layers: Vec<SiteLayer>,
     /// Dashed layers at recently used scales, least recently used first.
@@ -734,13 +740,12 @@ pub struct PreparedSite {
 }
 
 impl PreparedSite {
-    /// Whether `sweep` is from this site and range (within
-    /// [`SITE_TOLERANCE_DEG`] and [`RANGE_TOLERANCE_KM`]), so this site's
-    /// layers line up with it.
+    /// Whether `sweep` is from this site (within [`SITE_TOLERANCE_DEG`]), so
+    /// this site's layers line up with it. The map does not depend on the
+    /// sweep's range, so products of any range share it.
     pub fn matches(&self, sweep: &PreparedSweep) -> bool {
         (self.site_lat - sweep.site_lat).abs() <= SITE_TOLERANCE_DEG
             && (self.site_lon - sweep.site_lon).abs() <= SITE_TOLERANCE_DEG
-            && (self.max_range_km - sweep.max_range_km).abs() <= RANGE_TOLERANCE_KM
     }
 
     /// Radar site latitude, degrees.
@@ -753,9 +758,9 @@ impl PreparedSite {
         self.site_lon
     }
 
-    /// Projection range, km.
-    pub fn max_range_km(&self) -> f32 {
-        self.max_range_km
+    /// How far the map reaches and how much it was simplified.
+    pub fn detail(&self) -> MapDetail {
+        self.detail
     }
 
     /// Layers with at least one segment in range.

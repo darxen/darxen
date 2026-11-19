@@ -60,9 +60,15 @@ class CityStyle {
       );
 }
 
-/// Minimum population (exclusive) shown at a view [zoom]:
-/// below 3× only cities over 250,000; 3–10× over 50,000; above 10× all.
-int minimumPopulationForZoom(double zoom) {
+/// Below this scale (logical pixels per km, a multi-state view) only the
+/// largest cities are drawn.
+const wideViewPxPerKm = 0.15;
+
+/// Minimum population (exclusive) shown at a view [zoom] and scale
+/// [pxPerKm]: wider than [wideViewPxPerKm] only cities over 1,000,000;
+/// otherwise below 3× zoom over 250,000, 3–10× over 50,000, above 10× all.
+int minimumPopulationForView(double zoom, double pxPerKm) {
+  if (pxPerKm < wideViewPxPerKm) return 1000000;
   if (zoom < 3) return 250000;
   if (zoom <= 10) return 50000;
   return -1;
@@ -98,7 +104,7 @@ List<CityPlacement> placeCities({
   required Size Function(int index) labelSize,
   double labelGap = 4.0,
 }) {
-  final minimum = minimumPopulationForZoom(geometry.zoom);
+  final minimum = minimumPopulationForView(geometry.zoom, geometry.pxPerKm);
   final visible = Offset.zero & canvasSize;
   final placedLabels = _RectGrid(64);
   final placements = <CityPlacement>[];
@@ -185,15 +191,10 @@ class CityLayer {
     CityStyle style, {
     required double siteLat,
     required double siteLon,
-    required double maxRangeKm,
     AssetBundle? bundle,
   }) async {
     final source = await MapSources.points(style.shpAsset, style.dbfAsset, bundle: bundle);
-    final cities = await source.projectCities(
-      siteLat: siteLat,
-      siteLon: siteLon,
-      maxRangeKm: maxRangeKm,
-    );
+    final cities = await source.projectCities(siteLat: siteLat, siteLon: siteLon);
     return CityLayer(style, cities);
   }
 }

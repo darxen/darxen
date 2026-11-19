@@ -1,6 +1,8 @@
 use std::io::Cursor;
 
-use darxen_core::overlay::{LineSegments, OverlayError, ParsedLayer, RadarProjection, EARTH_RADIUS_KM};
+use darxen_core::overlay::{
+    LineSegments, MapExtent, OverlayError, ParsedLayer, RadarProjection, DEFAULT_LOD_TOLERANCES_KM, EARTH_RADIUS_KM,
+};
 use shapefile::{Point, Polygon, PolygonRing, Polyline, ShapeWriter};
 
 /// KTBW (Tampa Bay) from the P94 fixture's PDB.
@@ -8,7 +10,7 @@ const KTBW: (f64, f64) = (27.705, -82.402);
 const KM_PER_DEGREE: f64 = EARTH_RADIUS_KM * std::f64::consts::PI / 180.0;
 
 fn ktbw(max_range_km: f64) -> RadarProjection {
-    RadarProjection::new(KTBW.0, KTBW.1, max_range_km).unwrap()
+    RadarProjection::new(KTBW.0, KTBW.1, MapExtent::Range(max_range_km)).unwrap()
 }
 
 /// Parses `shp` and projects it around `p`.
@@ -51,7 +53,7 @@ fn cardinal_directions_and_scale() {
     let (x, y) = p.project(KTBW.1, KTBW.0 - 1.0);
     assert!(close(x, 0.0, 1e-9) && close(y, -KM_PER_DEGREE, 1e-6), "south: ({x}, {y})");
 
-    let equator = RadarProjection::new(0.0, 0.0, 460.0).unwrap();
+    let equator = RadarProjection::new(0.0, 0.0, MapExtent::Range(460.0)).unwrap();
     let (x, y) = equator.project(1.0, 0.0);
     assert!(close(x, KM_PER_DEGREE, 1e-6) && close(y, 0.0, 1e-9), "east: ({x}, {y})");
     let (x, y) = equator.project(-1.0, 0.0);
@@ -79,7 +81,7 @@ fn distance_and_bearing_match_spherical_trigonometry() {
 
 #[test]
 fn projection_is_continuous_across_the_antimeridian() {
-    let p = RadarProjection::new(0.0, 179.5, 460.0).unwrap();
+    let p = RadarProjection::new(0.0, 179.5, MapExtent::Range(460.0)).unwrap();
     let (x, y) = p.project(-179.5, 0.0);
     assert!(close(x, KM_PER_DEGREE, 1e-6) && close(y, 0.0, 1e-9), "({x}, {y})");
 
@@ -95,7 +97,7 @@ fn projection_is_continuous_across_the_antimeridian() {
 fn invalid_parameters_are_rejected() {
     for (lat, lon, range) in [(91.0, 0.0, 1.0), (0.0, 181.0, 1.0), (0.0, 0.0, 0.0), (f64::NAN, 0.0, 1.0)] {
         assert!(matches!(
-            RadarProjection::new(lat, lon, range),
+            RadarProjection::new(lat, lon, MapExtent::Range(range)),
             Err(OverlayError::InvalidParameters(_))
         ));
     }
@@ -224,7 +226,7 @@ fn parsed_layer_reprojects_without_reparsing() {
     // KTBW, then KOKX (New York): one parse serves both sites, identically to
     // a fresh parse per site.
     for (lat, lon) in [KTBW, (40.866, -72.864)] {
-        let p = RadarProjection::new(lat, lon, 460.0).unwrap();
+        let p = RadarProjection::new(lat, lon, MapExtent::Range(460.0)).unwrap();
         let once = layer.project(&p);
         assert_eq!(once, project_bytes(&bytes, &p).unwrap());
         assert!(once.segment_count() > 500, "{lat}, {lon}: {:?}", once.stats);
@@ -238,4 +240,87 @@ fn parsed_layer_counts_ignored_shapes() {
     assert_eq!(layer.shape_count(), 0);
     let out = layer.project(&ktbw(460.0));
     assert_eq!((out.stats.shapes, out.stats.shapes_ignored, out.segment_count()), (0, 1, 0));
+}
+
+// ---------------------------------------------------------------------------
+// Unlimited extent, inverse projection and level of detail
+// ---------------------------------------------------------------------------
+
+#[test]
+fn unproject_inverts_project() {
+    // A small deterministic generator: no extra dependencies.
+    let mut seed = 0x2545_F491_4F6C_DD1Du64;
+    let mut next = || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        (seed >> 11) as f64 / (1u64 << 53) as f64
+    };
+    for (lat0, lon0) in [(0.0, 0.0), (27.0, -82.4), (61.0, -150.0), (13.45, 144.8)] {
+        let p = RadarProjection::new(lat0, lon0, MapExtent::Hemisphere).unwrap();
+        assert_eq!(p.unproject(0.0, 0.0), (lon0, lat0), "ρ = 0 is the site");
+        for _ in 0..2000 {
+            let (bearing, distance) = (next() * std::f64::consts::TAU, next() * 9000.0);
+            let (dx, dy) = (distance * bearing.sin(), distance * bearing.cos());
+            let (lon, lat) = p.unproject(dx, dy);
+            assert!((-180.0..=180.0).contains(&lon) && (-90.0..=90.0).contains(&lat));
+            let (x, y) = p.project(lon, lat);
+            let back = p.unproject(x, y);
+            let dlon = ((back.0 - lon + 540.0) % 360.0 - 180.0).abs();
+            assert!(dlon < 1e-6 && (back.1 - lat).abs() < 1e-6, "site ({lat0}, {lon0}): {back:?} vs ({lon}, {lat})");
+            assert!((x - dx).abs() < 1e-6 && (y - dy).abs() < 1e-6, "round trip in km");
+        }
+    }
+}
+
+#[test]
+fn hemisphere_keeps_far_states_and_drops_the_antipode() {
+    let p = RadarProjection::new(KTBW.0, KTBW.1, MapExtent::Hemisphere).unwrap();
+    // ~3,000 km away (Montana) and past 90° (Indian Ocean).
+    let near = Polyline::new(vec![Point::new(-110.0, 46.0), Point::new(-109.0, 46.5)]);
+    let far = Polyline::new(vec![Point::new(80.0, -20.0), Point::new(81.0, -21.0)]);
+    let out = project_bytes(&write_shapefile(&[near, far]), &p).unwrap();
+    assert_eq!(out.segment_count(), 1);
+    let (x, y) = (f64::from(out.coords[0]), f64::from(out.coords[1]));
+    assert!(x.hypot(y) > 2500.0, "kept the far segment: {} km", x.hypot(y));
+}
+
+#[test]
+fn lod_level_zero_is_full_detail() {
+    let states = ParsedLayer::parse_bytes(&std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/states.shp")).unwrap())
+        .unwrap();
+    for extent in [MapExtent::Range(460.0), MapExtent::Hemisphere] {
+        let p = RadarProjection::new(KTBW.0, KTBW.1, extent).unwrap();
+        let levels = states.project_lod(&p, &DEFAULT_LOD_TOLERANCES_KM);
+        assert_eq!(levels.len(), 4);
+        assert_eq!(levels[0], states.project(&p));
+        let counts: Vec<_> = levels.iter().map(LineSegments::segment_count).collect();
+        assert!(counts.windows(2).all(|w| w[0] >= w[1]), "coarser levels are smaller: {counts:?}");
+        assert!(counts[3] < counts[0] / 4, "{extent:?}: {counts:?}");
+    }
+}
+
+/// `cargo test -p darxen_core --release --test overlay_test -- --ignored --nocapture`
+#[test]
+#[ignore = "benchmark: run with --ignored --nocapture"]
+fn lod_benchmark_standard_layers_from_ktbw() {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../app/assets/shapefiles");
+    let p = RadarProjection::new(KTBW.0, KTBW.1, MapExtent::Hemisphere).unwrap();
+    let (mut total_time, mut total_bytes) = (std::time::Duration::ZERO, 0usize);
+    for name in ["states", "counties", "rivers", "highways"] {
+        let layer = ParsedLayer::parse_bytes(&std::fs::read(format!("{dir}/{name}.shp")).unwrap()).unwrap();
+        let started = std::time::Instant::now();
+        let levels = layer.project_lod(&p, &DEFAULT_LOD_TOLERANCES_KM);
+        let elapsed = started.elapsed();
+        total_time += elapsed;
+        let bytes: usize = levels.iter().map(|l| l.coords.len() * 4).sum();
+        total_bytes += bytes;
+        let counts: Vec<_> = levels.iter().map(LineSegments::segment_count).collect();
+        println!(
+            "{name:9} {:>8} points  segments per level {counts:?}  {:.1} MB  {elapsed:.0?}",
+            layer.point_count(),
+            bytes as f64 / 1e6
+        );
+    }
+    println!("total {:.1} MB in {total_time:.0?} (targets: < 25 MB, < 400 ms in release)", total_bytes as f64 / 1e6);
 }

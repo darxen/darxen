@@ -95,7 +95,7 @@ void main() {
       expect(t.y, greaterThan(15));
     });
 
-    testWidgets('pinch zooms and is clamped to [0.5, 100]', (tester) async {
+    testWidgets('pinch zooms and is clamped to [6000 km across, 100]', (tester) async {
       final controller = await _pumpViewport(tester);
 
       // The recognizer re-bases its span after the touch slop, so a 100 → 300 px
@@ -111,7 +111,11 @@ void main() {
       for (var i = 0; i < 4; i++) {
         await _pinch(tester, from: 390, to: 10);
       }
-      expect(controller.value.getMaxScaleOnAxis(), closeTo(0.5, 1e-6), reason: 'min scale');
+      expect(
+        controller.value.getMaxScaleOnAxis(),
+        closeTo(RadarViewport.minScaleForRange(_mockRangeKm), 1e-6),
+        reason: 'min scale: 6000 km across the shorter side',
+      );
     });
 
     testWidgets('mouse wheel zooms', (tester) async {

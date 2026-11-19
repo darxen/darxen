@@ -34,6 +34,7 @@ class OverlayStyle {
     required this.color,
     this.strokeWidth = 1.0,
     this.dash,
+    this.minPxPerKm = 0,
   });
 
   /// Asset key of the `.shp` file, e.g. `assets/shapefiles/states.shp`.
@@ -46,37 +47,88 @@ class OverlayStyle {
   /// Dash pattern in logical pixels; `null` draws solid lines.
   final DashPattern? dash;
 
+  /// The layer is hidden when zoomed out below this scale (logical pixels
+  /// per km), so a nationwide view is not a solid mesh of counties.
+  final double minPxPerKm;
+
+  /// Whether the layer is drawn at [pxPerKm].
+  bool visibleAt(double pxPerKm) => pxPerKm >= minPxPerKm;
+
   @override
   bool operator ==(Object other) =>
       other is OverlayStyle &&
       other.asset == asset &&
       other.color == color &&
       other.strokeWidth == strokeWidth &&
-      other.dash == dash;
+      other.dash == dash &&
+      other.minPxPerKm == minPxPerKm;
 
   @override
-  int get hashCode => Object.hash(asset, color, strokeWidth, dash);
+  int get hashCode => Object.hash(asset, color, strokeWidth, dash, minPxPerKm);
 }
 
-/// An overlay projected around one radar site.
+/// Douglas–Peucker tolerances (km) of the detail levels lines are projected
+/// at, full detail first. Mirrors `darxen_core`'s
+/// `DEFAULT_LOD_TOLERANCES_KM` (the bridge's `defaultLodTolerancesKm()`; an integration test checks they agree).
+const lodTolerancesKm = [0.0, 1.0, 4.0, 16.0];
+
+/// A detail level's tolerance may be at most this many pixels on screen, so
+/// simplification never shows.
+const maxLodTolerancePx = 0.5;
+
+/// The coarsest level of [tolerancesKm] (ascending) whose tolerance is at
+/// most [maxLodTolerancePx] at [pxPerKm].
+int lodLevelFor(double pxPerKm, [List<double> tolerancesKm = lodTolerancesKm]) {
+  var level = 0;
+  for (var i = 0; i < tolerancesKm.length; i++) {
+    if (tolerancesKm[i] * pxPerKm <= maxLodTolerancePx) level = i;
+  }
+  return level;
+}
+
+/// An overlay projected around one radar site, at one or more levels of
+/// detail.
 ///
-/// Segments are bucketed into a [SegmentGrid] once, so each frame strokes only
-/// the cells near the visible area: at high zoom that is a few kilometres of
-/// lines instead of everything within range. Dashed styles are dashed lazily
-/// per cell and zoom octave.
+/// Each level's segments are bucketed into a [SegmentGrid] once (coarser
+/// levels in larger cells: `20 × 4^level` km), so each frame strokes only the
+/// cells near the visible area, at the coarsest level that still looks
+/// exact ([lodLevelFor]). Dashed styles are dashed lazily per cell, level and
+/// zoom octave.
 ///
-/// The buffer handed to the canvas is rebuilt only when the visible cell range
-/// or the dash octave changes, not on every paint.
+/// The buffer handed to the canvas is rebuilt only when the level, visible
+/// cell range or dash octave changes, not on every paint.
 class ProjectedOverlay {
-  ProjectedOverlay(this.style, this.segments) : grid = SegmentGrid(segments);
+  /// One full-detail level.
+  ProjectedOverlay(OverlayStyle style, Float32List segments)
+    : this.levels(style, [segments], const [0.0]);
+
+  /// One level per tolerance (km, ascending, the first 0).
+  ProjectedOverlay.levels(this.style, this.levelSegments, this.tolerancesKm)
+    : assert(levelSegments.length == tolerancesKm.length && levelSegments.isNotEmpty),
+      grids = [
+        for (var i = 0; i < levelSegments.length; i++)
+          SegmentGrid(levelSegments[i], cellKm: 20.0 * math.pow(4, i)),
+      ];
 
   final OverlayStyle style;
 
-  /// `[x1, y1, x2, y2, …]` in km from the radar; x east, y north.
-  final Float32List segments;
+  /// Per level, `[x1, y1, x2, y2, …]` in km from the radar; x east, y north.
+  final List<Float32List> levelSegments;
 
-  /// [segments] bucketed by location.
-  final SegmentGrid grid;
+  /// Simplification tolerance of each level, km.
+  final List<double> tolerancesKm;
+
+  /// [levelSegments] bucketed by location, per level.
+  final List<SegmentGrid> grids;
+
+  /// Full-detail segments.
+  Float32List get segments => levelSegments.first;
+
+  /// Full-detail grid.
+  SegmentGrid get grid => grids.first;
+
+  /// Level of detail chosen by the last [segmentsFor] call.
+  int get lastLevel => _visibleLevel ?? 0;
 
   /// Dashed cells per zoom octave (octave → cell key → dashes), least
   /// recently used octave first. Holds at most [maxCachedDashOctaves].
@@ -87,10 +139,11 @@ class ProjectedOverlay {
   Float32List? _visible;
   CellRange? _visibleRange;
   int? _visibleOctave;
+  int? _visibleLevel;
 
   /// Coarsest and finest zoom octaves that get their own dash lengths. Beyond
   /// the finest, dashes grow with zoom, which bounds work per cell.
-  static const int minDashOctave = -1;
+  static const int minDashOctave = -3;
   static const int maxDashOctave = 6;
 
   /// Zoom octaves whose dashed cells are kept; zooming back and forth across
@@ -99,7 +152,11 @@ class ProjectedOverlay {
 
   /// Dash octaves currently cached, least recently used first (for tests).
   @visibleForTesting
-  Iterable<int> get cachedDashOctaves => _dashed.keys;
+  Iterable<int> get cachedDashOctaves => _dashed.keys.map(_octaveOf);
+
+  /// Dash caches are keyed by level and octave.
+  static int _dashKey(int level, int octave) => (octave + 64) * 16 + level;
+  static int _octaveOf(int key) => key ~/ 16 - 64;
 
   /// The segments to stroke for a [canvasSize] canvas under [geometry]: those
   /// in grid cells overlapping the visible area, dashed for the current zoom
@@ -109,6 +166,8 @@ class ProjectedOverlay {
   /// Returns the same buffer while the visible cell range and octave are
   /// unchanged, so painting at frame rate allocates nothing.
   Float32List segmentsFor(RadarGeometry geometry, Size canvasSize) {
+    final level = lodLevelFor(geometry.pxPerKm, tolerancesKm);
+    final grid = grids[level];
     final (x0, y0) = geometry.screenToKm(Offset.zero);
     final (x1, y1) = geometry.screenToKm(canvasSize.bottomRight(Offset.zero));
     final range = grid.cellRangeFor(Rect.fromLTRB(
@@ -132,7 +191,12 @@ class ProjectedOverlay {
     }
 
     final cached = _visible;
-    if (cached != null && range == _visibleRange && octave == _visibleOctave) return cached;
+    if (cached != null &&
+        level == _visibleLevel &&
+        range == _visibleRange &&
+        octave == _visibleOctave) {
+      return cached;
+    }
 
     final cells = grid.cellsIn(range);
     final Float32List visible;
@@ -140,7 +204,7 @@ class ProjectedOverlay {
       visible = grid.concat(cells, grid.segmentsIn);
     } else {
       final pxPerKm = geometry.basePxPerKm * math.pow(2, octave);
-      final perCell = _dashCacheFor(octave);
+      final perCell = _dashCacheFor(_dashKey(level, octave));
       visible = grid.concat(
         cells,
         (cell) => perCell.putIfAbsent(
@@ -152,36 +216,37 @@ class ProjectedOverlay {
     _visible = visible;
     _visibleRange = range;
     _visibleOctave = octave;
+    _visibleLevel = level;
     return visible;
   }
 
-  /// The dash cache for [octave], marked most recently used; evicts the least
-  /// recently used octave beyond [maxCachedDashOctaves].
-  Map<int, Float32List> _dashCacheFor(int octave) {
-    final cache = _dashed.remove(octave) ?? <int, Float32List>{};
-    _dashed[octave] = cache;
+  /// The dash cache for [key] (level and octave), marked most recently used;
+  /// evicts the least recently used beyond [maxCachedDashOctaves].
+  Map<int, Float32List> _dashCacheFor(int key) {
+    final cache = _dashed.remove(key) ?? <int, Float32List>{};
+    _dashed[key] = cache;
     while (_dashed.length > maxCachedDashOctaves) {
       _dashed.remove(_dashed.keys.first);
     }
     return cache;
   }
 
-  /// Projects [style]'s asset in Rust around the given site. The asset itself
-  /// crosses FFI and is parsed only the first time (see [MapSources]).
+  /// Projects [style]'s asset in Rust around the given site, over the whole
+  /// hemisphere, at every [lodTolerancesKm] level. The asset itself crosses
+  /// FFI and is parsed only the first time (see [MapSources]).
   static Future<ProjectedOverlay> load(
     OverlayStyle style, {
     required double siteLat,
     required double siteLon,
-    required double maxRangeKm,
     AssetBundle? bundle,
   }) async {
     final source = await MapSources.lines(style.asset, bundle: bundle);
-    final lines = await source.projectLines(
+    final levels = await source.projectLinesLod(
       siteLat: siteLat,
       siteLon: siteLon,
-      maxRangeKm: maxRangeKm,
+      tolerancesKm: lodTolerancesKm,
     );
-    return ProjectedOverlay(style, lines.segments);
+    return ProjectedOverlay.levels(style, levels, lodTolerancesKm);
   }
 }
 
@@ -389,13 +454,15 @@ Float32List dashSegments(Float32List segments, double on, double off) {
   return out.build();
 }
 
-/// Strokes km-space line segments over the radar.
+/// Strokes km-space line segments over the radar, across the whole canvas
+/// (the map is not clipped to the radar's range).
 ///
 /// The km → pixel transform comes from [RadarGeometry], the same mapping that
 /// feeds the radar shader, and is applied to the canvas, so the segment
 /// buffers go to the GPU untouched in one `drawRawPoints` call per layer.
 /// Stroke widths are divided by the current scale, so lines keep a constant
-/// on-screen width at every zoom.
+/// on-screen width at every zoom. Layers below their
+/// [OverlayStyle.minPxPerKm] are skipped.
 class OverlayPainter extends CustomPainter {
   OverlayPainter({required this.overlays, required this.maxRangeKm, this.view})
       : super(repaint: view);
@@ -412,12 +479,10 @@ class OverlayPainter extends CustomPainter {
 
     canvas.save();
     canvas.clipRect(Offset.zero & size);
-    canvas.clipPath(
-      Path()..addOval(Rect.fromCircle(center: geometry.origin, radius: geometry.rangeRadiusPx)),
-    );
     geometry.applyKmTransform(canvas);
 
     for (final overlay in overlays) {
+      if (!overlay.style.visibleAt(pxPerKm)) continue;
       final dashed = overlay.style.dash != null;
       final paint = Paint()
         ..color = overlay.style.color

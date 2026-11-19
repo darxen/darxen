@@ -7,41 +7,14 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `cities`, `lines`, `overlay_lines`, `projection`
+// These functions are ignored because they are not marked as `pub`: `hemisphere`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `ParsedSource`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`
 
-/// Projects the lines and polygon outlines of a `.shp` file around a radar site,
-/// keeping only segments that pass within `max_range_km` of it.
-///
-/// Takes the file's bytes so Dart can feed it from bundled assets or disk alike.
-Future<OverlayLines> projectOverlay({
-  required List<int> shpBytes,
-  required double siteLat,
-  required double siteLon,
-  required double maxRangeKm,
-}) => RustLib.instance.api.crateApiOverlayProjectOverlay(
-  shpBytes: shpBytes,
-  siteLat: siteLat,
-  siteLon: siteLon,
-  maxRangeKm: maxRangeKm,
-);
-
-/// Reads city points from a `.shp` + `.dbf` pair and projects those within
-/// `max_range_km` of the site, largest population first.
-Future<List<CityPoint>> projectCities({
-  required List<int> shpBytes,
-  required List<int> dbfBytes,
-  required double siteLat,
-  required double siteLon,
-  required double maxRangeKm,
-}) => RustLib.instance.api.crateApiOverlayProjectCities(
-  shpBytes: shpBytes,
-  dbfBytes: dbfBytes,
-  siteLat: siteLat,
-  siteLon: siteLon,
-  maxRangeKm: maxRangeKm,
-);
+/// The levels of detail the app projects lines at: Douglas–Peucker
+/// tolerances in km, full detail first (`DEFAULT_LOD_TOLERANCES_KM`).
+Float64List defaultLodTolerancesKm() =>
+    RustLib.instance.api.crateApiOverlayDefaultLodTolerancesKm();
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShapefileSource>>
 abstract class ShapefileSource implements RustOpaqueInterface {
@@ -56,18 +29,23 @@ abstract class ShapefileSource implements RustOpaqueInterface {
     dbfBytes: dbfBytes,
   );
 
-  /// Like [`project_cities`], without re-sending or re-parsing the files.
+  /// Projects the cities around a radar site, largest population first.
   Future<List<CityPoint>> projectCities({
     required double siteLat,
     required double siteLon,
-    required double maxRangeKm,
   });
 
-  /// Like [`project_overlay`], without re-sending or re-parsing the file.
-  Future<OverlayLines> projectLines({
+  /// Projects the lines and polygon outlines around a radar site, once per
+  /// tolerance in `tolerances_km` (0 = full detail; see
+  /// [`default_lod_tolerances_km`]).
+  ///
+  /// Each level is `[x1, y1, x2, y2, …]` in km from the radar, x east and y
+  /// **north** (flip y for screen space): a `Float32List` that can go
+  /// straight to `Canvas.drawRawPoints(PointMode.lines, …)`.
+  Future<List<Float32List>> projectLinesLod({
     required double siteLat,
     required double siteLon,
-    required double maxRangeKm,
+    required List<double> tolerancesKm,
   });
 }
 
@@ -98,39 +76,4 @@ class CityPoint {
           dxKm == other.dxKm &&
           dyKm == other.dyKm &&
           population == other.population;
-}
-
-/// Map overlay lines projected around a radar site.
-///
-/// `segments` is `[x1, y1, x2, y2, …]` in kilometres from the radar, x east and
-/// y **north** (flip y for screen space). It arrives in Dart as a `Float32List`
-/// that can go straight to `Canvas.drawRawPoints(PointMode.lines, …)`.
-class OverlayLines {
-  /// Independent segments, 4 floats each.
-  final Float32List segments;
-
-  /// `segments.len() / 4`.
-  final int segmentCount;
-
-  /// Shapes skipped without projecting because they lie entirely out of range.
-  final int shapesCulled;
-
-  const OverlayLines({
-    required this.segments,
-    required this.segmentCount,
-    required this.shapesCulled,
-  });
-
-  @override
-  int get hashCode =>
-      segments.hashCode ^ segmentCount.hashCode ^ shapesCulled.hashCode;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is OverlayLines &&
-          runtimeType == other.runtimeType &&
-          segments == other.segments &&
-          segmentCount == other.segmentCount &&
-          shapesCulled == other.shapesCulled;
 }

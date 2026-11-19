@@ -223,13 +223,13 @@ class _RadarViewState extends State<RadarView> {
 
 /// Map layers projected around one radar site, independent of any sweep.
 ///
-/// Kept across sweeps and products from the same site, so loop playback and
-/// product switches do not re-project shapefiles or re-lay-out city labels.
+/// Kept across sweeps and products from the same site, whatever their range
+/// (the map covers the whole hemisphere), so loop playback and product
+/// switches do not re-project shapefiles or re-lay-out city labels.
 class SiteMapResource {
-  SiteMapResource._(
+  SiteMapResource(
     this.siteLat,
     this.siteLon,
-    this.maxRangeKm,
     this.overlayStyles,
     this.cityStyle,
     this.overlays,
@@ -239,12 +239,8 @@ class SiteMapResource {
   /// Site coordinates closer than this (degrees, ≈ 11 m) are the same site.
   static const siteToleranceDeg = 1e-4;
 
-  /// Ranges closer than this (km) are the same projection range.
-  static const rangeToleranceKm = 1e-3;
-
   final double siteLat;
   final double siteLon;
-  final double maxRangeKm;
   final List<OverlayStyle> overlayStyles;
   final CityStyle? cityStyle;
   final List<ProjectedOverlay> overlays;
@@ -258,7 +254,6 @@ class SiteMapResource {
   }) =>
       (frame.siteLat - siteLat).abs() <= siteToleranceDeg &&
       (frame.siteLon - siteLon).abs() <= siteToleranceDeg &&
-      (frame.maxRangeKm - maxRangeKm).abs() <= rangeToleranceKm &&
       listEquals(overlays, overlayStyles) &&
       cities == cityStyle;
 
@@ -269,21 +264,19 @@ class SiteMapResource {
   }) async {
     final siteLat = frame.siteLat;
     final siteLon = frame.siteLon;
-    final maxRangeKm = frame.maxRangeKm;
     try {
       final (projected, cityLayer) = await (
         Future.wait([
           for (final style in overlays)
-            ProjectedOverlay.load(style, siteLat: siteLat, siteLon: siteLon, maxRangeKm: maxRangeKm),
+            ProjectedOverlay.load(style, siteLat: siteLat, siteLon: siteLon),
         ]),
         cities == null
             ? Future<CityLayer?>.value()
-            : CityLayer.load(cities, siteLat: siteLat, siteLon: siteLon, maxRangeKm: maxRangeKm),
+            : CityLayer.load(cities, siteLat: siteLat, siteLon: siteLon),
       ).wait;
-      return SiteMapResource._(
+      return SiteMapResource(
         siteLat,
         siteLon,
-        maxRangeKm,
         List.unmodifiable(overlays),
         cities,
         projected,

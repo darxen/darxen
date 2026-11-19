@@ -73,7 +73,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -1471879905;
+  int get rustContentHash => 1900467348;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -110,14 +110,13 @@ abstract class RustLibApi extends BaseApi {
     required ShapefileSource that,
     required double siteLat,
     required double siteLon,
-    required double maxRangeKm,
   });
 
-  Future<OverlayLines> crateApiOverlayShapefileSourceProjectLines({
+  Future<List<Float32List>> crateApiOverlayShapefileSourceProjectLinesLod({
     required ShapefileSource that,
     required double siteLat,
     required double siteLon,
-    required double maxRangeKm,
+    required List<double> tolerancesKm,
   });
 
   Annotations crateApiAnnotationAnnotateFrame({
@@ -131,6 +130,8 @@ abstract class RustLibApi extends BaseApi {
 
   AnnotationConfig crateApiAnnotationDefaultAnnotationConfig();
 
+  Float64List crateApiOverlayDefaultLodTolerancesKm();
+
   Future<void> crateApiRadarInitApp();
 
   Future<RadarDirectory> crateApiAnimationListRadarFrames({
@@ -142,21 +143,6 @@ abstract class RustLibApi extends BaseApi {
   Future<RadarFrame> crateApiRadarParseRadarBytes({required List<int> bytes});
 
   Future<RadarFrame> crateApiRadarParseRadarFile({required String path});
-
-  Future<List<CityPoint>> crateApiOverlayProjectCities({
-    required List<int> shpBytes,
-    required List<int> dbfBytes,
-    required double siteLat,
-    required double siteLon,
-    required double maxRangeKm,
-  });
-
-  Future<OverlayLines> crateApiOverlayProjectOverlay({
-    required List<int> shpBytes,
-    required double siteLat,
-    required double siteLon,
-    required double maxRangeKm,
-  });
 
   void crateApiRadarSetRadarCacheDir({required String path});
 
@@ -387,7 +373,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required ShapefileSource that,
     required double siteLat,
     required double siteLon,
-    required double maxRangeKm,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -399,7 +384,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           );
           sse_encode_f_64(siteLat, serializer);
           sse_encode_f_64(siteLon, serializer);
-          sse_encode_f_32(maxRangeKm, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
@@ -412,7 +396,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_String,
         ),
         constMeta: kCrateApiOverlayShapefileSourceProjectCitiesConstMeta,
-        argValues: [that, siteLat, siteLon, maxRangeKm],
+        argValues: [that, siteLat, siteLon],
         apiImpl: this,
       ),
     );
@@ -421,15 +405,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiOverlayShapefileSourceProjectCitiesConstMeta =>
       const TaskConstMeta(
         debugName: "ShapefileSource_project_cities",
-        argNames: ["that", "siteLat", "siteLon", "maxRangeKm"],
+        argNames: ["that", "siteLat", "siteLon"],
       );
 
   @override
-  Future<OverlayLines> crateApiOverlayShapefileSourceProjectLines({
+  Future<List<Float32List>> crateApiOverlayShapefileSourceProjectLinesLod({
     required ShapefileSource that,
     required double siteLat,
     required double siteLon,
-    required double maxRangeKm,
+    required List<double> tolerancesKm,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -441,7 +425,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           );
           sse_encode_f_64(siteLat, serializer);
           sse_encode_f_64(siteLon, serializer);
-          sse_encode_f_64(maxRangeKm, serializer);
+          sse_encode_list_prim_f_64_loose(tolerancesKm, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
@@ -450,20 +434,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           );
         },
         codec: SseCodec(
-          decodeSuccessData: sse_decode_overlay_lines,
+          decodeSuccessData: sse_decode_list_list_prim_f_32_strict,
           decodeErrorData: sse_decode_String,
         ),
-        constMeta: kCrateApiOverlayShapefileSourceProjectLinesConstMeta,
-        argValues: [that, siteLat, siteLon, maxRangeKm],
+        constMeta: kCrateApiOverlayShapefileSourceProjectLinesLodConstMeta,
+        argValues: [that, siteLat, siteLon, tolerancesKm],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiOverlayShapefileSourceProjectLinesConstMeta =>
+  TaskConstMeta get kCrateApiOverlayShapefileSourceProjectLinesLodConstMeta =>
       const TaskConstMeta(
-        debugName: "ShapefileSource_project_lines",
-        argNames: ["that", "siteLat", "siteLon", "maxRangeKm"],
+        debugName: "ShapefileSource_project_lines_lod",
+        argNames: ["that", "siteLat", "siteLon", "tolerancesKm"],
       );
 
   @override
@@ -541,6 +525,28 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "default_annotation_config", argNames: []);
 
   @override
+  Float64List crateApiOverlayDefaultLodTolerancesKm() {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 11)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_prim_f_64_strict,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiOverlayDefaultLodTolerancesKmConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiOverlayDefaultLodTolerancesKmConstMeta =>
+      const TaskConstMeta(debugName: "default_lod_tolerances_km", argNames: []);
+
+  @override
   Future<void> crateApiRadarInitApp() {
     return handler.executeNormal(
       NormalTask(
@@ -549,7 +555,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 11,
+            funcId: 12,
             port: port_,
           );
         },
@@ -579,7 +585,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 12,
+            funcId: 13,
             port: port_,
           );
         },
@@ -606,7 +612,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 13,
+            funcId: 14,
             port: port_,
           );
         },
@@ -634,7 +640,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 14,
+            funcId: 15,
             port: port_,
           );
         },
@@ -662,7 +668,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 15,
+            funcId: 16,
             port: port_,
           );
         },
@@ -681,93 +687,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "parse_radar_file", argNames: ["path"]);
 
   @override
-  Future<List<CityPoint>> crateApiOverlayProjectCities({
-    required List<int> shpBytes,
-    required List<int> dbfBytes,
-    required double siteLat,
-    required double siteLon,
-    required double maxRangeKm,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_list_prim_u_8_loose(shpBytes, serializer);
-          sse_encode_list_prim_u_8_loose(dbfBytes, serializer);
-          sse_encode_f_64(siteLat, serializer);
-          sse_encode_f_64(siteLon, serializer);
-          sse_encode_f_32(maxRangeKm, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 16,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_list_city_point,
-          decodeErrorData: sse_decode_String,
-        ),
-        constMeta: kCrateApiOverlayProjectCitiesConstMeta,
-        argValues: [shpBytes, dbfBytes, siteLat, siteLon, maxRangeKm],
-        apiImpl: this,
-      ),
-    );
-  }
-
-  TaskConstMeta get kCrateApiOverlayProjectCitiesConstMeta =>
-      const TaskConstMeta(
-        debugName: "project_cities",
-        argNames: ["shpBytes", "dbfBytes", "siteLat", "siteLon", "maxRangeKm"],
-      );
-
-  @override
-  Future<OverlayLines> crateApiOverlayProjectOverlay({
-    required List<int> shpBytes,
-    required double siteLat,
-    required double siteLon,
-    required double maxRangeKm,
-  }) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_list_prim_u_8_loose(shpBytes, serializer);
-          sse_encode_f_64(siteLat, serializer);
-          sse_encode_f_64(siteLon, serializer);
-          sse_encode_f_64(maxRangeKm, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 17,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_overlay_lines,
-          decodeErrorData: sse_decode_String,
-        ),
-        constMeta: kCrateApiOverlayProjectOverlayConstMeta,
-        argValues: [shpBytes, siteLat, siteLon, maxRangeKm],
-        apiImpl: this,
-      ),
-    );
-  }
-
-  TaskConstMeta get kCrateApiOverlayProjectOverlayConstMeta =>
-      const TaskConstMeta(
-        debugName: "project_overlay",
-        argNames: ["shpBytes", "siteLat", "siteLon", "maxRangeKm"],
-      );
-
-  @override
   void crateApiRadarSetRadarCacheDir({required String path}) {
     return handler.executeSync(
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(path, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 18)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 17)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -796,7 +722,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_list_prim_i_64_strict(scanTimes, serializer);
           sse_encode_u_32(frameMs, serializer);
           sse_encode_u_32(lastDwellMs, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 19)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 18)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_list_prim_u_32_strict,
@@ -1115,6 +1041,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<Float32List> dco_decode_list_list_prim_f_32_strict(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>)
+        .map(dco_decode_list_prim_f_32_strict)
+        .toList();
+  }
+
+  @protected
   List<LiveFrameInfo> dco_decode_list_live_frame_info(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_live_frame_info).toList();
@@ -1124,6 +1058,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Float32List dco_decode_list_prim_f_32_strict(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as Float32List;
+  }
+
+  @protected
+  List<double> dco_decode_list_prim_f_64_loose(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as List<double>;
+  }
+
+  @protected
+  Float64List dco_decode_list_prim_f_64_strict(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as Float64List;
   }
 
   @protected
@@ -1215,19 +1161,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Uint8List? dco_decode_opt_list_prim_u_8_strict(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_list_prim_u_8_strict(raw);
-  }
-
-  @protected
-  OverlayLines dco_decode_overlay_lines(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
-    return OverlayLines(
-      segments: dco_decode_list_prim_f_32_strict(arr[0]),
-      segmentCount: dco_decode_u_32(arr[1]),
-      shapesCulled: dco_decode_u_32(arr[2]),
-    );
   }
 
   @protected
@@ -1651,6 +1584,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<Float32List> sse_decode_list_list_prim_f_32_strict(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <Float32List>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_list_prim_f_32_strict(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   List<LiveFrameInfo> sse_decode_list_live_frame_info(
     SseDeserializer deserializer,
   ) {
@@ -1669,6 +1616,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var len_ = sse_decode_i_32(deserializer);
     return deserializer.buffer.getFloat32List(len_);
+  }
+
+  @protected
+  List<double> sse_decode_list_prim_f_64_loose(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var len_ = sse_decode_i_32(deserializer);
+    return deserializer.buffer.getFloat64List(len_);
+  }
+
+  @protected
+  Float64List sse_decode_list_prim_f_64_strict(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var len_ = sse_decode_i_32(deserializer);
+    return deserializer.buffer.getFloat64List(len_);
   }
 
   @protected
@@ -1799,19 +1760,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     } else {
       return null;
     }
-  }
-
-  @protected
-  OverlayLines sse_decode_overlay_lines(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_segments = sse_decode_list_prim_f_32_strict(deserializer);
-    var var_segmentCount = sse_decode_u_32(deserializer);
-    var var_shapesCulled = sse_decode_u_32(deserializer);
-    return OverlayLines(
-      segments: var_segments,
-      segmentCount: var_segmentCount,
-      shapesCulled: var_shapesCulled,
-    );
   }
 
   @protected
@@ -2222,6 +2170,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_list_prim_f_32_strict(
+    List<Float32List> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_list_prim_f_32_strict(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_live_frame_info(
     List<LiveFrameInfo> self,
     SseSerializer serializer,
@@ -2241,6 +2201,28 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.length, serializer);
     serializer.buffer.putFloat32List(self);
+  }
+
+  @protected
+  void sse_encode_list_prim_f_64_loose(
+    List<double> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    serializer.buffer.putFloat64List(
+      self is Float64List ? self : Float64List.fromList(self),
+    );
+  }
+
+  @protected
+  void sse_encode_list_prim_f_64_strict(
+    Float64List self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    serializer.buffer.putFloat64List(self);
   }
 
   @protected
@@ -2379,14 +2361,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  void sse_encode_overlay_lines(OverlayLines self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_list_prim_f_32_strict(self.segments, serializer);
-    sse_encode_u_32(self.segmentCount, serializer);
-    sse_encode_u_32(self.shapesCulled, serializer);
-  }
-
-  @protected
   void sse_encode_radar_directory(
     RadarDirectory self,
     SseSerializer serializer,
@@ -2518,27 +2492,31 @@ class ShapefileSourceImpl extends RustOpaque implements ShapefileSource {
         RustLib.instance.api.rust_arc_decrement_strong_count_ShapefileSourcePtr,
   );
 
-  /// Like [`project_cities`], without re-sending or re-parsing the files.
+  /// Projects the cities around a radar site, largest population first.
   Future<List<CityPoint>> projectCities({
     required double siteLat,
     required double siteLon,
-    required double maxRangeKm,
   }) => RustLib.instance.api.crateApiOverlayShapefileSourceProjectCities(
     that: this,
     siteLat: siteLat,
     siteLon: siteLon,
-    maxRangeKm: maxRangeKm,
   );
 
-  /// Like [`project_overlay`], without re-sending or re-parsing the file.
-  Future<OverlayLines> projectLines({
+  /// Projects the lines and polygon outlines around a radar site, once per
+  /// tolerance in `tolerances_km` (0 = full detail; see
+  /// [`default_lod_tolerances_km`]).
+  ///
+  /// Each level is `[x1, y1, x2, y2, …]` in km from the radar, x east and y
+  /// **north** (flip y for screen space): a `Float32List` that can go
+  /// straight to `Canvas.drawRawPoints(PointMode.lines, …)`.
+  Future<List<Float32List>> projectLinesLod({
     required double siteLat,
     required double siteLon,
-    required double maxRangeKm,
-  }) => RustLib.instance.api.crateApiOverlayShapefileSourceProjectLines(
+    required List<double> tolerancesKm,
+  }) => RustLib.instance.api.crateApiOverlayShapefileSourceProjectLinesLod(
     that: this,
     siteLat: siteLat,
     siteLon: siteLon,
-    maxRangeKm: maxRangeKm,
+    tolerancesKm: tolerancesKm,
   );
 }

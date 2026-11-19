@@ -11,7 +11,7 @@ use darxen_core::{
     radar::{self, Level3Product, RadarRaster},
 };
 use darxen_render::{
-    render_frame_png, FrameOptions, Geometry, LineStyle, Overlay, Renderer, View, DEFAULT_BACKGROUND,
+    render_frame_png, FrameOptions, Geometry, LineStyle, MapDetail, Overlay, Renderer, View, DEFAULT_BACKGROUND,
 };
 
 const SIZE: u32 = 600;
@@ -108,7 +108,9 @@ fn state_lines_are_drawn_where_projected_and_nowhere_else() {
 
     // The same segments the renderer projected, in pixels.
     let g = options.view.geometry(SIZE, SIZE, raster.max_range_km);
-    let projection = RadarProjection::new(raster.site_lat, raster.site_lon, f64::from(raster.max_range_km)).unwrap();
+    let detail = MapDetail::for_view(&options.view, SIZE, SIZE, raster.max_range_km);
+    assert_eq!(detail.tolerance_km, 0.0, "full detail at zoom 1");
+    let projection = RadarProjection::new(raster.site_lat, raster.site_lon, detail.extent).unwrap();
     let segments: Vec<[f32; 4]> = layer
         .project(&projection)
         .coords
@@ -200,3 +202,44 @@ fn invalid_sizes_are_rejected() {
     assert!(renderer.render_rgba(&raster, &[], &FrameOptions::new(0, 10)).is_err());
     assert!(renderer.render_rgba(&raster, &[], &FrameOptions::new(10, 1 << 20)).is_err());
 }
+
+#[test]
+fn zoomed_out_renders_draw_the_map_past_the_range_circle() {
+    let raster = RadarRaster::from_product(&p94()).unwrap();
+    let layer = states();
+    let style = LineStyle { color: [0xFF, 0xFF, 0xFF, 0xFF], width_px: 1.0, dash_px: None };
+    let renderer = Renderer::new().expect("a GPU adapter is required for this test");
+    let options = FrameOptions::new(SIZE, SIZE).with_view(View { zoom: 0.2, center_km: [0.0, 0.0] });
+
+    let detail = MapDetail::for_view(&options.view, SIZE, SIZE, raster.max_range_km);
+    assert!(detail.extent.radius_km() > 3000.0, "{detail:?}");
+    assert!(detail.tolerance_km > 0.0, "simplified at 0.13 px/km: {detail:?}");
+
+    let bare = renderer.render_rgba(&raster, &[], &options).unwrap();
+    let mapped = renderer.render_rgba(&raster, &[Overlay { layer: &layer, style }], &options).unwrap();
+    let g = options.view.geometry(SIZE, SIZE, raster.max_range_km);
+    let beyond = (0..SIZE)
+        .flat_map(|y| (0..SIZE).map(move |x| (x, y)))
+        .filter(|&(x, y)| {
+            let [kx, ky] = g.px_to_km(x as f32 + 0.5, y as f32 + 0.5);
+            kx.hypot(ky) > 600.0 && pixel(&mapped, SIZE, x, y) != pixel(&bare, SIZE, x, y)
+        })
+        .count();
+    assert!(beyond > 1000, "state lines well past 460 km: {beyond} pixels");
+}
+
+#[test]
+fn map_detail_follows_the_view() {
+    let at = |zoom, width, height| {
+        MapDetail::for_view(&View { zoom, center_km: [0.0, 0.0] }, width, height, 460.0)
+    };
+    let full = at(1.0, 1024, 1024);
+    assert_eq!(full.tolerance_km, 0.0);
+    // Square frame at zoom 1: the corners are 460 √2 km out, plus 5 %.
+    let darxen_core::overlay::MapExtent::Range(r) = full.extent else { panic!("{full:?}") };
+    assert!((r - 460.0 * 2f64.sqrt() * 1.05).abs() < 0.5, "{r}");
+    assert_eq!(at(0.2, 1024, 1024).tolerance_km, 1.0); // 0.22 px/km
+    assert_eq!(at(0.02, 1024, 1024).tolerance_km, 16.0);
+    assert_eq!(at(0.02, 1024, 1024).extent, darxen_core::overlay::MapExtent::Hemisphere);
+}
+
