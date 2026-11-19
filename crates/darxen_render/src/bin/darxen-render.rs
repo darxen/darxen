@@ -1,52 +1,84 @@
-//! `darxen-render`: render a NEXRAD Level III file to PNG without a display.
+//! `darxen-render`: render NEXRAD Level III files to a PNG, or a loop of them
+//! to an animated GIF, without a display.
 //!
 //! ```text
-//! darxen-render <level3-file> [-o out.png] [--size WxH] [--zoom Z]
-//!               [--center-km EAST,NORTH] [--overlays-dir DIR]
-//!               [--no-annotations] [--no-legend] [--time utc|local|both]
-//!               [--velocity-units kt|mps|mph]
-//! darxen-render --live SITE [--product PRODUCT] [--cache-dir DIR] [options]
+//! darxen-render <level3-file>... [-o out.png|out.gif] [options]
+//! darxen-render <directory> [-o out.gif] [options]
+//! darxen-render --live SITE [--product PRODUCT] [--frames N] [--cache-dir DIR] [options]
+//!
+//! options: [--size WxH] [--zoom Z] [--center-km EAST,NORTH] [--overlays-dir DIR]
+//!          [--no-annotations] [--no-legend] [--time utc|local|both]
+//!          [--velocity-units kt|mps|mph]
+//!          [--frame-index I] [--delay MS] [--last-delay MS] [--speed X]
 //! ```
 //!
-//! The site, times, product and a colour legend are drawn over the frame as
-//! in the app; `--no-annotations` leaves the bare render. `--time local`
-//! (and the default `both`) uses this machine's UTC offset at the scan time.
+//! **Inputs.** Several files (shell globs work) or a directory make a loop,
+//! ordered by scan time; a directory contributes its most common site and
+//! product. `--live KTBW` uses the newest scan(s) from the NWS server
+//! (`tgftp.nws.noaa.gov`) through the same on-disk cache the app uses: a scan
+//! already cached is not downloaded again, and the server is listed at most
+//! once a minute per product. `--frames N` keeps the newest N scans.
+//! `--product` takes an RPG directory (`DS.p94r0`) or an alias (`N0Q`,
+//! `N0U`, `TR0`, …; default `P94R0`).
 //!
-//! `--live KTBW` renders the newest scan from the NWS server
-//! (`tgftp.nws.noaa.gov`), through the same on-disk cache the app uses: a
-//! scan already cached is not downloaded again, and the server is listed at
-//! most once a minute per product. `--product` takes an RPG directory
-//! (`DS.p94r0`) or an alias (`N0Q`, `N0U`, `TR0`, …; default `P94R0`).
+//! **Output.** One frame writes a PNG. Several frames write an animated GIF
+//! (the default name is `<site>_<product>_<first>-<last>.gif`), each frame
+//! shown `--delay` ms (250) and the newest `--last-delay` ms (1500), both
+//! divided by `--speed`. `--frame-index I` renders frame I (0 = oldest) of a
+//! loop as a PNG instead.
+//!
+//! **Annotations.** The site, times, product and a colour legend are drawn
+//! over each frame as in the app, plus a `7/12` frame label in loops;
+//! `--no-annotations` leaves the bare render. `--time local` (and the default
+//! `both`) uses this machine's UTC offset at each scan's time.
 //!
 //! `--overlays-dir` takes a directory laid out like `app/assets/shapefiles`
 //! (rivers, highways, counties, states); whichever layers exist are drawn in
 //! the app's styles.
 
-use std::{path::PathBuf, process::ExitCode, time::Instant};
+use std::{
+    path::{Path, PathBuf},
+    process::ExitCode,
+    time::{Duration, Instant},
+};
 
 use darxen_core::{
-    annotation::{self, AnnotationConfig, LocalZone, TimeDisplay, VelocityUnits},
-    radar::{self, RadarMetadata, RadarRaster},
+    animation::{FrameTiming, UniformTiming},
+    annotation::{
+        self, AnnotationBlock, AnnotationConfig, Corner, LocalZone, TimeDisplay, VelocityUnits,
+    },
+    radar::{self, RadarMetadata, RadarRaster, SUMMARY_READ_BYTES, list_frames, parse_summary},
 };
 use darxen_fetch::{
-    chrono::{Local, TimeZone},
-    default_cache_dir, CacheConfig, ProductSpec, RadarCache, SourceId,
+    CacheConfig, ProductSpec, RadarCache, SourceId,
+    chrono::{DateTime, Local, TimeZone, Utc},
+    default_cache_dir,
 };
-use darxen_render::{annotate::draw_annotations, encode_png, standard_layers, FrameOptions, Overlay, Renderer, View};
+use darxen_render::{
+    FrameOptions, Overlay, RenderError, Renderer, View, animation::render_animation,
+    annotate::draw_annotations, encode_png, standard_layers,
+};
 
-const USAGE: &str = "usage: darxen-render (<level3-file> | --live SITE [--product PRODUCT] [--cache-dir DIR]) \
-[-o out.png] [--size WxH] [--zoom Z] [--center-km EAST,NORTH] [--overlays-dir DIR] \
-[--no-annotations] [--no-legend] [--time utc|local|both] [--velocity-units kt|mps|mph]";
+const USAGE: &str = "usage: darxen-render (<level3-file>... | <directory> | --live SITE [--product PRODUCT] \
+[--frames N] [--cache-dir DIR]) [-o out.png|out.gif] [--size WxH] [--zoom Z] [--center-km EAST,NORTH] \
+[--overlays-dir DIR] [--no-annotations] [--no-legend] [--time utc|local|both] [--velocity-units kt|mps|mph] \
+[--frame-index I] [--delay MS] [--last-delay MS] [--speed X]";
 
 #[derive(Debug, PartialEq)]
 enum Input {
-    File(PathBuf),
-    Live { source: SourceId, cache_dir: PathBuf },
+    /// Files, or a single directory.
+    Paths(Vec<PathBuf>),
+    Live {
+        source: SourceId,
+        cache_dir: PathBuf,
+        frames: usize,
+    },
 }
 
+#[derive(Debug)]
 struct Args {
     input: Input,
-    /// `None`: next to the input file, or named after the live scan.
+    /// `None`: named after the input (see the module docs).
     output: Option<PathBuf>,
     width: u32,
     height: u32,
@@ -54,17 +86,24 @@ struct Args {
     overlays_dir: Option<PathBuf>,
     /// `None` with `--no-annotations`.
     annotations: Option<AnnotationConfig>,
+    /// Render only this frame of a loop (0 = oldest).
+    frame_index: Option<usize>,
+    timing: UniformTiming,
+    speed: f32,
 }
 
 fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
-    let mut input = None;
+    let mut paths = Vec::new();
     let mut output = None;
     let (mut width, mut height) = (1024, 1024);
     let mut view = View::default();
     let mut overlays_dir = None;
-    let mut annotations = Some(AnnotationConfig::default());
+    let mut annotations = Some(());
     let mut config = AnnotationConfig::default();
-    let (mut live, mut product, mut cache_dir) = (None, None, None);
+    let (mut live, mut product, mut cache_dir, mut frames) = (None, None, None, None);
+    let mut frame_index = None;
+    let mut timing = UniformTiming::default();
+    let mut speed = 1.0f32;
 
     while let Some(arg) = args.next() {
         let mut value = |name: &str| args.next().ok_or_else(|| format!("{name} needs a value"));
@@ -73,7 +112,9 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
             "-o" | "--output" => output = Some(PathBuf::from(value(&arg)?)),
             "--size" => {
                 let v = value(&arg)?;
-                let (w, h) = v.split_once(['x', 'X']).ok_or(format!("--size: expected WxH, got {v}"))?;
+                let (w, h) = v
+                    .split_once(['x', 'X'])
+                    .ok_or(format!("--size: expected WxH, got {v}"))?;
                 width = w.parse().map_err(|_| format!("--size: bad width {w}"))?;
                 height = h.parse().map_err(|_| format!("--size: bad height {h}"))?;
             }
@@ -86,16 +127,50 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
             }
             "--center-km" => {
                 let v = value(&arg)?;
-                let (x, y) = v.split_once(',').ok_or(format!("--center-km: expected EAST,NORTH, got {v}"))?;
+                let (x, y) = v
+                    .split_once(',')
+                    .ok_or(format!("--center-km: expected EAST,NORTH, got {v}"))?;
                 view.center_km = [
-                    x.trim().parse().map_err(|_| format!("--center-km: bad number {x}"))?,
-                    y.trim().parse().map_err(|_| format!("--center-km: bad number {y}"))?,
+                    x.trim()
+                        .parse()
+                        .map_err(|_| format!("--center-km: bad number {x}"))?,
+                    y.trim()
+                        .parse()
+                        .map_err(|_| format!("--center-km: bad number {y}"))?,
                 ];
             }
             "--overlays-dir" => overlays_dir = Some(PathBuf::from(value(&arg)?)),
             "--live" => live = Some(value(&arg)?),
-            "--product" => product = Some(ProductSpec::parse(&value(&arg)?).map_err(|e| e.to_string())?),
+            "--product" => {
+                product = Some(ProductSpec::parse(&value(&arg)?).map_err(|e| e.to_string())?)
+            }
             "--cache-dir" => cache_dir = Some(PathBuf::from(value(&arg)?)),
+            "--frames" => {
+                let v = value(&arg)?;
+                frames = Some(
+                    v.parse()
+                        .ok()
+                        .filter(|&n: &usize| n > 0)
+                        .ok_or(format!("--frames: bad count {v}"))?,
+                );
+            }
+            "--frame-index" => {
+                let v = value(&arg)?;
+                frame_index = Some(
+                    v.parse()
+                        .map_err(|_| format!("--frame-index: bad index {v}"))?,
+                );
+            }
+            "--delay" => timing.frame = millis(&arg, &value(&arg)?)?,
+            "--last-delay" => timing.last_dwell = millis(&arg, &value(&arg)?)?,
+            "--speed" => {
+                let v = value(&arg)?;
+                speed = v
+                    .parse()
+                    .ok()
+                    .filter(|s: &f32| s.is_finite() && *s > 0.0)
+                    .ok_or(format!("--speed: bad factor {v}"))?;
+            }
             "--no-annotations" => annotations = None,
             "--no-legend" => config.show_legend = false,
             "--time" => {
@@ -103,7 +178,9 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
                     "utc" => TimeDisplay::Utc,
                     "local" => TimeDisplay::Local,
                     "both" => TimeDisplay::Both,
-                    other => return Err(format!("--time: expected utc, local or both, got {other}")),
+                    other => {
+                        return Err(format!("--time: expected utc, local or both, got {other}"));
+                    }
                 }
             }
             "--velocity-units" => {
@@ -111,49 +188,145 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
                     "kt" => VelocityUnits::Knots,
                     "mps" => VelocityUnits::MetersPerSecond,
                     "mph" => VelocityUnits::Mph,
-                    other => return Err(format!("--velocity-units: expected kt, mps or mph, got {other}")),
+                    other => {
+                        return Err(format!(
+                            "--velocity-units: expected kt, mps or mph, got {other}"
+                        ));
+                    }
                 }
             }
             flag if flag.starts_with('-') => return Err(format!("unknown option {flag}\n{USAGE}")),
-            path if input.is_none() => input = Some(PathBuf::from(path)),
-            extra => return Err(format!("unexpected argument {extra}\n{USAGE}")),
+            path => paths.push(PathBuf::from(path)),
         }
     }
-    let input = match (input, live) {
-        (Some(_), Some(_)) => return Err(format!("give a file or --live, not both\n{USAGE}")),
-        (None, None) => return Err(USAGE.into()),
-        (Some(path), None) => {
-            if product.is_some() || cache_dir.is_some() {
-                return Err("--product and --cache-dir only apply to --live".into());
+    let input = match (paths.is_empty(), live) {
+        (false, Some(_)) => return Err(format!("give files or --live, not both\n{USAGE}")),
+        (true, None) => return Err(USAGE.into()),
+        (false, None) => {
+            if product.is_some() || cache_dir.is_some() || frames.is_some() {
+                return Err("--product, --frames and --cache-dir only apply to --live".into());
             }
-            Input::File(path)
+            Input::Paths(paths)
         }
-        (None, Some(site)) => Input::Live {
-            source: SourceId::with_product(&site, product.unwrap_or_default()).map_err(|e| e.to_string())?,
+        (true, Some(site)) => Input::Live {
+            source: SourceId::with_product(&site, product.unwrap_or_default())
+                .map_err(|e| e.to_string())?,
             cache_dir: cache_dir.unwrap_or_else(default_cache_dir),
+            frames: frames.unwrap_or(1),
         },
     };
-    let annotations = annotations.map(|_| config);
-    Ok(Args { input, output, width, height, view, overlays_dir, annotations })
+    let annotations = annotations.map(|()| config);
+    Ok(Args {
+        input,
+        output,
+        width,
+        height,
+        view,
+        overlays_dir,
+        annotations,
+        frame_index,
+        timing,
+        speed,
+    })
 }
 
-fn run(args: Args) -> Result<(), String> {
-    let started = Instant::now();
-    let (input, bytes, default_output) = match &args.input {
-        Input::File(path) => {
-            let bytes = std::fs::read(path).map_err(|e| format!("reading {}: {e}", path.display()))?;
-            (path.clone(), bytes, path.with_extension("png"))
+fn millis(flag: &str, v: &str) -> Result<Duration, String> {
+    v.parse()
+        .map(Duration::from_millis)
+        .map_err(|_| format!("{flag}: bad milliseconds {v}"))
+}
+
+/// One frame of the input, by scan time.
+#[derive(Debug, Clone)]
+struct InputFrame {
+    path: PathBuf,
+    scan_epoch: i64,
+}
+
+/// The input's frames, oldest first, and how to name its output.
+struct Resolved {
+    frames: Vec<InputFrame>,
+    /// `<site>_<product>`, for default output names.
+    stem: String,
+    /// The live source, whose id replaces the AWIPS-derived one.
+    live: Option<SourceId>,
+    /// A single file's own name: its PNG goes next to it.
+    single_file: Option<PathBuf>,
+}
+
+fn resolve(input: &Input) -> Result<Resolved, String> {
+    match input {
+        Input::Paths(paths) if paths.len() == 1 && paths[0].is_dir() => {
+            let dir = &paths[0];
+            let listing = list_frames(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+            if listing.skipped > 0 {
+                eprintln!(
+                    "{}: skipped {} files (not Level III, or another site or product)",
+                    dir.display(),
+                    listing.skipped
+                );
+            }
+            let first = listing
+                .frames
+                .first()
+                .ok_or(format!("{}: no Level III files", dir.display()))?;
+            let stem = format!("{}_{}", first.summary.site_id, first.summary.product_code);
+            let frames = listing
+                .frames
+                .iter()
+                .map(|f| InputFrame {
+                    path: f.path.clone(),
+                    scan_epoch: f.summary.volume_scan_epoch,
+                })
+                .collect();
+            Ok(Resolved {
+                frames,
+                stem,
+                live: None,
+                single_file: None,
+            })
         }
-        Input::Live { source, cache_dir } => {
+        Input::Paths(paths) => {
+            let mut frames = Vec::with_capacity(paths.len());
+            let mut stem = String::new();
+            for path in paths {
+                let bytes =
+                    read_head(path).map_err(|e| format!("reading {}: {e}", path.display()))?;
+                let summary =
+                    parse_summary(&bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+                if stem.is_empty() {
+                    stem = format!("{}_{}", summary.site_id, summary.product_code);
+                }
+                frames.push(InputFrame {
+                    path: path.clone(),
+                    scan_epoch: summary.volume_scan_epoch,
+                });
+            }
+            frames.sort_by_key(|f| f.scan_epoch);
+            let single_file = (paths.len() == 1).then(|| paths[0].clone());
+            Ok(Resolved {
+                frames,
+                stem,
+                live: None,
+                single_file,
+            })
+        }
+        Input::Live {
+            source,
+            cache_dir,
+            frames: wanted,
+        } => {
             let cache = RadarCache::nws(CacheConfig::new(cache_dir));
-            let report = cache.sync(source, 1).map_err(|e| format!("{source}: {e}"))?;
+            let report = cache
+                .sync(source, *wanted)
+                .map_err(|e| format!("{source}: {e}"))?;
             for e in &report.errors {
                 eprintln!("warning: {source}: {e}");
             }
-            let frame = report.frames.last().ok_or(format!("{source}: no frames"))?;
+            let newest = report.frames.last().ok_or(format!("{source}: no frames"))?;
             eprintln!(
-                "{source}: scan {} {}",
-                frame.scan_time.format("%Y-%m-%d %H:%M:%SZ"),
+                "{source}: newest scan {} {}",
+                newest.scan_time.format("%Y-%m-%d %H:%M:%SZ"),
                 match (report.listed, report.downloaded) {
                     (_, 0) if !report.errors.is_empty() => "from the cache (server unreachable)",
                     (false, _) => "from the cache (checked under a minute ago)",
@@ -161,18 +334,99 @@ fn run(args: Args) -> Result<(), String> {
                     (true, _) => "downloaded",
                 }
             );
-            let name = format!(
-                "{}_{}_{}.png",
-                source.site(),
-                source.product().name(),
-                frame.scan_time.format("%Y%m%dT%H%M%SZ")
-            );
-            (frame.path.clone(), frame.read().map_err(|e| e.to_string())?, PathBuf::from(name))
+            if report.frames.len() < *wanted {
+                eprintln!(
+                    "warning: {source}: {} of {wanted} frames available",
+                    report.frames.len()
+                );
+            }
+            let frames = report
+                .frames
+                .iter()
+                .map(|f| InputFrame {
+                    path: f.path.clone(),
+                    scan_epoch: f.scan_time.timestamp(),
+                })
+                .collect();
+            let stem = format!("{}_{}", source.site(), source.product().name());
+            Ok(Resolved {
+                frames,
+                stem,
+                live: Some(source.clone()),
+                single_file: None,
+            })
         }
+    }
+}
+
+fn read_head(path: &Path) -> std::io::Result<Vec<u8>> {
+    use std::io::Read;
+    let mut head = Vec::with_capacity(SUMMARY_READ_BYTES);
+    std::fs::File::open(path)?
+        .take(SUMMARY_READ_BYTES as u64)
+        .read_to_end(&mut head)?;
+    Ok(head)
+}
+
+fn load_raster(path: &Path) -> Result<RadarRaster, RenderError> {
+    let bytes = std::fs::read(path)
+        .map_err(|e| RenderError::Encode(format!("reading {}: {e}", path.display())))?;
+    let product = radar::parse(&bytes)
+        .map_err(|e| RenderError::Encode(format!("decoding {}: {e}", path.display())))?;
+    Ok(RadarRaster::from_product(&product)?)
+}
+
+fn stamp(epoch: i64) -> String {
+    DateTime::<Utc>::from_timestamp(epoch, 0)
+        .unwrap_or_default()
+        .format("%Y%m%dT%H%M%SZ")
+        .to_string()
+}
+
+/// Whether `path` names a PNG.
+fn is_png(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("png"))
+}
+
+fn run(args: Args) -> Result<(), String> {
+    let started = Instant::now();
+    let mut resolved = resolve(&args.input)?;
+    if let Some(i) = args.frame_index {
+        let count = resolved.frames.len();
+        let frame = resolved.frames.get(i).cloned().ok_or(format!(
+            "--frame-index {i}: only {count} frames (0–{})",
+            count - 1
+        ))?;
+        resolved.frames = vec![frame];
+    }
+    let frames = &resolved.frames;
+    let (first, last) = (frames[0].scan_epoch, frames[frames.len() - 1].scan_epoch);
+
+    let animate = match &args.output {
+        Some(path) if is_png(path) && frames.len() > 1 => {
+            return Err(format!(
+                "{} frames cannot go in a PNG: write a .gif, or pick one with --frame-index",
+                frames.len()
+            ));
+        }
+        Some(path) => !is_png(path),
+        None => frames.len() > 1,
     };
-    let output = args.output.clone().unwrap_or(default_output);
-    let product = radar::parse(&bytes).map_err(|e| format!("decoding {}: {e}", input.display()))?;
-    let raster = RadarRaster::from_product(&product).map_err(|e| e.to_string())?;
+    let output = args
+        .output
+        .clone()
+        .unwrap_or_else(|| match (&resolved.single_file, animate) {
+            (Some(file), false) => file.with_extension("png"),
+            (_, false) => PathBuf::from(format!("{}_{}.png", resolved.stem, stamp(last))),
+            (_, true) => PathBuf::from(format!(
+                "{}_{}-{}.gif",
+                resolved.stem,
+                stamp(first),
+                stamp(last)
+            )),
+        });
 
     let layers = match &args.overlays_dir {
         Some(dir) => standard_layers(dir).map_err(|e| format!("{}: {e}", dir.display()))?,
@@ -183,28 +437,81 @@ fn run(args: Args) -> Result<(), String> {
     {
         eprintln!("warning: no map layers found in {}", dir.display());
     }
-    let overlays: Vec<_> = layers.iter().map(|(_, layer, style)| Overlay { layer, style: *style }).collect();
-
+    let overlays: Vec<_> = layers
+        .iter()
+        .map(|(_, layer, style)| Overlay {
+            layer,
+            style: *style,
+        })
+        .collect();
     let renderer = Renderer::new().map_err(|e| e.to_string())?;
     let options = FrameOptions::new(args.width, args.height).with_view(args.view);
-    let mut rgba = renderer.render_rgba(&raster, &overlays, &options).map_err(|e| e.to_string())?;
-    let mut metadata = raster.metadata.clone();
-    if let Input::Live { source, .. } = &args.input {
-        // The AWIPS-derived id is wrong outside CONUS; the source knows.
-        metadata.site_icao = source.site().to_uppercase();
-    }
-    if let Some(config) = &args.annotations {
-        annotate(&mut rgba, args.width, args.height, &metadata, config, &raster.palette_rgba);
-    }
-    let png = encode_png(args.width, args.height, &rgba).map_err(|e| e.to_string())?;
-    std::fs::write(&output, png).map_err(|e| format!("writing {}: {e}", output.display()))?;
 
+    let count = frames.len();
+    let mut site_icao = String::new();
+    let mut decorate = |i: usize, raster: &RadarRaster, rgba: &mut [u8]| {
+        let mut metadata = raster.metadata.clone();
+        if let Some(source) = &resolved.live {
+            // The AWIPS-derived id is wrong outside CONUS; the source knows.
+            metadata.site_icao = source.site().to_uppercase();
+        }
+        site_icao.clone_from(&metadata.site_icao);
+        if let Some(config) = &args.annotations {
+            let label = (count > 1).then(|| format!("{}/{count}", i + 1));
+            annotate(
+                rgba,
+                args.width,
+                args.height,
+                &metadata,
+                config,
+                &raster.palette_rgba,
+                label,
+            );
+        }
+    };
+
+    let summary = if animate {
+        let scan_times: Vec<i64> = frames.iter().map(|f| f.scan_epoch).collect();
+        let delays: Vec<Duration> = args
+            .timing
+            .durations(&scan_times)
+            .into_iter()
+            .map(|d| d.div_f32(args.speed))
+            .collect();
+        let report = render_animation(
+            &renderer,
+            &output,
+            count,
+            |i| load_raster(&frames[i].path),
+            &overlays,
+            &options,
+            &delays,
+            &mut decorate,
+        )
+        .map_err(|e| e.to_string())?;
+        format!(
+            "{count} frames, {} colours",
+            report
+                .palette_len
+                .map_or_else(|| "?".to_owned(), |n| n.to_string())
+        )
+    } else {
+        let raster = load_raster(&frames[0].path).map_err(|e| e.to_string())?;
+        let mut rgba = renderer
+            .render_rgba(&raster, &overlays, &options)
+            .map_err(|e| e.to_string())?;
+        decorate(0, &raster, &mut rgba);
+        let png = encode_png(args.width, args.height, &rgba).map_err(|e| e.to_string())?;
+        std::fs::write(&output, png).map_err(|e| format!("writing {}: {e}", output.display()))?;
+        "1 frame".to_owned()
+    };
+
+    let size = std::fs::metadata(&output).map(|m| m.len()).unwrap_or(0);
     eprintln!(
-        "{} product {} from {} → {} ({}×{}, {} map layers, {} on {}) in {:.0?}",
-        input.display(),
-        metadata.product_code,
-        metadata.site_icao,
+        "{} → {} ({summary}, {:.0} KiB, {}×{}, {} map layers, {} on {}) in {:.1?}",
+        site_icao,
         output.display(),
+        size as f64 / 1024.0,
         args.width,
         args.height,
         overlays.len(),
@@ -215,16 +522,40 @@ fn run(args: Args) -> Result<(), String> {
     Ok(())
 }
 
-/// Draws the corner text and legend for `metadata` over the frame.
-fn annotate(rgba: &mut [u8], width: u32, height: u32, metadata: &RadarMetadata, config: &AnnotationConfig, palette: &[u8]) {
+/// Draws the corner text, legend and (in loops) the frame label over a frame.
+fn annotate(
+    rgba: &mut [u8],
+    width: u32,
+    height: u32,
+    metadata: &RadarMetadata,
+    config: &AnnotationConfig,
+    palette: &[u8],
+    frame_label: Option<String>,
+) {
     let local = (config.time != TimeDisplay::Utc)
         .then(|| Local.timestamp_opt(metadata.volume_scan_epoch, 0).single())
         .flatten()
         // chrono has no zone abbreviation; the zone shows as `UTC−5`.
-        .map(|t| LocalZone { offset_seconds: t.offset().local_minus_utc(), abbrev: None });
-    let blocks = annotation::annotate(metadata, config, local.as_ref());
+        .map(|t| LocalZone {
+            offset_seconds: t.offset().local_minus_utc(),
+            abbrev: None,
+        });
+    let mut blocks = annotation::annotate(metadata, config, local.as_ref());
+    if let Some(label) = frame_label {
+        blocks.push(AnnotationBlock {
+            corner: Corner::BottomRight,
+            lines: vec![label],
+        });
+    }
     let legend = annotation::legend(metadata, config, palette);
-    draw_annotations(rgba, width, height, &blocks, legend.as_ref().map(|l| (l, palette)), 1.0);
+    draw_annotations(
+        rgba,
+        width,
+        height,
+        &blocks,
+        legend.as_ref().map(|l| (l, palette)),
+        1.0,
+    );
 }
 
 fn main() -> ExitCode {
@@ -249,37 +580,136 @@ mod tests {
     fn defaults_and_options() {
         let a = args(&["scan.sn"]).unwrap();
         assert_eq!((a.width, a.height, a.view), (1024, 1024, View::default()));
-        assert_eq!(a.input, Input::File(PathBuf::from("scan.sn")));
-        assert_eq!(a.output, None, "next to the input");
+        assert_eq!(a.input, Input::Paths(vec![PathBuf::from("scan.sn")]));
+        assert_eq!(a.output, None, "named after the input");
         assert_eq!(a.annotations, Some(AnnotationConfig::default()));
+        assert_eq!(
+            (a.timing, a.speed, a.frame_index),
+            (UniformTiming::default(), 1.0, None)
+        );
 
-        let a = args(&["scan.sn", "--zoom", "6", "--center-km", "-10, 20", "--size", "800x600", "-o", "x.png"])
-            .unwrap();
-        assert_eq!(a.view, View { zoom: 6.0, center_km: [-10.0, 20.0] });
-        assert_eq!((a.width, a.height, a.output), (800, 600, Some(PathBuf::from("x.png"))));
+        let a = args(&[
+            "scan.sn",
+            "--zoom",
+            "6",
+            "--center-km",
+            "-10, 20",
+            "--size",
+            "800x600",
+            "-o",
+            "x.png",
+        ])
+        .unwrap();
+        assert_eq!(
+            a.view,
+            View {
+                zoom: 6.0,
+                center_km: [-10.0, 20.0]
+            }
+        );
+        assert_eq!(
+            (a.width, a.height, a.output),
+            (800, 600, Some(PathBuf::from("x.png")))
+        );
+    }
+
+    #[test]
+    fn several_files_and_loop_options() {
+        let a = args(&[
+            "a.sn",
+            "b.sn",
+            "c.sn",
+            "--delay",
+            "100",
+            "--last-delay",
+            "2000",
+            "--speed",
+            "2",
+        ])
+        .unwrap();
+        assert_eq!(
+            a.input,
+            Input::Paths(["a.sn", "b.sn", "c.sn"].map(PathBuf::from).to_vec())
+        );
+        let ms = Duration::from_millis;
+        assert_eq!(
+            a.timing,
+            UniformTiming {
+                frame: ms(100),
+                last_dwell: ms(2000)
+            }
+        );
+        assert_eq!(a.speed, 2.0);
+        assert_eq!(
+            args(&["dir", "--frame-index", "3"]).unwrap().frame_index,
+            Some(3)
+        );
+        assert!(args(&["a.sn", "--speed", "0"]).is_err());
+        assert!(args(&["a.sn", "--delay", "-5"]).is_err());
+        assert!(
+            args(&["a.sn", "--frames", "4"]).is_err(),
+            "--frames is for --live"
+        );
     }
 
     #[test]
     fn live_sources() {
         let a = args(&["--live", "tbw", "--cache-dir", "/tmp/c", "--zoom", "2"]).unwrap();
         let expected = SourceId::new("KTBW", "DS.p94r0").unwrap();
-        assert_eq!(a.input, Input::Live { source: expected, cache_dir: PathBuf::from("/tmp/c") });
+        assert_eq!(
+            a.input,
+            Input::Live {
+                source: expected,
+                cache_dir: PathBuf::from("/tmp/c"),
+                frames: 1
+            }
+        );
 
-        let a = args(&["--live", "KTLX", "--product", "N0U"]).unwrap();
-        let Input::Live { source, cache_dir } = a.input else { panic!("not live") };
-        assert_eq!((source.site(), source.product().dir().as_str()), ("ktlx", "DS.p99v0"));
-        assert_eq!(cache_dir, default_cache_dir());
+        let a = args(&["--live", "KTLX", "--product", "N0U", "--frames", "12"]).unwrap();
+        let Input::Live {
+            source,
+            cache_dir,
+            frames,
+        } = a.input
+        else {
+            panic!("not live")
+        };
+        assert_eq!(
+            (source.site(), source.product().dir().as_str()),
+            ("ktlx", "DS.p99v0")
+        );
+        assert_eq!((cache_dir, frames), (default_cache_dir(), 12));
 
-        assert!(args(&["scan.sn", "--live", "KTBW"]).is_err(), "file and live");
-        assert!(args(&["scan.sn", "--product", "N0U"]).is_err(), "product without live");
+        assert!(
+            args(&["scan.sn", "--live", "KTBW"]).is_err(),
+            "file and live"
+        );
+        assert!(
+            args(&["scan.sn", "--product", "N0U"]).is_err(),
+            "product without live"
+        );
         assert!(args(&["--live", "K/TBW"]).is_err());
         assert!(args(&["--live", "KTBW", "--product", "bogus!"]).is_err());
+        assert!(args(&["--live", "KTBW", "--frames", "0"]).is_err());
     }
 
     #[test]
     fn annotation_flags() {
-        assert_eq!(args(&["scan.sn", "--no-annotations", "--time", "utc"]).unwrap().annotations, None);
-        let a = args(&["scan.sn", "--no-legend", "--time", "local", "--velocity-units", "mph"]).unwrap();
+        assert_eq!(
+            args(&["scan.sn", "--no-annotations", "--time", "utc"])
+                .unwrap()
+                .annotations,
+            None
+        );
+        let a = args(&[
+            "scan.sn",
+            "--no-legend",
+            "--time",
+            "local",
+            "--velocity-units",
+            "mph",
+        ])
+        .unwrap();
         let expected = AnnotationConfig {
             time: TimeDisplay::Local,
             velocity_units: VelocityUnits::Mph,
@@ -294,9 +724,24 @@ mod tests {
     #[test]
     fn bad_arguments_are_reported() {
         assert!(args(&[]).is_err());
-        assert!(args(&["a", "b"]).is_err());
         assert!(args(&["a", "--zoom", "0"]).is_err());
         assert!(args(&["a", "--size", "800"]).is_err());
         assert!(args(&["a", "--frobnicate"]).is_err());
+    }
+
+    #[test]
+    fn several_frames_need_an_animation_format() {
+        let fixture = format!(
+            "{}/../darxen_core/tests/fixtures/p94r0-sample.sn",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let mut a = args(&[&fixture, &fixture, "-o", "loop.png"]).unwrap();
+        let err = run(a).err().unwrap();
+        assert!(
+            err.contains(".gif") && err.contains("--frame-index"),
+            "{err}"
+        );
+        a = args(&[&fixture, "--frame-index", "5"]).unwrap();
+        assert!(run(a).err().unwrap().contains("only 1 frames"));
     }
 }

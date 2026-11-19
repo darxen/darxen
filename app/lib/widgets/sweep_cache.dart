@@ -1,0 +1,192 @@
+import 'dart:async';
+
+import '../src/rust/api/radar.dart';
+import 'radar_view.dart';
+
+/// What a loop player needs from a cache of decoded frames.
+abstract interface class FramePreloader {
+  /// Whether [path] can be shown without waiting.
+  bool isReady(String path);
+
+  /// Starts loading [path] (no-op if ready or already loading). Completes
+  /// when it is ready; failures complete with an error.
+  Future<void> preload(String path);
+
+  /// The loop's frames, oldest first: everything else may be released.
+  void retainOnly(List<String> window);
+
+  /// The frame being shown or about to be; eviction starts farthest from it.
+  set focus(String? path);
+}
+
+/// The GPU sweeps of one viewport's frames, keyed by file path.
+///
+/// * [obtain] loads a frame once, however many callers ask at the same time.
+/// * [ready] looks one up synchronously, so a preloaded frame can be swapped
+///   in within the same frame.
+/// * [retainOnly] releases frames that left the loop.
+/// * A byte budget evicts the frames farthest (in loop order) from [focus]
+///   first; they reload on demand.
+///
+/// The frame on screen ([shown]) and [focus] are never released, so a
+/// [RadarView] can keep drawing its sweep while the window changes. Generic
+/// over the resource so tests can run without a GPU; [SweepCache.gpu] is the
+/// real one.
+class SweepCache<T extends Object> implements FramePreloader {
+  SweepCache({
+    required this.load,
+    required this.sizeOf,
+    required this.release,
+    this.budgetBytes = defaultBudgetBytes,
+  });
+
+  /// 60 super-resolution frames (720 × 1840 RGBA texels each) would use
+  /// about 320 MB; this keeps the newest ~48 of them.
+  static const defaultBudgetBytes = 256 << 20;
+
+  /// Bytes counted per sweep beyond its texture: the palette and shader.
+  static const overheadBytes = 2048;
+
+  /// Decodes files with Rust and uploads them as [RadarSweepResource]s.
+  static SweepCache<RadarSweepResource> gpu({
+    int budgetBytes = defaultBudgetBytes,
+  }) => SweepCache<RadarSweepResource>(
+    load: (path) async =>
+        RadarSweepResource.create(await parseRadarFile(path: path)),
+    sizeOf: (sweep) => sweep.frame.radialBytes.length + overheadBytes,
+    release: (sweep) => sweep.dispose(),
+    budgetBytes: budgetBytes,
+  );
+
+  /// Loads one frame.
+  final Future<T> Function(String path) load;
+
+  /// Bytes [resource] counts against [budgetBytes].
+  final int Function(T resource) sizeOf;
+
+  /// Frees [resource]; called exactly once per loaded resource.
+  final void Function(T resource) release;
+  final int budgetBytes;
+
+  final _ready = <String, T>{};
+  final _loading = <String, Future<T>>{};
+  List<String> _window = const [];
+  String? _focus;
+  String? _shown;
+  bool _disposed = false;
+
+  /// Frames loaded and held.
+  int get length => _ready.length;
+
+  /// Bytes held, as counted against [budgetBytes].
+  int get bytes => _ready.values.fold(0, (sum, r) => sum + sizeOf(r));
+
+  /// Paths held, in no particular order.
+  Iterable<String> get paths => _ready.keys;
+
+  /// The resource for [path] if it is loaded.
+  T? ready(String path) => _ready[path];
+
+  @override
+  bool isReady(String path) => _ready.containsKey(path);
+
+  /// The resource for [path], loading it if needed. A frame loaded for
+  /// [obtain] is not evicted by its own arrival (its caller is about to draw
+  /// it); one loaded for [preload] competes for the budget like the rest.
+  Future<T> obtain(String path) => _obtain(path, protect: true);
+
+  Future<T> _obtain(String path, {required bool protect}) {
+    if (_disposed) return Future.error(StateError('SweepCache is disposed'));
+    final ready = _ready[path];
+    if (ready != null) return Future.value(ready);
+    return _loading[path] ??= load(path).then(
+      (resource) {
+        _loading.remove(path);
+        if (_disposed) {
+          release(resource);
+          throw StateError('SweepCache is disposed');
+        }
+        _ready[path] = resource;
+        _enforceBudget(keep: protect ? path : null);
+        return resource;
+      },
+      onError: (Object error, StackTrace stack) {
+        _loading.remove(path);
+        Error.throwWithStackTrace(error, stack);
+      },
+    );
+  }
+
+  @override
+  Future<void> preload(String path) => _obtain(path, protect: false);
+
+  @override
+  void retainOnly(List<String> window) {
+    _window = List.unmodifiable(window);
+    final keep = {...window, ?_shown, ?_focus};
+    for (final path in _ready.keys.where((p) => !keep.contains(p)).toList()) {
+      release(_ready.remove(path)!);
+    }
+    _enforceBudget();
+  }
+
+  @override
+  set focus(String? path) {
+    _focus = path;
+  }
+
+  String? get focus => _focus;
+
+  /// The frame a view is drawing: never released while shown. A previously
+  /// shown frame that is no longer in the window is released.
+  set shown(String? path) {
+    final previous = _shown;
+    _shown = path;
+    if (previous != null &&
+        previous != path &&
+        previous != _focus &&
+        _window.isNotEmpty &&
+        !_window.contains(previous)) {
+      final resource = _ready.remove(previous);
+      if (resource != null) release(resource);
+    }
+  }
+
+  String? get shown => _shown;
+
+  /// Releases the frames farthest from [focus] until under budget, never the
+  /// shown or focused frame, nor [keep] (just obtained by a caller).
+  void _enforceBudget({String? keep}) {
+    var total = bytes;
+    if (total <= budgetBytes) return;
+    final focusIndex = switch (_focus) {
+      final focus? when _window.contains(focus) => _window.indexOf(focus),
+      _ => _window.length - 1,
+    };
+    int distance(String path) {
+      final i = _window.indexOf(path);
+      return i < 0 ? 1 << 30 : (i - focusIndex).abs();
+    }
+
+    final candidates =
+        _ready.keys
+            .where((p) => p != _shown && p != _focus && p != keep)
+            .toList()
+          ..sort((a, b) => distance(b).compareTo(distance(a)));
+    for (final path in candidates) {
+      if (total <= budgetBytes) break;
+      final resource = _ready.remove(path)!;
+      total -= sizeOf(resource);
+      release(resource);
+    }
+  }
+
+  /// Releases everything; loads still in flight are released on arrival.
+  void dispose() {
+    _disposed = true;
+    for (final resource in _ready.values) {
+      release(resource);
+    }
+    _ready.clear();
+  }
+}

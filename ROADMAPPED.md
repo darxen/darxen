@@ -158,3 +158,119 @@
   - Verified with `cargo test --workspace` (149 tests), clippy and `flutter analyze` (all clean), `flutter test` (40), and `flutter test integration_test -d linux` (20, including real-FFI overlay text on the mock and p94 frames and the overlay staying fixed during a drag).
     - Renders: `sample_data/p94r0-sample.sn` (KTBW, VCP 212, max 53 dBZ) lines up with `ktbw_live.png`. Also rendered: the TDWR sample (TTPA, `TBR 0.3°`) and a live KTBW N0U velocity frame (`BV 0.5° · −68/+75 kt`, kt legend).
     - Not yet done: the GUI check with `flutter run -d linux --dart-define=RADAR_FILE=live://KTBW/N0Q` (countdown ticking, overlay updating on a new scan).
+
+## Radar loop animation (app) and animated GIF export (CLI)
+- **Goal**: The app plays the frame window as a smooth loop, with keyboard control. Every frame is preloaded on the GPU, so stepping is instant, and the newest frame is held longer. `darxen-render` writes the same loop, with the same annotations, to an animated GIF. Builds on *Live site monitoring* (the frame window) and *Radar metadata overlay* (per-frame annotations, and the bottom-right block that gets a frame label).
+- **Crate / File Targets**:
+  - `crates/darxen_core/src/radar.rs`: add `parse_summary(bytes) -> FrameSummary`, a cheap header-only read.
+  - `crates/darxen_core/src/animation.rs` (new top-level module): the playback schedule, shared by the app and CLI.
+  - `crates/darxen_render/src/animation.rs` (new): `AnimationEncoder` trait and `GifEncoder`. Add the `gif` and `color_quant` dependencies.
+  - `crates/darxen_render/src/bin/darxen-render.rs`: multi-frame inputs, and output format chosen by extension.
+  - `crates/darxen_render/tests/animation_test.rs` (new).
+  - `app/rust/src/api/radar.rs`: add `list_radar_frames(dir)`.
+  - `app/lib/widgets/sweep_cache.dart` (new): `SweepCache`.
+  - `app/lib/widgets/radar_view.dart`: draw from a `SweepCache` when one is provided.
+  - `app/lib/widgets/radar_loop.dart` (new): `RadarLoopPlayer` and `RadarLoopShortcuts`.
+  - `app/lib/widgets/live_radar.dart`, `app/lib/main.dart`: directory loops and wiring.
+  - `app/test/radar_loop_player_test.dart`, `app/test/sweep_cache_test.dart` (new).
+  - `app/integration_test/radar_loop_test.dart` (new).
+- **Technical Design**:
+  - **Playback schedule** (`darxen_core::animation`, pure):
+    - `pub trait FrameTiming { fn durations(&self, scan_times: &[i64]) -> Vec<Duration>; }`. It returns one display duration per frame, oldest first.
+    - This spec implements only `UniformTiming { frame: Duration /* default 250 ms */, last_dwell: Duration /* default 1.5 s */ }`, where every frame gets `frame` and the newest gets `last_dwell`.
+    - The trait exists so the composite views' time-scaled timing (see Planning) can plug in later without changing the app or CLI.
+    - The app and CLI both take their delays from this.
+  - **Header-only frame listing**:
+    - `darxen_core::radar::parse_summary(bytes) -> Result<FrameSummary, ParseError>` runs `wmo::frame` + `parse_headers` only, with no decompression. `FrameSummary` holds `site_id`, `site_lat`, `site_lon`, `product_code` and `volume_scan_epoch`.
+    - The bridge's `list_radar_frames(dir: String) -> Result<Vec<LiveFrameInfo>, String>` (reusing the live struct; `seq = 0`) reads each regular file's first 4 KiB. It skips files that aren't Level III, sorts by scan time, and keeps only the most common `(site, product_code)` group. Skipped files are counted in a returned warning, or logged.
+    - This lets `--dart-define=RADAR_FILE=<directory>` play a folder of saved scans, such as `sample_data/` or a downloaded archive.
+  - **Flutter `SweepCache`** (owns GPU resources; one per viewport):
+    - `Future<RadarSweepResource> obtain(String path)` deduplicates in-flight loads (`parse_radar_file` → `RadarSweepResource.create`).
+    - `RadarSweepResource? ready(String path)` is a synchronous lookup.
+    - `retainOnly(Iterable<String> paths)` disposes resources outside the window.
+    - A byte budget (`radialBytes + 2 KiB` per entry, default 256 MiB) evicts the frames farthest from the current index first. That budget matters: 60 super-resolution 153 frames (720 × 1840 texels) would otherwise use about 320 MB. Evicted frames reload on demand.
+    - `dispose()` releases everything.
+    - The `SiteMapResource` stays shared, as it is today: `RadarView` already reuses it while site and range match.
+  - **`RadarView` changes**:
+    - New optional `SweepCache? sweeps` parameter. When it's set, `RadarView` never disposes a sweep, because the cache owns them.
+    - When `filePath` changes and `sweeps.ready(path)` is non-null, the sweep swaps in the same frame (`setState` with no `await`).
+    - Otherwise it keeps the old sweep on screen until `obtain` completes, as it does today.
+    - Without a cache, the current behaviour is unchanged.
+  - **`RadarLoopPlayer extends ChangeNotifier`**:
+    - Constructed from a `ValueListenable<List<LiveFrameInfo>>`. The `LiveRadarController` frame list is exposed this way, and a static list is used for directories.
+    - Also takes a `SweepCache`, a `FrameTiming`, and a `TickerProvider`.
+    - State: `index`, `playing`, `speed` (multiplier: 0.25×, 0.5×, 1×, 2×, 4×), `frameCount`.
+    - **Preloading**: on every window change it calls `retainOnly(window)` and then `obtain` for each frame, newest first, so the frame shown first is ready first.
+    - **Playback**: a `Ticker` accumulates elapsed time and advances when the current frame's duration divided by `speed` has passed. If the next frame isn't ready yet, it holds the current frame (it never skips) and exposes `buffering = true`. Reaching the newest frame applies `last_dwell`, then wraps to the oldest.
+    - **Live interplay**: `playing` takes precedence over the controller's `followLatest`. While stopped, the existing follow-latest and pinned-frame rules apply unchanged. A new frame arriving during playback just joins the loop, and a dropped frame at the current index moves playback to the next one.
+    - **Window size**: `setFrameCount(n)` calls `LiveWatch.set_frame_count` for live sources, which backfills older scans. For directories it slices the newest `n`. The range is 2–60, default 12.
+  - **Keyboard** (`RadarLoopShortcuts`, a `Shortcuts`/`Actions` wrapper around the viewport; on-screen controls are the separate scrubbing spec):
+    - Space: play/pause.
+    - ← / →: step one frame. This pauses playback.
+    - Home / End: oldest / newest frame.
+    - `-` / `+` (`=`): speed down / up.
+    - `[` / `]`: frame count −1 / +1.
+  - **Frame label**: the metadata overlay's bottom-right block gets a first line `▶ 7/12 · 1×`, or `❚❚ 7/12`, or `buffering 5/12` while a frame is loading, above `Next update …`. It's shown whenever the window has more than one frame.
+  - **GIF encoding** (`darxen_render::animation`):
+    - `pub trait AnimationEncoder { fn add_frame(&mut self, rgba: &[u8], delay: Duration) -> Result<(), RenderError>; fn finish(self: Box<Self>) -> Result<(), RenderError>; }`.
+    - `pub fn encoder_for(path: &Path, width, height, palette_sample: &[Vec<u8>]) -> Result<Box<dyn AnimationEncoder>, RenderError>` chooses the encoder by extension. It supports `.gif` only now, and any other extension is an error that lists the supported ones. APNG, WebP and MP4 can be added later behind the same trait.
+    - `GifEncoder`:
+      - **One global palette**: NeuQuant (`color_quant`, sample factor 10) trained on up to 8 frames spread evenly across the loop (first, last and the newest included). Index 0 is reserved for transparency.
+      - **Colour mapping**: nearest colour, with **no dithering**, because dithering puts noise into flat radar colours. Mapped results are cached in a `HashMap<[u8;3], u8>`, since radar frames reuse few colours.
+      - **Frame differencing**: from the second frame on, pixels identical to the previous frame's *mapped* index become transparent. Each frame's rectangle is cropped to the bounding box of what changed, with disposal `Keep`, so the static map and annotations cost almost nothing after frame 1.
+      - Delays are in centiseconds, rounded, minimum 2 cs (browsers clamp smaller ones). The loop repeats forever.
+      - New `RenderError::Encode(String)` variant.
+    - **Rendering is two passes**, so memory stays bounded for long loops:
+      1. Render the palette sample frames.
+      2. Render and encode each frame as a stream.
+      Use `prepare_site` once, and prepare it again only when a frame's site or range differs (`SiteMismatch`). Use `prepare_sweep` per frame. Draw annotations per frame with `draw_annotations`, adding a bottom-right frame label `7/12` unless `--no-annotations` is given.
+  - **CLI changes**:
+    - Inputs, with frames sorted by scan time:
+      - several positional files (shell globs work);
+      - one positional directory (the same filtering as `list_radar_frames`, using `parse_summary`);
+      - `--live SITE --frames N` (`cache.sync(source, N)`, with a warning when fewer than N come back).
+    - With more than one frame, an output ending in `.gif` (or omitted: the default name becomes `<site>_<product>_<first>-<last>.gif`) writes an animation.
+    - `.png` with several frames is an error that suggests `.gif`, or `--frame-index` to pick one frame.
+    - New flags: `--delay MS` (250), `--last-delay MS` (1500), `--speed X`.
+    - The summary line reports the frame count, palette size and file size.
+- **Verification / Done Criteria**:
+  - `cargo test -p darxen_core`:
+    - `UniformTiming` gives the expected durations for 0, 1 and N frames. For a single frame, `last_dwell` applies.
+    - `parse_summary` matches `parse` on both fixtures, and fails cleanly on truncated input and a non-Level III file.
+  - `cargo test -p darxen_render`, `animation_test.rs`:
+    - Encode 3 synthetic 64×64 frames, then decode with the `gif` crate's decoder. Check the frame count, delays in centiseconds, infinite looping and a palette of ≤ 256 entries.
+    - Frames 2 and 3 cover only the changed bounding box.
+    - Composing the decoded frames reproduces each input within a small colour tolerance.
+    - An unsupported extension is an error.
+    - One GPU test, skipped when there's no adapter, as the existing render tests do: renders the mock sweep twice through the full CLI path.
+  - CLI: `cargo run -p darxen_render --bin darxen-render -- --live KTBW --frames 12 --overlays-dir app/assets/shapefiles -o /tmp/ktbw.gif` plays in a browser. Check that:
+    - the radar colours have no dithering speckle;
+    - the map is stable with no shimmer between frames;
+    - the newest frame is held about 1.5 s;
+    - the VT time changes per frame.
+    Also run it on a directory: `darxen-render sample_data/ -o /tmp/s.gif`.
+  - `cargo clippy --workspace --all-targets` is clean, `flutter_rust_bridge_codegen generate` succeeds, and `flutter test` passes:
+    - `radar_loop_player_test.dart` uses a fake `SweepCache` and `tester.pump` time to cover: play advancing at 250 ms and dwelling 1.5 s on the newest frame; speed 2× halving delays; holding while a frame isn't ready (`buffering`); arrow-key step pausing playback; a live update during playback; `[`/`]` changing the frame count.
+    - `sweep_cache_test.dart` covers deduplicated `obtain`, `retainOnly` disposal and budget eviction order.
+  - `flutter test integration_test/radar_loop_test.dart -d linux` loads a 3-frame mock or fixture loop. After preloading, stepping changes the sweep within one frame (no `await` gap), and disposing the viewport releases every cached resource.
+  - GUI: with `flutter run -d linux --dart-define=RADAR_FILE=live://KTBW/N0Q`, Space plays a smooth 12-frame loop, `]` grows the window (older scans backfill and join), and pan/zoom during playback stays smooth. With `RADAR_FILE=sample_data`, the directory loops too.
+
+- **Completed 2026-11-19.** Implementation notes:
+  - `darxen_core::animation` has `FrameTiming` and `UniformTiming` (250 ms / 1.5 s). `radar::parse_summary` reads only the headers, and `radar::list_frames(dir)` is the shared directory listing used by both the CLI and the bridge. It reads 4 KiB per file and keeps the most common (site, product); ties go to the group with the newest scan, then files sort by scan time and path. The site-id derivation now lives in one helper shared with `RadarRaster`.
+  - `darxen_render::animation`:
+    - It holds `AnimationEncoder` (with an optional `palette_len`), `encoder_for` (`.gif` only; anything else is `RenderError::Encode`, listing the supported extensions), `GifEncoder<W: Write>`, `palette_sample_indices`, and `render_animation`. `render_animation` runs the two-pass loop the CLI uses, so the GPU test covers the same path.
+    - **Palette deviation**: when the sampled frames have ≤ 255 distinct colours, which radar frames with map and text do (208 on a live KTBW loop), the palette is those exact colours and NeuQuant isn't used. That gives zero colour error and no shimmer. NeuQuant (factor 10) takes over above 255.
+    - Mapping is exact nearest colour, cached per RGB, with no dithering. Frames with no change are written as a 1 × 1 transparent frame that carries the delay.
+  - CLI: positional files (any number) or one directory; `--live … --frames N`; `--frame-index`, `--delay`, `--last-delay` and `--speed`. Several frames with a `.png` output is an error that suggests `.gif` / `--frame-index`. Any non-PNG output animates, even with one frame. Loops get a `7/12` bottom-right label.
+  - Bridge: `api/animation.rs` holds `list_radar_frames(dir) -> RadarDirectory { frames, skipped }`. This is a struct rather than a bare `Vec`, so the app can report skipped files. `uniform_frame_durations_ms` lets the app take its delays from the Rust schedule. `LiveFrameInfo` now derives `Clone`/`PartialEq`.
+  - Flutter:
+    - `SweepCache<T>` is generic over the resource (`SweepCache.gpu()` is the real one), so unit tests need no GPU. It never releases the frame a `RadarView` is drawing (`shown`) or the player's `focus`. A frame loaded through `obtain` (a view about to draw it) survives its own arrival, while `preload`ed frames compete for the budget by distance from the focus.
+    - `RadarView(sweeps:)` swaps a ready sweep in `didUpdateWidget` (no `setState`, no await). `onFrame` is then deferred to a post-frame callback.
+    - `RadarSweepResource.liveCount` counts live resources for the leak check.
+  - **Player deviation**: `RadarLoopPlayer` takes a `LoopSource` (`frames`, `selectedIndex`, `select`, `frameCount`, `setFrameCount`), not a `ValueListenable<List<LiveFrameInfo>>`. `LiveRadarController` and the new `StaticLoopSource` implement it, so the source keeps the one selection and its follow-latest/pin rules. While playing, the player keeps its place by path; when the frame on screen drops out, it moves to the next scan by time.
+  - Stepping clamps at the ends, and Home/End pause too. After a buffering hold, the next frame starts fresh (no burst of catch-up frames).
+  - `RadarLoopView` owns the cache and the player and installs `RadarLoopShortcuts` above `RadarInfoShortcuts`, whose `Focus` is the one autofocus node, so keys bubble through both. `NextUpdateLine` takes the player and shows the loop label first.
+  - `main.dart`: `FileRadarHome` asks Rust to list the path as a directory and falls back to a single file (no `dart:io`, so web builds are unaffected).
+  - Verified with `cargo test --workspace` (165 tests), clippy and `flutter analyze` (all clean), `flutter test` (56, including `sweep_cache_test` 7 and `radar_loop_player_test` 9), and `flutter test integration_test -d linux` (22). Those include the 3-frame loop swapping its sweep within one pump, all sweeps released on dispose, and directory vs file routing.
+    - CLI: `--live KTBW --frames 12` wrote a 300 KiB 800 × 800 GIF in 2 s with 208 exact colours. Delays were 11 × 250 ms + 1500 ms, looping forever, and VT differs on every frame. `darxen-render sample_data/ -o s.gif` gives a 1-frame TTPA GIF (the sample folder holds one scan per site).
+    - Not yet done: the GUI checks with `flutter run` (live `KTBW/N0Q` loop with Space and `]`, and `RADAR_FILE=sample_data`), and viewing the GIF in a browser.

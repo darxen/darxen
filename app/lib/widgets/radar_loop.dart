@@ -1,0 +1,459 @@
+import 'dart:async';
+
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge.dart' show Int64List;
+
+import '../src/rust/api/animation.dart';
+import '../src/rust/api/annotation.dart';
+import '../src/rust/api/live.dart';
+import 'radar_info_overlay.dart';
+import 'radar_view.dart';
+import 'sweep_cache.dart';
+
+/// A window of frames, oldest first, with one selected: a live source
+/// (`LiveRadarController`) or a directory ([StaticLoopSource]).
+///
+/// Sources keep the follow-latest rule: selecting the newest frame follows
+/// new frames as they arrive; selecting an older one pins it.
+abstract interface class LoopSource implements Listenable {
+  List<LiveFrameInfo> get frames;
+  int get selectedIndex;
+  void select(int index);
+
+  /// Frames wanted in the window (live sources backfill up to it).
+  int get frameCount;
+  void setFrameCount(int count);
+}
+
+/// The newest [frameCount] of a fixed list of frames (a directory).
+class StaticLoopSource extends ChangeNotifier implements LoopSource {
+  StaticLoopSource(List<LiveFrameInfo> all, {this._frameCount = 12})
+    : _all = List.unmodifiable(all) {
+    _slice();
+    _selectedIndex = _frames.isEmpty ? 0 : _frames.length - 1;
+  }
+
+  final List<LiveFrameInfo> _all;
+  int _frameCount;
+  List<LiveFrameInfo> _frames = const [];
+  int _selectedIndex = 0;
+
+  /// Every frame available, oldest first.
+  List<LiveFrameInfo> get all => _all;
+
+  @override
+  List<LiveFrameInfo> get frames => _frames;
+
+  @override
+  int get selectedIndex => _selectedIndex;
+
+  @override
+  int get frameCount => _frameCount;
+
+  @override
+  void select(int index) {
+    if (_frames.isEmpty) return;
+    _selectedIndex = index.clamp(0, _frames.length - 1);
+    notifyListeners();
+  }
+
+  @override
+  void setFrameCount(int count) {
+    final pinned = _frames.isEmpty ? null : _frames[_selectedIndex].path;
+    final following = _selectedIndex == _frames.length - 1;
+    _frameCount = count;
+    _slice();
+    final kept = _frames.indexWhere((f) => f.path == pinned);
+    _selectedIndex = following || _frames.isEmpty
+        ? (_frames.length - 1).clamp(0, 1 << 30)
+        : (kept < 0 ? 0 : kept);
+    notifyListeners();
+  }
+
+  void _slice() {
+    final start = (_all.length - _frameCount).clamp(0, _all.length);
+    _frames = List.unmodifiable(_all.sublist(start));
+  }
+}
+
+/// Display time per frame for scan times (Unix seconds), oldest first.
+typedef FrameDurations = List<Duration> Function(List<int> scanTimes);
+
+/// The shared schedule (`darxen_core::animation::UniformTiming`): 250 ms a
+/// frame, 1.5 s on the newest, the same delays `darxen-render` writes to GIFs.
+List<Duration> uniformFrameDurations(List<int> scanTimes) => [
+  for (final ms in uniformFrameDurationsMs(
+    scanTimes: Int64List.fromList(scanTimes),
+    frameMs: 250,
+    lastDwellMs: 1500,
+  ))
+    Duration(milliseconds: ms),
+];
+
+/// Plays a [LoopSource]'s window as a loop.
+///
+/// * **Preloading**: whenever the window changes, frames outside it are
+///   released and every frame in it is loaded, newest first.
+/// * **Playback**: a ticker advances once the current frame's duration (from
+///   [durations], divided by [speed]) has passed. If the next frame is not
+///   loaded yet, playback holds on the current one ([buffering]) instead of
+///   skipping. After the newest frame's dwell it wraps to the oldest.
+/// * **Live sources**: while playing, the player keeps its place when frames
+///   arrive or drop out (a new scan just joins the loop); while stopped, the
+///   source's own follow-latest and pinning rules apply.
+class RadarLoopPlayer extends ChangeNotifier {
+  RadarLoopPlayer({
+    required this.source,
+    required this.preloader,
+    required TickerProvider vsync,
+    this.durations = uniformFrameDurations,
+  }) {
+    _ticker = vsync.createTicker(_onTick);
+    source.addListener(_onSource);
+    _onSource();
+  }
+
+  static const speeds = [0.25, 0.5, 1.0, 2.0, 4.0];
+  static const minFrameCount = 2;
+  static const maxFrameCount = 60;
+
+  final LoopSource source;
+  final FramePreloader preloader;
+  final FrameDurations durations;
+  late final Ticker _ticker;
+
+  List<LiveFrameInfo> _window = const [];
+  List<Duration> _durations = const [];
+  String? _currentPath;
+  int _currentScan = 0;
+  bool _selecting = false;
+  bool _playing = false;
+  bool _buffering = false;
+  int _speedIndex = speeds.indexOf(1.0);
+  Duration _lastTick = Duration.zero;
+  Duration _elapsed = Duration.zero;
+
+  List<LiveFrameInfo> get frames => source.frames;
+  int get length => source.frames.length;
+  int get index => source.selectedIndex;
+  bool get playing => _playing;
+
+  /// Holding because the next frame is still loading.
+  bool get buffering => _buffering;
+  double get speed => speeds[_speedIndex];
+  int get frameCount => source.frameCount;
+
+  /// The current frame's display time at [speed].
+  Duration get currentDuration => index < _durations.length
+      ? _durations[index] * (1 / speed)
+      : Duration.zero;
+
+  void play() {
+    if (_playing || length < 2) return;
+    _playing = true;
+    _elapsed = Duration.zero;
+    _lastTick = Duration.zero;
+    _ticker.start();
+    notifyListeners();
+  }
+
+  void pause() {
+    if (!_playing) return;
+    _playing = false;
+    _buffering = false;
+    _ticker.stop();
+    notifyListeners();
+  }
+
+  void togglePlay() => _playing ? pause() : play();
+
+  /// Pauses and moves [delta] frames, stopping at either end.
+  void step(int delta) {
+    pause();
+    if (length > 0) _select((index + delta).clamp(0, length - 1));
+  }
+
+  /// Pauses on the oldest frame.
+  void first() => step(-length);
+
+  /// Pauses on the newest frame (which follows new frames again).
+  void last() => step(length);
+
+  void faster() => _setSpeedIndex(_speedIndex + 1);
+  void slower() => _setSpeedIndex(_speedIndex - 1);
+
+  void _setSpeedIndex(int i) {
+    final clamped = i.clamp(0, speeds.length - 1);
+    if (clamped == _speedIndex) return;
+    _speedIndex = clamped;
+    notifyListeners();
+  }
+
+  /// Asks for [count] frames (2–60): a live source backfills older scans, a
+  /// directory shows its newest [count].
+  void setFrameCount(int count) {
+    source.setFrameCount(count.clamp(minFrameCount, maxFrameCount));
+  }
+
+  void _select(int i) {
+    if (i == index) return;
+    _selecting = true;
+    try {
+      source.select(i);
+    } finally {
+      _selecting = false;
+    }
+    _onSource();
+  }
+
+  void _onSource() {
+    final frames = source.frames;
+    if (!identical(frames, _window)) {
+      _window = frames;
+      _durations = durations([for (final f in frames) f.scanTimeEpoch.toInt()]);
+      final paths = [for (final f in frames) f.path];
+      preloader.retainOnly(paths);
+      for (final path in paths.reversed) {
+        unawaited(preloader.preload(path).catchError((Object _) {}));
+      }
+    }
+    if (_playing && !_selecting && frames.isNotEmpty) {
+      // Keep our place: the frame we were on, or the next scan after it.
+      final kept = frames.indexWhere((f) => f.path == _currentPath);
+      final next = frames.indexWhere(
+        (f) => f.scanTimeEpoch.toInt() > _currentScan,
+      );
+      final target = kept >= 0 ? kept : (next >= 0 ? next : 0);
+      if (target != source.selectedIndex) {
+        _select(target);
+        return;
+      }
+    }
+    if (frames.length < 2) pause();
+    final current = frames.isEmpty ? null : frames[source.selectedIndex];
+    _currentPath = current?.path;
+    _currentScan = current?.scanTimeEpoch.toInt() ?? 0;
+    preloader.focus = _currentPath;
+    notifyListeners();
+  }
+
+  void _onTick(Duration now) {
+    final dt = now - _lastTick;
+    _lastTick = now;
+    if (!_playing || length < 2) return;
+    _elapsed += dt;
+    final due = currentDuration;
+    if (_elapsed < due) return;
+    final next = (index + 1) % length;
+    final path = frames[next].path;
+    if (!preloader.isReady(path)) {
+      if (!_buffering) {
+        _buffering = true;
+        unawaited(preloader.preload(path).catchError((Object _) {}));
+        notifyListeners();
+      }
+      return;
+    }
+    _buffering = false;
+    _elapsed -= due;
+    _select(next);
+    // After a long hold, start the next frame fresh rather than racing on.
+    if (_elapsed >= currentDuration) _elapsed = Duration.zero;
+  }
+
+  @override
+  void dispose() {
+    source.removeListener(_onSource);
+    _ticker.dispose();
+    super.dispose();
+  }
+}
+
+/// `▶ 7/12 · 1×`, `❚❚ 7/12` or `buffering 5/12`; `null` for a single frame.
+String? loopLabel(RadarLoopPlayer player) {
+  final n = player.length;
+  if (n < 2) return null;
+  final position = '${player.index + 1}/$n';
+  if (player.buffering) return 'buffering $position';
+  if (!player.playing) return '❚❚ $position';
+  return '▶ $position · ${speedLabel(player.speed)}';
+}
+
+/// `0.25×`, `1×`, `4×`.
+String speedLabel(double speed) =>
+    '${speed == speed.roundToDouble() ? speed.toInt() : speed}×';
+
+class PlayPauseIntent extends Intent {
+  const PlayPauseIntent();
+}
+
+class StepFrameIntent extends Intent {
+  const StepFrameIntent(this.delta);
+  final int delta;
+}
+
+class JumpFrameIntent extends Intent {
+  const JumpFrameIntent({required this.newest});
+  final bool newest;
+}
+
+class ChangeSpeedIntent extends Intent {
+  const ChangeSpeedIntent(this.delta);
+  final int delta;
+}
+
+class ChangeFrameCountIntent extends Intent {
+  const ChangeFrameCountIntent(this.delta);
+  final int delta;
+}
+
+/// Loop keys for everything below it (events bubble up from the focused
+/// widget): Space play/pause, ←/→ step (pauses), Home/End oldest/newest,
+/// `-`/`+` (`=`) speed, `[`/`]` frame count.
+class RadarLoopShortcuts extends StatelessWidget {
+  const RadarLoopShortcuts({
+    super.key,
+    required this.player,
+    required this.child,
+  });
+
+  final RadarLoopPlayer player;
+  final Widget child;
+
+  static const shortcuts = <ShortcutActivator, Intent>{
+    SingleActivator(LogicalKeyboardKey.space): PlayPauseIntent(),
+    SingleActivator(LogicalKeyboardKey.arrowLeft): StepFrameIntent(-1),
+    SingleActivator(LogicalKeyboardKey.arrowRight): StepFrameIntent(1),
+    SingleActivator(LogicalKeyboardKey.home): JumpFrameIntent(newest: false),
+    SingleActivator(LogicalKeyboardKey.end): JumpFrameIntent(newest: true),
+    CharacterActivator('-'): ChangeSpeedIntent(-1),
+    CharacterActivator('+'): ChangeSpeedIntent(1),
+    CharacterActivator('='): ChangeSpeedIntent(1),
+    CharacterActivator('['): ChangeFrameCountIntent(-1),
+    CharacterActivator(']'): ChangeFrameCountIntent(1),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    return Shortcuts(
+      shortcuts: shortcuts,
+      child: Actions(
+        actions: {
+          PlayPauseIntent: CallbackAction<PlayPauseIntent>(
+            onInvoke: (_) => player.togglePlay(),
+          ),
+          StepFrameIntent: CallbackAction<StepFrameIntent>(
+            onInvoke: (i) => player.step(i.delta),
+          ),
+          JumpFrameIntent: CallbackAction<JumpFrameIntent>(
+            onInvoke: (i) => i.newest ? player.last() : player.first(),
+          ),
+          ChangeSpeedIntent: CallbackAction<ChangeSpeedIntent>(
+            onInvoke: (i) => i.delta > 0 ? player.faster() : player.slower(),
+          ),
+          ChangeFrameCountIntent: CallbackAction<ChangeFrameCountIntent>(
+            onInvoke: (i) => player.setFrameCount(player.frameCount + i.delta),
+          ),
+        },
+        child: child,
+      ),
+    );
+  }
+}
+
+/// The loop label alone, for sources without a next-update line.
+class LoopStatusLine extends StatelessWidget {
+  const LoopStatusLine({super.key, required this.player});
+
+  final RadarLoopPlayer player;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: player,
+      builder: (context, _) {
+        final label = loopLabel(player);
+        return label == null
+            ? const SizedBox.shrink()
+            : InfoBlock(lines: [label]);
+      },
+    );
+  }
+}
+
+/// An annotated viewport that plays [source] as a loop: owns the
+/// [SweepCache] (released on dispose) and the [RadarLoopPlayer], and
+/// installs [RadarLoopShortcuts] and [RadarInfoShortcuts].
+class RadarLoopView extends StatefulWidget {
+  const RadarLoopView({
+    super.key,
+    required this.source,
+    required this.config,
+    this.siteIcao,
+    this.bottomRight,
+    this.durations = uniformFrameDurations,
+    this.budgetBytes = SweepCache.defaultBudgetBytes,
+  });
+
+  final LoopSource source;
+  final ValueNotifier<AnnotationConfig> config;
+
+  /// Replaces the files' site id (live sources know theirs).
+  final String? Function()? siteIcao;
+
+  /// The bottom-right block for the player; [LoopStatusLine] by default.
+  final Widget Function(RadarLoopPlayer player)? bottomRight;
+  final FrameDurations durations;
+  final int budgetBytes;
+
+  @override
+  State<RadarLoopView> createState() => RadarLoopViewState();
+}
+
+class RadarLoopViewState extends State<RadarLoopView>
+    with TickerProviderStateMixin {
+  late final SweepCache<RadarSweepResource> sweeps = SweepCache.gpu(
+    budgetBytes: widget.budgetBytes,
+  );
+  late final RadarLoopPlayer player = RadarLoopPlayer(
+    source: widget.source,
+    preloader: sweeps,
+    vsync: this,
+    durations: widget.durations,
+  );
+
+  @override
+  void dispose() {
+    player.dispose();
+    sweeps.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RadarLoopShortcuts(
+      player: player,
+      child: RadarInfoShortcuts(
+        config: widget.config,
+        child: ListenableBuilder(
+          listenable: widget.source,
+          builder: (context, _) {
+            final frames = widget.source.frames;
+            if (frames.isEmpty) return const SizedBox.expand();
+            return AnnotatedRadarViewport(
+              filePath: frames[widget.source.selectedIndex].path,
+              config: widget.config,
+              sweeps: sweeps,
+              siteIcao: widget.siteIcao?.call(),
+              bottomRight:
+                  widget.bottomRight?.call(player) ??
+                  LoopStatusLine(player: player),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}

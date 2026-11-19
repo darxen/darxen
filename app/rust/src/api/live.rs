@@ -16,6 +16,7 @@ use super::radar::live_cache;
 use crate::frb_generated::StreamSink;
 
 /// One cached scan in the window.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LiveFrameInfo {
     /// The file in the cache, for `parse_radar_file`.
     pub path: String,

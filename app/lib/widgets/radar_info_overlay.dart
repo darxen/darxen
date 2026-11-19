@@ -9,7 +9,10 @@ import 'package:flutter/widgets.dart';
 import '../src/rust/api/annotation.dart';
 import '../src/rust/api/radar.dart';
 import 'live_radar.dart';
+import 'radar_loop.dart';
+import 'radar_view.dart';
 import 'radar_viewport.dart';
+import 'sweep_cache.dart';
 
 // Metrics, in logical pixels. Keep in sync with
 // `crates/darxen_render/src/annotate.rs`, which draws the same layout into
@@ -117,12 +120,16 @@ class AnnotatedRadarViewport extends StatefulWidget {
     required this.config,
     this.siteIcao,
     this.bottomRight,
+    this.sweeps,
     this.annotate = annotateFrame,
     this.localZone = systemZoneAt,
   });
 
   final String filePath;
   final ValueListenable<AnnotationConfig> config;
+
+  /// Preloaded sweeps to draw from (a loop's; see [RadarView.sweeps]).
+  final SweepCache<RadarSweepResource>? sweeps;
 
   /// Replaces the file's site id (live sources know theirs).
   final String? siteIcao;
@@ -147,6 +154,7 @@ class _AnnotatedRadarViewportState extends State<AnnotatedRadarViewport> {
       children: [
         RadarViewport(
           filePath: widget.filePath,
+          sweeps: widget.sweeps,
           onFrame: (frame) {
             if (mounted) setState(() => _frame = frame);
           },
@@ -465,13 +473,15 @@ class _LegendPainter extends CustomPainter {
 
 /// `Next update 02:23`, counting down to the live source's next check, with
 /// `offline (cached)` under it when the server is unreachable, or the error
-/// when there are no frames.
+/// when there are no frames. With a [player], the loop label
+/// ([loopLabel], e.g. `▶ 7/12 · 1×`) goes on the first line.
 ///
 /// Ticks with its own one-second timer, so only this line rebuilds.
 class NextUpdateLine extends StatefulWidget {
-  const NextUpdateLine({super.key, required this.controller});
+  const NextUpdateLine({super.key, required this.controller, this.player});
 
   final LiveRadarController controller;
+  final RadarLoopPlayer? player;
 
   @override
   State<NextUpdateLine> createState() => _NextUpdateLineState();
@@ -495,9 +505,11 @@ class _NextUpdateLineState extends State<NextUpdateLine> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: widget.controller,
+      listenable: Listenable.merge([widget.controller, ?widget.player]),
       builder: (context, _) {
         final controller = widget.controller;
+        final player = widget.player;
+        final label = player == null ? null : loopLabel(player);
         final update = controller.lastUpdate;
         final error = controller.streamError ?? update?.error;
         if (update == null) {
@@ -510,6 +522,7 @@ class _NextUpdateLineState extends State<NextUpdateLine> {
         final remaining = update.nextCheckEpoch.toInt() - now;
         return InfoBlock(
           lines: [
+            ?label,
             remaining > 0 ? 'Next update ${countdown(remaining)}' : 'Checking…',
             if (update.offline) 'offline (cached)',
           ],

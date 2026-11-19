@@ -532,3 +532,55 @@ fn real_tdwr_digital_reflectivity() {
     assert_eq!(data.levels.len(), data.radial_count() * usize::from(data.bin_count));
     assert!(data.radial_count() >= 360);
 }
+
+// ---------------------------------------------------------------------------
+// Header-only summaries and directory listings
+// ---------------------------------------------------------------------------
+
+mod summaries {
+    use darxen_core::radar::{self, list_frames, parse_summary, RadarRaster, SUMMARY_READ_BYTES};
+
+    use super::fixture;
+
+    #[test]
+    fn summary_matches_the_full_parse() {
+        for name in ["p94r0-sample.sn", "tdwr-base-48nmi-sample.last"] {
+            let bytes = fixture(name);
+            let raster = RadarRaster::from_product(&radar::parse(&bytes).unwrap()).unwrap();
+            let summary = parse_summary(&bytes[..SUMMARY_READ_BYTES]).unwrap();
+            assert_eq!(summary, parse_summary(&bytes).unwrap(), "{name}: the head is enough");
+            assert_eq!(summary.site_id, raster.site_id, "{name}");
+            assert_eq!((summary.site_lat, summary.site_lon), (raster.site_lat, raster.site_lon));
+            assert_eq!(summary.product_code, raster.metadata.product_code);
+            assert_eq!(summary.volume_scan_epoch, raster.metadata.volume_scan_epoch);
+        }
+    }
+
+    #[test]
+    fn summary_fails_cleanly() {
+        let bytes = fixture("p94r0-sample.sn");
+        assert!(parse_summary(&bytes[..100]).is_err(), "truncated");
+        assert!(parse_summary(&[]).is_err());
+        assert!(parse_summary(&fixture("states.shp")).is_err(), "not Level III");
+    }
+
+    #[test]
+    fn listing_keeps_the_most_common_site_and_product() {
+        let dir = std::env::temp_dir().join(format!("darxen-list-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("nested")).unwrap();
+        let p94 = fixture("p94r0-sample.sn");
+        std::fs::write(dir.join("b.sn"), &p94).unwrap();
+        std::fs::write(dir.join("a.sn"), &p94).unwrap();
+        std::fs::write(dir.join("tdwr.last"), fixture("tdwr-base-48nmi-sample.last")).unwrap();
+        std::fs::write(dir.join("notes.txt"), b"not radar").unwrap();
+        std::fs::write(dir.join("nested/c.sn"), &p94).unwrap();
+
+        let listing = list_frames(&dir).unwrap();
+        let names: Vec<_> = listing.frames.iter().map(|f| f.path.file_name().unwrap().to_str().unwrap()).collect();
+        assert_eq!(names, ["a.sn", "b.sn"], "same scan time: ordered by path; subdirectories ignored");
+        assert_eq!(listing.skipped, 2, "the TDWR file and the text file");
+        assert!(list_frames(&dir.join("missing")).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

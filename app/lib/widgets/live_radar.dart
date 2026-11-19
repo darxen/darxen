@@ -1,11 +1,11 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../src/rust/api/annotation.dart';
 import '../src/rust/api/live.dart';
 import 'radar_info_overlay.dart';
+import 'radar_loop.dart';
 
 /// The frame window of a watched `live://` source, and which frame is shown.
 ///
@@ -16,8 +16,14 @@ import 'radar_info_overlay.dart';
 /// frame. Selecting an older frame pins it: later updates keep it selected
 /// while it stays in the window, and fall back to the oldest frame once it
 /// drops out.
-class LiveRadarController extends ChangeNotifier {
-  LiveRadarController(Stream<LiveUpdate> updates, {this.label = '', this.onDispose}) {
+class LiveRadarController extends ChangeNotifier implements LoopSource {
+  LiveRadarController(
+    Stream<LiveUpdate> updates, {
+    this.label = '',
+    this.onDispose,
+    this.onFrameCount,
+    this._frameCount = 12,
+  }) {
     _subscription = updates.listen(_onUpdate, onError: _onError);
   }
 
@@ -28,6 +34,8 @@ class LiveRadarController extends ChangeNotifier {
     return LiveRadarController(
       watch.subscribe(),
       label: liveSourceLabel(uri),
+      frameCount: frameCount,
+      onFrameCount: (n) => watch.setFrameCount(n: n),
       onDispose: () {
         watch.stop();
         watch.dispose();
@@ -41,6 +49,23 @@ class LiveRadarController extends ChangeNotifier {
   /// Called once by [dispose] (stops the Rust watch).
   final VoidCallback? onDispose;
 
+  /// Called by [setFrameCount] (resizes the Rust watch, which backfills).
+  final ValueChanged<int>? onFrameCount;
+
+  int _frameCount;
+
+  @override
+  int get frameCount => _frameCount;
+
+  /// Asks the watch for [count] frames; older scans arrive with later updates.
+  @override
+  void setFrameCount(int count) {
+    if (count == _frameCount) return;
+    _frameCount = count;
+    onFrameCount?.call(count);
+    notifyListeners();
+  }
+
   late final StreamSubscription<LiveUpdate> _subscription;
 
   List<LiveFrameInfo> _frames = const [];
@@ -50,9 +75,11 @@ class LiveRadarController extends ChangeNotifier {
   Object? _streamError;
 
   /// The window, oldest scan first.
+  @override
   List<LiveFrameInfo> get frames => _frames;
 
   /// Index into [frames] of the frame shown (0 while [frames] is empty).
+  @override
   int get selectedIndex => _selectedIndex;
 
   /// Whether updates move the selection to the newest frame.
@@ -69,6 +96,7 @@ class LiveRadarController extends ChangeNotifier {
   String? get selectedPath => selectedFrame?.path;
 
   /// Shows frame [index]; selecting the newest one resumes following.
+  @override
   void select(int index) {
     if (_frames.isEmpty) return;
     _selectedIndex = index.clamp(0, _frames.length - 1);
@@ -111,34 +139,30 @@ String liveSourceLabel(String uri) {
   return rest.split('/').where((part) => part.isNotEmpty).take(2).join(' ').toUpperCase();
 }
 
-/// An [AnnotatedRadarViewport] on the selected frame of a
-/// [LiveRadarController], with the site from the live source and a
-/// [NextUpdateLine] in the bottom-right corner.
+/// A [RadarLoopView] over a [LiveRadarController]'s window: the site from
+/// the live source, and a [NextUpdateLine] with the loop label in the
+/// bottom-right corner.
 ///
 /// The viewport stays mounted across updates, so pan and zoom survive, and
-/// the previous sweep stays on screen until the new one is uploaded.
+/// the previous sweep stays on screen until the new one is ready.
 class LiveRadarViewport extends StatelessWidget {
   const LiveRadarViewport({super.key, required this.controller, required this.config});
 
   final LiveRadarController controller;
-  final ValueListenable<AnnotationConfig> config;
+  final ValueNotifier<AnnotationConfig> config;
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: controller,
-      builder: (context, _) {
-        final path = controller.selectedPath;
-        if (path == null) {
-          return Center(child: _LiveMessage(controller));
-        }
-        return AnnotatedRadarViewport(
-          filePath: path,
-          config: config,
-          siteIcao: controller.lastUpdate?.site,
-          bottomRight: NextUpdateLine(controller: controller),
-        );
-      },
+      builder: (context, child) =>
+          controller.selectedPath == null ? Center(child: _LiveMessage(controller)) : child!,
+      child: RadarLoopView(
+        source: controller,
+        config: config,
+        siteIcao: () => controller.lastUpdate?.site,
+        bottomRight: (player) => NextUpdateLine(controller: controller, player: player),
+      ),
     );
   }
 }

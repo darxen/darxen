@@ -1,0 +1,144 @@
+import 'dart:async';
+
+import 'package:darxen/widgets/sweep_cache.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// A stand-in GPU resource.
+class Res {
+  Res(this.path);
+  final String path;
+}
+
+void main() {
+  late Map<String, Completer<Res>> pending;
+  late List<String> loads;
+  late List<String> released;
+
+  SweepCache<Res> cache({int budget = 1 << 30}) => SweepCache<Res>(
+    load: (path) {
+      loads.add(path);
+      return (pending[path] = Completer<Res>()).future;
+    },
+    sizeOf: (_) => 10,
+    release: (r) => released.add(r.path),
+    budgetBytes: budget,
+  );
+
+  /// Finishes the load of [path] and lets the cache store it.
+  Future<void> finish(String path) async {
+    pending[path]!.complete(Res(path));
+    await Future<void>.delayed(Duration.zero);
+  }
+
+  setUp(() {
+    pending = {};
+    loads = [];
+    released = [];
+  });
+
+  test('obtain loads each path once, however many ask', () async {
+    final c = cache();
+    final first = c.obtain('a');
+    final second = c.obtain('a');
+    expect(loads, ['a']);
+    expect(c.isReady('a'), isFalse);
+    await finish('a');
+    expect(identical(await first, await second), isTrue);
+    expect(c.isReady('a'), isTrue);
+    expect(c.ready('a'), same(await first));
+    await c.obtain('a');
+    expect(loads, ['a'], reason: 'ready: no reload');
+  });
+
+  test('a failed load can be retried', () async {
+    final c = cache();
+    final failing = c.obtain('a');
+    pending['a']!.completeError(StateError('bad file'));
+    await expectLater(failing, throwsStateError);
+    unawaited(c.obtain('a'));
+    expect(loads, ['a', 'a']);
+  });
+
+  test(
+    'retainOnly releases frames outside the window, but not the shown one',
+    () async {
+      final c = cache();
+      for (final p in ['a', 'b', 'c']) {
+        unawaited(c.obtain(p));
+        await finish(p);
+      }
+      c.shown = 'a';
+      c.retainOnly(['b', 'c', 'd']);
+      expect(released, isEmpty, reason: 'a is on screen');
+      expect(c.paths.toSet(), {'a', 'b', 'c'});
+
+      c.shown = 'b';
+      expect(released, ['a'], reason: 'released once no longer shown');
+      c.retainOnly(['c']);
+      expect(released, ['a'], reason: 'b is still shown');
+      c.shown = 'c';
+      expect(released, ['a', 'b']);
+    },
+  );
+
+  test('the budget evicts the frames farthest from the focus first', () async {
+    final c = cache(budget: 30);
+    final window = ['a', 'b', 'c', 'd', 'e'];
+    c.retainOnly(window);
+    c.focus = 'd';
+    // Preloaded newest first, as the player does.
+    for (final p in window.reversed) {
+      unawaited(c.preload(p));
+      await finish(p);
+    }
+    // e, d, c fill the budget; b (2 from d) and then a (3) are the farthest.
+    expect(released, ['b', 'a']);
+    expect(c.paths.toSet(), {'c', 'd', 'e'});
+    expect(c.bytes, 30);
+  });
+
+  test('a frame obtained for drawing survives its own arrival', () async {
+    final c = cache(budget: 20);
+    c.retainOnly(['a', 'b', 'c']);
+    c.focus = 'c';
+    for (final p in ['c', 'b']) {
+      unawaited(c.preload(p));
+      await finish(p);
+    }
+    final drawn = c.obtain('a');
+    await finish('a');
+    expect(c.ready('a'), same(await drawn));
+    expect(released, [
+      'b',
+    ], reason: 'the farthest unprotected frame went instead');
+  });
+
+  test('eviction never takes the shown or focused frame', () async {
+    final c = cache(budget: 10);
+    c.retainOnly(['a', 'b', 'c']);
+    c.focus = 'c';
+    c.shown = 'a';
+    for (final p in ['a', 'c', 'b']) {
+      unawaited(c.obtain(p));
+      await finish(p);
+    }
+    // Over budget, but a (shown), c (focus) and b (just loaded) are all kept.
+    expect(c.paths.toSet(), {'a', 'b', 'c'});
+    c.focus = 'b';
+    c.retainOnly(['a', 'b', 'c']);
+    expect(released, ['c'], reason: 'the only frame left unprotected');
+  });
+
+  test('dispose releases everything, and late loads on arrival', () async {
+    final c = cache();
+    unawaited(c.obtain('a'));
+    await finish('a');
+    final late = c.obtain('b');
+    c.dispose();
+    expect(released, ['a']);
+    pending['b']!.complete(Res('b'));
+    await expectLater(late, throwsStateError);
+    expect(released, ['a', 'b']);
+    await expectLater(c.obtain('c'), throwsStateError);
+  });
+}

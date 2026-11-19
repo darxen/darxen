@@ -3,6 +3,7 @@
 
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
+import 'api/animation.dart';
 import 'api/annotation.dart';
 import 'api/live.dart';
 import 'api/overlay.dart';
@@ -72,7 +73,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 1261223511;
+  int get rustContentHash => -1471879905;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -132,6 +133,10 @@ abstract class RustLibApi extends BaseApi {
 
   Future<void> crateApiRadarInitApp();
 
+  Future<RadarDirectory> crateApiAnimationListRadarFrames({
+    required String dir,
+  });
+
   Future<RadarFrame> crateApiRadarMockRadarFrame();
 
   Future<RadarFrame> crateApiRadarParseRadarBytes({required List<int> bytes});
@@ -154,6 +159,12 @@ abstract class RustLibApi extends BaseApi {
   });
 
   void crateApiRadarSetRadarCacheDir({required String path});
+
+  Uint32List crateApiAnimationUniformFrameDurationsMs({
+    required Int64List scanTimes,
+    required int frameMs,
+    required int lastDwellMs,
+  });
 
   RustArcIncrementStrongCountFnType
   get rust_arc_increment_strong_count_LiveWatch;
@@ -557,6 +568,36 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "init_app", argNames: []);
 
   @override
+  Future<RadarDirectory> crateApiAnimationListRadarFrames({
+    required String dir,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(dir, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 12,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_radar_directory,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiAnimationListRadarFramesConstMeta,
+        argValues: [dir],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiAnimationListRadarFramesConstMeta =>
+      const TaskConstMeta(debugName: "list_radar_frames", argNames: ["dir"]);
+
+  @override
   Future<RadarFrame> crateApiRadarMockRadarFrame() {
     return handler.executeNormal(
       NormalTask(
@@ -565,7 +606,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 12,
+            funcId: 13,
             port: port_,
           );
         },
@@ -593,7 +634,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 13,
+            funcId: 14,
             port: port_,
           );
         },
@@ -621,7 +662,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 14,
+            funcId: 15,
             port: port_,
           );
         },
@@ -659,7 +700,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 15,
+            funcId: 16,
             port: port_,
           );
         },
@@ -698,7 +739,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 16,
+            funcId: 17,
             port: port_,
           );
         },
@@ -726,7 +767,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(path, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 17)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 18)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -741,6 +782,38 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   TaskConstMeta get kCrateApiRadarSetRadarCacheDirConstMeta =>
       const TaskConstMeta(debugName: "set_radar_cache_dir", argNames: ["path"]);
+
+  @override
+  Uint32List crateApiAnimationUniformFrameDurationsMs({
+    required Int64List scanTimes,
+    required int frameMs,
+    required int lastDwellMs,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_list_prim_i_64_strict(scanTimes, serializer);
+          sse_encode_u_32(frameMs, serializer);
+          sse_encode_u_32(lastDwellMs, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 19)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_prim_u_32_strict,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiAnimationUniformFrameDurationsMsConstMeta,
+        argValues: [scanTimes, frameMs, lastDwellMs],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiAnimationUniformFrameDurationsMsConstMeta =>
+      const TaskConstMeta(
+        debugName: "uniform_frame_durations_ms",
+        argNames: ["scanTimes", "frameMs", "lastDwellMs"],
+      );
 
   RustArcIncrementStrongCountFnType
   get rust_arc_increment_strong_count_LiveWatch => wire
@@ -1054,6 +1127,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  Int64List dco_decode_list_prim_i_64_strict(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dcoDecodeInt64List(raw);
+  }
+
+  @protected
+  Uint32List dco_decode_list_prim_u_32_strict(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as Uint32List;
+  }
+
+  @protected
   List<int> dco_decode_list_prim_u_8_loose(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as List<int>;
@@ -1142,6 +1227,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       segments: dco_decode_list_prim_f_32_strict(arr[0]),
       segmentCount: dco_decode_u_32(arr[1]),
       shapesCulled: dco_decode_u_32(arr[2]),
+    );
+  }
+
+  @protected
+  RadarDirectory dco_decode_radar_directory(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return RadarDirectory(
+      frames: dco_decode_list_live_frame_info(arr[0]),
+      skipped: dco_decode_u_32(arr[1]),
     );
   }
 
@@ -1575,6 +1672,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  Int64List sse_decode_list_prim_i_64_strict(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var len_ = sse_decode_i_32(deserializer);
+    return deserializer.buffer.getInt64List(len_);
+  }
+
+  @protected
+  Uint32List sse_decode_list_prim_u_32_strict(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var len_ = sse_decode_i_32(deserializer);
+    return deserializer.buffer.getUint32List(len_);
+  }
+
+  @protected
   List<int> sse_decode_list_prim_u_8_loose(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var len_ = sse_decode_i_32(deserializer);
@@ -1701,6 +1812,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       segmentCount: var_segmentCount,
       shapesCulled: var_shapesCulled,
     );
+  }
+
+  @protected
+  RadarDirectory sse_decode_radar_directory(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_frames = sse_decode_list_live_frame_info(deserializer);
+    var var_skipped = sse_decode_u_32(deserializer);
+    return RadarDirectory(frames: var_frames, skipped: var_skipped);
   }
 
   @protected
@@ -2125,6 +2244,26 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_prim_i_64_strict(
+    Int64List self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    serializer.buffer.putInt64List(self);
+  }
+
+  @protected
+  void sse_encode_list_prim_u_32_strict(
+    Uint32List self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    serializer.buffer.putUint32List(self);
+  }
+
+  @protected
   void sse_encode_list_prim_u_8_loose(
     List<int> self,
     SseSerializer serializer,
@@ -2245,6 +2384,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_list_prim_f_32_strict(self.segments, serializer);
     sse_encode_u_32(self.segmentCount, serializer);
     sse_encode_u_32(self.shapesCulled, serializer);
+  }
+
+  @protected
+  void sse_encode_radar_directory(
+    RadarDirectory self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_list_live_frame_info(self.frames, serializer);
+    sse_encode_u_32(self.skipped, serializer);
   }
 
   @protected

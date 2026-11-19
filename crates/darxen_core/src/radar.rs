@@ -13,6 +13,9 @@
 //! with a colour palette, the form both renderers draw, and gathers the
 //! [`RadarMetadata`] displays label it with. [`product_info`] lists the
 //! products it supports.
+//!
+//! [`parse_summary`] reads only the headers, and [`list_frames`] uses it to
+//! find the loop in a directory of files.
 
 pub mod compression;
 mod error;
@@ -20,6 +23,7 @@ pub mod header;
 pub mod pdb;
 pub mod product_info;
 mod raster;
+mod summary;
 pub mod symbology;
 pub mod wmo;
 
@@ -29,6 +33,7 @@ use binrw::BinRead;
 
 pub use error::ParseError;
 pub use raster::{MaxValue, RadarMetadata, RadarRaster, RasterError, Units, ValueScale};
+pub use summary::{list_frames, parse_summary, FrameListing, FrameSummary, ListedFrame, SUMMARY_READ_BYTES};
 
 use compression::Compression;
 use header::{MessageHeader, MESSAGE_HEADER_LEN};

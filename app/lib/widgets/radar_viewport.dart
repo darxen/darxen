@@ -9,6 +9,7 @@ import '../src/rust/api/radar.dart';
 import 'city_painter.dart';
 import 'overlay_painter.dart';
 import 'radar_view.dart';
+import 'sweep_cache.dart';
 
 /// The standard map stack, drawn bottom to top above the radar:
 /// rivers → highways → counties (dashed) → states. Cities go on top
@@ -66,9 +67,13 @@ class RadarViewport extends StatefulWidget {
     this.maxScale = 100.0,
     this.resetDuration = const Duration(milliseconds: 250),
     this.onFrame,
+    this.sweeps,
   });
 
   final String filePath;
+
+  /// Preloaded sweeps to draw from (see [RadarView.sweeps]).
+  final SweepCache<RadarSweepResource>? sweeps;
 
   /// Called with each newly decoded frame once it is on screen (see
   /// [RadarView.onFrame]).
@@ -273,6 +278,7 @@ class _RadarViewportState extends State<RadarViewport> with TickerProviderStateM
             cities: widget.cities,
             view: _controller,
             onFrame: widget.onFrame,
+            sweeps: widget.sweeps,
           ),
         ),
       ),

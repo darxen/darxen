@@ -2,12 +2,14 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../src/rust/api/radar.dart';
 import 'city_painter.dart';
 import 'overlay_painter.dart';
 import 'radar_geometry.dart';
+import 'sweep_cache.dart';
 
 /// Renders one Level III radial product, centred, with the outermost range
 /// bin touching the shorter side of the widget.
@@ -25,12 +27,19 @@ class RadarView extends StatefulWidget {
     this.cities,
     this.view,
     this.onFrame,
+    this.sweeps,
   });
 
   final String filePath;
   final List<OverlayStyle> overlays;
   final CityStyle? cities;
   final ValueListenable<Matrix4>? view;
+
+  /// Where sweeps come from when set (a loop's preloaded frames): a frame
+  /// already in the cache is swapped in without waiting, and the cache, not
+  /// this view, owns and releases the sweeps. Without one, each file is
+  /// decoded and uploaded here and released when replaced.
+  final SweepCache<RadarSweepResource>? sweeps;
 
   /// Called with each newly decoded frame once it is on screen.
   final ValueChanged<RadarFrame>? onFrame;
@@ -55,11 +64,36 @@ class _RadarViewState extends State<RadarView> {
   @override
   void didUpdateWidget(RadarView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.filePath != widget.filePath ||
-        !listEquals(oldWidget.overlays, widget.overlays) ||
-        oldWidget.cities != widget.cities) {
-      _load();
+    final mapChanged =
+        !listEquals(oldWidget.overlays, widget.overlays) || oldWidget.cities != widget.cities;
+    if (oldWidget.filePath != widget.filePath || mapChanged) {
+      // build() follows, so a ready sweep is on screen this frame.
+      if (mapChanged || !_swapInReady()) _load();
     }
+  }
+
+  /// Shows a sweep the cache already holds, synchronously, when the loaded
+  /// map fits it. Returns whether it did.
+  bool _swapInReady() {
+    final sweeps = widget.sweeps;
+    final path = widget.filePath;
+    final sweep = sweeps?.ready(path);
+    final site = _site;
+    if (sweeps == null || sweep == null || site == null) return false;
+    if (!site.matches(sweep.frame, overlays: widget.overlays, cities: widget.cities)) return false;
+    _generation++; // supersedes any load in flight
+    _sweep = sweep;
+    _sweepPath = path;
+    _error = null;
+    sweeps.shown = path;
+    final onFrame = widget.onFrame;
+    if (onFrame != null) {
+      // Listeners may rebuild ancestors: not during this build.
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted && identical(_sweep, sweep)) onFrame(sweep.frame);
+      });
+    }
+    return true;
   }
 
   /// Loads whatever the current widget needs that is not already loaded.
@@ -74,9 +108,11 @@ class _RadarViewState extends State<RadarView> {
     final overlays = widget.overlays;
     final cities = widget.cities;
 
+    final cache = widget.sweeps;
     try {
       final reusedSweep = path == _sweepPath ? _sweep : null;
-      final frame = reusedSweep?.frame ?? await parseRadarFile(path: path);
+      final cachedSweep = reusedSweep == null ? await cache?.obtain(path) : null;
+      final frame = reusedSweep?.frame ?? cachedSweep?.frame ?? await parseRadarFile(path: path);
       // Bail before any GPU upload or map projection for a superseded load.
       if (stale()) return;
 
@@ -90,28 +126,37 @@ class _RadarViewState extends State<RadarView> {
       final SiteMapResource? newSite;
       try {
         (newSweep, newSite) = await (
-          reusedSweep == null ? RadarSweepResource.create(frame) : Future<RadarSweepResource?>.value(),
+          reusedSweep == null && cachedSweep == null
+              ? RadarSweepResource.create(frame)
+              : Future<RadarSweepResource?>.value(cachedSweep),
           reusedSite == null
               ? SiteMapResource.load(frame, overlays: overlays, cities: cities)
               : Future<SiteMapResource?>.value(),
         ).wait;
       } on ParallelWaitError<(RadarSweepResource?, SiteMapResource?), (AsyncError?, AsyncError?)> catch (e) {
-        e.values.$1?.dispose();
+        if (cachedSweep == null) e.values.$1?.dispose(); // the cache owns its sweeps
         e.values.$2?.dispose();
         final first = e.errors.$1 ?? e.errors.$2!;
         Error.throwWithStackTrace(first.error, first.stackTrace);
       }
 
       if (stale()) {
-        newSweep?.dispose();
+        if (cache == null) newSweep?.dispose();
         newSite?.dispose();
+        return;
+      }
+      if (cachedSweep != null && !identical(cache!.ready(path), cachedSweep)) {
+        // Evicted while the map loaded: start over (it reloads on demand).
+        newSite?.dispose();
+        _load();
         return;
       }
       setState(() {
         if (newSweep != null) {
-          _sweep?.dispose();
+          if (cache == null) _sweep?.dispose();
           _sweep = newSweep;
           _sweepPath = path;
+          cache?.shown = path;
         }
         if (newSite != null) {
           _site?.dispose();
@@ -129,7 +174,7 @@ class _RadarViewState extends State<RadarView> {
   @override
   void dispose() {
     _generation++;
-    _sweep?.dispose();
+    if (widget.sweeps == null) _sweep?.dispose();
     _site?.dispose();
     super.dispose();
   }
@@ -259,6 +304,10 @@ class SiteMapResource {
 /// Everything the GPU needs to draw one [RadarFrame]: the shader instance and
 /// its two textures.
 class RadarSweepResource {
+  /// Sweeps created and not yet disposed (tests check caches release them).
+  @visibleForTesting
+  static int liveCount = 0;
+
   RadarSweepResource._(this.frame, this.shader, this.radialImage, this.paletteImage)
       : _origin = shader.getUniformVec2('u_origin'),
         _pxPerKm = shader.getUniformFloat('u_px_per_km'),
@@ -273,6 +322,7 @@ class RadarSweepResource {
     _numBins.set(frame.numBins.toDouble());
     _radialTexture.set(radialImage);
     _paletteTexture.set(paletteImage);
+    liveCount++;
   }
 
   static final Future<ui.FragmentProgram> _program =
@@ -326,6 +376,7 @@ class RadarSweepResource {
     shader.dispose();
     radialImage.dispose();
     paletteImage.dispose();
+    liveCount--;
   }
 
   /// Splits straight-alpha RGBA into a 256 × 2 texture whose alpha channel is

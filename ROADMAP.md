@@ -1,103 +1,6 @@
 
 # Ready to implement
 
-## Radar loop animation (app) and animated GIF export (CLI)
-- **Goal**: The app plays the frame window as a smooth loop, with keyboard control. Every frame is preloaded on the GPU, so stepping is instant, and the newest frame is held longer. `darxen-render` writes the same loop, with the same annotations, to an animated GIF. Builds on *Live site monitoring* (the frame window) and *Radar metadata overlay* (per-frame annotations, and the bottom-right block that gets a frame label).
-- **Crate / File Targets**:
-  - `crates/darxen_core/src/radar.rs`: add `parse_summary(bytes) -> FrameSummary`, a cheap header-only read.
-  - `crates/darxen_core/src/animation.rs` (new top-level module): the playback schedule, shared by the app and CLI.
-  - `crates/darxen_render/src/animation.rs` (new): `AnimationEncoder` trait and `GifEncoder`. Add the `gif` and `color_quant` dependencies.
-  - `crates/darxen_render/src/bin/darxen-render.rs`: multi-frame inputs, and output format chosen by extension.
-  - `crates/darxen_render/tests/animation_test.rs` (new).
-  - `app/rust/src/api/radar.rs`: add `list_radar_frames(dir)`.
-  - `app/lib/widgets/sweep_cache.dart` (new): `SweepCache`.
-  - `app/lib/widgets/radar_view.dart`: draw from a `SweepCache` when one is provided.
-  - `app/lib/widgets/radar_loop.dart` (new): `RadarLoopPlayer` and `RadarLoopShortcuts`.
-  - `app/lib/widgets/live_radar.dart`, `app/lib/main.dart`: directory loops and wiring.
-  - `app/test/radar_loop_player_test.dart`, `app/test/sweep_cache_test.dart` (new).
-  - `app/integration_test/radar_loop_test.dart` (new).
-- **Technical Design**:
-  - **Playback schedule** (`darxen_core::animation`, pure):
-    - `pub trait FrameTiming { fn durations(&self, scan_times: &[i64]) -> Vec<Duration>; }`. It returns one display duration per frame, oldest first.
-    - This spec implements only `UniformTiming { frame: Duration /* default 250 ms */, last_dwell: Duration /* default 1.5 s */ }`, where every frame gets `frame` and the newest gets `last_dwell`.
-    - The trait exists so the composite views' time-scaled timing (see Planning) can plug in later without changing the app or CLI.
-    - The app and CLI both take their delays from this.
-  - **Header-only frame listing**:
-    - `darxen_core::radar::parse_summary(bytes) -> Result<FrameSummary, ParseError>` runs `wmo::frame` + `parse_headers` only, with no decompression. `FrameSummary` holds `site_id`, `site_lat`, `site_lon`, `product_code` and `volume_scan_epoch`.
-    - The bridge's `list_radar_frames(dir: String) -> Result<Vec<LiveFrameInfo>, String>` (reusing the live struct; `seq = 0`) reads each regular file's first 4 KiB. It skips files that aren't Level III, sorts by scan time, and keeps only the most common `(site, product_code)` group. Skipped files are counted in a returned warning, or logged.
-    - This lets `--dart-define=RADAR_FILE=<directory>` play a folder of saved scans, such as `sample_data/` or a downloaded archive.
-  - **Flutter `SweepCache`** (owns GPU resources; one per viewport):
-    - `Future<RadarSweepResource> obtain(String path)` deduplicates in-flight loads (`parse_radar_file` → `RadarSweepResource.create`).
-    - `RadarSweepResource? ready(String path)` is a synchronous lookup.
-    - `retainOnly(Iterable<String> paths)` disposes resources outside the window.
-    - A byte budget (`radialBytes + 2 KiB` per entry, default 256 MiB) evicts the frames farthest from the current index first. That budget matters: 60 super-resolution 153 frames (720 × 1840 texels) would otherwise use about 320 MB. Evicted frames reload on demand.
-    - `dispose()` releases everything.
-    - The `SiteMapResource` stays shared, as it is today: `RadarView` already reuses it while site and range match.
-  - **`RadarView` changes**:
-    - New optional `SweepCache? sweeps` parameter. When it's set, `RadarView` never disposes a sweep, because the cache owns them.
-    - When `filePath` changes and `sweeps.ready(path)` is non-null, the sweep swaps in the same frame (`setState` with no `await`).
-    - Otherwise it keeps the old sweep on screen until `obtain` completes, as it does today.
-    - Without a cache, the current behaviour is unchanged.
-  - **`RadarLoopPlayer extends ChangeNotifier`**:
-    - Constructed from a `ValueListenable<List<LiveFrameInfo>>`. The `LiveRadarController` frame list is exposed this way, and a static list is used for directories.
-    - Also takes a `SweepCache`, a `FrameTiming`, and a `TickerProvider`.
-    - State: `index`, `playing`, `speed` (multiplier: 0.25×, 0.5×, 1×, 2×, 4×), `frameCount`.
-    - **Preloading**: on every window change it calls `retainOnly(window)` and then `obtain` for each frame, newest first, so the frame shown first is ready first.
-    - **Playback**: a `Ticker` accumulates elapsed time and advances when the current frame's duration divided by `speed` has passed. If the next frame isn't ready yet, it holds the current frame (it never skips) and exposes `buffering = true`. Reaching the newest frame applies `last_dwell`, then wraps to the oldest.
-    - **Live interplay**: `playing` takes precedence over the controller's `followLatest`. While stopped, the existing follow-latest and pinned-frame rules apply unchanged. A new frame arriving during playback just joins the loop, and a dropped frame at the current index moves playback to the next one.
-    - **Window size**: `setFrameCount(n)` calls `LiveWatch.set_frame_count` for live sources, which backfills older scans. For directories it slices the newest `n`. The range is 2–60, default 12.
-  - **Keyboard** (`RadarLoopShortcuts`, a `Shortcuts`/`Actions` wrapper around the viewport; on-screen controls are the separate scrubbing spec):
-    - Space: play/pause.
-    - ← / →: step one frame. This pauses playback.
-    - Home / End: oldest / newest frame.
-    - `-` / `+` (`=`): speed down / up.
-    - `[` / `]`: frame count −1 / +1.
-  - **Frame label**: the metadata overlay's bottom-right block gets a first line `▶ 7/12 · 1×`, or `❚❚ 7/12`, or `buffering 5/12` while a frame is loading, above `Next update …`. It's shown whenever the window has more than one frame.
-  - **GIF encoding** (`darxen_render::animation`):
-    - `pub trait AnimationEncoder { fn add_frame(&mut self, rgba: &[u8], delay: Duration) -> Result<(), RenderError>; fn finish(self: Box<Self>) -> Result<(), RenderError>; }`.
-    - `pub fn encoder_for(path: &Path, width, height, palette_sample: &[Vec<u8>]) -> Result<Box<dyn AnimationEncoder>, RenderError>` chooses the encoder by extension. It supports `.gif` only now, and any other extension is an error that lists the supported ones. APNG, WebP and MP4 can be added later behind the same trait.
-    - `GifEncoder`:
-      - **One global palette**: NeuQuant (`color_quant`, sample factor 10) trained on up to 8 frames spread evenly across the loop (first, last and the newest included). Index 0 is reserved for transparency.
-      - **Colour mapping**: nearest colour, with **no dithering**, because dithering puts noise into flat radar colours. Mapped results are cached in a `HashMap<[u8;3], u8>`, since radar frames reuse few colours.
-      - **Frame differencing**: from the second frame on, pixels identical to the previous frame's *mapped* index become transparent. Each frame's rectangle is cropped to the bounding box of what changed, with disposal `Keep`, so the static map and annotations cost almost nothing after frame 1.
-      - Delays are in centiseconds, rounded, minimum 2 cs (browsers clamp smaller ones). The loop repeats forever.
-      - New `RenderError::Encode(String)` variant.
-    - **Rendering is two passes**, so memory stays bounded for long loops:
-      1. Render the palette sample frames.
-      2. Render and encode each frame as a stream.
-      Use `prepare_site` once, and prepare it again only when a frame's site or range differs (`SiteMismatch`). Use `prepare_sweep` per frame. Draw annotations per frame with `draw_annotations`, adding a bottom-right frame label `7/12` unless `--no-annotations` is given.
-  - **CLI changes**:
-    - Inputs, with frames sorted by scan time:
-      - several positional files (shell globs work);
-      - one positional directory (the same filtering as `list_radar_frames`, using `parse_summary`);
-      - `--live SITE --frames N` (`cache.sync(source, N)`, with a warning when fewer than N come back).
-    - With more than one frame, an output ending in `.gif` (or omitted: the default name becomes `<site>_<product>_<first>-<last>.gif`) writes an animation.
-    - `.png` with several frames is an error that suggests `.gif`, or `--frame-index` to pick one frame.
-    - New flags: `--delay MS` (250), `--last-delay MS` (1500), `--speed X`.
-    - The summary line reports the frame count, palette size and file size.
-- **Verification / Done Criteria**:
-  - `cargo test -p darxen_core`:
-    - `UniformTiming` gives the expected durations for 0, 1 and N frames. For a single frame, `last_dwell` applies.
-    - `parse_summary` matches `parse` on both fixtures, and fails cleanly on truncated input and a non-Level III file.
-  - `cargo test -p darxen_render`, `animation_test.rs`:
-    - Encode 3 synthetic 64×64 frames, then decode with the `gif` crate's decoder. Check the frame count, delays in centiseconds, infinite looping and a palette of ≤ 256 entries.
-    - Frames 2 and 3 cover only the changed bounding box.
-    - Composing the decoded frames reproduces each input within a small colour tolerance.
-    - An unsupported extension is an error.
-    - One GPU test, skipped when there's no adapter, as the existing render tests do: renders the mock sweep twice through the full CLI path.
-  - CLI: `cargo run -p darxen_render --bin darxen-render -- --live KTBW --frames 12 --overlays-dir app/assets/shapefiles -o /tmp/ktbw.gif` plays in a browser. Check that:
-    - the radar colours have no dithering speckle;
-    - the map is stable with no shimmer between frames;
-    - the newest frame is held about 1.5 s;
-    - the VT time changes per frame.
-    Also run it on a directory: `darxen-render sample_data/ -o /tmp/s.gif`.
-  - `cargo clippy --workspace --all-targets` is clean, `flutter_rust_bridge_codegen generate` succeeds, and `flutter test` passes:
-    - `radar_loop_player_test.dart` uses a fake `SweepCache` and `tester.pump` time to cover: play advancing at 250 ms and dwelling 1.5 s on the newest frame; speed 2× halving delays; holding while a frame isn't ready (`buffering`); arrow-key step pausing playback; a live update during playback; `[`/`]` changing the frame count.
-    - `sweep_cache_test.dart` covers deduplicated `obtain`, `retainOnly` disposal and budget eviction order.
-  - `flutter test integration_test/radar_loop_test.dart -d linux` loads a 3-frame mock or fixture loop. After preloading, stepping changes the sweep within one frame (no `await` gap), and disposing the viewport releases every cached resource.
-  - GUI: with `flutter run -d linux --dart-define=RADAR_FILE=live://KTBW/N0Q`, Space plays a smooth 12-frame loop, `]` grows the window (older scans backfill and join), and pan/zoom during playback stays smooth. With `RADAR_FILE=sample_data`, the directory loops too.
-
-
 ## Loop control bar: transport, scrubbing, speed, frame count and trim range
 - **Goal**: An on-screen bar docked under the map controls the loop: play, pause and step; scrubbing on a timeline with one slot per frame; speed; loop length (backfilling older scans for live sources); and start/end trim handles that limit which frames play. It works with a mouse and with touch. Builds on *Radar loop animation* (`RadarLoopPlayer`, `SweepCache`, keyboard shortcuts) and the metadata overlay (`AnnotationConfig` time format).
 - **Crate / File Targets**:
@@ -181,13 +84,158 @@
     - the window resized below 520 px shows the compact layout.
 
 
+## Unlimited map extent with level-of-detail
+- **Goal**: Map layers (states, counties, rivers, highways, cities) are no longer clipped at the radar's range. The map fills the whole viewport at any zoom, and you can zoom out to a nationwide view, with smooth frame rates kept by level-of-detail geometry and per-layer zoom thresholds. Replaces the Known issue "expand map visibility radius". It's the base map for the radar site picker.
+- **Crate / File Targets**:
+  - `crates/darxen_core/src/overlay/projection.rs`: add an unlimited extent, plus `unproject` (shared with the site picker spec).
+  - `crates/darxen_core/src/overlay/lines.rs`: polyline simplification and multi-level projection.
+  - `crates/darxen_core/src/overlay/cities.rs`: unlimited projection.
+  - `app/rust/src/api/overlay.rs`: LOD projection API.
+  - `app/lib/widgets/overlay_painter.dart`: one `SegmentGrid` per LOD level, and per-layer zoom thresholds.
+  - `app/lib/widgets/city_painter.dart`: a population cut-off for wide views.
+  - `app/lib/widgets/map_sources.dart`: per-layer thresholds in `standardMapOverlays`.
+  - `app/lib/widgets/radar_viewport.dart`: a lower `minScale`.
+  - `app/lib/widgets/radar_view.dart`: `SiteMapResource.matches` no longer compares range.
+  - `crates/darxen_render/src/gpu.rs`, `crates/darxen_render/src/lib.rs`: the CLI culls to the frame's visible area.
+  - Tests in each crate.
+- **Technical Design**:
+  - **Projection extent**:
+    - `RadarProjection::new(lat, lon, extent: MapExtent)`, where `enum MapExtent { Range(f64), Hemisphere }`. Replace `max_range_km` with `extent` everywhere.
+    - `Hemisphere` keeps everything within a central angle of 90° (about 10,000 km) of the site. Beyond that, the azimuthal equidistant projection smears toward the antipode. This only matters for remote sites such as PGUA (Guam) viewing CONUS, and is documented.
+    - Culling helpers (`may_intersect`, `segment_in_range`) treat `Hemisphere` as a radius of `EARTH_RADIUS_KM × π/2`.
+  - **Inverse projection**:
+    - `RadarProjection::unproject(dx_km, dy_km) -> (lon_deg, lat_deg)`, the closed-form spherical inverse:
+      - `c = ρ / R`, `θ = atan2(dx, dy)`;
+      - `lat = asin(sin φ0 cos c + cos φ0 sin c cos θ)`;
+      - `lon = λ0 + atan2(sin θ sin c cos φ0, cos c − sin φ0 sin lat)`, normalized to [−180, 180].
+    - At `ρ = 0` it returns the site.
+    - Implemented here so both this spec and the site picker use it.
+  - **Level of detail** (`lines.rs`):
+    - `ParsedLayer::project_lod(&self, projection, tolerances_km: &[f64]) -> Vec<LineSegments>` projects each shape part's polyline once, then for each tolerance runs Douglas–Peucker on the **projected** polyline (tolerance 0 = no simplification) before splitting into segments.
+    - The default tolerances are `[0.0, 1.0, 4.0, 16.0]` km. Each is about 0.5 px at the zoom where that level takes over (see below), so simplification is invisible.
+    - Measure and log the point count and projection time per layer and level in a test. The target for all standard layers at `Hemisphere` from KTBW is < 400 ms (release) and < 25 MB of segments in total.
+  - **Bridge**: `ShapefileSource::project_lines_lod(site_lat, site_lon, tolerances_km: Vec<f64>) -> Vec<Float32List>` and `project_cities(site_lat, site_lon)` with no range argument. Old range-limited entry points that are no longer used get deleted, not kept alongside.
+  - **Flutter painting**:
+    - `ProjectedOverlay` keeps one `SegmentGrid` per LOD level, with `cellKm = 20 × 4^level`, so wide views visit few cells.
+    - At paint time it picks the coarsest level whose tolerance is ≤ 0.5 px (`tolerance_km × pxPerKm ≤ 0.5`).
+    - `OverlayStyle` gains `minPxPerKm` (default 0), below which the layer isn't drawn. Standard values:
+      - states: 0, always drawn;
+      - counties: 0.15;
+      - rivers and highways: 0.3.
+      A whole-CONUS view therefore draws only states, plus cities above the population cut-off.
+    - Dash octaves keep working per level.
+    - `minimumPopulationForZoom` becomes px-per-km based: below 0.15 px/km, only cities over 1,000,000 are shown; the existing thresholds apply above that.
+  - **Viewport**:
+    - `RadarViewport.minScale` defaults to the scale at which 6000 km spans the shorter side, computed from the frame's range: `minScale = maxRangeKm × 2 / 6000`, about 0.15 for a 460 km product.
+    - The radar shader already discards outside the range circle, so only the map extends.
+  - **Site map resource**: `SiteMapResource.matches` drops the range comparison, because the map no longer depends on range. Switching between products of different range at the same site keeps the projected map.
+  - **CLI**:
+    - `prepare_site(lat, lon, extent: MapExtent, overlays)` and `PreparedSite::matches` compare only the site.
+    - `darxen-render` passes `MapExtent::Range(r)`, where `r` is the distance from the radar to the farthest frame corner for the current `View`, plus 5 %. A zoomed-out PNG (`--zoom 0.2`) therefore shows the wide map, and a normal render does no extra work.
+    - A per-render LOD level is picked by the same 0.5 px rule.
+- **Verification / Done Criteria**:
+  - `cargo test -p darxen_core`:
+    - `unproject(project(p)) ≈ p` within 1e-6° for random points up to 9,000 km from sites at 0°, 27°N, 61°N and 13°N 145°E (Guam), and for `ρ = 0`.
+    - `Hemisphere` keeps a segment 3,000 km away and drops one past 90°.
+    - Douglas–Peucker never moves a point by more than its tolerance; level 0 equals the old full-detail output.
+    - Existing projection tests still pass with `MapExtent::Range`.
+    - The LOD benchmark test (ignored by default, run with `--ignored`) prints counts and times against the stated targets.
+  - `cargo test -p darxen_render`:
+    - The site-match test passes with differing ranges.
+    - A render at `--zoom 0.2` has map pixels outside the old 460 km circle.
+    - A default render is byte-identical to the current output, since the cull radius covers the old circle, and LOD level 0 is chosen at zoom 1 on 1024 px.
+  - `flutter test`:
+    - The LOD level selection picks the expected level per `pxPerKm`.
+    - `minPxPerKm` hides counties when zoomed out.
+    - The city cut-off at wide zoom.
+    - `SiteMapResource.matches` ignores range.
+  - `flutter test integration_test -d linux`: the existing map layer tests pass. A zoom-out to `minScale` paints state lines across the whole canvas, and paint time stays under 8 ms on the Linux CI machine (record the measured number).
+  - GUI: from KTBW, zoom out until the Gulf coast to the Great Lakes is visible. States are drawn everywhere and counties appear as you zoom in. No stutter while panning at any zoom, and no visible simplification artefacts at level transitions.
+
+## Radar site picker: site pips, click to switch sites
+- **Goal**: Every WSR-88D and TDWR site is drawn on the map as a labelled pip, more prominent than cities. Hovering shows the site's name. Clicking a site switches the view to it: the map is re-projected around the new site and recentered, its frames are fetched, and the new site is monitored. Builds on *Unlimited map extent* (the wide base map and `RadarProjection::unproject`).
+- **Crate / File Targets**:
+  - `crates/darxen_mapprep/src/bin/radar-sites.rs` (new): converts NCEI's `nexrad-stations.txt` to CSV.
+  - `crates/darxen_core/data/radar_sites.csv` (new, checked in).
+  - `crates/darxen_core/src/sites.rs` (new top-level module).
+  - `crates/darxen_core/src/annotation.rs` / `radar/raster.rs`: take `site_icao` from the site table.
+  - `crates/darxen_fetch/src/source.rs`: product equivalents across networks.
+  - `app/rust/src/api/sites.rs` (new), then regenerate the bindings.
+  - `app/lib/widgets/site_layer.dart` (new): `SiteLayer`, `SitePainter`, `placeSites`, `SiteStyle`.
+  - `app/lib/widgets/city_painter.dart`: `placeCities` accepts already-occupied label rects.
+  - `app/lib/widgets/radar_view.dart`: the site layer is drawn above cities.
+  - `app/lib/widgets/radar_viewport.dart`: tap/hover hit-testing and `animateTo`.
+  - `app/lib/widgets/live_radar.dart` / `app/lib/main.dart`: `RadarSourceController` handles site switching.
+  - `app/test/site_layer_test.dart`, `app/test/site_switch_test.dart` (new).
+- **Technical Design**:
+  - **Site data**:
+    - Source: NCEI HOMR `nexrad-stations.txt` (fixed-width, header row; `https://www.ncei.noaa.gov/access/homr/file/nexrad-stations.txt`). Fetch it manually, and record the URL and the fetch date in the CSV header comment.
+    - `radar-sites <stations.txt> > crates/darxen_core/data/radar_sites.csv` finds the column positions from the header and dashes rows, so it doesn't hard-code offsets. It keeps `STNTYPE` `NEXRAD` and `TDWR` and writes `icao,network,name,state,lat,lon,elevation_ft`, sorted by ICAO.
+    - Optional `--check-tgftp` lists `DS.p94r0` and `DS.180z0` (2 `LIST`s through `FtpRemote`) and drops sites with no `SI.<id>` directory, such as test and decommissioned sites. Their count is printed.
+    - Compare the output with legacy `../darxen-c/src/darxen/Sites.xml` (157 WSR-88D sites) in a test-time check: every legacy site is present (or listed as removed), and coordinates are within 0.01°.
+  - **`darxen_core::sites`**:
+    - `RadarSite { icao, network: Network, name, state, lat_deg, lon_deg, elevation_ft }`, parsed once from `include_str!` into a `LazyLock<Vec<RadarSite>>`. `Network` is the one from `product_info`.
+    - API: `all() -> &'static [RadarSite]`, `by_icao(&str)` (case-insensitive; also accepts the 3-letter id for `K` sites), and `nearest(lat, lon, max_km) -> Option<(&RadarSite, f64)>` (haversine).
+    - `RadarMetadata.site_icao` becomes `sites::nearest(pdb_lat, pdb_lon, 3.0)` → its ICAO, falling back to today's K/T prefix rule. That fixes non-CONUS ICAOs (TJUA, PHKI, PGUA) without the bridge's `site_icao` override, which stays as an explicit override.
+  - **Product equivalents** (`darxen_fetch::ProductSpec::for_network(&self, Network) -> ProductSpec`):
+    - WSR-88D → TDWR: `p94r0`/`153r0`/`p19r0` → `180z0`, and `p99v0`/`154v0`/`p27v0` → `182v0`.
+    - TDWR → WSR-88D: `180z0`/`186z0` → `p94r0`, and `182v0` → `p99v0`.
+    - Anything else falls back to that network's default reflectivity product. Keep it as a table next to `ALIASES`.
+  - **Bridge `api/sites.rs`**:
+    - `#[frb(sync)] radar_sites() -> Vec<RadarSiteInfo>`, called once and cached in Dart.
+    - `#[frb(sync)] project_sites(site_lat, site_lon) -> Float32List`: `[dx, dy]` per site in `radar_sites()` order, with `Hemisphere` culling as `NaN`.
+    - `#[frb(sync)] unproject(site_lat, site_lon, x_km, y_km) -> (f64, f64)`.
+    - `#[frb(sync)] nearest_site(lat, lon, max_km) -> Option<u32>` (index).
+    - `#[frb(sync)] live_uri_for_site(icao, current_product) -> String`, which applies `for_network`.
+  - **Drawing** (`SiteLayer`/`SitePainter`, a layer above cities in `RadarView`'s stack; it shares `RadarGeometry`):
+    - **WSR-88D**: a 7 dp square pip in `0xFF00D8FF` (cyan) with a 1.5 dp `0xFF101418` outline, and a bold 12.5 sp label in the same cyan with a 2 px black shadow, 5 dp right of the pip.
+    - **TDWR**: a 7 dp diamond in `0xFF7FE0C8` with a matching label, so the two networks are easy to tell apart.
+    - **Current site**: a 10 dp white ring around its pip and a white label.
+    - **Hovered site**: a brighter label with an underline.
+    - Sites are drawn at every zoom, with no cut-off.
+    - **Label placement**: `placeSites` places the current site first, then the others by distance from the screen centre. A label that would overlap one already placed is dropped, but its pip still draws and stays clickable.
+    - `placeCities(…, occupied: _RectGrid)` is then seeded with the site label rects *and* pip rects, so city labels avoid sites. That makes sites strictly more prominent.
+    - `S` toggles the site layer (`RadarInfoShortcuts`).
+  - **Hit-testing (click → lat/lon → site)**:
+    - In `RadarViewport`, a tap and a mouse hover both go through `RadarGeometry.screenToKm` → `unproject` (bridge) → lat/lon.
+    - That's matched with `nearest_site(lat, lon, maxKm)`, where `maxKm = 16 px / pxPerKm`. A tap inside a placed label's rect also selects that label's site.
+    - The tap goes through `GestureDetector.onTapUp`. The existing double-tap reset delays single taps by `kDoubleTapTimeout`, which is acceptable.
+    - Hovering over a site shows a pointer cursor (`SystemMouseCursors.click`) and a tooltip: `KTLX · Oklahoma City, OK · WSR-88D`, with the cursor's lat/lon on a second line (`35.33°N 97.28°W`).
+    - Tapping the current site does nothing.
+  - **Switching** (`RadarSourceController`, a `ChangeNotifier` owning the current `LiveRadarController`/`RadarLoopPlayer` pair; `main.dart` builds the view from it):
+    1. `selectSite(icao)` builds the new URI with `live_uri_for_site(icao, currentProduct)`. File and `mock://` sources switch to live too.
+    2. It creates the new controller and player. They keep the frame count and speed, the trim is cleared, and playback stays playing if it was.
+    3. The **old picture stays on screen** until the new source's first frame is ready. Meanwhile the overlay's bottom-right block shows `Switching to KTLX…`. Cached frames usually make this immediate.
+    4. When the first frame is ready, the old controller is disposed, which stops its watch and releases the FTP connection if idle. The `SweepCache` is cleared and the new site's map is projected (`SiteMapResource` misses on the site).
+    5. **Recenter animation**: the view jumps so the new site sits at the screen position it had in the old projection, at the same zoom (forward-project the new site in the old geometry, then set the translation). It then animates to centered over 300 ms via a new `RadarViewport.animateTo(Matrix4)`, which reuses the reset animation.
+    6. If the new source fails with no frames (e.g. a site is down), the error shows in the overlay with the new site selected. Clicking another site, or the old one, switches again.
+- **Verification / Done Criteria**:
+  - `cargo test -p darxen_core`:
+    - The CSV parses, with ≥ 150 WSR-88D and ≥ 40 TDWR sites, unique ICAOs, and coordinates in range.
+    - `by_icao("ktbw")`, `by_icao("TBW")` and `by_icao("TTPA")` all resolve.
+    - `nearest` near Tampa returns KTBW or TTPA, depending on the point.
+    - Every legacy `Sites.xml` site is present within 0.01°, or listed in the test's removed list.
+    - The fixture metadata gives `KTBW`/`TTPA`.
+  - `cargo test -p darxen_fetch`: `for_network` round-trips the reflectivity and velocity pairs and falls back for unmapped products.
+  - `cargo run -p darxen_mapprep --bin radar-sites -- <stations.txt>` reproduces the checked-in CSV byte for byte.
+  - `cargo clippy --workspace --all-targets` is clean, `flutter_rust_bridge_codegen generate` succeeds, and `flutter test` passes:
+    - `site_layer_test.dart`: placement order puts the current site first; overlapping labels are dropped but the pips are kept; city labels avoid site rects; a tap at a pip's screen position resolves to that site through `screenToKm` + `unproject` (with a fake bridge); a tap 30 px away resolves to nothing; `S` toggles the layer.
+    - `site_switch_test.dart` (fakes for the controller factory): the old frame stays shown until the new first frame; the old controller is disposed afterwards; frame count and speed carry over and the trim is cleared; the `Switching to…` text shows; a failed switch shows the error; the recenter animation ends with the new site at the canvas centre.
+  - `flutter test integration_test -d linux` with the real FFI: tap KTLX's pip from a KTBW mock view and confirm `selectSite('KTLX')` is requested. A `unproject` round trip through the bridge matches Rust within 1e-6°.
+  - GUI: with `flutter run -d linux --dart-define=RADAR_FILE=live://KTBW/N0Q`, check that:
+    - zoomed out, neighbouring sites (KTLH, KJAX, KMLB, KAMX, KBYX, TTPA, TMCO) show as cyan pips with labels that win over city labels;
+    - hovering shows the tooltip with lat/lon;
+    - clicking KJAX recenters smoothly, shows `Switching to KJAX…` only briefly, and starts updating;
+    - clicking TTPA switches the product to TR0;
+    - clicking back to KTBW returns to N0Q.
+
+
 
 # Planning
 
 ## Known issues
 
 Misc:
- * expand map visibility radius
 
 ## New features
 
@@ -195,8 +243,8 @@ TODO:
  * time-scaled playback for composite views (multiple sites, or several products from one site): a `FrameTiming` implementation where each frame's duration is proportional to the real gap between scans, with long gaps (outages, cadence changes) condensed to a frame or two. Single-site, single-product views stay on `UniformTiming`. Do this alongside compositing.
  * more animation export formats behind the `AnimationEncoder` trait: APNG (full colour), WebP, MP4 (via ffmpeg, for multi-day loops)
  * unbounded frame history: database-backed archive beyond the 60-frame cache and the server's 251-slot ring, so long loops are possible (e.g. render a multi-day hurricane passage). Thin out or skip trivial clear-air / empty scans. Probably needs a historical source (NCEI / AWS Level III archive) for backfill. GUI: scale the loop window and scrub back to earlier storms.
- * displaying available radar sites on the map as a GUI mechanism for selecting other sites
- * city names in CLI (`darxen-render`) output, reusing the app's city label layout and the bundled font from the metadata overlay
+ * city names and radar site pips in CLI (`darxen-render`) output, reusing the app's label placement (sites before cities) and the bundled font from the metadata overlay
+ * site search: type an ICAO or city name to jump to a radar site (keyboard and mobile alternative to clicking pips), plus a favourites/recent list
  * cursor readout (GRLevel3 status bar): azimuth/range from the radar, value under the cursor (`RadarRaster::value_of`), beam height, lat/lon
  * settings screen with persisted preferences (overlay `AnnotationConfig`, map layers, default site/product), replacing the temporary dart-define and keyboard toggles
  * in-app animation export: write the trimmed loop range to GIF from the GUI (save dialog, or the share sheet on mobile), reusing `darxen_render::animation` through the bridge

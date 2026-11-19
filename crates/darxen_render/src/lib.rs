@@ -35,11 +35,13 @@
 //! [`Renderer::render_rgba`], [`render_frame_rgba`] and [`render_frame_png`]
 //! do all of that for a single frame. [`annotate::draw_annotations`] then
 //! draws the site, time and product text and the colour legend over the
-//! readback on the CPU, matching the app's overlay.
+//! readback on the CPU, matching the app's overlay, and
+//! [`animation::encoder_for`] writes a sequence of frames as an animated GIF.
 //!
 //! [`ParsedLayer`]: darxen_core::overlay::ParsedLayer
 //! [`RadarProjection`]: darxen_core::overlay::RadarProjection
 
+pub mod animation;
 pub mod annotate;
 mod gpu;
 mod map;
@@ -91,6 +93,9 @@ pub enum RenderError {
     /// PNG encoding failed.
     #[error("encoding PNG: {0}")]
     Png(#[from] png::EncodingError),
+    /// Writing an animation failed (unsupported format, I/O, encoder).
+    #[error("encoding animation: {0}")]
+    Encode(String),
 }
 
 /// Which part of the sweep is shown: a zoom factor and the radar-relative

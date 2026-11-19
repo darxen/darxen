@@ -220,14 +220,7 @@ fn frame_from_product(product: &Level3Product) -> Result<RadarRaster, RasterErro
         ProductKind::Velocity => velocity_palette(value_scale.min, value_scale.step),
     };
 
-    let site_id = product
-        .wmo
-        .as_ref()
-        .and_then(|w| w.awips_id.as_deref())
-        .and_then(|id| id.get(3..))
-        .filter(|id| !id.is_empty())
-        .unwrap_or("UNKNOWN")
-        .to_owned();
+    let site_id = super::summary::awips_site_id(product.wmo.as_ref().and_then(|w| w.awips_id.as_deref()));
     let metadata = metadata(pdb, info, &site_id, value_scale);
 
     Ok(RadarRaster {
