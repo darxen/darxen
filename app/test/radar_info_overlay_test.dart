@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:clock/clock.dart';
 import 'package:darxen/src/rust/api/annotation.dart';
@@ -26,11 +27,13 @@ RadarFrame mockFrame({int scanEpoch = 0}) => RadarFrame(
     volumeScanNumber: 1,
     radarHeightFt: 122,
     maxDbz: 94.5,
-    scaleFirstLevel: 2,
-    scaleMin: -32,
-    scaleStep: 0.5,
-    scaleUnits: ValueUnits.dbz,
-    scaleApproximate: false,
+    scaleKind: ScaleKind.linear,
+    scaleA: -32,
+    scaleB: 0.5,
+    scaleFlag: false,
+    scaleFirstLevel: 0,
+    scaleLastLevel: 0,
+    scaleCodes: Uint16List(0),
   ),
   numRadials: 1,
   numBins: 1,
@@ -111,6 +114,7 @@ class FakeAnnotator {
                 LegendTick(level: 86, label: '10'),
                 LegendTick(level: 106, label: '20'),
               ],
+              categories: [],
             ),
     );
   }
@@ -374,6 +378,7 @@ void main() {
           for (var i = 0; i < 7; i++)
             LegendTick(level: 10 + 10 * i, label: '${(i - 4) * 10}'),
         ],
+        categories: const [],
       );
       // Ticks 8 px apart, labels need 16.25 px: every third, through 0.
       expect(labelStride(legend, (level) => -0.8 * level, 16.25), (3, 4));

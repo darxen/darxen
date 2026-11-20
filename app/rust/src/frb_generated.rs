@@ -41,7 +41,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 870240026;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1383320909;
 
 // Section: executor
 
@@ -470,6 +470,36 @@ fn wire__crate__api__annotation__annotate_frame_impl(
         },
     )
 }
+fn wire__crate__api__products__available_products_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "available_products",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_icao = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, String>((move || {
+                let output_ok = crate::api::products::available_products(api_icao)?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__annotation__default_annotation_config_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -592,6 +622,39 @@ fn wire__crate__api__animation__list_radar_frames_impl(
                     std::result::Result::Ok(output_ok)
                 })())
             }
+        },
+    )
+}
+fn wire__crate__api__products__live_uri_for_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "live_uri_for",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_icao = <String>::sse_decode(&mut deserializer);
+            let api_family = <crate::api::products::Family>::sse_decode(&mut deserializer);
+            let api_tilt_id = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, String>((move || {
+                let output_ok =
+                    crate::api::products::live_uri_for(api_icao, api_family, api_tilt_id)?;
+                std::result::Result::Ok(output_ok)
+            })())
         },
     )
 }
@@ -756,6 +819,65 @@ fn wire__crate__api__radar__parse_radar_file_impl(
                     std::result::Result::Ok(output_ok)
                 })())
             }
+        },
+    )
+}
+fn wire__crate__api__products__product_families_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "product_families",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::products::product_families())?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__products__product_of_uri_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "product_of_uri",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_uri = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::products::product_of_uri(api_uri))?;
+                std::result::Result::Ok(output_ok)
+            })())
         },
     )
 }
@@ -1128,6 +1250,38 @@ impl SseDecode for f64 {
     }
 }
 
+impl SseDecode for crate::api::products::Family {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::products::Family::Reflectivity,
+            1 => crate::api::products::Family::Velocity,
+            2 => crate::api::products::Family::StormRelativeVelocity,
+            3 => crate::api::products::Family::SpectrumWidth,
+            4 => crate::api::products::Family::DifferentialReflectivity,
+            5 => crate::api::products::Family::CorrelationCoefficient,
+            6 => crate::api::products::Family::SpecificDifferentialPhase,
+            7 => crate::api::products::Family::HydrometeorClass,
+            _ => unreachable!("Invalid variant for Family: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::products::FamilyInfo {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_family = <crate::api::products::Family>::sse_decode(deserializer);
+        let mut var_displayName = <String>::sse_decode(deserializer);
+        let mut var_short = <String>::sse_decode(deserializer);
+        return crate::api::products::FamilyInfo {
+            family: var_family,
+            display_name: var_displayName,
+            short: var_short,
+        };
+    }
+}
+
 impl SseDecode for crate::api::annotation::FrameInfo {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1143,11 +1297,16 @@ impl SseDecode for crate::api::annotation::FrameInfo {
         let mut var_maxDbz = <Option<f32>>::sse_decode(deserializer);
         let mut var_maxInboundKt = <Option<f32>>::sse_decode(deserializer);
         let mut var_maxOutboundKt = <Option<f32>>::sse_decode(deserializer);
+        let mut var_maxWidthKt = <Option<f32>>::sse_decode(deserializer);
+        let mut var_minZdrDb = <Option<f32>>::sse_decode(deserializer);
+        let mut var_maxZdrDb = <Option<f32>>::sse_decode(deserializer);
+        let mut var_scaleKind = <crate::api::annotation::ScaleKind>::sse_decode(deserializer);
+        let mut var_scaleA = <f32>::sse_decode(deserializer);
+        let mut var_scaleB = <f32>::sse_decode(deserializer);
+        let mut var_scaleFlag = <bool>::sse_decode(deserializer);
         let mut var_scaleFirstLevel = <u8>::sse_decode(deserializer);
-        let mut var_scaleMin = <f32>::sse_decode(deserializer);
-        let mut var_scaleStep = <f32>::sse_decode(deserializer);
-        let mut var_scaleUnits = <crate::api::annotation::ValueUnits>::sse_decode(deserializer);
-        let mut var_scaleApproximate = <bool>::sse_decode(deserializer);
+        let mut var_scaleLastLevel = <u8>::sse_decode(deserializer);
+        let mut var_scaleCodes = <Vec<u16>>::sse_decode(deserializer);
         return crate::api::annotation::FrameInfo {
             site_icao: var_siteIcao,
             product_code: var_productCode,
@@ -1161,11 +1320,16 @@ impl SseDecode for crate::api::annotation::FrameInfo {
             max_dbz: var_maxDbz,
             max_inbound_kt: var_maxInboundKt,
             max_outbound_kt: var_maxOutboundKt,
+            max_width_kt: var_maxWidthKt,
+            min_zdr_db: var_minZdrDb,
+            max_zdr_db: var_maxZdrDb,
+            scale_kind: var_scaleKind,
+            scale_a: var_scaleA,
+            scale_b: var_scaleB,
+            scale_flag: var_scaleFlag,
             scale_first_level: var_scaleFirstLevel,
-            scale_min: var_scaleMin,
-            scale_step: var_scaleStep,
-            scale_units: var_scaleUnits,
-            scale_approximate: var_scaleApproximate,
+            scale_last_level: var_scaleLastLevel,
+            scale_codes: var_scaleCodes,
         };
     }
 }
@@ -1210,11 +1374,28 @@ impl SseDecode for crate::api::annotation::Legend {
         let mut var_firstLevel = <u8>::sse_decode(deserializer);
         let mut var_lastLevel = <u8>::sse_decode(deserializer);
         let mut var_ticks = <Vec<crate::api::annotation::LegendTick>>::sse_decode(deserializer);
+        let mut var_categories =
+            <Vec<crate::api::annotation::LegendCategory>>::sse_decode(deserializer);
         return crate::api::annotation::Legend {
             units: var_units,
             first_level: var_firstLevel,
             last_level: var_lastLevel,
             ticks: var_ticks,
+            categories: var_categories,
+        };
+    }
+}
+
+impl SseDecode for crate::api::annotation::LegendCategory {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_level = <u8>::sse_decode(deserializer);
+        let mut var_short = <String>::sse_decode(deserializer);
+        let mut var_long = <String>::sse_decode(deserializer);
+        return crate::api::annotation::LegendCategory {
+            level: var_level,
+            short: var_short,
+            long: var_long,
         };
     }
 }
@@ -1264,6 +1445,32 @@ impl SseDecode for Vec<crate::api::overlay::CityPoint> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<crate::api::overlay::CityPoint>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::products::FamilyInfo> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::products::FamilyInfo>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::annotation::LegendCategory> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::annotation::LegendCategory>::sse_decode(
+                deserializer,
+            ));
         }
         return ans_;
     }
@@ -1343,6 +1550,18 @@ impl SseDecode for Vec<i64> {
     }
 }
 
+impl SseDecode for Vec<u16> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<u16>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<u32> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1367,6 +1586,20 @@ impl SseDecode for Vec<u8> {
     }
 }
 
+impl SseDecode for Vec<crate::api::products::ProductChoiceInfo> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::products::ProductChoiceInfo>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<crate::api::sites::RadarSiteInfo> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1374,6 +1607,18 @@ impl SseDecode for Vec<crate::api::sites::RadarSiteInfo> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<crate::api::sites::RadarSiteInfo>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::products::TiltInfo> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::products::TiltInfo>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -1472,6 +1717,17 @@ impl SseDecode for Option<crate::api::annotation::Legend> {
     }
 }
 
+impl SseDecode for Option<crate::api::products::ProductRef> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::products::ProductRef>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<u32> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1491,6 +1747,34 @@ impl SseDecode for Option<Vec<u8>> {
         } else {
             return None;
         }
+    }
+}
+
+impl SseDecode for crate::api::products::ProductChoiceInfo {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_family = <crate::api::products::Family>::sse_decode(deserializer);
+        let mut var_tilts = <Vec<crate::api::products::TiltInfo>>::sse_decode(deserializer);
+        return crate::api::products::ProductChoiceInfo {
+            family: var_family,
+            tilts: var_tilts,
+        };
+    }
+}
+
+impl SseDecode for crate::api::products::ProductRef {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_site = <String>::sse_decode(deserializer);
+        let mut var_family = <crate::api::products::Family>::sse_decode(deserializer);
+        let mut var_tiltId = <String>::sse_decode(deserializer);
+        let mut var_tdwr = <bool>::sse_decode(deserializer);
+        return crate::api::products::ProductRef {
+            site: var_site,
+            family: var_family,
+            tilt_id: var_tiltId,
+            tdwr: var_tdwr,
+        };
     }
 }
 
@@ -1567,6 +1851,20 @@ impl SseDecode for (f64, f64) {
     }
 }
 
+impl SseDecode for crate::api::annotation::ScaleKind {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::annotation::ScaleKind::Linear,
+            1 => crate::api::annotation::ScaleKind::ScaleOffset,
+            2 => crate::api::annotation::ScaleKind::Thresholds,
+            3 => crate::api::annotation::ScaleKind::Categorical,
+            _ => unreachable!("Invalid variant for ScaleKind: {}", inner),
+        };
+    }
+}
+
 impl SseDecode for crate::api::sites::SiteNetwork {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1575,6 +1873,20 @@ impl SseDecode for crate::api::sites::SiteNetwork {
             0 => crate::api::sites::SiteNetwork::Wsr88d,
             1 => crate::api::sites::SiteNetwork::Tdwr,
             _ => unreachable!("Invalid variant for SiteNetwork: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::products::TiltInfo {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_nominalDeg = <f32>::sse_decode(deserializer);
+        let mut var_longRange = <bool>::sse_decode(deserializer);
+        return crate::api::products::TiltInfo {
+            id: var_id,
+            nominal_deg: var_nominalDeg,
+            long_range: var_longRange,
         };
     }
 }
@@ -1625,18 +1937,6 @@ impl SseDecode for usize {
     }
 }
 
-impl SseDecode for crate::api::annotation::ValueUnits {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut inner = <i32>::sse_decode(deserializer);
-        return match inner {
-            0 => crate::api::annotation::ValueUnits::Dbz,
-            1 => crate::api::annotation::ValueUnits::MetersPerSecond,
-            _ => unreachable!("Invalid variant for ValueUnits: {}", inner),
-        };
-    }
-}
-
 impl SseDecode for crate::api::annotation::VelocityUnits {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1673,13 +1973,13 @@ fn pde_ffi_dispatcher_primary_impl(
             rust_vec_len,
             data_len,
         ),
-        12 => wire__crate__api__radar__init_app_impl(port, ptr, rust_vec_len, data_len),
-        13 => {
+        13 => wire__crate__api__radar__init_app_impl(port, ptr, rust_vec_len, data_len),
+        14 => {
             wire__crate__api__animation__list_radar_frames_impl(port, ptr, rust_vec_len, data_len)
         }
-        15 => wire__crate__api__radar__mock_radar_frame_impl(port, ptr, rust_vec_len, data_len),
-        17 => wire__crate__api__radar__parse_radar_bytes_impl(port, ptr, rust_vec_len, data_len),
-        18 => wire__crate__api__radar__parse_radar_file_impl(port, ptr, rust_vec_len, data_len),
+        17 => wire__crate__api__radar__mock_radar_frame_impl(port, ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__radar__parse_radar_bytes_impl(port, ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__radar__parse_radar_file_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1697,26 +1997,30 @@ fn pde_ffi_dispatcher_sync_impl(
         3 => wire__crate__api__live__LiveWatch_set_frame_count_impl(ptr, rust_vec_len, data_len),
         4 => wire__crate__api__live__LiveWatch_stop_impl(ptr, rust_vec_len, data_len),
         9 => wire__crate__api__annotation__annotate_frame_impl(ptr, rust_vec_len, data_len),
-        10 => wire__crate__api__annotation__default_annotation_config_impl(
+        10 => wire__crate__api__products__available_products_impl(ptr, rust_vec_len, data_len),
+        11 => wire__crate__api__annotation__default_annotation_config_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        11 => {
+        12 => {
             wire__crate__api__overlay__default_lod_tolerances_km_impl(ptr, rust_vec_len, data_len)
         }
-        14 => wire__crate__api__sites__live_uri_for_site_impl(ptr, rust_vec_len, data_len),
-        16 => wire__crate__api__sites__nearest_site_impl(ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__sites__project_point_impl(ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__sites__project_sites_impl(ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__sites__radar_sites_impl(ptr, rust_vec_len, data_len),
-        22 => wire__crate__api__radar__set_radar_cache_dir_impl(ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__animation__uniform_frame_durations_ms_impl(
+        15 => wire__crate__api__products__live_uri_for_impl(ptr, rust_vec_len, data_len),
+        16 => wire__crate__api__sites__live_uri_for_site_impl(ptr, rust_vec_len, data_len),
+        18 => wire__crate__api__sites__nearest_site_impl(ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__products__product_families_impl(ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__products__product_of_uri_impl(ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__sites__project_point_impl(ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__sites__project_sites_impl(ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__sites__radar_sites_impl(ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__radar__set_radar_cache_dir_impl(ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__animation__uniform_frame_durations_ms_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        24 => wire__crate__api__sites__unproject_impl(ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__sites__unproject_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1867,6 +2171,52 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::annotation::Corner>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::products::Family {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Reflectivity => 0.into_dart(),
+            Self::Velocity => 1.into_dart(),
+            Self::StormRelativeVelocity => 2.into_dart(),
+            Self::SpectrumWidth => 3.into_dart(),
+            Self::DifferentialReflectivity => 4.into_dart(),
+            Self::CorrelationCoefficient => 5.into_dart(),
+            Self::SpecificDifferentialPhase => 6.into_dart(),
+            Self::HydrometeorClass => 7.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::products::Family {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::products::Family>
+    for crate::api::products::Family
+{
+    fn into_into_dart(self) -> crate::api::products::Family {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::products::FamilyInfo {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.family.into_into_dart().into_dart(),
+            self.display_name.into_into_dart().into_dart(),
+            self.short.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::products::FamilyInfo
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::products::FamilyInfo>
+    for crate::api::products::FamilyInfo
+{
+    fn into_into_dart(self) -> crate::api::products::FamilyInfo {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::annotation::FrameInfo {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -1882,11 +2232,16 @@ impl flutter_rust_bridge::IntoDart for crate::api::annotation::FrameInfo {
             self.max_dbz.into_into_dart().into_dart(),
             self.max_inbound_kt.into_into_dart().into_dart(),
             self.max_outbound_kt.into_into_dart().into_dart(),
+            self.max_width_kt.into_into_dart().into_dart(),
+            self.min_zdr_db.into_into_dart().into_dart(),
+            self.max_zdr_db.into_into_dart().into_dart(),
+            self.scale_kind.into_into_dart().into_dart(),
+            self.scale_a.into_into_dart().into_dart(),
+            self.scale_b.into_into_dart().into_dart(),
+            self.scale_flag.into_into_dart().into_dart(),
             self.scale_first_level.into_into_dart().into_dart(),
-            self.scale_min.into_into_dart().into_dart(),
-            self.scale_step.into_into_dart().into_dart(),
-            self.scale_units.into_into_dart().into_dart(),
-            self.scale_approximate.into_into_dart().into_dart(),
+            self.scale_last_level.into_into_dart().into_dart(),
+            self.scale_codes.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -1928,6 +2283,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::annotation::Legend {
             self.first_level.into_into_dart().into_dart(),
             self.last_level.into_into_dart().into_dart(),
             self.ticks.into_into_dart().into_dart(),
+            self.categories.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -1940,6 +2296,28 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::annotation::Legend>
     for crate::api::annotation::Legend
 {
     fn into_into_dart(self) -> crate::api::annotation::Legend {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::annotation::LegendCategory {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.level.into_into_dart().into_dart(),
+            self.short.into_into_dart().into_dart(),
+            self.long.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::annotation::LegendCategory
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::annotation::LegendCategory>
+    for crate::api::annotation::LegendCategory
+{
+    fn into_into_dart(self) -> crate::api::annotation::LegendCategory {
         self
     }
 }
@@ -2007,6 +2385,50 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::live::LiveUpdate>
     for crate::api::live::LiveUpdate
 {
     fn into_into_dart(self) -> crate::api::live::LiveUpdate {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::products::ProductChoiceInfo {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.family.into_into_dart().into_dart(),
+            self.tilts.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::products::ProductChoiceInfo
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::products::ProductChoiceInfo>
+    for crate::api::products::ProductChoiceInfo
+{
+    fn into_into_dart(self) -> crate::api::products::ProductChoiceInfo {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::products::ProductRef {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.site.into_into_dart().into_dart(),
+            self.family.into_into_dart().into_dart(),
+            self.tilt_id.into_into_dart().into_dart(),
+            self.tdwr.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::products::ProductRef
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::products::ProductRef>
+    for crate::api::products::ProductRef
+{
+    fn into_into_dart(self) -> crate::api::products::ProductRef {
         self
     }
 }
@@ -2085,6 +2507,29 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::sites::RadarSiteInfo>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::annotation::ScaleKind {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Linear => 0.into_dart(),
+            Self::ScaleOffset => 1.into_dart(),
+            Self::Thresholds => 2.into_dart(),
+            Self::Categorical => 3.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::annotation::ScaleKind
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::annotation::ScaleKind>
+    for crate::api::annotation::ScaleKind
+{
+    fn into_into_dart(self) -> crate::api::annotation::ScaleKind {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::sites::SiteNetwork {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self {
@@ -2102,6 +2547,28 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::sites::SiteNetwork>
     for crate::api::sites::SiteNetwork
 {
     fn into_into_dart(self) -> crate::api::sites::SiteNetwork {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::products::TiltInfo {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.id.into_into_dart().into_dart(),
+            self.nominal_deg.into_into_dart().into_dart(),
+            self.long_range.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::products::TiltInfo
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::products::TiltInfo>
+    for crate::api::products::TiltInfo
+{
+    fn into_into_dart(self) -> crate::api::products::TiltInfo {
         self
     }
 }
@@ -2124,27 +2591,6 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::annotation::TimeDisplay>
     for crate::api::annotation::TimeDisplay
 {
     fn into_into_dart(self) -> crate::api::annotation::TimeDisplay {
-        self
-    }
-}
-// Codec=Dco (DartCObject based), see doc to use other codecs
-impl flutter_rust_bridge::IntoDart for crate::api::annotation::ValueUnits {
-    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
-        match self {
-            Self::Dbz => 0.into_dart(),
-            Self::MetersPerSecond => 1.into_dart(),
-            _ => unreachable!(),
-        }
-    }
-}
-impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
-    for crate::api::annotation::ValueUnits
-{
-}
-impl flutter_rust_bridge::IntoIntoDart<crate::api::annotation::ValueUnits>
-    for crate::api::annotation::ValueUnits
-{
-    fn into_into_dart(self) -> crate::api::annotation::ValueUnits {
         self
     }
 }
@@ -2307,6 +2753,37 @@ impl SseEncode for f64 {
     }
 }
 
+impl SseEncode for crate::api::products::Family {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::products::Family::Reflectivity => 0,
+                crate::api::products::Family::Velocity => 1,
+                crate::api::products::Family::StormRelativeVelocity => 2,
+                crate::api::products::Family::SpectrumWidth => 3,
+                crate::api::products::Family::DifferentialReflectivity => 4,
+                crate::api::products::Family::CorrelationCoefficient => 5,
+                crate::api::products::Family::SpecificDifferentialPhase => 6,
+                crate::api::products::Family::HydrometeorClass => 7,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for crate::api::products::FamilyInfo {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <crate::api::products::Family>::sse_encode(self.family, serializer);
+        <String>::sse_encode(self.display_name, serializer);
+        <String>::sse_encode(self.short, serializer);
+    }
+}
+
 impl SseEncode for crate::api::annotation::FrameInfo {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -2322,11 +2799,16 @@ impl SseEncode for crate::api::annotation::FrameInfo {
         <Option<f32>>::sse_encode(self.max_dbz, serializer);
         <Option<f32>>::sse_encode(self.max_inbound_kt, serializer);
         <Option<f32>>::sse_encode(self.max_outbound_kt, serializer);
+        <Option<f32>>::sse_encode(self.max_width_kt, serializer);
+        <Option<f32>>::sse_encode(self.min_zdr_db, serializer);
+        <Option<f32>>::sse_encode(self.max_zdr_db, serializer);
+        <crate::api::annotation::ScaleKind>::sse_encode(self.scale_kind, serializer);
+        <f32>::sse_encode(self.scale_a, serializer);
+        <f32>::sse_encode(self.scale_b, serializer);
+        <bool>::sse_encode(self.scale_flag, serializer);
         <u8>::sse_encode(self.scale_first_level, serializer);
-        <f32>::sse_encode(self.scale_min, serializer);
-        <f32>::sse_encode(self.scale_step, serializer);
-        <crate::api::annotation::ValueUnits>::sse_encode(self.scale_units, serializer);
-        <bool>::sse_encode(self.scale_approximate, serializer);
+        <u8>::sse_encode(self.scale_last_level, serializer);
+        <Vec<u16>>::sse_encode(self.scale_codes, serializer);
     }
 }
 
@@ -2366,6 +2848,16 @@ impl SseEncode for crate::api::annotation::Legend {
         <u8>::sse_encode(self.first_level, serializer);
         <u8>::sse_encode(self.last_level, serializer);
         <Vec<crate::api::annotation::LegendTick>>::sse_encode(self.ticks, serializer);
+        <Vec<crate::api::annotation::LegendCategory>>::sse_encode(self.categories, serializer);
+    }
+}
+
+impl SseEncode for crate::api::annotation::LegendCategory {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u8>::sse_encode(self.level, serializer);
+        <String>::sse_encode(self.short, serializer);
+        <String>::sse_encode(self.long, serializer);
     }
 }
 
@@ -2403,6 +2895,26 @@ impl SseEncode for Vec<crate::api::overlay::CityPoint> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::overlay::CityPoint>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::products::FamilyInfo> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::products::FamilyInfo>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::annotation::LegendCategory> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::annotation::LegendCategory>::sse_encode(item, serializer);
         }
     }
 }
@@ -2467,6 +2979,16 @@ impl SseEncode for Vec<i64> {
     }
 }
 
+impl SseEncode for Vec<u16> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <u16>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<u32> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -2487,12 +3009,32 @@ impl SseEncode for Vec<u8> {
     }
 }
 
+impl SseEncode for Vec<crate::api::products::ProductChoiceInfo> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::products::ProductChoiceInfo>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<crate::api::sites::RadarSiteInfo> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::sites::RadarSiteInfo>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::products::TiltInfo> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::products::TiltInfo>::sse_encode(item, serializer);
         }
     }
 }
@@ -2570,6 +3112,16 @@ impl SseEncode for Option<crate::api::annotation::Legend> {
     }
 }
 
+impl SseEncode for Option<crate::api::products::ProductRef> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::products::ProductRef>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<u32> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -2587,6 +3139,24 @@ impl SseEncode for Option<Vec<u8>> {
         if let Some(value) = self {
             <Vec<u8>>::sse_encode(value, serializer);
         }
+    }
+}
+
+impl SseEncode for crate::api::products::ProductChoiceInfo {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <crate::api::products::Family>::sse_encode(self.family, serializer);
+        <Vec<crate::api::products::TiltInfo>>::sse_encode(self.tilts, serializer);
+    }
+}
+
+impl SseEncode for crate::api::products::ProductRef {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.site, serializer);
+        <crate::api::products::Family>::sse_encode(self.family, serializer);
+        <String>::sse_encode(self.tilt_id, serializer);
+        <bool>::sse_encode(self.tdwr, serializer);
     }
 }
 
@@ -2636,6 +3206,24 @@ impl SseEncode for (f64, f64) {
     }
 }
 
+impl SseEncode for crate::api::annotation::ScaleKind {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::annotation::ScaleKind::Linear => 0,
+                crate::api::annotation::ScaleKind::ScaleOffset => 1,
+                crate::api::annotation::ScaleKind::Thresholds => 2,
+                crate::api::annotation::ScaleKind::Categorical => 3,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
 impl SseEncode for crate::api::sites::SiteNetwork {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -2649,6 +3237,15 @@ impl SseEncode for crate::api::sites::SiteNetwork {
             },
             serializer,
         );
+    }
+}
+
+impl SseEncode for crate::api::products::TiltInfo {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <f32>::sse_encode(self.nominal_deg, serializer);
+        <bool>::sse_encode(self.long_range, serializer);
     }
 }
 
@@ -2702,22 +3299,6 @@ impl SseEncode for usize {
             .cursor
             .write_u64::<NativeEndian>(self as _)
             .unwrap();
-    }
-}
-
-impl SseEncode for crate::api::annotation::ValueUnits {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <i32>::sse_encode(
-            match self {
-                crate::api::annotation::ValueUnits::Dbz => 0,
-                crate::api::annotation::ValueUnits::MetersPerSecond => 1,
-                _ => {
-                    unimplemented!("");
-                }
-            },
-            serializer,
-        );
     }
 }
 

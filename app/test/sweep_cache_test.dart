@@ -97,6 +97,37 @@ void main() {
     expect(c.bytes, 30);
   });
 
+  test('warm frames outlive their window, and go first under the budget', () async {
+    final c = cache(budget: 40);
+    c.retainOnly(['q0', 'q1']);
+    for (final p in ['q1', 'q0']) {
+      unawaited(c.preload(p));
+      await finish(p);
+    }
+    c.shown = 'q1';
+    // A product switch: q stays warm while u becomes the window.
+    c.setWarm({'q0', 'q1'}, release: false);
+    c.retainOnly(['u0', 'u1']);
+    c.focus = 'u1';
+    c.shown = 'u1';
+    expect(released, isEmpty, reason: 'the shown q1 is warm too');
+    for (final p in ['u1', 'u0']) {
+      unawaited(c.preload(p));
+      await finish(p);
+    }
+    expect(c.paths.toSet(), {'q0', 'q1', 'u0', 'u1'});
+
+    // Over budget: a warm frame goes before any window frame.
+    unawaited(c.preload('u2'));
+    c.retainOnly(['u0', 'u1', 'u2']);
+    await finish('u2');
+    expect(released.single, startsWith('q'));
+
+    // The warm product stops: its frames go.
+    c.warm = const {};
+    expect(c.paths.toSet(), {'u0', 'u1', 'u2'});
+  });
+
   test('frames outside the priority set are evicted first', () async {
     final c = cache(budget: 30);
     final window = ['a', 'b', 'c', 'd', 'e'];

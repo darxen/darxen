@@ -10,6 +10,7 @@ import 'api/animation.dart';
 import 'api/annotation.dart';
 import 'api/live.dart';
 import 'api/overlay.dart';
+import 'api/products.dart';
 import 'api/radar.dart';
 import 'api/sites.dart';
 
@@ -112,6 +113,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Legend dco_decode_box_autoadd_legend(dynamic raw);
 
   @protected
+  ProductRef dco_decode_box_autoadd_product_ref(dynamic raw);
+
+  @protected
   int dco_decode_box_autoadd_u_32(dynamic raw);
 
   @protected
@@ -125,6 +129,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   double dco_decode_f_64(dynamic raw);
+
+  @protected
+  Family dco_decode_family(dynamic raw);
+
+  @protected
+  FamilyInfo dco_decode_family_info(dynamic raw);
 
   @protected
   FrameInfo dco_decode_frame_info(dynamic raw);
@@ -145,6 +155,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Legend dco_decode_legend(dynamic raw);
 
   @protected
+  LegendCategory dco_decode_legend_category(dynamic raw);
+
+  @protected
   LegendTick dco_decode_legend_tick(dynamic raw);
 
   @protected
@@ -155,6 +168,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<CityPoint> dco_decode_list_city_point(dynamic raw);
+
+  @protected
+  List<FamilyInfo> dco_decode_list_family_info(dynamic raw);
+
+  @protected
+  List<LegendCategory> dco_decode_list_legend_category(dynamic raw);
 
   @protected
   List<LegendTick> dco_decode_list_legend_tick(dynamic raw);
@@ -178,6 +197,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Int64List dco_decode_list_prim_i_64_strict(dynamic raw);
 
   @protected
+  Uint16List dco_decode_list_prim_u_16_strict(dynamic raw);
+
+  @protected
   Uint32List dco_decode_list_prim_u_32_strict(dynamic raw);
 
   @protected
@@ -187,7 +209,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
   @protected
+  List<ProductChoiceInfo> dco_decode_list_product_choice_info(dynamic raw);
+
+  @protected
   List<RadarSiteInfo> dco_decode_list_radar_site_info(dynamic raw);
+
+  @protected
+  List<TiltInfo> dco_decode_list_tilt_info(dynamic raw);
 
   @protected
   LiveFrameInfo dco_decode_live_frame_info(dynamic raw);
@@ -211,10 +239,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Legend? dco_decode_opt_box_autoadd_legend(dynamic raw);
 
   @protected
+  ProductRef? dco_decode_opt_box_autoadd_product_ref(dynamic raw);
+
+  @protected
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
 
   @protected
   Uint8List? dco_decode_opt_list_prim_u_8_strict(dynamic raw);
+
+  @protected
+  ProductChoiceInfo dco_decode_product_choice_info(dynamic raw);
+
+  @protected
+  ProductRef dco_decode_product_ref(dynamic raw);
 
   @protected
   RadarDirectory dco_decode_radar_directory(dynamic raw);
@@ -229,7 +266,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   (double, double) dco_decode_record_f_64_f_64(dynamic raw);
 
   @protected
+  ScaleKind dco_decode_scale_kind(dynamic raw);
+
+  @protected
   SiteNetwork dco_decode_site_network(dynamic raw);
+
+  @protected
+  TiltInfo dco_decode_tilt_info(dynamic raw);
 
   @protected
   TimeDisplay dco_decode_time_display(dynamic raw);
@@ -248,9 +291,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BigInt dco_decode_usize(dynamic raw);
-
-  @protected
-  ValueUnits dco_decode_value_units(dynamic raw);
 
   @protected
   VelocityUnits dco_decode_velocity_units(dynamic raw);
@@ -335,6 +375,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Legend sse_decode_box_autoadd_legend(SseDeserializer deserializer);
 
   @protected
+  ProductRef sse_decode_box_autoadd_product_ref(SseDeserializer deserializer);
+
+  @protected
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
 
   @protected
@@ -348,6 +391,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   double sse_decode_f_64(SseDeserializer deserializer);
+
+  @protected
+  Family sse_decode_family(SseDeserializer deserializer);
+
+  @protected
+  FamilyInfo sse_decode_family_info(SseDeserializer deserializer);
 
   @protected
   FrameInfo sse_decode_frame_info(SseDeserializer deserializer);
@@ -368,6 +417,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Legend sse_decode_legend(SseDeserializer deserializer);
 
   @protected
+  LegendCategory sse_decode_legend_category(SseDeserializer deserializer);
+
+  @protected
   LegendTick sse_decode_legend_tick(SseDeserializer deserializer);
 
   @protected
@@ -380,6 +432,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<CityPoint> sse_decode_list_city_point(SseDeserializer deserializer);
+
+  @protected
+  List<FamilyInfo> sse_decode_list_family_info(SseDeserializer deserializer);
+
+  @protected
+  List<LegendCategory> sse_decode_list_legend_category(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<LegendTick> sse_decode_list_legend_tick(SseDeserializer deserializer);
@@ -407,6 +467,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Int64List sse_decode_list_prim_i_64_strict(SseDeserializer deserializer);
 
   @protected
+  Uint16List sse_decode_list_prim_u_16_strict(SseDeserializer deserializer);
+
+  @protected
   Uint32List sse_decode_list_prim_u_32_strict(SseDeserializer deserializer);
 
   @protected
@@ -416,9 +479,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
+  List<ProductChoiceInfo> sse_decode_list_product_choice_info(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<RadarSiteInfo> sse_decode_list_radar_site_info(
     SseDeserializer deserializer,
   );
+
+  @protected
+  List<TiltInfo> sse_decode_list_tilt_info(SseDeserializer deserializer);
 
   @protected
   LiveFrameInfo sse_decode_live_frame_info(SseDeserializer deserializer);
@@ -442,10 +513,23 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Legend? sse_decode_opt_box_autoadd_legend(SseDeserializer deserializer);
 
   @protected
+  ProductRef? sse_decode_opt_box_autoadd_product_ref(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
 
   @protected
   Uint8List? sse_decode_opt_list_prim_u_8_strict(SseDeserializer deserializer);
+
+  @protected
+  ProductChoiceInfo sse_decode_product_choice_info(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ProductRef sse_decode_product_ref(SseDeserializer deserializer);
 
   @protected
   RadarDirectory sse_decode_radar_directory(SseDeserializer deserializer);
@@ -460,7 +544,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   (double, double) sse_decode_record_f_64_f_64(SseDeserializer deserializer);
 
   @protected
+  ScaleKind sse_decode_scale_kind(SseDeserializer deserializer);
+
+  @protected
   SiteNetwork sse_decode_site_network(SseDeserializer deserializer);
+
+  @protected
+  TiltInfo sse_decode_tilt_info(SseDeserializer deserializer);
 
   @protected
   TimeDisplay sse_decode_time_display(SseDeserializer deserializer);
@@ -479,9 +569,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BigInt sse_decode_usize(SseDeserializer deserializer);
-
-  @protected
-  ValueUnits sse_decode_value_units(SseDeserializer deserializer);
 
   @protected
   VelocityUnits sse_decode_velocity_units(SseDeserializer deserializer);
@@ -589,6 +676,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_legend(Legend self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_product_ref(
+    ProductRef self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
 
   @protected
@@ -602,6 +695,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_f_64(double self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_family(Family self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_family_info(FamilyInfo self, SseSerializer serializer);
 
   @protected
   void sse_encode_frame_info(FrameInfo self, SseSerializer serializer);
@@ -622,6 +721,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_legend(Legend self, SseSerializer serializer);
 
   @protected
+  void sse_encode_legend_category(
+    LegendCategory self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_legend_tick(LegendTick self, SseSerializer serializer);
 
   @protected
@@ -636,6 +741,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_city_point(
     List<CityPoint> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_family_info(
+    List<FamilyInfo> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_legend_category(
+    List<LegendCategory> self,
     SseSerializer serializer,
   );
 
@@ -682,6 +799,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_prim_u_16_strict(
+    Uint16List self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_prim_u_32_strict(
     Uint32List self,
     SseSerializer serializer,
@@ -697,10 +820,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_product_choice_info(
+    List<ProductChoiceInfo> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_radar_site_info(
     List<RadarSiteInfo> self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_list_tilt_info(List<TiltInfo> self, SseSerializer serializer);
 
   @protected
   void sse_encode_live_frame_info(LiveFrameInfo self, SseSerializer serializer);
@@ -730,6 +862,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_product_ref(
+    ProductRef? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
 
   @protected
@@ -737,6 +875,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     Uint8List? self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_product_choice_info(
+    ProductChoiceInfo self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_product_ref(ProductRef self, SseSerializer serializer);
 
   @protected
   void sse_encode_radar_directory(
@@ -757,7 +904,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_scale_kind(ScaleKind self, SseSerializer serializer);
+
+  @protected
   void sse_encode_site_network(SiteNetwork self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_tilt_info(TiltInfo self, SseSerializer serializer);
 
   @protected
   void sse_encode_time_display(TimeDisplay self, SseSerializer serializer);
@@ -776,9 +929,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_usize(BigInt self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_value_units(ValueUnits self, SseSerializer serializer);
 
   @protected
   void sse_encode_velocity_units(VelocityUnits self, SseSerializer serializer);

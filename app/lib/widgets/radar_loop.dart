@@ -8,6 +8,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge.dart' show Int64List;
 import '../src/rust/api/animation.dart';
 import '../src/rust/api/annotation.dart';
 import '../src/rust/api/live.dart';
+import '../src/rust/api/radar.dart' show RadarFrame;
 import 'loop_control_bar.dart';
 import 'radar_info_overlay.dart';
 import 'radar_view.dart';
@@ -633,10 +634,19 @@ class RadarLoopView extends StatefulWidget {
     this.bottomRight,
     this.durations = uniformFrameDurations,
     this.budgetBytes = SweepCache.defaultBudgetBytes,
+    this.warm,
+    this.onFrame,
   });
 
   final LoopSource source;
   final ValueNotifier<AnnotationConfig> config;
+
+  /// A source that may come back (the previous product): its frames stay
+  /// in the sweep cache, evicted first, so switching back is instant.
+  final LoopSource? warm;
+
+  /// Each frame as it is drawn (see `RadarView.onFrame`).
+  final ValueChanged<RadarFrame>? onFrame;
 
   /// Replaces the files' site id (live sources know theirs).
   final String? Function()? siteIcao;
@@ -661,8 +671,31 @@ class RadarLoopViewState extends State<RadarLoopView> {
   );
 
   @override
+  void initState() {
+    super.initState();
+    widget.warm?.addListener(_onWarm);
+    _onWarm();
+  }
+
+  void _onWarm({bool release = true}) {
+    final paths = {for (final f in widget.warm?.frames ?? const <LiveFrameInfo>[]) f.path};
+    if (paths.length != sweeps.warm.length || !paths.containsAll(sweeps.warm)) {
+      sweeps.setWarm(paths, release: release);
+    }
+  }
+
+  @override
   void didUpdateWidget(RadarLoopView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // Before the new player trims the cache to its window: the frames of
+    // the product just left stay while it is warm.
+    if (!identical(oldWidget.warm, widget.warm)) {
+      oldWidget.warm?.removeListener(_onWarm);
+      widget.warm?.addListener(_onWarm);
+      // With a new source, its player trims the cache to its window next
+      // (the old warm frames may be that window: switching back).
+      _onWarm(release: identical(oldWidget.source, widget.source));
+    }
     // Another source (a site switch): the viewport, its view and the sweep
     // on screen stay, so the old picture shows until the new one is ready;
     // the new player carries on at the same speed.
@@ -675,6 +708,7 @@ class RadarLoopViewState extends State<RadarLoopView> {
 
   @override
   void dispose() {
+    widget.warm?.removeListener(_onWarm);
     player.dispose();
     sweeps.dispose();
     super.dispose();
@@ -700,6 +734,7 @@ class RadarLoopViewState extends State<RadarLoopView> {
                     filePath: frames[widget.source.selectedIndex].path,
                     config: widget.config,
                     sweeps: sweeps,
+                    onFrame: widget.onFrame,
                     siteIcao: widget.siteIcao?.call(),
                     bottomRight:
                         widget.bottomRight?.call(player) ??

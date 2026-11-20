@@ -7,7 +7,8 @@ use thiserror::Error;
 
 use super::{
     pdb::{OperationalMode, ProductDescription},
-    product_info::{product_info, Network, ProductInfo, ProductKind},
+    palette::palette,
+    product_info::{product_info, MaxField, Network, ProductFamily, ProductInfo},
     symbology::{RadialData, RadialEncoding},
     Level3Product,
 };
@@ -88,39 +89,139 @@ pub struct RadarMetadata {
     pub value_scale: ValueScale,
 }
 
-/// A product's maximum value, from PDB HW47/HW48 (ICD Table V).
+/// A product's maximum value (or range), from PDB HW47/HW48 (ICD Table V).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum MaxValue {
     Reflectivity { dbz: f32 },
     /// Maximum inbound (≤ 0) and outbound (≥ 0) velocities.
     Velocity { inbound_kt: f32, outbound_kt: f32 },
+    SpectrumWidth { kt: f32 },
+    /// The lowest and highest ZDR in the sweep.
+    DifferentialReflectivity { min_db: f32, max_db: f32 },
 }
 
-/// Units of [`ValueScale`] values.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Units {
-    Dbz,
-    MetersPerSecond,
-}
-
-/// Level → value: level `n ≥ first_level` is `min + (n − first_level) × step`.
-/// Levels below `first_level` are below threshold (0), and missing
-/// (reflectivity) or range folded (velocity) (1).
+/// What one level of a frame stands for.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct ValueScale {
-    pub first_level: u8,
-    pub min: f32,
-    pub step: f32,
-    pub units: Units,
-    /// The 16-level products' scale is an approximation, not read from the
-    /// product's own thresholds.
-    pub approximate: bool,
+pub enum Level {
+    /// A value in the product's [`super::product_info::Units`].
+    Value(f32),
+    RangeFolded,
+    /// An HCA class code (see [`super::palette::HCA_CLASSES`]).
+    Category(u8),
+    /// Below threshold, no data, blank or unused.
+    Empty,
+}
+
+/// How a frame's levels map to values.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum ValueScale {
+    /// The digital base products (94, 99, 153, 154, 180–186): level
+    /// `n ≥ 2` is `min + (n − 2) × step` (HW31/32 ÷ 10). Level 0 is below
+    /// threshold; level 1 is missing, or range folded when
+    /// `level_one_folded` (velocity).
+    Linear { min: f32, step: f32, level_one_folded: bool },
+    /// The dual-pol products (159, 161, 163): level `n` in
+    /// `first_data_level..=last_data_level` is `(n − offset) / scale`, with
+    /// `scale` and `offset` the IEEE floats in HW31–32 and HW33–34. With two
+    /// leading flags, level 1 is range folded.
+    ScaleOffset { scale: f32, offset: f32, first_data_level: u8, last_data_level: u8 },
+    /// The 16-level products (19, 20, 27, 30, 56): level `n < 16` is defined
+    /// by the PDB's data level threshold halfword `codes[n]` (HW31 + n),
+    /// whose value is multiplied by `factor` (knots → m/s for velocities).
+    Thresholds { codes: [u16; 16], factor: f32 },
+    /// HCA: levels are class codes.
+    Categorical,
 }
 
 impl ValueScale {
-    /// Value of `level`, `None` for below threshold and missing / range folded.
+    /// What `level` stands for.
+    pub fn classify(&self, level: u8) -> Level {
+        match *self {
+            Self::Linear { min, step, level_one_folded } => match level {
+                0 => Level::Empty,
+                1 if level_one_folded => Level::RangeFolded,
+                1 => Level::Empty,
+                n => Level::Value(min + f32::from(n - 2) * step),
+            },
+            Self::ScaleOffset { scale, offset, first_data_level, last_data_level } => match level {
+                1 if first_data_level >= 2 => Level::RangeFolded,
+                n if n >= first_data_level && n <= last_data_level => {
+                    Level::Value((f32::from(n) - offset) / scale)
+                }
+                _ => Level::Empty,
+            },
+            Self::Thresholds { codes, factor } => match codes.get(usize::from(level)) {
+                Some(&code) => match Threshold::decode(code) {
+                    Threshold::Value { value, .. } => Level::Value(value * factor),
+                    Threshold::Flag(3) => Level::RangeFolded,
+                    Threshold::Flag(_) => Level::Empty,
+                },
+                None => Level::Empty,
+            },
+            Self::Categorical => match level {
+                0 => Level::Empty,
+                150 => Level::RangeFolded,
+                code => Level::Category(code),
+            },
+        }
+    }
+
+    /// Value of `level`; `None` for flags and classes.
     pub fn value(&self, level: u8) -> Option<f32> {
-        (level >= self.first_level).then(|| self.min + f32::from(level - self.first_level) * self.step)
+        match self.classify(level) {
+            Level::Value(v) => Some(v),
+            _ => None,
+        }
+    }
+
+    /// The (fractional) level of `value` on a linear scale; `None` for
+    /// threshold and categorical scales, whose levels are not evenly spaced.
+    pub fn level_of(&self, value: f32) -> Option<f32> {
+        match *self {
+            Self::Linear { min, step, .. } => Some(2.0 + (value - min) / step),
+            Self::ScaleOffset { scale, offset, .. } => Some(value * scale + offset),
+            Self::Thresholds { .. } | Self::Categorical => None,
+        }
+    }
+}
+
+/// One data level threshold halfword (ICD 2620001 Figure 3-6, Note 1).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Threshold {
+    /// The low byte, sign and scaling applied. `prefix` is `<`, `>` or
+    /// empty (bits 5 / 4).
+    Value { value: f32, prefix: &'static str },
+    /// Bit 0 set: the low byte is a code: 0 blank, 1 TH, 2 ND, 3 RF, …
+    Flag(u8),
+}
+
+impl Threshold {
+    pub fn decode(code: u16) -> Self {
+        let [high, low] = code.to_be_bytes();
+        if high & 0x80 != 0 {
+            return Threshold::Flag(low);
+        }
+        let mut value = f32::from(low);
+        // Bits 1–3: two decimals (÷100), ÷20, one decimal (÷10).
+        if high & 0x40 != 0 {
+            value /= 100.0;
+        }
+        if high & 0x20 != 0 {
+            value /= 20.0;
+        }
+        if high & 0x10 != 0 {
+            value /= 10.0;
+        }
+        // Bit 7: minus.
+        if high & 0x01 != 0 {
+            value = -value;
+        }
+        let prefix = match (high & 0x08 != 0, high & 0x04 != 0) {
+            (true, _) => ">",
+            (_, true) => "<",
+            _ => "",
+        };
+        Threshold::Value { value, prefix }
     }
 }
 
@@ -135,8 +236,7 @@ impl RadarRaster {
         self.levels[row * self.num_bins as usize + bin]
     }
 
-    /// Value of `level` (see [`ValueScale`]); `None` for 0 (below threshold)
-    /// and 1 (missing, or range folded for velocity).
+    /// Value of `level` (see [`ValueScale`]); `None` for flags and classes.
     pub fn value_of(&self, level: u8) -> Option<f32> {
         self.metadata.value_scale.value(level)
     }
@@ -188,13 +288,7 @@ impl RadarRaster {
                 volume_scan_number: 1,
                 radar_height_ft: 122,
                 max_value: Some(MaxValue::Reflectivity { dbz: 94.5 }),
-                value_scale: ValueScale {
-                    first_level: 2,
-                    min: -32.0,
-                    step: 0.5,
-                    units: Units::Dbz,
-                    approximate: false,
-                },
+                value_scale: MOCK_SCALE,
             },
             num_radials: ROWS as u32,
             num_bins: BINS as u32,
@@ -202,10 +296,13 @@ impl RadarRaster {
             bin_size_km: 1.0,
             max_range_km: BINS as f32,
             levels,
-            palette_rgba: reflectivity_palette(-32.0, 0.5),
+            palette_rgba: palette(ProductFamily::Reflectivity, &MOCK_SCALE),
         }
     }
 }
+
+/// The mock sweep's scale: product 94's.
+const MOCK_SCALE: ValueScale = ValueScale::Linear { min: -32.0, step: 0.5, level_one_folded: false };
 
 fn frame_from_product(product: &Level3Product) -> Result<RadarRaster, RasterError> {
     let pdb = &product.description;
@@ -221,11 +318,8 @@ fn frame_from_product(product: &Level3Product) -> Result<RadarRaster, RasterErro
     let num_bins = usize::from(data.first_bin) + usize::from(data.bin_count);
     let levels = resample_to_azimuth_grid(data, rows, num_bins);
 
-    let value_scale = value_scale(data.encoding, info.kind, pdb);
-    let palette_rgba = match info.kind {
-        ProductKind::Reflectivity => reflectivity_palette(value_scale.min, value_scale.step),
-        ProductKind::Velocity => velocity_palette(value_scale.min, value_scale.step),
-    };
+    let value_scale = value_scale(data.encoding, info, pdb);
+    let palette_rgba = palette(info.family, &value_scale);
 
     let site_id = super::summary::awips_site_id(product.wmo.as_ref().and_then(|w| w.awips_id.as_deref()));
     let metadata = metadata(pdb, info, &site_id, value_scale);
@@ -245,24 +339,43 @@ fn frame_from_product(product: &Level3Product) -> Result<RadarRaster, RasterErro
     })
 }
 
-/// Level → value scale. Digital products carry it in the PDB; 16-level ones
-/// get a fixed approximation.
-fn value_scale(encoding: RadialEncoding, kind: ProductKind, pdb: &ProductDescription) -> ValueScale {
-    let units = match kind {
-        ProductKind::Reflectivity => Units::Dbz,
-        ProductKind::Velocity => Units::MetersPerSecond,
-    };
-    let (min, step, approximate) = match (encoding, kind) {
-        (RadialEncoding::Digital256Level, _) => {
-            let (min, step) = digital_scale(pdb.thresholds[0], pdb.thresholds[1]);
-            (min, step, false)
+/// One knot in m/s.
+const KT_IN_MPS: f32 = 1852.0 / 3600.0;
+
+/// Level → value scale, from the PDB: the 16-level products' threshold
+/// halfwords, the digital products' minimum and increment, or the dual-pol
+/// products' scale and offset floats.
+fn value_scale(encoding: RadialEncoding, info: &ProductInfo, pdb: &ProductDescription) -> ValueScale {
+    let t = &pdb.thresholds;
+    match (encoding, info.family) {
+        (RadialEncoding::Rle16Level, family) => ValueScale::Thresholds {
+            codes: *t,
+            // The 16-level velocity and width thresholds are in knots.
+            factor: if family.is_velocity() { KT_IN_MPS } else { 1.0 },
+        },
+        (_, ProductFamily::HydrometeorClass) => ValueScale::Categorical,
+        (
+            _,
+            ProductFamily::DifferentialReflectivity
+            | ProductFamily::CorrelationCoefficient
+            | ProductFamily::SpecificDifferentialPhase,
+        ) => {
+            let float = |hi: u16, lo: u16| f32::from_bits((u32::from(hi) << 16) | u32::from(lo));
+            // HW36 the maximum data level, HW37 / HW38 the leading and
+            // trailing flag counts.
+            let (max_level, leading, trailing) = (t[5], t[6], t[7]);
+            ValueScale::ScaleOffset {
+                scale: float(t[0], t[1]),
+                offset: float(t[2], t[3]),
+                first_data_level: leading.min(255) as u8,
+                last_data_level: max_level.saturating_sub(trailing).min(255) as u8,
+            }
         }
-        // 16-level products: approximate level n ≈ 5n dBZ (precipitation mode).
-        (RadialEncoding::Rle16Level, ProductKind::Reflectivity) => (-5.0, 5.0, true),
-        // 16-level velocity: levels 1–7 inbound, 8–14 outbound (approximate).
-        (RadialEncoding::Rle16Level, ProductKind::Velocity) => (-70.0, 10.0, true),
-    };
-    ValueScale { first_level: 2, min, step, units, approximate }
+        (RadialEncoding::Digital256Level, family) => {
+            let (min, step) = digital_scale(t[0], t[1]);
+            ValueScale::Linear { min, step, level_one_folded: family.is_velocity() }
+        }
+    }
 }
 
 /// [`RadarMetadata`] from the PDB, per ICD 2620001 Figure 3-6 and Table V.
@@ -280,11 +393,15 @@ fn metadata(pdb: &ProductDescription, info: &ProductInfo, awips_site: &str, valu
     };
     // HW47 / HW48 are signed; -33 marks max reflectivity as unavailable (Table V, Note 6).
     let (hw47, hw48) = (f32::from(pdb.p4 as i16), f32::from(pdb.p5 as i16));
-    let max_value = match info.kind {
-        _ if !info.max_value_in_pdb => None,
-        ProductKind::Reflectivity if hw47 == -33.0 => None,
-        ProductKind::Reflectivity => Some(MaxValue::Reflectivity { dbz: hw47 }),
-        ProductKind::Velocity => Some(MaxValue::Velocity { inbound_kt: hw47, outbound_kt: hw48 }),
+    let max_value = match info.max_field {
+        MaxField::None => None,
+        MaxField::Reflectivity if hw47 == -33.0 => None,
+        MaxField::Reflectivity => Some(MaxValue::Reflectivity { dbz: hw47 }),
+        MaxField::Velocity => Some(MaxValue::Velocity { inbound_kt: hw47, outbound_kt: hw48 }),
+        MaxField::SpectrumWidth => Some(MaxValue::SpectrumWidth { kt: hw47 }),
+        MaxField::DifferentialReflectivity => {
+            Some(MaxValue::DifferentialReflectivity { min_db: hw47 / 10.0, max_db: hw48 / 10.0 })
+        }
     };
     RadarMetadata {
         site_icao,
@@ -348,79 +465,15 @@ fn digital_scale(min_raw: u16, step_raw: u16) -> (f32, f32) {
     (f32::from(min_raw as i16) / 10.0, f32::from(step_raw) / 10.0)
 }
 
-// ---------------------------------------------------------------------------
-// Palettes: level 0 = below threshold (transparent); level 1 = missing for
-// reflectivity (transparent) but range folded for velocity (purple), per ICD
-// 2620001 Table III notes; level n ≥ 2 = min + (n − 2) × step.
-// ---------------------------------------------------------------------------
-
-const RANGE_FOLDED: [u8; 4] = [0x77, 0x00, 0x7D, 0xFF];
-const TRANSPARENT: [u8; 4] = [0; 4];
-
-/// NWS-style reflectivity scale; values below 5 dBZ are transparent.
-fn reflectivity_palette(min_dbz: f32, step_dbz: f32) -> Vec<u8> {
-    const STOPS: [(f32, [u8; 3]); 15] = [
-        (5.0, [0x04, 0xE9, 0xE7]),
-        (10.0, [0x01, 0x9F, 0xF4]),
-        (15.0, [0x03, 0x00, 0xF4]),
-        (20.0, [0x02, 0xFD, 0x02]),
-        (25.0, [0x01, 0xC5, 0x01]),
-        (30.0, [0x00, 0x8E, 0x00]),
-        (35.0, [0xFD, 0xF8, 0x02]),
-        (40.0, [0xE5, 0xBC, 0x00]),
-        (45.0, [0xFD, 0x95, 0x00]),
-        (50.0, [0xFD, 0x00, 0x00]),
-        (55.0, [0xD4, 0x00, 0x00]),
-        (60.0, [0xBC, 0x00, 0x00]),
-        (65.0, [0xF8, 0x00, 0xFD]),
-        (70.0, [0x98, 0x54, 0xC6]),
-        (75.0, [0xFD, 0xFD, 0xFD]),
-    ];
-    build_palette(min_dbz, step_dbz, TRANSPARENT, |dbz| {
-        STOPS
-            .iter()
-            .rev()
-            .find(|(threshold, _)| dbz >= *threshold)
-            .map(|&(_, [r, g, b])| [r, g, b, 0xFF])
-            .unwrap_or([0; 4])
-    })
-}
-
-/// Diverging velocity scale: green inbound (negative), red outbound (positive).
-fn velocity_palette(min_ms: f32, step_ms: f32) -> Vec<u8> {
-    build_palette(min_ms, step_ms, RANGE_FOLDED, |v| {
-        let t = (v.abs() / 30.0).clamp(0.0, 1.0);
-        let strong = (0x60 as f32 + t * 0x9F as f32) as u8;
-        let weak = ((1.0 - t) * 0x40 as f32) as u8;
-        match v {
-            v if v.abs() < 1.0 => [0x77, 0x77, 0x77, 0xFF],
-            v if v < 0.0 => [weak, strong, weak, 0xFF],
-            _ => [strong, weak, weak, 0xFF],
-        }
-    })
-}
-
-/// `level_one`: missing (transparent) or range folded, by product kind.
-fn build_palette(min: f32, step: f32, level_one: [u8; 4], color: impl Fn(f32) -> [u8; 4]) -> Vec<u8> {
-    let mut palette = Vec::with_capacity(256 * 4);
-    for level in 0..256u16 {
-        let rgba = match level {
-            0 => TRANSPARENT,
-            1 => level_one,
-            n => color(min + f32::from(n - 2) * step),
-        };
-        palette.extend_from_slice(&rgba);
-    }
-    palette
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    use crate::radar::palette::{RANGE_FOLDED, TRANSPARENT};
+
     #[test]
     fn palette_maps_levels_through_thresholds() {
-        let p = reflectivity_palette(-32.0, 0.5);
+        let p = palette(ProductFamily::Reflectivity, &MOCK_SCALE);
         let entry = |l: usize| &p[l * 4..l * 4 + 4];
         assert_eq!(entry(0), &[0, 0, 0, 0]);
         assert_eq!(entry(1), &TRANSPARENT, "level 1 is missing data for reflectivity");
@@ -431,9 +484,46 @@ mod tests {
 
     #[test]
     fn velocity_level_one_is_range_folded() {
-        let p = velocity_palette(-63.5, 0.5);
+        let scale = ValueScale::Linear { min: -63.5, step: 0.5, level_one_folded: true };
+        let p = palette(ProductFamily::Velocity, &scale);
         assert_eq!(&p[4..8], &RANGE_FOLDED);
         assert_eq!(&p[0..4], &TRANSPARENT);
+    }
+
+    #[test]
+    fn threshold_halfwords_decode_flags_signs_and_scaling() {
+        use Threshold::*;
+        assert_eq!(Threshold::decode(0x8002), Flag(2), "ND");
+        assert_eq!(Threshold::decode(0x8003), Flag(3), "RF");
+        assert_eq!(Threshold::decode(0x0140), Value { value: -64.0, prefix: "" });
+        assert_eq!(Threshold::decode(0x020A), Value { value: 10.0, prefix: "" }, "+10");
+        assert_eq!(Threshold::decode(0x1019), Value { value: 2.5, prefix: "" }, "one decimal");
+        assert_eq!(Threshold::decode(0x4119), Value { value: -0.25, prefix: "" }, "two decimals, minus");
+        assert_eq!(Threshold::decode(0x0846), Value { value: 70.0, prefix: ">" });
+        assert_eq!(Threshold::decode(0x0405), Value { value: 5.0, prefix: "<" });
+    }
+
+    #[test]
+    fn scale_offset_levels() {
+        // ZDR's typical header: scale 16, offset 128, levels 2–255.
+        let zdr = ValueScale::ScaleOffset { scale: 16.0, offset: 128.0, first_data_level: 2, last_data_level: 255 };
+        assert_eq!(zdr.classify(0), Level::Empty);
+        assert_eq!(zdr.classify(1), Level::RangeFolded);
+        assert_eq!(zdr.value(128), Some(0.0));
+        assert_eq!(zdr.value(2), Some(-7.875));
+        assert_eq!(zdr.level_of(0.0), Some(128.0));
+        // KDP stops at its HW36 maximum data level.
+        let kdp = ValueScale::ScaleOffset { scale: 20.0, offset: 43.0, first_data_level: 2, last_data_level: 243 };
+        assert_eq!(kdp.value(243), Some(10.0));
+        assert_eq!(kdp.classify(244), Level::Empty);
+    }
+
+    #[test]
+    fn categorical_levels() {
+        assert_eq!(ValueScale::Categorical.classify(0), Level::Empty);
+        assert_eq!(ValueScale::Categorical.classify(60), Level::Category(60));
+        assert_eq!(ValueScale::Categorical.classify(150), Level::RangeFolded);
+        assert_eq!(ValueScale::Categorical.value(60), None);
     }
 
     #[test]

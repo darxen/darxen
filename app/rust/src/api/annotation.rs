@@ -6,7 +6,7 @@
 
 use darxen_core::{
     annotation as shared,
-    radar::{MaxValue, RadarMetadata, Units, ValueScale, pdb::OperationalMode},
+    radar::{MaxValue, RadarMetadata, ValueScale, pdb::OperationalMode},
 };
 
 /// A frame's [`RadarMetadata`], flattened for the bridge.
@@ -34,20 +34,35 @@ pub struct FrameInfo {
     pub max_inbound_kt: Option<f32>,
     /// Maximum outbound velocity, knots (≥ 0; velocity products).
     pub max_outbound_kt: Option<f32>,
-    /// Level `n ≥ scale_first_level` is `scale_min + (n − scale_first_level) × scale_step`.
+    /// Maximum spectrum width, knots.
+    pub max_width_kt: Option<f32>,
+    /// Lowest and highest differential reflectivity, dB.
+    pub min_zdr_db: Option<f32>,
+    pub max_zdr_db: Option<f32>,
+    /// How levels map to values (`ValueScale`, flattened):
+    /// * `Linear`: `scale_a` min, `scale_b` step, `scale_flag` level 1 is
+    ///   range folded;
+    /// * `ScaleOffset`: `scale_a` scale, `scale_b` offset, data levels
+    ///   `scale_first_level..=scale_last_level`;
+    /// * `Thresholds`: `scale_codes` the 16 threshold halfwords, `scale_a`
+    ///   the factor;
+    /// * `Categorical`: nothing else.
+    pub scale_kind: ScaleKind,
+    pub scale_a: f32,
+    pub scale_b: f32,
+    pub scale_flag: bool,
     pub scale_first_level: u8,
-    pub scale_min: f32,
-    pub scale_step: f32,
-    pub scale_units: ValueUnits,
-    /// The scale is an approximation (16-level products).
-    pub scale_approximate: bool,
+    pub scale_last_level: u8,
+    pub scale_codes: Vec<u16>,
 }
 
-/// Units of a frame's level values.
+/// Which kind of `ValueScale` a [`FrameInfo`] carries.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ValueUnits {
-    Dbz,
-    MetersPerSecond,
+pub enum ScaleKind {
+    Linear,
+    ScaleOffset,
+    Thresholds,
+    Categorical,
 }
 
 /// What the overlay shows; mirrors `darxen_core::annotation::AnnotationConfig`.
@@ -90,8 +105,9 @@ pub struct AnnotationBlock {
     pub lines: Vec<String>,
 }
 
-/// Colour scale from `first_level` (bottom) to `last_level` (top); colours
-/// come from the frame's palette.
+/// A frame's colour key, colours from its palette: a bar from
+/// `first_level` (bottom) to `last_level` (top) with `ticks`, or, when
+/// `categories` is not empty (HCA), a column of swatches instead.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Legend {
     pub units: String,
@@ -99,6 +115,16 @@ pub struct Legend {
     pub last_level: u8,
     /// Bottom to top. Labels that would overlap may be skipped.
     pub ticks: Vec<LegendTick>,
+    /// Top to bottom.
+    pub categories: Vec<LegendCategory>,
+}
+
+/// One class of a categorical legend: `RA`, `Light / moderate rain`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LegendCategory {
+    pub level: u8,
+    pub short: String,
+    pub long: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -159,16 +185,7 @@ pub fn annotate_frame(
 
 impl From<&RadarMetadata> for FrameInfo {
     fn from(m: &RadarMetadata) -> Self {
-        let (max_dbz, max_inbound_kt, max_outbound_kt) = match m.max_value {
-            Some(MaxValue::Reflectivity { dbz }) => (Some(dbz), None, None),
-            Some(MaxValue::Velocity {
-                inbound_kt,
-                outbound_kt,
-            }) => (None, Some(inbound_kt), Some(outbound_kt)),
-            None => (None, None, None),
-        };
-        let s = m.value_scale;
-        FrameInfo {
+        let mut info = FrameInfo {
             site_icao: m.site_icao.clone(),
             product_code: m.product_code,
             vcp: m.vcp,
@@ -183,30 +200,76 @@ impl From<&RadarMetadata> for FrameInfo {
             generation_epoch: m.generation_epoch,
             volume_scan_number: m.volume_scan_number,
             radar_height_ft: m.radar_height_ft,
-            max_dbz,
-            max_inbound_kt,
-            max_outbound_kt,
-            scale_first_level: s.first_level,
-            scale_min: s.min,
-            scale_step: s.step,
-            scale_units: match s.units {
-                Units::Dbz => ValueUnits::Dbz,
-                Units::MetersPerSecond => ValueUnits::MetersPerSecond,
-            },
-            scale_approximate: s.approximate,
+            max_dbz: None,
+            max_inbound_kt: None,
+            max_outbound_kt: None,
+            max_width_kt: None,
+            min_zdr_db: None,
+            max_zdr_db: None,
+            scale_kind: ScaleKind::Categorical,
+            scale_a: 0.0,
+            scale_b: 0.0,
+            scale_flag: false,
+            scale_first_level: 0,
+            scale_last_level: 0,
+            scale_codes: Vec::new(),
+        };
+        match m.max_value {
+            Some(MaxValue::Reflectivity { dbz }) => info.max_dbz = Some(dbz),
+            Some(MaxValue::Velocity { inbound_kt, outbound_kt }) => {
+                (info.max_inbound_kt, info.max_outbound_kt) = (Some(inbound_kt), Some(outbound_kt));
+            }
+            Some(MaxValue::SpectrumWidth { kt }) => info.max_width_kt = Some(kt),
+            Some(MaxValue::DifferentialReflectivity { min_db, max_db }) => {
+                (info.min_zdr_db, info.max_zdr_db) = (Some(min_db), Some(max_db));
+            }
+            None => {}
         }
+        match m.value_scale {
+            ValueScale::Linear { min, step, level_one_folded } => {
+                (info.scale_kind, info.scale_a, info.scale_b, info.scale_flag) =
+                    (ScaleKind::Linear, min, step, level_one_folded);
+            }
+            ValueScale::ScaleOffset { scale, offset, first_data_level, last_data_level } => {
+                (info.scale_kind, info.scale_a, info.scale_b) = (ScaleKind::ScaleOffset, scale, offset);
+                (info.scale_first_level, info.scale_last_level) = (first_data_level, last_data_level);
+            }
+            ValueScale::Thresholds { codes, factor } => {
+                (info.scale_kind, info.scale_a, info.scale_codes) = (ScaleKind::Thresholds, factor, codes.to_vec());
+            }
+            ValueScale::Categorical => {}
+        }
+        info
     }
 }
 
 impl From<FrameInfo> for RadarMetadata {
     fn from(i: FrameInfo) -> Self {
-        let max_value = match (i.max_dbz, i.max_inbound_kt, i.max_outbound_kt) {
-            (Some(dbz), _, _) => Some(MaxValue::Reflectivity { dbz }),
-            (None, Some(inbound_kt), Some(outbound_kt)) => Some(MaxValue::Velocity {
-                inbound_kt,
-                outbound_kt,
-            }),
-            _ => None,
+        let max_value = match (i.max_dbz, i.max_inbound_kt, i.max_outbound_kt, i.max_width_kt) {
+            (Some(dbz), ..) => Some(MaxValue::Reflectivity { dbz }),
+            (_, Some(inbound_kt), Some(outbound_kt), _) => Some(MaxValue::Velocity { inbound_kt, outbound_kt }),
+            (.., Some(kt)) => Some(MaxValue::SpectrumWidth { kt }),
+            _ => match (i.min_zdr_db, i.max_zdr_db) {
+                (Some(min_db), Some(max_db)) => Some(MaxValue::DifferentialReflectivity { min_db, max_db }),
+                _ => None,
+            },
+        };
+        let value_scale = match i.scale_kind {
+            ScaleKind::Linear => ValueScale::Linear { min: i.scale_a, step: i.scale_b, level_one_folded: i.scale_flag },
+            ScaleKind::ScaleOffset => ValueScale::ScaleOffset {
+                scale: i.scale_a,
+                offset: i.scale_b,
+                first_data_level: i.scale_first_level,
+                last_data_level: i.scale_last_level,
+            },
+            ScaleKind::Thresholds => {
+                let mut codes = [0x8000u16; 16];
+                for (code, &raw) in codes.iter_mut().zip(&i.scale_codes) {
+                    *code = raw;
+                }
+                ValueScale::Thresholds { codes, factor: i.scale_a }
+            }
+            ScaleKind::Categorical => ValueScale::Categorical,
         };
         RadarMetadata {
             site_icao: i.site_icao,
@@ -219,16 +282,7 @@ impl From<FrameInfo> for RadarMetadata {
             volume_scan_number: i.volume_scan_number,
             radar_height_ft: i.radar_height_ft,
             max_value,
-            value_scale: ValueScale {
-                first_level: i.scale_first_level,
-                min: i.scale_min,
-                step: i.scale_step,
-                units: match i.scale_units {
-                    ValueUnits::Dbz => Units::Dbz,
-                    ValueUnits::MetersPerSecond => Units::MetersPerSecond,
-                },
-                approximate: i.scale_approximate,
-            },
+            value_scale,
         }
     }
 }
@@ -291,18 +345,25 @@ impl From<shared::AnnotationBlock> for AnnotationBlock {
 
 impl From<shared::Legend> for Legend {
     fn from(l: shared::Legend) -> Self {
-        Legend {
-            units: l.units,
-            first_level: l.first_level,
-            last_level: l.last_level,
-            ticks: l
-                .ticks
-                .into_iter()
-                .map(|t| LegendTick {
-                    level: t.level,
-                    label: t.label,
-                })
-                .collect(),
+        match l {
+            shared::Legend::Ticks(t) => Legend {
+                units: t.units,
+                first_level: t.first_level,
+                last_level: t.last_level,
+                ticks: t.ticks.into_iter().map(|t| LegendTick { level: t.level, label: t.label }).collect(),
+                categories: Vec::new(),
+            },
+            shared::Legend::Categories(c) => Legend {
+                units: c.units,
+                first_level: 0,
+                last_level: 0,
+                ticks: Vec::new(),
+                categories: c
+                    .entries
+                    .into_iter()
+                    .map(|e| LegendCategory { level: e.level, short: e.short, long: e.long })
+                    .collect(),
+            },
         }
     }
 }
@@ -331,8 +392,20 @@ mod tests {
             outbound_kt: 0.0,
         });
         velocity.mode = OperationalMode::Unknown(7);
-        velocity.value_scale.units = Units::MetersPerSecond;
+        velocity.value_scale = ValueScale::Linear { min: -63.5, step: 0.5, level_one_folded: true };
         assert_eq!(RadarMetadata::from(FrameInfo::from(&velocity)), velocity);
+        let mut zdr = velocity.clone();
+        zdr.max_value = Some(MaxValue::DifferentialReflectivity { min_db: -7.9, max_db: 7.9 });
+        zdr.value_scale = ValueScale::ScaleOffset { scale: 16.0, offset: 128.0, first_data_level: 2, last_data_level: 255 };
+        assert_eq!(RadarMetadata::from(FrameInfo::from(&zdr)), zdr);
+        let mut sw = velocity.clone();
+        sw.max_value = Some(MaxValue::SpectrumWidth { kt: 19.0 });
+        sw.value_scale = ValueScale::Thresholds { codes: [0x8002, 0, 4, 8, 12, 16, 20, 0x8003, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000], factor: 0.5 };
+        assert_eq!(RadarMetadata::from(FrameInfo::from(&sw)), sw);
+        let mut hca = velocity;
+        hca.max_value = None;
+        hca.value_scale = ValueScale::Categorical;
+        assert_eq!(RadarMetadata::from(FrameInfo::from(&hca)), hca);
     }
 
     #[test]

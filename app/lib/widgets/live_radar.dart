@@ -180,6 +180,8 @@ class LiveRadarViewport extends StatelessWidget {
       child: RadarLoopView(
         source: controller,
         config: config,
+        warm: sourceController?.warm,
+        onFrame: sourceController == null ? null : (frame) => sourceController!.noteFrame(frame.info),
         bottomRight: (player) {
           final line = NextUpdateLine(controller: controller, player: player);
           final switching = sourceController;

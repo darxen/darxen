@@ -7,7 +7,7 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`
 
 /// The defaults: both UTC and local times, knots, everything shown.
 AnnotationConfig defaultAnnotationConfig() =>
@@ -150,14 +150,28 @@ class FrameInfo {
   /// Maximum outbound velocity, knots (≥ 0; velocity products).
   final double? maxOutboundKt;
 
-  /// Level `n ≥ scale_first_level` is `scale_min + (n − scale_first_level) × scale_step`.
-  final int scaleFirstLevel;
-  final double scaleMin;
-  final double scaleStep;
-  final ValueUnits scaleUnits;
+  /// Maximum spectrum width, knots.
+  final double? maxWidthKt;
 
-  /// The scale is an approximation (16-level products).
-  final bool scaleApproximate;
+  /// Lowest and highest differential reflectivity, dB.
+  final double? minZdrDb;
+  final double? maxZdrDb;
+
+  /// How levels map to values (`ValueScale`, flattened):
+  /// * `Linear`: `scale_a` min, `scale_b` step, `scale_flag` level 1 is
+  ///   range folded;
+  /// * `ScaleOffset`: `scale_a` scale, `scale_b` offset, data levels
+  ///   `scale_first_level..=scale_last_level`;
+  /// * `Thresholds`: `scale_codes` the 16 threshold halfwords, `scale_a`
+  ///   the factor;
+  /// * `Categorical`: nothing else.
+  final ScaleKind scaleKind;
+  final double scaleA;
+  final double scaleB;
+  final bool scaleFlag;
+  final int scaleFirstLevel;
+  final int scaleLastLevel;
+  final Uint16List scaleCodes;
 
   const FrameInfo({
     required this.siteIcao,
@@ -172,11 +186,16 @@ class FrameInfo {
     this.maxDbz,
     this.maxInboundKt,
     this.maxOutboundKt,
+    this.maxWidthKt,
+    this.minZdrDb,
+    this.maxZdrDb,
+    required this.scaleKind,
+    required this.scaleA,
+    required this.scaleB,
+    required this.scaleFlag,
     required this.scaleFirstLevel,
-    required this.scaleMin,
-    required this.scaleStep,
-    required this.scaleUnits,
-    required this.scaleApproximate,
+    required this.scaleLastLevel,
+    required this.scaleCodes,
   });
 
   @override
@@ -193,11 +212,16 @@ class FrameInfo {
       maxDbz.hashCode ^
       maxInboundKt.hashCode ^
       maxOutboundKt.hashCode ^
+      maxWidthKt.hashCode ^
+      minZdrDb.hashCode ^
+      maxZdrDb.hashCode ^
+      scaleKind.hashCode ^
+      scaleA.hashCode ^
+      scaleB.hashCode ^
+      scaleFlag.hashCode ^
       scaleFirstLevel.hashCode ^
-      scaleMin.hashCode ^
-      scaleStep.hashCode ^
-      scaleUnits.hashCode ^
-      scaleApproximate.hashCode;
+      scaleLastLevel.hashCode ^
+      scaleCodes.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -216,15 +240,21 @@ class FrameInfo {
           maxDbz == other.maxDbz &&
           maxInboundKt == other.maxInboundKt &&
           maxOutboundKt == other.maxOutboundKt &&
+          maxWidthKt == other.maxWidthKt &&
+          minZdrDb == other.minZdrDb &&
+          maxZdrDb == other.maxZdrDb &&
+          scaleKind == other.scaleKind &&
+          scaleA == other.scaleA &&
+          scaleB == other.scaleB &&
+          scaleFlag == other.scaleFlag &&
           scaleFirstLevel == other.scaleFirstLevel &&
-          scaleMin == other.scaleMin &&
-          scaleStep == other.scaleStep &&
-          scaleUnits == other.scaleUnits &&
-          scaleApproximate == other.scaleApproximate;
+          scaleLastLevel == other.scaleLastLevel &&
+          scaleCodes == other.scaleCodes;
 }
 
-/// Colour scale from `first_level` (bottom) to `last_level` (top); colours
-/// come from the frame's palette.
+/// A frame's colour key, colours from its palette: a bar from
+/// `first_level` (bottom) to `last_level` (top) with `ticks`, or, when
+/// `categories` is not empty (HCA), a column of swatches instead.
 class Legend {
   final String units;
   final int firstLevel;
@@ -233,11 +263,15 @@ class Legend {
   /// Bottom to top. Labels that would overlap may be skipped.
   final List<LegendTick> ticks;
 
+  /// Top to bottom.
+  final List<LegendCategory> categories;
+
   const Legend({
     required this.units,
     required this.firstLevel,
     required this.lastLevel,
     required this.ticks,
+    required this.categories,
   });
 
   @override
@@ -245,7 +279,8 @@ class Legend {
       units.hashCode ^
       firstLevel.hashCode ^
       lastLevel.hashCode ^
-      ticks.hashCode;
+      ticks.hashCode ^
+      categories.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -255,7 +290,33 @@ class Legend {
           units == other.units &&
           firstLevel == other.firstLevel &&
           lastLevel == other.lastLevel &&
-          ticks == other.ticks;
+          ticks == other.ticks &&
+          categories == other.categories;
+}
+
+/// One class of a categorical legend: `RA`, `Light / moderate rain`.
+class LegendCategory {
+  final int level;
+  final String short;
+  final String long;
+
+  const LegendCategory({
+    required this.level,
+    required this.short,
+    required this.long,
+  });
+
+  @override
+  int get hashCode => level.hashCode ^ short.hashCode ^ long.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LegendCategory &&
+          runtimeType == other.runtimeType &&
+          level == other.level &&
+          short == other.short &&
+          long == other.long;
 }
 
 class LegendTick {
@@ -276,9 +337,9 @@ class LegendTick {
           label == other.label;
 }
 
-enum TimeDisplay { utc, local, both }
+/// Which kind of `ValueScale` a [`FrameInfo`] carries.
+enum ScaleKind { linear, scaleOffset, thresholds, categorical }
 
-/// Units of a frame's level values.
-enum ValueUnits { dbz, metersPerSecond }
+enum TimeDisplay { utc, local, both }
 
 enum VelocityUnits { knots, metersPerSecond, mph }

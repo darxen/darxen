@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:darxen/main.dart';
 import 'package:darxen/src/rust/api/annotation.dart';
 import 'package:darxen/src/rust/api/live.dart';
@@ -219,11 +221,13 @@ void main() {
       volumeScanEpoch: epoch,
       volumeScanNumber: 1,
       radarHeightFt: 0,
-      scaleFirstLevel: 2,
-      scaleMin: -32,
-      scaleStep: 0.5,
-      scaleUnits: ValueUnits.dbz,
-      scaleApproximate: false,
+      scaleKind: ScaleKind.linear,
+      scaleA: -32,
+      scaleB: 0.5,
+      scaleFlag: false,
+      scaleFirstLevel: 0,
+      scaleLastLevel: 0,
+      scaleCodes: Uint16List(0),
     );
     for (final (offset, abbrev) in [
       (-5 * 3600, 'EST'),

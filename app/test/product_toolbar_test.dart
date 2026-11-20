@@ -1,0 +1,175 @@
+import 'package:darxen/src/rust/api/products.dart';
+import 'package:darxen/widgets/product_toolbar.dart';
+import 'package:darxen/widgets/radar_source_controller.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'fake_catalog.dart';
+import 'product_switch_test.dart' show frameInfo, uriForSite;
+import 'radar_loop_player_test.dart' show window;
+import 'site_switch_test.dart' show FakeSources;
+
+void main() {
+  late FakeSources fakes;
+  late RadarSourceController sources;
+
+  /// The toolbar over a focused box, [width] wide, showing [uri].
+  Future<void> pumpBar(WidgetTester tester, {String uri = 'live://KTBW/N0Q', double width = 900}) async {
+    fakes = FakeSources();
+    sources = RadarSourceController(uri, open: fakes.open, uriForSite: uriForSite, catalog: FakeCatalog());
+    addTearDown(sources.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: width,
+            height: 400,
+            child: ProductShortcuts(
+              controller: sources,
+              child: Column(
+                children: [
+                  ProductToolbar(controller: sources),
+                  const Expanded(child: Focus(autofocus: true, child: SizedBox.expand())),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await fakes.send(tester, uri, window(0, 3));
+  }
+
+  Finder chip(Family f) => find.byKey(ValueKey('chip-${f.name}'));
+  String tiltText(WidgetTester tester) => tester.widget<Text>(find.byKey(const Key('tiltLabel'))).data!;
+  ProductChip chipWidget(WidgetTester tester, Family f) => tester.widget<ProductChip>(chip(f));
+
+  testWidgets('the quick chips select, the selected one filled', (tester) async {
+    await pumpBar(tester);
+    expect(find.text('Reflectivity'), findsOneWidget);
+    expect(find.text('Velocity'), findsOneWidget);
+    expect(find.text('Storm-relative'), findsOneWidget);
+    expect(chipWidget(tester, Family.reflectivity).selected, isTrue);
+
+    await tester.tap(chip(Family.velocity));
+    await tester.pump();
+    expect(fakes.opened.last.$1, 'live://KTBW/N0U');
+    expect(chipWidget(tester, Family.velocity).selected, isTrue, reason: 'marked while it loads');
+    expect(chipWidget(tester, Family.reflectivity).selected, isFalse);
+  });
+
+  testWidgets('More lists grouped products with descriptions; the choice becomes a fourth chip', (tester) async {
+    await pumpBar(tester);
+    expect(chip(Family.correlationCoefficient), findsNothing);
+    await tester.tap(find.byKey(const Key('moreProducts')));
+    await tester.pumpAndSettle();
+    expect(find.text('Dual-pol'), findsOneWidget);
+    expect(find.text('Doppler'), findsOneWidget);
+    expect(find.text(productDescriptions[Family.correlationCoefficient]!), findsOneWidget);
+    expect(find.text('Hydrometeor classification'), findsOneWidget);
+
+    await tester.tap(find.text('Correlation coefficient'));
+    await tester.pumpAndSettle();
+    expect(fakes.opened.last.$1, 'live://KTBW/N0C');
+    await fakes.send(tester, 'live://KTBW/N0C', window(0, 3));
+    expect(chip(Family.correlationCoefficient), findsOneWidget);
+    expect(chipWidget(tester, Family.correlationCoefficient).selected, isTrue);
+
+    // Back to a quick product: the fourth chip goes.
+    await tester.tap(chip(Family.reflectivity));
+    await tester.pump();
+    expect(chip(Family.correlationCoefficient), findsNothing);
+  });
+
+  testWidgets('tilts show the real angle once known, ~ before', (tester) async {
+    await pumpBar(tester);
+    expect(tiltText(tester), 'Tilt ~0.5° ▾');
+    sources.noteFrame(frameInfo(elevation: 0.48));
+    await tester.pump();
+    expect(tiltText(tester), 'Tilt 0.5° ▾');
+
+    await tester.tap(find.byKey(const Key('tiltMenu')));
+    await tester.pumpAndSettle();
+    expect(find.text('0.5° (lowest)'), findsOneWidget);
+    expect(find.text('~0.9°'), findsOneWidget);
+    await tester.tap(find.text('~1.3°'));
+    await tester.pumpAndSettle();
+    expect(fakes.opened.last.$1, 'live://KTBW/N1Q');
+  });
+
+  testWidgets('a TDWR disables the families it lacks', (tester) async {
+    await pumpBar(tester, uri: 'live://TTPA/TZL');
+    expect(chipWidget(tester, Family.reflectivity).enabled, isTrue);
+    expect(chipWidget(tester, Family.velocity).enabled, isTrue);
+    final srv = chipWidget(tester, Family.stormRelativeVelocity);
+    expect((srv.enabled, srv.tooltip), (false, 'Not available from TDWR sites'));
+    expect(tiltText(tester), 'Tilt long range ▾');
+    await tester.tap(find.byKey(const Key('moreProducts')));
+    await tester.pumpAndSettle();
+    final cc = tester.widget<CheckedPopupMenuItem<Family>>(
+      find.ancestor(
+        of: find.text('Correlation coefficient'),
+        matching: find.byWidgetPredicate((w) => w is CheckedPopupMenuItem<Family>),
+      ),
+    );
+    expect(cc.enabled, isFalse);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape); // closes the menu
+    await tester.pumpAndSettle();
+    expect(find.text('Dual-pol'), findsNothing);
+
+    await tester.ensureVisible(chip(Family.stormRelativeVelocity));
+    await tester.pumpAndSettle();
+    await tester.tap(chip(Family.stormRelativeVelocity));
+    await tester.pump();
+    expect(fakes.opened.length, 1, reason: 'disabled');
+  });
+
+  testWidgets('narrow: two dropdowns, product and tilt', (tester) async {
+    await pumpBar(tester, width: 400);
+    expect(chip(Family.reflectivity), findsNothing);
+    expect(find.byKey(const Key('productMenu')), findsOneWidget);
+    expect(find.byKey(const Key('tiltMenu')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('productMenu')));
+    await tester.pumpAndSettle();
+    final labels = tester
+        .widgetList<CheckedPopupMenuItem<Family>>(find.byType(CheckedPopupMenuItem<Family>))
+        .map((i) => i.value)
+        .toList();
+    expect(labels.take(3), quickFamilies, reason: 'quick products first');
+    await tester.tap(find.text('Spectrum width'));
+    await tester.pumpAndSettle();
+    expect(fakes.opened.last.$1, 'live://KTBW/NSW');
+  });
+
+  testWidgets('keys: 1–8 products, PageUp / PageDown tilts, ` the previous product', (tester) async {
+    await pumpBar(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
+    expect(fakes.opened.last.$1, 'live://KTBW/N0U');
+    await fakes.send(tester, 'live://KTBW/N0U', window(0, 3));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.pageUp);
+    expect(fakes.opened.last.$1, 'live://KTBW/NAU');
+    await fakes.send(tester, 'live://KTBW/NAU', window(0, 3));
+    await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+    expect(sources.activeUri, 'live://KTBW/N0U', reason: 'the warm product, at once');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.backquote);
+    expect(sources.activeUri, 'live://KTBW/NAU');
+
+    for (final (key, uri) in [
+      (LogicalKeyboardKey.digit3, 'N0S'), // 0.9° is as near 0.5° as 1.3°: the lower wins
+      (LogicalKeyboardKey.digit4, 'NSW'),
+      // Spectrum width has tilt 0 only: the rest follow it there.
+      (LogicalKeyboardKey.digit5, 'N0X'),
+      (LogicalKeyboardKey.digit6, 'N0C'),
+      (LogicalKeyboardKey.digit7, 'N0K'),
+      (LogicalKeyboardKey.digit8, 'N0H'),
+      (LogicalKeyboardKey.digit1, 'N0Q'),
+    ]) {
+      await tester.sendKeyEvent(key);
+      expect(fakes.opened.last.$1, 'live://KTBW/$uri', reason: '$key');
+    }
+  });
+}

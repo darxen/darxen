@@ -10,7 +10,7 @@
 use std::sync::LazyLock;
 
 use ab_glyph::{Font, FontRef, PxScale, ScaleFont, point};
-use darxen_core::annotation::{AnnotationBlock, Corner, Legend};
+use darxen_core::annotation::{AnnotationBlock, CategoryLegend, Corner, Legend, TickLegend};
 
 /// Gap between the view edge and a block, and between stacked blocks.
 pub const MARGIN: f32 = 8.0;
@@ -126,19 +126,24 @@ pub fn legend_rect(
         .find(|b| b.corner == Corner::TopLeft)
         .map_or(m, |b| block_rect(b, width, height, scale).bottom() + m);
     let line = line_height(scale);
-    let labels_w = legend
-        .ticks
-        .iter()
-        .map(|t| text_width(&t.label, scale))
-        .fold(0.0, f32::max);
+    let labels: Vec<&str> = match legend {
+        Legend::Ticks(t) => t.ticks.iter().map(|t| t.label.as_str()).collect(),
+        Legend::Categories(c) => c.entries.iter().map(|e| e.short.as_str()).collect(),
+    };
+    let labels_w = labels.iter().map(|l| text_width(l, scale)).fold(0.0, f32::max);
     let bar_w = (LEGEND_BAR_WIDTH + LEGEND_LABEL_GAP) * scale + labels_w;
-    let content_w = bar_w.max(text_width(&legend.units, scale));
+    let content_w = bar_w.max(text_width(legend.units(), scale));
+    let body = match legend {
+        // The bar, and half a line for the lowest label to overhang.
+        Legend::Ticks(_) => legend_bar_height(height, scale) + line / 2.0,
+        // A line per class.
+        Legend::Categories(c) => c.entries.len() as f32 * line,
+    };
     Rect {
         left: m,
         top,
         width: content_w + 2.0 * PADDING * scale,
-        // Units line, bar, and half a line for the lowest label to overhang.
-        height: 2.0 * PADDING * scale + line + legend_bar_height(height, scale) + line / 2.0,
+        height: 2.0 * PADDING * scale + line + body,
     }
 }
 
@@ -188,9 +193,52 @@ fn draw_legend(
     canvas.fill(rect, BOX_COLOR);
     let line = line_height(scale);
     let left = rect.left + PADDING * scale;
-    canvas.text(&legend.units, left, rect.top + PADDING * scale, scale);
+    canvas.text(legend.units(), left, rect.top + PADDING * scale, scale);
+    let body_top = rect.top + PADDING * scale + line;
+    match legend {
+        Legend::Ticks(t) => draw_bar(canvas, t, palette, left, body_top, scale),
+        Legend::Categories(c) => draw_swatches(canvas, c, palette, left, body_top, scale),
+    }
+}
 
-    let bar_top = rect.top + PADDING * scale + line;
+/// One swatch and short code per class, top to bottom (mirrored by
+/// `RadarLegend` in the app).
+fn draw_swatches(
+    canvas: &mut Canvas<'_>,
+    legend: &CategoryLegend,
+    palette: &[u8],
+    left: f32,
+    top: f32,
+    scale: f32,
+) {
+    let line = line_height(scale);
+    for (i, entry) in legend.entries.iter().enumerate() {
+        let y = top + i as f32 * line;
+        let at = usize::from(entry.level) * 4;
+        if let Some(color) = palette.get(at..at + 4) {
+            canvas.fill(
+                Rect {
+                    left,
+                    top: y + 2.0 * scale,
+                    width: LEGEND_BAR_WIDTH * scale,
+                    height: line - 4.0 * scale,
+                },
+                color.try_into().unwrap(),
+            );
+        }
+        canvas.text(&entry.short, left + (LEGEND_BAR_WIDTH + LEGEND_LABEL_GAP) * scale, y, scale);
+    }
+}
+
+fn draw_bar(
+    canvas: &mut Canvas<'_>,
+    legend: &TickLegend,
+    palette: &[u8],
+    left: f32,
+    bar_top: f32,
+    scale: f32,
+) {
+    let line = line_height(scale);
     let bar_h = legend_bar_height(canvas.height, scale);
     let bar_w = LEGEND_BAR_WIDTH * scale;
     let (first, last) = (f32::from(legend.first_level), f32::from(legend.last_level));
@@ -254,7 +302,7 @@ impl LabelStride {
 /// Labels as many ticks as fit a line apart, evenly: every tick, every
 /// second, every third… counted from the `0` tick (velocity) or the lowest.
 /// Mirrored by `_LegendPainter` in the app.
-fn label_stride(legend: &Legend, y_of: impl Fn(u8) -> f32, line: f32) -> LabelStride {
+fn label_stride(legend: &TickLegend, y_of: impl Fn(u8) -> f32, line: f32) -> LabelStride {
     let anchor = legend
         .ticks
         .iter()
@@ -379,7 +427,7 @@ mod tests {
         let ticks = (0..7)
             .map(|i| tick(10 + 10 * i, &((i as i32 - 4) * 10).to_string()))
             .collect();
-        let legend = Legend {
+        let legend = TickLegend {
             units: "KT".into(),
             first_level: 2,
             last_level: 255,

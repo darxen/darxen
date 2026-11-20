@@ -77,6 +77,7 @@ class SweepCache<T extends Object> implements FramePreloader {
   String? _focus;
   String? _shown;
   Set<String> _priority = const {};
+  Set<String> _warm = const {};
   bool _disposed = false;
 
   /// Frames loaded and held.
@@ -127,7 +128,7 @@ class SweepCache<T extends Object> implements FramePreloader {
   @override
   void retainOnly(List<String> window) {
     _window = List.unmodifiable(window);
-    final keep = {...window, ?_shown, ?_focus};
+    final keep = {...window, ..._warm, ?_shown, ?_focus};
     for (final path in _ready.keys.where((p) => !keep.contains(p)).toList()) {
       release(_ready.remove(path)!);
     }
@@ -140,6 +141,21 @@ class SweepCache<T extends Object> implements FramePreloader {
   }
 
   String? get focus => _focus;
+
+  /// Frames of a product that may come back soon (the previous one, still
+  /// watched): kept when they leave the window, but evicted before any
+  /// window frame. An empty set releases them.
+  set warm(Set<String> paths) => setWarm(paths);
+
+  /// Sets [warm]. With `release: false` nothing is released until the next
+  /// [retainOnly]: for a source switch, where the new window is not known
+  /// yet and the frames on their way out of [warm] may be the new window.
+  void setWarm(Set<String> paths, {bool release = true}) {
+    _warm = Set.unmodifiable(paths);
+    if (release) retainOnly(_window);
+  }
+
+  Set<String> get warm => _warm;
 
   @override
   set priority(Set<String> paths) {
@@ -154,6 +170,7 @@ class SweepCache<T extends Object> implements FramePreloader {
     if (previous != null &&
         previous != path &&
         previous != _focus &&
+        !_warm.contains(previous) &&
         _window.isNotEmpty &&
         !_window.contains(previous)) {
       final resource = _ready.remove(previous);

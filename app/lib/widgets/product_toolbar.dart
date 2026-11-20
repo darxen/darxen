@@ -1,0 +1,366 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../src/rust/api/products.dart';
+import 'loop_control_bar.dart' show kLoopBarColor, kLoopBarDivider;
+import 'radar_source_controller.dart';
+
+const kProductBarHeight = 44.0;
+
+/// Below this width the toolbar is two dropdowns: product and tilt.
+const kProductBarCompactWidth = 520.0;
+
+/// The three everyday products: always a chip.
+const quickFamilies = [Family.reflectivity, Family.velocity, Family.stormRelativeVelocity];
+
+/// The "More" menu: groups, in order, with a line on what each shows.
+const moreProductGroups = <(String, List<Family>)>[
+  (
+    'Dual-pol',
+    [
+      Family.differentialReflectivity,
+      Family.correlationCoefficient,
+      Family.specificDifferentialPhase,
+      Family.hydrometeorClass,
+    ],
+  ),
+  ('Doppler', [Family.spectrumWidth]),
+];
+
+/// Chip labels where the display name is too long.
+const _chipLabels = {Family.stormRelativeVelocity: 'Storm-relative'};
+
+/// One line on what each less familiar product shows.
+const productDescriptions = {
+  Family.differentialReflectivity: 'ZDR: drop shape; large drops read high, hail and tumbling ice near zero',
+  Family.correlationCoefficient: 'CC: how alike the targets are; low values can mean debris or hail',
+  Family.specificDifferentialPhase: 'KDP: liquid water along the beam; high in heavy rain',
+  Family.hydrometeorClass: "HCA: the radar's best guess at what it sees: rain, hail, snow, birds…",
+  Family.spectrumWidth: 'SW: how varied the motion is in each bin; high in turbulence and shear',
+};
+
+const _textColor = Color(0xFFD0D4D8);
+const _dimColor = Color(0xFF6A7178);
+const _accent = Color(0xFF3D7BD9);
+const _labelStyle = TextStyle(fontSize: 12.5, color: _textColor);
+
+String _networkName(RadarSourceController c) => c.selectedIsTdwr ? 'TDWR' : 'WSR-88D';
+
+/// The product toolbar, docked above the map: chips for the quick products,
+/// a [MoreProductsMenu], and a [TiltMenu]. Families the site's network lacks
+/// are disabled. Below [kProductBarCompactWidth] it is two dropdowns.
+///
+/// Takes no space while no live site is shown (a file or `mock://`).
+class ProductToolbar extends StatelessWidget {
+  const ProductToolbar({super.key, required this.controller});
+
+  final RadarSourceController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final selected = controller.selectedProduct;
+        if (selected == null) return const SizedBox.shrink();
+        return Material(
+          color: kLoopBarColor,
+          shape: const Border(bottom: BorderSide(color: kLoopBarDivider)),
+          child: SizedBox(
+            height: kProductBarHeight,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                if (constraints.maxWidth < kProductBarCompactWidth) {
+                  return Row(
+                    children: [
+                      ProductMenu(controller: controller),
+                      TiltMenu(controller: controller),
+                    ],
+                  );
+                }
+                final extra = quickFamilies.contains(selected.family) ? null : selected.family;
+                return Row(
+                  children: [
+                    // The chips scroll rather than overflow with large
+                    // text; the menus stay put.
+                    Flexible(
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.only(left: 6),
+                        child: Row(
+                          children: [
+                            for (final family in quickFamilies) _familyChip(family, selected.family),
+                            if (extra != null) _familyChip(extra, selected.family),
+                          ],
+                        ),
+                      ),
+                    ),
+                    MoreProductsMenu(controller: controller),
+                    const Spacer(),
+                    TiltMenu(controller: controller),
+                    const SizedBox(width: 6),
+                  ],
+                );
+              },
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _familyChip(Family family, Family selected) {
+    final enabled = controller.offers(family);
+    return ProductChip(
+      key: ValueKey('chip-${family.name}'),
+      label: _chipLabels[family] ?? controller.familyName(family),
+      selected: family == selected,
+      enabled: enabled,
+      tooltip: enabled
+          ? '${controller.familyName(family)} (${Family.values.indexOf(family) + 1})'
+          : 'Not available from ${_networkName(controller)} sites',
+      onTap: () => controller.selectProduct(family),
+    );
+  }
+}
+
+/// A segmented chip: filled when [selected], dimmed when not [enabled].
+class ProductChip extends StatelessWidget {
+  const ProductChip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.enabled,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final bool enabled;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 8),
+        child: InkWell(
+          onTap: enabled && !selected ? onTap : null,
+          borderRadius: BorderRadius.circular(14),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: selected ? _accent : null,
+              border: Border.all(color: selected ? _accent : (enabled ? _dimColor : kLoopBarDivider)),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Center(
+                widthFactor: 1,
+                child: Text(
+                  label,
+                  style: _labelStyle.copyWith(
+                    color: enabled ? _textColor : _dimColor,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// `More ▾`: the dual-pol products and spectrum width, grouped, each with a
+/// one-line description.
+class MoreProductsMenu extends StatelessWidget {
+  const MoreProductsMenu({super.key, required this.controller});
+
+  final RadarSourceController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = controller.selectedProduct?.family;
+    return PopupMenuButton<Family>(
+      key: const Key('moreProducts'),
+      tooltip: 'More products (4–8)',
+      onSelected: (family) => controller.selectProduct(family),
+      itemBuilder: (context) => [
+        for (final (i, (group, families)) in moreProductGroups.indexed) ...[
+          if (i > 0) const PopupMenuDivider(),
+          PopupMenuItem<Family>(
+            enabled: false,
+            height: 28,
+            child: Text(group, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+          ),
+          for (final family in families)
+            CheckedPopupMenuItem<Family>(
+              value: family,
+              checked: family == selected,
+              enabled: controller.offers(family),
+              child: ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text(controller.familyName(family)),
+                subtitle: Text(
+                  controller.offers(family)
+                      ? productDescriptions[family] ?? ''
+                      : 'Not available from ${_networkName(controller)} sites',
+                ),
+              ),
+            ),
+        ],
+      ],
+      child: const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+        child: Text('More ▾', style: _labelStyle),
+      ),
+    );
+  }
+}
+
+/// `Tilt 0.5° ▾`: the current family's tilts, lowest first, labelled by
+/// their real angle once seen (`~` before), the lowest marked as such, and
+/// stale ones marked.
+class TiltMenu extends StatelessWidget {
+  const TiltMenu({super.key, required this.controller});
+
+  final RadarSourceController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = controller.selectedProduct;
+    if (selected == null) return const SizedBox.shrink();
+    final tilts = controller.tiltsOf(selected.family);
+    final current = tilts.where((t) => t.id == selected.tiltId).firstOrNull;
+    final label = current == null ? selected.tiltId : controller.labelOfTilt(selected.family, current);
+    String entry(int i, TiltInfo t) {
+      final parts = [
+        controller.labelOfTilt(selected.family, t),
+        if (i == 0 && !t.longRange) 'lowest',
+        if (t.longRange) '225 nmi',
+        if (controller.isStale(selected.family, t.id)) 'no recent scans',
+      ];
+      return parts.first + (parts.length > 1 ? ' (${parts.skip(1).join(', ')})' : '');
+    }
+
+    return PopupMenuButton<String>(
+      key: const Key('tiltMenu'),
+      tooltip: 'Tilt (PageUp / PageDown)',
+      enabled: tilts.length > 1,
+      initialValue: selected.tiltId,
+      onSelected: controller.selectTilt,
+      itemBuilder: (context) => [
+        for (final (i, t) in tilts.indexed)
+          PopupMenuItem(
+            value: t.id,
+            child: Text(
+              entry(i, t),
+              style: controller.isStale(selected.family, t.id) ? const TextStyle(color: _dimColor) : null,
+            ),
+          ),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+        child: Text(
+          tilts.length > 1 ? 'Tilt $label ▾' : 'Tilt $label',
+          key: const Key('tiltLabel'),
+          style: _labelStyle,
+        ),
+      ),
+    );
+  }
+}
+
+/// The compact layout's product dropdown: every family, quick products
+/// first, the unavailable ones disabled.
+class ProductMenu extends StatelessWidget {
+  const ProductMenu({super.key, required this.controller});
+
+  final RadarSourceController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = controller.selectedProduct?.family;
+    final order = [
+      ...quickFamilies,
+      for (final (_, families) in moreProductGroups) ...families,
+    ];
+    return PopupMenuButton<Family>(
+      key: const Key('productMenu'),
+      tooltip: 'Product (1–8)',
+      onSelected: (family) => controller.selectProduct(family),
+      itemBuilder: (context) => [
+        for (final family in order)
+          CheckedPopupMenuItem(
+            value: family,
+            checked: family == selected,
+            enabled: controller.offers(family),
+            child: Text(controller.familyName(family)),
+          ),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+        child: Text(
+          '${selected == null ? '' : controller.familyName(selected)} ▾',
+          style: _labelStyle,
+        ),
+      ),
+    );
+  }
+}
+
+/// Product keys for everything below it (events bubble up from the focused
+/// widget): `1`–`8` the families in [Family] order (Reflectivity, Velocity,
+/// Storm-relative, Spectrum width, ZDR, CC, KDP, HCA), PageUp / PageDown the
+/// next tilt up / down, and `` ` `` the previous product.
+class ProductShortcuts extends StatelessWidget {
+  const ProductShortcuts({super.key, required this.controller, required this.child});
+
+  final RadarSourceController controller;
+  final Widget child;
+
+  static const _digits = [
+    LogicalKeyboardKey.digit1,
+    LogicalKeyboardKey.digit2,
+    LogicalKeyboardKey.digit3,
+    LogicalKeyboardKey.digit4,
+    LogicalKeyboardKey.digit5,
+    LogicalKeyboardKey.digit6,
+    LogicalKeyboardKey.digit7,
+    LogicalKeyboardKey.digit8,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: (node, event) {
+        if (event is! KeyDownEvent || HardwareKeyboard.instance.isControlPressed) {
+          return KeyEventResult.ignored;
+        }
+        final key = event.logicalKey;
+        final digit = _digits.indexOf(key);
+        if (digit >= 0) {
+          controller.selectProduct(Family.values[digit]);
+        } else if (key == LogicalKeyboardKey.pageUp) {
+          controller.stepTilt(1);
+        } else if (key == LogicalKeyboardKey.pageDown) {
+          controller.stepTilt(-1);
+        } else if (key == LogicalKeyboardKey.backquote) {
+          controller.previousProduct();
+        } else {
+          return KeyEventResult.ignored;
+        }
+        return KeyEventResult.handled;
+      },
+      child: child,
+    );
+  }
+}

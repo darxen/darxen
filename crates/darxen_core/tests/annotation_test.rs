@@ -17,10 +17,19 @@
 
 use darxen_core::{
     annotation::{
-        AnnotationConfig, Corner, LocalZone, TimeDisplay, VelocityUnits, annotate, legend,
+        AnnotationConfig, Corner, Legend, LocalZone, TickLegend, TimeDisplay, VelocityUnits,
+        annotate,
     },
-    radar::{self, MaxValue, RadarMetadata, RadarRaster, Units, ValueScale, pdb::OperationalMode},
+    radar::{self, MaxValue, RadarMetadata, RadarRaster, ValueScale, pdb::OperationalMode},
 };
+
+/// [`darxen_core::annotation::legend`] for a product with a colour bar.
+fn legend(meta: &RadarMetadata, config: &AnnotationConfig, palette: &[u8]) -> Option<TickLegend> {
+    darxen_core::annotation::legend(meta, config, palette).map(|l| match l {
+        Legend::Ticks(t) => t,
+        Legend::Categories(c) => panic!("expected a colour bar, got {c:?}"),
+    })
+}
 
 fn raster(name: &str) -> RadarRaster {
     let path = format!("{}/tests/fixtures/{name}", env!("CARGO_MANIFEST_DIR"));
@@ -70,12 +79,10 @@ fn p94_metadata_matches_the_pdb() {
     assert_eq!(meta.max_value, Some(MaxValue::Reflectivity { dbz: 53.0 }));
     assert_eq!(
         meta.value_scale,
-        ValueScale {
-            first_level: 2,
+        ValueScale::Linear {
             min: -32.0,
             step: 0.5,
-            units: Units::Dbz,
-            approximate: false
+            level_one_folded: false
         }
     );
 }
@@ -234,12 +241,10 @@ fn velocity_meta() -> RadarMetadata {
         inbound_kt: -64.0,
         outbound_kt: 58.0,
     });
-    meta.value_scale = ValueScale {
-        first_level: 2,
+    meta.value_scale = ValueScale::Linear {
         min: -63.5,
         step: 0.5,
-        units: Units::MetersPerSecond,
-        approximate: false,
+        level_one_folded: true,
     };
     meta
 }

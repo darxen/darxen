@@ -4,6 +4,7 @@ import 'src/rust/api/animation.dart';
 import 'src/rust/api/annotation.dart';
 import 'src/rust/frb_generated.dart';
 import 'widgets/live_radar.dart';
+import 'widgets/product_toolbar.dart';
 import 'widgets/radar_info_overlay.dart';
 import 'widgets/radar_loop.dart';
 import 'widgets/radar_source_controller.dart';
@@ -21,7 +22,8 @@ import 'widgets/site_layer.dart';
 ///
 /// Loops play with Space, step with ←/→, change speed with `-`/`+` and
 /// length with `[`/`]`. Click a radar site on the map to switch to it (live);
-/// `S` shows or hides the sites.
+/// `S` shows or hides the sites. Live sources get a product toolbar: `1`–`8`
+/// pick a product, PageUp / PageDown the tilt, `` ` `` the previous product.
 const radarFile = String.fromEnvironment('RADAR_FILE', defaultValue: 'mock://');
 
 /// Times in the overlay: `--dart-define=TIME_DISPLAY=both|utc|local`
@@ -64,6 +66,7 @@ class RadarHome extends StatefulWidget {
     required this.config,
     this.open,
     this.uriForSite,
+    this.catalog,
   });
 
   /// A `live://` URI, a Level III file or directory, or `mock://`.
@@ -73,6 +76,7 @@ class RadarHome extends StatefulWidget {
   /// Opens live sources (tests pass fakes).
   final LiveControllerFactory? open;
   final SiteUriBuilder? uriForSite;
+  final ProductCatalog? catalog;
 
   @override
   State<RadarHome> createState() => RadarHomeState();
@@ -83,6 +87,7 @@ class RadarHomeState extends State<RadarHome> {
     widget.source,
     open: widget.open,
     uriForSite: widget.uriForSite,
+    catalog: widget.catalog,
   );
 
   @override
@@ -100,13 +105,23 @@ class RadarHomeState extends State<RadarHome> {
         builder: (context, _) {
           final active = sources.active;
           if (active != null) {
-            // One viewport across site switches: its view, and the old
-            // picture until the new one is ready, carry over.
-            return LiveRadarViewport(
-              key: const ValueKey('live'),
-              controller: active,
-              config: widget.config,
-              sourceController: sources,
+            // One viewport across site and product switches: its view, and
+            // the old picture until the new one is ready, carry over.
+            return ProductShortcuts(
+              controller: sources,
+              child: Column(
+                children: [
+                  ProductToolbar(controller: sources),
+                  Expanded(
+                    child: LiveRadarViewport(
+                      key: const ValueKey('live'),
+                      controller: active,
+                      config: widget.config,
+                      sourceController: sources,
+                    ),
+                  ),
+                ],
+              ),
             );
           }
           final path = sources.filePath;

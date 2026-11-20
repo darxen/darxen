@@ -4,7 +4,10 @@ use std::fmt;
 
 use darxen_core::radar::product_info::Network;
 
-use crate::FetchError;
+use crate::{
+    FetchError,
+    catalog::{self, ProductChoice},
+};
 
 /// Prefix for live-data URIs: `live://<site>[/<product>]`.
 pub const LIVE_URI_SCHEME: &str = "live://";
@@ -12,57 +15,29 @@ pub const LIVE_URI_SCHEME: &str = "live://";
 /// Root of the Level III tree on the NWS Telecommunications Gateway.
 pub const RADAR_ROOT: &str = "/SL.us008001/DF.of/DC.radar";
 
-/// Short names accepted for common products, and their RPG directories.
-const ALIASES: [(&str, &str); 11] = [
-    ("N0Q", "p94r0"),   // digital base reflectivity, 0.5°
+/// Short names outside the catalogue (whose own aliases, `N0Q`, `N1U`,
+/// `TZL`…, come from [`catalog::CATALOG`]), and their RPG directories.
+const EXTRA_ALIASES: [(&str, &str); 5] = [
     ("P94R0", "p94r0"),
-    ("N0U", "p99v0"),   // digital base velocity, 0.5°
     ("P99V0", "p99v0"),
-    ("N0R", "p19r0"),   // base reflectivity, 16 levels
-    ("N0V", "p27v0"),   // base velocity, 16 levels
-    ("TR0", "180z0"),   // TDWR digital base reflectivity, 48 nmi
-    ("TZL", "186zl"),   // TDWR long-range reflectivity, 225 nmi
-    ("TV0", "182v0"),   // TDWR digital base velocity
-    ("DHR", "p32r0"),   // digital hybrid scan reflectivity
-    ("N0S", "p56r0"),   // storm-relative velocity
+    ("N0R", "p19r0"),   // base reflectivity, 16 levels (no longer on tgftp)
+    ("N0V", "p27v0"),   // base velocity, 16 levels (no longer on tgftp)
+    ("DHR", "32dhr"),   // digital hybrid scan reflectivity
 ];
 
-/// The same quantity on the other network, by directory: WSR-88D → TDWR
-/// first, then TDWR → WSR-88D. [`ProductSpec::for_network`] reads it.
-const NETWORK_EQUIVALENTS: [(&str, &str); 9] = [
-    // Reflectivity goes to the TDWR long-range scan: 225 nmi, close to a
-    // WSR-88D's 248, where the 48 nmi base scan would shrink the view.
-    ("p94r0", "186zl"),
-    ("153r0", "186zl"),
-    ("p19r0", "186zl"),
-    ("p99v0", "182v0"), // velocity
-    ("154v0", "182v0"),
-    ("p27v0", "182v0"),
-    ("180z0", "p94r0"),
-    ("186zl", "p94r0"),
-    ("182v0", "p99v0"),
-];
+/// Product codes of directories outside the catalogue.
+const EXTRA_CODES: [(&str, i16); 3] = [("p19r0", 19), ("p27v0", 27), ("32dhr", 32)];
+
+/// Every alias and its directory: the catalogue's, then the extras.
+fn aliases() -> impl Iterator<Item = (&'static str, &'static str)> {
+    catalog::CATALOG.iter().map(|e| (e.alias, e.dir)).chain(EXTRA_ALIASES)
+}
 
 /// Which network a product directory belongs to: TDWR directories start
-/// with a digit and `18`.
+/// with `18`.
 fn directory_network(name: &str) -> Network {
     if name.starts_with("18") { Network::Tdwr } else { Network::Wsr88d }
 }
-
-/// Product codes of the RPG directories, for checking downloads.
-const PRODUCT_CODES: [(&str, i16); 11] = [
-    ("p19r0", 19),
-    ("p27v0", 27),
-    ("p32r0", 32),
-    ("p56r0", 56),
-    ("p94r0", 94),
-    ("p99v0", 99),
-    ("153r0", 153),
-    ("154v0", 154),
-    ("180z0", 180),
-    ("182v0", 182),
-    ("186zl", 186), // the long-range directory is `zl`, not `z0`
-];
 
 /// A Level III product directory such as `DS.p94r0`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -78,11 +53,12 @@ impl ProductSpec {
     }
 
     /// Accepts an RPG directory (`DS.p94r0`, any case), its bare name
-    /// (`p94r0`), or an alias (`N0Q`, `P94R0`, `N0U`, `N0R`, `N0V`, `TR0`, `TZL`, `TV0`, …).
+    /// (`p94r0`), or an alias (`N0Q`, `N1U`, `N0S`, `NSW`, `N0X`, `N0C`,
+    /// `N0K`, `N0H`, `N0B`, `TR0`, `TZL`, `TV0`, `P94R0`, …).
     pub fn parse(product: &str) -> Result<Self, FetchError> {
         let trimmed = product.trim();
-        if let Some((_, name)) = ALIASES.iter().find(|(alias, _)| alias.eq_ignore_ascii_case(trimmed)) {
-            return Ok(ProductSpec { name: (*name).to_owned() });
+        if let Some((_, name)) = aliases().find(|(alias, _)| alias.eq_ignore_ascii_case(trimmed)) {
+            return Ok(ProductSpec { name: name.to_owned() });
         }
         let name = match trimmed.get(..3) {
             Some(prefix) if prefix.eq_ignore_ascii_case("DS.") => &trimmed[3..],
@@ -110,10 +86,26 @@ impl ProductSpec {
     /// The short name for this directory, if it has one: `N0Q` for `p94r0`,
     /// `TR0` for `180z0`.
     pub fn alias(&self) -> Option<&'static str> {
-        ALIASES
-            .iter()
+        aliases()
             .find(|(alias, name)| *name == self.name && !alias.eq_ignore_ascii_case(name))
-            .map(|(alias, _)| *alias)
+            .map(|(alias, _)| alias)
+    }
+
+    /// The directory for `choice` on `network`, if the catalogue has one.
+    pub fn for_choice(network: Network, choice: ProductChoice) -> Option<Self> {
+        catalog::entry_for(network, choice).map(|e| ProductSpec { name: e.dir.to_owned() })
+    }
+
+    /// The family, tilt and resolution of this directory, if it is in the
+    /// catalogue. The 16-level `p19r0` / `p27v0` count as lowest-tilt
+    /// reflectivity and velocity.
+    pub fn choice(&self) -> Option<ProductChoice> {
+        use darxen_core::radar::ProductFamily;
+        match self.name.as_str() {
+            "p19r0" => Some(ProductChoice::new(ProductFamily::Reflectivity, catalog::Tilt::T0)),
+            "p27v0" => Some(ProductChoice::new(ProductFamily::Velocity, catalog::Tilt::T0)),
+            name => catalog::entry_for_dir(name).map(|e| e.choice),
+        }
     }
 
     /// The network this directory's product comes from.
@@ -121,18 +113,18 @@ impl ProductSpec {
         directory_network(&self.name)
     }
 
-    /// The closest product to this one that `network` publishes: itself if
-    /// it is already that network's, else the equivalent from
-    /// [`NETWORK_EQUIVALENTS`], else that network's default reflectivity.
+    /// The closest product to this one that `network` publishes (see
+    /// [`catalog::closest_choice`]): itself on its own network, the same
+    /// family at the nearest tilt on the other, else that network's default.
     pub fn for_network(&self, network: Network) -> ProductSpec {
         if self.network() == network {
             return self.clone();
         }
-        let name = NETWORK_EQUIVALENTS
-            .iter()
-            .find(|(from, to)| *from == self.name && directory_network(to) == network)
-            .map_or_else(|| Self::default_for(network).name, |(_, to)| (*to).to_owned());
-        ProductSpec { name }
+        let choice = match self.choice() {
+            Some(choice) => catalog::closest_choice(self.network(), choice, network),
+            None => catalog::default_choice(network),
+        };
+        Self::for_choice(network, choice).unwrap_or_else(|| Self::default_for(network))
     }
 
     /// Default reflectivity on `network`: `p94r0`, or the TDWR long-range
@@ -146,7 +138,9 @@ impl ProductSpec {
 
     /// The Level III product code files in this directory carry, when known.
     pub fn product_code(&self) -> Option<i16> {
-        PRODUCT_CODES.iter().find(|(name, _)| *name == self.name).map(|&(_, code)| code)
+        catalog::entry_for_dir(&self.name)
+            .map(|e| e.code)
+            .or_else(|| EXTRA_CODES.iter().find(|(name, _)| *name == self.name).map(|&(_, code)| code))
     }
 }
 
@@ -276,8 +270,20 @@ mod tests {
             ("N0V", "DS.p27v0"),
             ("TR0", "DS.180z0"),
             ("TV0", "DS.182v0"),
-            ("DS.153r0", "DS.153r0"),
-            ("DS.154v0", "DS.154v0"),
+            ("DS.00n0b", "DS.00n0b"),
+            ("N0B", "DS.00n0b"),
+            ("N0G", "DS.00n0g"),
+            ("N0S", "DS.56rm0"),
+            ("N3S", "DS.56rm3"),
+            ("NSW", "DS.p30sw"),
+            ("N0X", "DS.159x0"),
+            ("NAC", "DS.161ca"),
+            ("N1K", "DS.163k1"),
+            ("NBH", "DS.165hb"),
+            ("N2U", "DS.p99v2"),
+            ("NAQ", "DS.p94ra"),
+            ("TR2", "DS.180z2"),
+            ("TV1", "DS.182v1"),
             ("DS.186zl", "DS.186zl"),
             ("TZL", "DS.186zl"),
         ];
@@ -300,19 +306,51 @@ mod tests {
             assert_eq!(map(tdwr, Network::Wsr88d), wsr, "round trip");
             assert_eq!(map(wsr, Network::Wsr88d), wsr, "same network: unchanged");
         }
-        for (wsr, tdwr) in [("153r0", "186zl"), ("p19r0", "186zl"), ("154v0", "182v0"), ("p27v0", "182v0")] {
+        for (wsr, tdwr) in [
+            ("00n0b", "186zl"),
+            ("p19r0", "186zl"),
+            ("00n0g", "182v0"),
+            ("p27v0", "182v0"),
+            ("p94r1", "180z1"),
+            ("p99v3", "182v2"),
+            ("56rm0", "182v0"),
+            ("p30sw", "182v0"),
+            ("161c0", "186zl"),
+        ] {
             assert_eq!(map(wsr, Network::Tdwr), tdwr, "{wsr}");
         }
         assert_eq!(map("180z0", Network::Wsr88d), "p94r0", "the short-range scan maps back too");
-        assert_eq!(map("p32r0", Network::Tdwr), "186zl", "unmapped: default reflectivity");
+        assert_eq!(map("180z2", Network::Wsr88d), "p94r2");
+        assert_eq!(map("32dhr", Network::Tdwr), "186zl", "unmapped: default reflectivity");
         assert_eq!(map("187z0", Network::Wsr88d), "p94r0");
         assert_eq!(ProductSpec::parse("TR0").unwrap().network(), Network::Tdwr);
         assert_eq!(ProductSpec::parse("p94r0").unwrap().alias(), Some("N0Q"));
         assert_eq!(ProductSpec::parse("180z0").unwrap().alias(), Some("TR0"));
         assert_eq!(ProductSpec::parse("186zl").unwrap().alias(), Some("TZL"));
         assert_eq!(ProductSpec::parse("TZL").unwrap().product_code(), Some(186));
-        assert_eq!(ProductSpec::parse("p32r0").unwrap().alias(), Some("DHR"));
+        assert_eq!(ProductSpec::parse("32dhr").unwrap().alias(), Some("DHR"));
         assert_eq!(ProductSpec::parse("N0Q").unwrap().network(), Network::Wsr88d);
+    }
+
+    #[test]
+    fn every_catalogue_directory_parses_and_has_its_code() {
+        for e in catalog::CATALOG.iter() {
+            let by_dir = ProductSpec::parse(&format!("DS.{}", e.dir)).unwrap();
+            let by_alias = ProductSpec::parse(e.alias).unwrap();
+            assert_eq!(by_dir, by_alias, "{}", e.alias);
+            assert_eq!(by_dir.product_code(), Some(e.code), "{}", e.dir);
+            assert_eq!(by_dir.choice(), Some(e.choice), "{}", e.dir);
+            assert_eq!(by_dir.network(), e.network, "{}", e.dir);
+            assert_eq!(ProductSpec::for_choice(e.network, e.choice), Some(by_dir));
+            assert!(
+                darxen_core::radar::product_info::product_info(e.code).is_some(),
+                "{} decodes",
+                e.dir
+            );
+        }
+        assert_eq!(ProductSpec::parse("DS.00n0b").unwrap().product_code(), Some(153));
+        assert_eq!(ProductSpec::parse("DS.00nag").unwrap().product_code(), Some(154));
+        assert_eq!(ProductSpec::parse("DS.153r0").unwrap().product_code(), None, "not a server directory");
     }
 
     #[test]

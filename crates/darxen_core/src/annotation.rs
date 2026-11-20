@@ -20,9 +20,10 @@
 use chrono::{DateTime, FixedOffset, Utc};
 
 use crate::radar::{
-    MaxValue, RadarMetadata, Units,
+    MaxValue, RadarMetadata, ValueScale,
+    palette::HCA_CLASSES,
     pdb::OperationalMode,
-    product_info::{ProductKind, product_info},
+    product_info::{ProductFamily, product_info},
 };
 
 /// What [`annotate`] and [`legend`] include, and how they format it.
@@ -243,27 +244,35 @@ fn time_lines(meta: &RadarMetadata, time: TimeDisplay, local: Option<&LocalZone>
     lines
 }
 
-/// `BR 0.5° · max 63 dBZ` or `BV 0.5° · −64/+58 kt`.
+/// `BR 0.5° · max 63 dBZ`, `BV 0.5° · −64/+58 kt`, `SW 0.5° · max 19 kt`
+/// or `ZDR 0.5° · −7.9/+7.9 dB`: the maximum only where the PDB carries one
+/// (see [`crate::radar::product_info::MaxField`]).
 fn product_line(meta: &RadarMetadata, config: &AnnotationConfig) -> String {
     let mut line = product_info(meta.product_code)
         .map_or_else(|| format!("P{}", meta.product_code), |p| p.label.to_owned());
     if let Some(elevation) = meta.elevation_deg {
         line += &format!(" {elevation:.1}°");
     }
+    let units = config.velocity_units;
+    let convert = |kt: f32| kt * KT_IN_MPS * units.per_mps();
     match meta.max_value {
         Some(MaxValue::Reflectivity { dbz }) => line += &format!(" · max {} dBZ", plain(dbz)),
         Some(MaxValue::Velocity {
             inbound_kt,
             outbound_kt,
         }) => {
-            let units = config.velocity_units;
-            let convert = |kt: f32| kt * KT_IN_MPS * units.per_mps();
             line += &format!(
                 " · {}/{} {}",
                 signed(convert(inbound_kt)),
                 signed(convert(outbound_kt)),
                 units.label()
             );
+        }
+        Some(MaxValue::SpectrumWidth { kt }) => {
+            line += &format!(" · max {} {}", plain(convert(kt)), units.label());
+        }
+        Some(MaxValue::DifferentialReflectivity { min_db, max_db }) => {
+            line += &format!(" · {}/{} dB", decimal(min_db, 1, true), decimal(max_db, 1, true));
         }
         None => {}
     }
@@ -286,12 +295,43 @@ fn signed(value: f32) -> String {
     }
 }
 
-/// A colour scale: palette levels `first_level` (bottom) to `last_level`
-/// (top), with labelled ticks on round values. Drawers take the colours from
-/// the frame's own palette.
+/// `places` decimals, a real minus sign, and `+` when `sign` and positive:
+/// `−7.9`, `0.0`, `+7.9`, `0.95`.
+fn decimal(value: f32, places: usize, sign: bool) -> String {
+    let text = format!("{:.*}", places, value.abs());
+    let zero = text.bytes().all(|b| b == b'0' || b == b'.');
+    match value {
+        _ if zero => text,
+        v if v < 0.0 => format!("\u{2212}{text}"),
+        _ if sign => format!("+{text}"),
+        _ => text,
+    }
+}
+
+/// A frame's colour key: a bar with ticks for products with values, or a
+/// list of swatches for classes (HCA). Drawers take the colours from the
+/// frame's own palette.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Legend {
-    /// Heading above the bar: `DBZ`, `KT`, `M/S` or `MPH`.
+pub enum Legend {
+    Ticks(TickLegend),
+    Categories(CategoryLegend),
+}
+
+impl Legend {
+    /// The heading: `DBZ`, `KT`, `DB`, `CC`, `HCA`…
+    pub fn units(&self) -> &str {
+        match self {
+            Legend::Ticks(t) => &t.units,
+            Legend::Categories(c) => &c.units,
+        }
+    }
+}
+
+/// A colour bar: palette levels `first_level` (bottom) to `last_level`
+/// (top), with labelled ticks.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TickLegend {
+    /// Heading above the bar: `DBZ`, `KT`, `M/S`, `MPH`, `DB`, `CC`, `°/KM`.
     pub units: String,
     pub first_level: u8,
     pub last_level: u8,
@@ -299,16 +339,60 @@ pub struct Legend {
     pub ticks: Vec<LegendTick>,
 }
 
-/// A labelled level on a [`Legend`].
+/// A labelled level on a [`TickLegend`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LegendTick {
     pub level: u8,
     pub label: String,
 }
 
+/// A column of colour swatches, one per class, top to bottom.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CategoryLegend {
+    pub units: String,
+    pub entries: Vec<LegendCategory>,
+}
+
+/// One class: its palette level, code (`RA`) and name (`Light / moderate rain`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LegendCategory {
+    pub level: u8,
+    pub short: String,
+    pub long: String,
+}
+
+/// How a family's values read on its legend.
+struct TickStyle {
+    units: String,
+    /// Display units per native unit.
+    per_native: f32,
+    spacing: f32,
+    label: fn(f32) -> String,
+}
+
+fn tick_style(family: ProductFamily, config: &AnnotationConfig) -> TickStyle {
+    let v = config.velocity_units;
+    let style = |units: &str, per_native, spacing, label| TickStyle { units: units.to_owned(), per_native, spacing, label };
+    match family {
+        ProductFamily::Reflectivity | ProductFamily::HydrometeorClass => style("DBZ", 1.0, 10.0, plain),
+        ProductFamily::Velocity | ProductFamily::StormRelativeVelocity => {
+            style(&v.label().to_uppercase(), v.per_mps(), v.tick_spacing(), signed)
+        }
+        ProductFamily::SpectrumWidth => style(&v.label().to_uppercase(), v.per_mps(), v.tick_spacing(), plain),
+        ProductFamily::DifferentialReflectivity => style("DB", 1.0, 2.0, signed),
+        ProductFamily::CorrelationCoefficient => style("CC", 1.0, 0.1, |v| decimal(v, 1, false)),
+        ProductFamily::SpecificDifferentialPhase => style("°/KM", 1.0, 2.0, signed),
+    }
+}
+
 /// The legend for a sweep drawn with `palette_rgba` (256 straight-alpha
-/// RGBA entries): it spans the levels the palette draws (alpha > 0) and
-/// puts ticks every 10 dBZ, or every 10 kt / 5 m/s / 10 mph.
+/// RGBA entries):
+/// * HCA: a swatch for every class the palette draws;
+/// * linear scales: a bar over the data levels the palette draws, with
+///   ticks on round values (every 10 dBZ, 10 kt / 5 m/s / 10 mph, 2 dB,
+///   0.1 CC, 2 °/km);
+/// * 16-level products: a bar with every data level labelled with its
+///   threshold value.
 ///
 /// `None` when `config.show_legend` is off or the palette draws nothing.
 pub fn legend(
@@ -320,50 +404,67 @@ pub fn legend(
         return None;
     }
     let scale = &meta.value_scale;
-    let visible = |level: &u8| {
+    let visible = |level: u8| {
         palette_rgba
-            .get(usize::from(*level) * 4 + 3)
+            .get(usize::from(level) * 4 + 3)
             .is_some_and(|&a| a > 0)
     };
-    let first_level = (scale.first_level..=u8::MAX).find(visible)?;
-    let last_level = (scale.first_level..=u8::MAX).rev().find(visible)?;
-
-    let kind = product_info(meta.product_code).map(|p| p.kind);
-    let (units, per_native, spacing) = match (scale.units, kind) {
-        (Units::MetersPerSecond, _) | (_, Some(ProductKind::Velocity)) => {
-            let v = config.velocity_units;
-            (v.label().to_uppercase(), v.per_mps(), v.tick_spacing())
-        }
-        (Units::Dbz, _) => ("DBZ".to_owned(), 1.0, 10.0),
-    };
-    let label = |v: f32| if units == "DBZ" { plain(v) } else { signed(v) };
-
-    let display = |level: u8| scale.value(level).map(|v| v * per_native);
-    let (lo, hi) = (display(first_level)?, display(last_level)?);
-    let (lo, hi) = (lo.min(hi), lo.max(hi));
-    let mut ticks: Vec<LegendTick> = Vec::new();
-    for k in (lo / spacing).ceil() as i32..=(hi / spacing).floor() as i32 {
-        let value = k as f32 * spacing;
-        let level = f32::from(scale.first_level) + (value / per_native - scale.min) / scale.step;
-        let level = level.round();
-        if level < f32::from(first_level) || level > f32::from(last_level) {
-            continue;
-        }
-        let level = level as u8;
-        if ticks.last().is_some_and(|t| t.level == level) {
-            continue;
-        }
-        ticks.push(LegendTick {
-            level,
-            label: label(value),
+    if *scale == ValueScale::Categorical {
+        let entries: Vec<_> = HCA_CLASSES
+            .iter()
+            .filter(|c| visible(c.code))
+            .map(|c| LegendCategory {
+                level: c.code,
+                short: c.short.to_owned(),
+                long: c.long.to_owned(),
+            })
+            .collect();
+        return (!entries.is_empty()).then(|| {
+            Legend::Categories(CategoryLegend {
+                units: "HCA".to_owned(),
+                entries,
+            })
         });
     }
-    Some(Legend {
-        units,
+
+    let data = |level: &u8| visible(*level) && scale.value(*level).is_some();
+    let first_level = (0..=u8::MAX).find(data)?;
+    let last_level = (0..=u8::MAX).rev().find(data)?;
+    let family = product_info(meta.product_code).map_or(ProductFamily::Reflectivity, |p| p.family);
+    let style = tick_style(family, config);
+    let display = |level: u8| scale.value(level).map(|v| v * style.per_native);
+
+    let mut ticks: Vec<LegendTick> = Vec::new();
+    if let ValueScale::Thresholds { .. } = scale {
+        for level in first_level..=last_level {
+            if let Some(value) = display(level).filter(|_| data(&level)) {
+                ticks.push(LegendTick { level, label: (style.label)(value) });
+            }
+        }
+    } else {
+        let (lo, hi) = (display(first_level)?, display(last_level)?);
+        let (lo, hi) = (lo.min(hi), lo.max(hi));
+        let spacing = style.spacing;
+        for k in (lo / spacing - 1e-4).ceil() as i32..=(hi / spacing + 1e-4).floor() as i32 {
+            let value = k as f32 * spacing;
+            let Some(level) = scale.level_of(value / style.per_native) else { continue };
+            let level = level.round();
+            if level < f32::from(first_level) || level > f32::from(last_level) {
+                continue;
+            }
+            let level = level as u8;
+            if ticks.last().is_some_and(|t| t.level == level) {
+                continue;
+            }
+            ticks.push(LegendTick { level, label: (style.label)(value) });
+        }
+    }
+    Some(Legend::Ticks(TickLegend {
+        units: style.units,
         first_level,
         last_level,
         ticks,
-    })
+    }))
 }
 
 #[cfg(test)]
@@ -380,6 +481,14 @@ mod tests {
         assert_eq!(zone(5 * 3600 + 1800, None).name(), "UTC+5:30");
         assert_eq!(zone(0, None).name(), "UTC");
         assert_eq!(zone(-5 * 3600, Some("EST")).name(), "EST");
+    }
+
+    #[test]
+    fn decimals() {
+        assert_eq!(decimal(-7.94, 1, true), "\u{2212}7.9");
+        assert_eq!(decimal(7.9, 1, true), "+7.9");
+        assert_eq!(decimal(-0.01, 1, true), "0.0");
+        assert_eq!(decimal(0.95, 2, false), "0.95");
     }
 
     #[test]

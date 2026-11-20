@@ -21,6 +21,7 @@ pub mod compression;
 mod error;
 pub mod header;
 pub mod pdb;
+pub mod palette;
 pub mod product_info;
 mod raster;
 mod summary;
@@ -32,7 +33,8 @@ use std::io::Cursor;
 use binrw::BinRead;
 
 pub use error::ParseError;
-pub use raster::{MaxValue, RadarMetadata, RadarRaster, RasterError, Units, ValueScale};
+pub use product_info::{ProductFamily, Units};
+pub use raster::{Level, MaxValue, RadarMetadata, RadarRaster, RasterError, Threshold, ValueScale};
 pub use summary::{list_frames, parse_summary, FrameListing, FrameSummary, ListedFrame, SUMMARY_READ_BYTES};
 
 use compression::Compression;

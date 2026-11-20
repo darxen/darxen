@@ -9,6 +9,7 @@ import 'package:darxen/widgets/radar_viewport.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'fake_catalog.dart';
 import 'radar_loop_player_test.dart' show FakePreloader, testDurations, window;
 
 /// Live sources without FFI: one update stream per opened URI.
@@ -66,6 +67,7 @@ void main() {
       'live://KTBW/N0Q',
       open: fakes.open,
       uriForSite: FakeSources.uriFor,
+      catalog: FakeCatalog(),
     );
   });
   tearDown(() => sources.dispose());
@@ -153,7 +155,12 @@ void main() {
   });
 
   testWidgets('switching from a file goes live; the sites toggle', (tester) async {
-    final fromFile = RadarSourceController('mock://', open: fakes.open, uriForSite: FakeSources.uriFor);
+    final fromFile = RadarSourceController(
+      'mock://',
+      open: fakes.open,
+      uriForSite: FakeSources.uriFor,
+      catalog: FakeCatalog(),
+    );
     addTearDown(fromFile.dispose);
     expect((fromFile.active, fromFile.filePath, fromFile.selectedSite), (null, 'mock://', null));
     fromFile.selectSite('KTLX');

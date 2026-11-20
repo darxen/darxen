@@ -124,10 +124,14 @@ class AnnotatedRadarViewport extends StatefulWidget {
     this.sweeps,
     this.annotate = annotateFrame,
     this.localZone = systemZoneAt,
+    this.onFrame,
   });
 
   final String filePath;
   final ValueListenable<AnnotationConfig> config;
+
+  /// Each frame as it is drawn (see `RadarView.onFrame`).
+  final ValueChanged<RadarFrame>? onFrame;
 
   /// Preloaded sweeps to draw from (a loop's; see [RadarView.sweeps]).
   final SweepCache<RadarSweepResource>? sweeps;
@@ -163,6 +167,7 @@ class _AnnotatedRadarViewportState extends State<AnnotatedRadarViewport> {
             if (mounted && !identical(frame, _frame)) {
               setState(() => _frame = frame);
             }
+            widget.onFrame?.call(frame);
           },
         ),
         if (frame != null)
@@ -349,7 +354,8 @@ class InfoBox extends StatelessWidget {
 
 /// A vertical colour bar from [Legend.lastLevel] (top) to
 /// [Legend.firstLevel] (bottom) in the frame's own palette, with tick labels
-/// to its right and the units above.
+/// to its right and the units above; or, for a categorical legend (HCA), a
+/// column of swatches with each class's short code.
 ///
 /// In its own layer, with its tick labels laid out once per distinct legend,
 /// so stepping through a loop of one product neither re-lays out text nor
@@ -391,6 +397,12 @@ bool sameLegend(Legend a, Legend b) =>
           for (var i = 0; i < a.ticks.length; i++)
             a.ticks[i].level == b.ticks[i].level &&
                 a.ticks[i].label == b.ticks[i].label,
+        ].every((same) => same) &&
+        a.categories.length == b.categories.length &&
+        [
+          for (var i = 0; i < a.categories.length; i++)
+            a.categories[i].level == b.categories[i].level &&
+                a.categories[i].short == b.categories[i].short,
         ].every((same) => same);
 
 class _RadarLegendState extends State<RadarLegend> {
@@ -426,9 +438,43 @@ class _RadarLegendState extends State<RadarLegend> {
     final legend = widget.legend;
     final paletteRgba = widget.paletteRgba;
     final barHeight = widget.barHeight;
+    const line = kInfoFontSize * kInfoLineHeight;
+    if (legend.categories.isNotEmpty) {
+      // One swatch and code per class, as `darxen-render` draws them.
+      Color colorOf(int level) {
+        final i = level * 4;
+        if (i + 3 >= paletteRgba.length) return const Color(0x00000000);
+        return Color.fromARGB(paletteRgba[i + 3], paletteRgba[i], paletteRgba[i + 1], paletteRgba[i + 2]);
+      }
+
+      return RepaintBoundary(
+        child: InfoBox(
+          child: Column(
+            key: const Key('categoryLegend'),
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(legend.units, textDirection: TextDirection.ltr, style: infoTextStyle),
+              for (final c in legend.categories)
+                SizedBox(
+                  height: line,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    textDirection: TextDirection.ltr,
+                    children: [
+                      Container(width: kLegendBarWidth, height: line - 4, color: colorOf(c.level)),
+                      const SizedBox(width: kLegendLabelGap),
+                      Text(c.short, textDirection: TextDirection.ltr, style: infoTextStyle),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
     final labels = _labelsFor(legend);
     final labelsWidth = labels.fold(0.0, (w, p) => math.max(w, p.width));
-    const line = kInfoFontSize * kInfoLineHeight;
     return RepaintBoundary(
       child: InfoBox(
         child: Column(

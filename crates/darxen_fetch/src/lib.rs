@@ -29,6 +29,7 @@ pub mod listing;
 mod monitor;
 mod radar_cache;
 pub mod remote;
+pub mod catalog;
 mod source;
 
 use std::{io, path::Path, path::PathBuf};
@@ -40,6 +41,7 @@ pub use chrono;
 pub use cache::{default_cache_dir, CachedFrame, DiskCache};
 pub use monitor::{MonitorConfig, MonitorUpdate, PollSchedule, PollState, RadarMonitor};
 pub use radar_cache::{CacheConfig, Clock, RadarCache, SyncReport};
+pub use catalog::{ProductChoice, Tilt};
 pub use source::{ProductSpec, SourceId, LIVE_URI_SCHEME, RADAR_ROOT};
 
 /// Fetching and caching failures.
