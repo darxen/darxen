@@ -187,8 +187,10 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
         ((oldSite.$1 - frame.siteLat).abs() > SiteMapResource.siteToleranceDeg ||
             (oldSite.$2 - frame.siteLon).abs() > SiteMapResource.siteToleranceDeg)) {
       _recenter(oldSite, oldRange, frame);
+      // The sites move with the new radar. Another frame from the same
+      // radar (a playing loop) keeps the hover and its tooltip.
+      _setHover(null, null);
     }
-    _setHover(null, null);
     widget.onFrame?.call(frame);
   }
 

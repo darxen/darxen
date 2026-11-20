@@ -57,22 +57,21 @@ void main() {
     final picker = RecordingPicker();
     final view = TransformationController(viewMatrix(0.25, const Offset(150, 150)));
     addTearDown(view.dispose);
-    await tester.pumpWidget(
-      Directionality(
-        textDirection: TextDirection.ltr,
-        child: SitePickerScope(
-          picker: picker,
-          child: Align(
-            alignment: Alignment.topLeft,
-            child: SizedBox(
-              width: 400,
-              height: 400,
-              child: RadarViewport(filePath: 'mock://', controller: view),
-            ),
+    Widget host(String path) => Directionality(
+      textDirection: TextDirection.ltr,
+      child: SitePickerScope(
+        picker: picker,
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: 400,
+            height: 400,
+            child: RadarViewport(filePath: path, controller: view),
           ),
         ),
       ),
     );
+    await tester.pumpWidget(host('mock://'));
     RadarPainter? radar() => tester
         .widgetList<CustomPaint>(find.byType(CustomPaint))
         .map((p) => p.painter)
@@ -108,6 +107,21 @@ void main() {
       isTrue,
       reason: 'the map stays drawn under the tooltip',
     );
+
+    // The next loop frame from the same radar keeps the tooltip and the
+    // hovered label's underline.
+    final firstSweep = radar()!.sweep;
+    await tester.pumpWidget(host('mock://next'));
+    await _waitUntil(tester, () => !identical(radar()?.sweep, firstSweep));
+    await tester.pump();
+    expect(find.byKey(const Key('siteTooltip')), findsOneWidget, reason: 'a new frame keeps the tooltip');
+    final painter = tester
+        .widgetList<CustomPaint>(find.byType(CustomPaint))
+        .map((p) => p.painter)
+        .whereType<SitePainter>()
+        .single;
+    expect(painter.interaction!.hovered, tlx);
+
     await mouse.moveTo(geometry.kmToScreen(-300, -400)); // the open Gulf
     await tester.pump();
     expect(find.byKey(const Key('siteTooltip')), findsNothing);
