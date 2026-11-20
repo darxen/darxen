@@ -132,10 +132,13 @@ void main() {
       () => painter<RadarPainter>().sweep.frame.siteId == 'TPA',
     );
     expect(identical(painter<OverlayPainter>().overlays, overlays), isFalse);
-    expect(
-      painter<OverlayPainter>().maxRangeKm,
-      painter<RadarPainter>().sweep.frame.maxRangeKm,
-    );
+    // Every layer measures the scale against the viewport's range (the
+    // first frame's, 460 km), not the TDWR's 89 km: the zoom carries over
+    // and the layers stay aligned.
+    expect(painter<RadarPainter>().sweep.frame.maxRangeKm, lessThan(100));
+    expect(painter<RadarPainter>().viewRangeKm, 460);
+    expect(painter<OverlayPainter>().maxRangeKm, painter<RadarPainter>().viewRangeKm);
+    expect(painter<CityPainter>().maxRangeKm, painter<RadarPainter>().viewRangeKm);
   });
 
   _mapExtentTests();

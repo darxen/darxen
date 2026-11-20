@@ -17,6 +17,7 @@ const kLoopBarDivider = Color(0xFF2A3038);
 const kLoopBarCompactWidth = 520.0;
 
 const _iconColor = Color(0xFFD0D4D8);
+const _disabledColor = Color(0xFF4A5058);
 const _labelStyle = TextStyle(
   fontFamily: 'NotoSansMono',
   fontSize: 10.5,
@@ -126,7 +127,12 @@ class LoopControlBar extends StatelessWidget {
     return ListenableBuilder(
       listenable: player,
       builder: (context, _) {
-        if (player.length < 2) return const SizedBox.shrink();
+        // Always docked, so the map never changes size: controls that can do
+        // nothing right now (a single frame, or already at an end) are
+        // disabled instead.
+        final n = player.length;
+        final atStart = n < 2 || player.index <= 0;
+        final atEnd = n < 2 || player.index >= n - 1;
         // Its own Material: the buttons' ink needs one wherever it is docked.
         return Material(
           color: kLoopBarColor,
@@ -137,12 +143,14 @@ class LoopControlBar extends StatelessWidget {
               builder: (context, constraints) {
                 final compact = constraints.maxWidth < kLoopBarCompactWidth;
                 final timeline = Expanded(
-                  child: LoopTimeline(
-                    player: player,
-                    config: config,
-                    zoneAt: zoneAt,
-                    showLabels: !compact,
-                  ),
+                  child: n < 2
+                      ? const _EmptyTrack()
+                      : LoopTimeline(
+                          player: player,
+                          config: config,
+                          zoneAt: zoneAt,
+                          showLabels: !compact,
+                        ),
                 );
                 if (compact) {
                   return Row(
@@ -155,19 +163,19 @@ class LoopControlBar extends StatelessWidget {
                 }
                 return Row(
                   children: [
-                    _button(Icons.first_page, 'Oldest (Home)', player.first),
+                    _button(Icons.first_page, 'Oldest (Home)', atStart ? null : player.first),
                     _button(
                       Icons.chevron_left,
                       'Step back (←)',
-                      () => player.step(-1),
+                      atStart ? null : () => player.step(-1),
                     ),
                     _PlayButton(player: player),
                     _button(
                       Icons.chevron_right,
                       'Step forward (→)',
-                      () => player.step(1),
+                      atEnd ? null : () => player.step(1),
                     ),
-                    _button(Icons.last_page, 'Newest (End)', player.last),
+                    _button(Icons.last_page, 'Newest (End)', atEnd ? null : player.last),
                     const SizedBox(width: 8),
                     timeline,
                     const SizedBox(width: 8),
@@ -185,15 +193,37 @@ class LoopControlBar extends StatelessWidget {
     );
   }
 
+  /// `onPressed: null` disables it (dimmed).
   static Widget _button(
     IconData icon,
     String tooltip,
-    VoidCallback onPressed,
+    VoidCallback? onPressed,
   ) => IconButton(
-    icon: Icon(icon, color: _iconColor),
+    icon: Icon(icon, color: onPressed == null ? _disabledColor : _iconColor),
     tooltip: tooltip,
     onPressed: onPressed,
   );
+}
+
+/// The timeline's place while there is nothing to scrub (fewer than two
+/// frames): the bare track, so the bar keeps its layout.
+class _EmptyTrack extends StatelessWidget {
+  const _EmptyTrack();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      key: Key('emptyTrack'),
+      padding: EdgeInsets.symmetric(horizontal: LoopTimeline.handleHitWidth / 2),
+      child: Center(
+        child: SizedBox(
+          height: 4,
+          width: double.infinity,
+          child: ColoredBox(color: Color(0xFF2A3038)),
+        ),
+      ),
+    );
+  }
 }
 
 class _PlayButton extends StatelessWidget {
@@ -210,10 +240,11 @@ class _PlayButton extends StatelessWidget {
         IconButton(
           icon: Icon(
             playing ? Icons.pause : Icons.play_arrow,
-            color: _iconColor,
+            color: playing || player.length >= 2 ? _iconColor : _disabledColor,
           ),
           tooltip: playing ? 'Pause (Space)' : 'Play (Space)',
-          onPressed: player.togglePlay,
+          // Nothing to play with a single frame.
+          onPressed: playing || player.length >= 2 ? player.togglePlay : null,
         ),
         if (player.buffering)
           const Positioned(
@@ -361,10 +392,12 @@ class _OverflowMenu extends StatelessWidget {
       itemBuilder: (context) => [
         PopupMenuItem(
           value: () => player.step(-1),
+          enabled: player.length >= 2 && player.index > 0,
           child: const Text('Step back'),
         ),
         PopupMenuItem(
           value: () => player.step(1),
+          enabled: player.length >= 2 && player.index < player.length - 1,
           child: const Text('Step forward'),
         ),
         const PopupMenuDivider(),

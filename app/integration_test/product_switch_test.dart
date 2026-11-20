@@ -3,7 +3,9 @@ import 'package:darxen/src/rust/api/annotation.dart';
 import 'package:darxen/src/rust/api/live.dart';
 import 'package:darxen/src/rust/api/products.dart';
 import 'package:darxen/src/rust/frb_generated.dart';
+import 'package:darxen/widgets/loop_control_bar.dart';
 import 'package:darxen/widgets/product_toolbar.dart';
+import 'package:darxen/widgets/radar_geometry.dart';
 import 'package:darxen/widgets/radar_loop.dart';
 import 'package:darxen/widgets/radar_info_overlay.dart';
 import 'package:darxen/widgets/radar_view.dart';
@@ -15,7 +17,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../test/site_switch_test.dart' show FakeSources;
 
-/// Every `mock://` path decodes to the mock sweep (KTBW, 0.5°).
+/// A live KTBW ZDR scan: 300 km, where reflectivity reaches 460.
+const _zdr = '../crates/darxen_core/tests/samples/zdr-159-sample.sn';
+
+/// Every `mock://` path decodes to the mock sweep (KTBW, 0.5°, 460 km).
 List<LiveFrameInfo> _frames(String prefix) => [
   for (var i = 0; i < 2; i++) LiveFrameInfo(path: 'mock://$prefix$i', scanTimeEpoch: 1794931200 + 300 * i, seq: i),
 ];
@@ -32,7 +37,7 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async => RustLib.init());
 
-  testWidgets('a product switch keeps the site, map and view; the old picture stays until the new one', (
+  testWidgets('a product switch keeps the site, map, view, scale and bar; the old picture stays until the new one', (
     tester,
   ) async {
     final fakes = FakeSources();
@@ -62,22 +67,43 @@ void main() {
     final sweep = painter()!.sweep;
     final mapState = tester.state(find.byType(RadarView));
     final viewState = tester.state<RadarViewportState>(find.byType(RadarViewport));
-    final view = painter()!.view!.value.clone();
-
-    await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
+    // Zoomed in on a spot east of the radar, as a user comparing products would be.
+    final controller = painter()!.view! as TransformationController;
+    controller.value = viewMatrix(2.5, const Offset(-700, -300));
     await tester.pump();
-    expect(fakes.opened.last.$1, 'live://KTBW/N0U');
-    expect(find.text('Loading Velocity ~0.5°…'), findsOneWidget);
-    expect(painter()!.sweep, same(sweep), reason: 'the old picture stays');
-    final velocityChip = tester.widget<ProductChip>(find.byKey(ValueKey('chip-${Family.velocity.name}')));
-    expect(velocityChip.selected, isTrue);
+    final view = controller.value.clone();
+    final mapRect = tester.getRect(find.byType(RadarViewport));
+    final barHeight = tester.getSize(find.byType(LoopControlBar)).height;
+    expect(barHeight, kLoopBarHeight);
+    RadarGeometry geometry() =>
+        RadarGeometry.fromView(mapRect.size, painter()!.viewRangeKm, controller.value);
+    final before = geometry();
 
-    await fakes.send(tester, 'live://KTBW/N0U', _frames('u'));
+    // ZDR reaches 300 km where reflectivity reaches 460.
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit5);
+    await tester.pump();
+    expect(fakes.opened.last.$1, 'live://KTBW/N0X');
+    expect(find.text('Loading Differential reflectivity ~0.5°…'), findsOneWidget);
+    expect(painter()!.sweep, same(sweep), reason: 'the old picture stays');
+    final chip = tester.widget<ProductChip>(find.byKey(ValueKey('chip-${Family.differentialReflectivity.name}')));
+    expect(chip.selected, isTrue);
+    expect(tester.getRect(find.byType(RadarViewport)), mapRect, reason: 'loading does not resize the map');
+
+    // A single frame: the bar stays, with nothing to play.
+    await fakes.send(tester, 'live://KTBW/N0X', [
+      LiveFrameInfo(path: _zdr, scanTimeEpoch: 1794931800, seq: 0),
+    ]);
     await _waitUntil(tester, () => !identical(painter()?.sweep, sweep));
-    expect(find.text('Loading Velocity ~0.5°…'), findsNothing);
+    expect(painter()!.sweep.frame.maxRangeKm, 300);
+    expect(find.text('Loading Differential reflectivity ~0.5°…'), findsNothing);
     expect(tester.state(find.byType(RadarView)), same(mapState), reason: 'the map is kept, not reloaded');
     expect(tester.state(find.byType(RadarViewport)), same(viewState));
-    expect(painter()!.view!.value, view, reason: 'same site: the view stays put');
+    expect(controller.value, view, reason: 'same site: the view stays put');
+    final after = geometry();
+    expect(after.pxPerKm, closeTo(before.pxPerKm, 1e-9), reason: 'the same scale, though the range differs');
+    expect(after.origin, before.origin);
+    expect(tester.getRect(find.byType(RadarViewport)), mapRect, reason: 'one frame keeps the bar: same map size');
+    expect(tester.getSize(find.byType(LoopControlBar)).height, kLoopBarHeight);
 
     // ` goes back at once: the warm product's frames are still decoded.
     final loop = tester.state<RadarLoopViewState>(find.byType(RadarLoopView));
@@ -87,7 +113,8 @@ void main() {
     await tester.pump();
     expect(fakes.opened.length, 2, reason: 'no new watch');
     expect(painter()!.sweep, same(sweep), reason: 'the same decoded sweep: no reload');
-    expect(loop.sweeps.paths, containsAll(['mock://u0', 'mock://u1']), reason: 'and velocity is warm now');
+    expect(loop.sweeps.paths, contains(_zdr), reason: 'and ZDR is warm now');
+    expect(geometry().pxPerKm, closeTo(before.pxPerKm, 1e-9));
     await tester.pumpWidget(const SizedBox());
   });
 }

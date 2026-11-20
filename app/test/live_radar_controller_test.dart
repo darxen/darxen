@@ -3,7 +3,8 @@ import 'dart:async';
 import 'package:darxen/src/rust/api/annotation.dart';
 import 'package:darxen/src/rust/api/live.dart';
 import 'package:darxen/widgets/live_radar.dart';
-import 'package:flutter/widgets.dart';
+import 'package:darxen/widgets/loop_control_bar.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Frames `f<first>` … `f<last>`, scanned five minutes apart.
@@ -113,16 +114,17 @@ void main() {
 
   group('LiveRadarViewport', () {
     testWidgets('shows loading, then the error when nothing is cached', (tester) async {
+      // The control bar is docked from the start: it needs a MaterialApp.
       await tester.pumpWidget(
-        Directionality(
-          textDirection: TextDirection.ltr,
-          child: LiveRadarViewport(
+        MaterialApp(
+          home: LiveRadarViewport(
             controller: controller,
             config: ValueNotifier(testAnnotationConfig),
           ),
         ),
       );
       expect(find.text('Loading KTBW N0Q…'), findsOneWidget);
+      expect(find.byType(LoopControlBar), findsOneWidget, reason: 'the bar is there before any frame');
 
       updates.add(update(const [], error: 'LIST: connection refused'));
       await tester.pump();

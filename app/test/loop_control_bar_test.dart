@@ -84,6 +84,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Oldest (Home)'));
     expect(player.index, 0);
+    await tester.pump(); // the buttons follow the position
     await tester.tap(find.byTooltip('Step forward (→)'));
     expect(player.index, 1);
     player.play();
@@ -268,10 +269,45 @@ void main() {
     expect(find.byKey(const Key('hoverTime')), findsNothing);
   });
 
-  testWidgets('one frame: the bar takes no space', (tester) async {
-    await pumpBar(tester, playerFor(StaticLoopSource(window(0, 0))));
-    expect(tester.getSize(find.byType(LoopControlBar)).height, 0);
-    expect(find.byKey(LoopTimeline.trackKey), findsNothing);
+  IconButton button(WidgetTester tester, String tooltip) =>
+      tester.widget<IconButton>(find.widgetWithIcon(IconButton, {
+        'Oldest (Home)': Icons.first_page,
+        'Step back (←)': Icons.chevron_left,
+        'Play (Space)': Icons.play_arrow,
+        'Step forward (→)': Icons.chevron_right,
+        'Newest (End)': Icons.last_page,
+      }[tooltip]!));
+
+  bool enabled(WidgetTester tester, String tooltip) => button(tester, tooltip).onPressed != null;
+
+  testWidgets('one frame or none: the bar stays, with nothing to step or play', (tester) async {
+    for (final frames in [window(0, 0), window(0, -1)]) {
+      final player = playerFor(StaticLoopSource(frames));
+      await pumpBar(tester, player);
+      expect(tester.getSize(find.byType(LoopControlBar)).height, kLoopBarHeight, reason: '${frames.length} frames');
+      expect(find.byKey(LoopTimeline.trackKey), findsNothing);
+      expect(find.byKey(const Key('emptyTrack')), findsOneWidget);
+      for (final b in ['Oldest (Home)', 'Step back (←)', 'Play (Space)', 'Step forward (→)', 'Newest (End)']) {
+        expect(enabled(tester, b), isFalse, reason: '$b with ${frames.length} frames');
+      }
+      expect(find.byType(FrameCountMenu), findsOneWidget, reason: 'more frames can still be asked for');
+    }
+  });
+
+  testWidgets('the ends disable stepping past them', (tester) async {
+    final player = playerFor(StaticLoopSource(window(0, 3)));
+    await pumpBar(tester, player);
+    // The newest frame is selected.
+    expect((enabled(tester, 'Step back (←)'), enabled(tester, 'Oldest (Home)')), (true, true));
+    expect((enabled(tester, 'Step forward (→)'), enabled(tester, 'Newest (End)')), (false, false));
+    expect(enabled(tester, 'Play (Space)'), isTrue);
+    player.first();
+    await tester.pump();
+    expect((enabled(tester, 'Step back (←)'), enabled(tester, 'Oldest (Home)')), (false, false));
+    expect((enabled(tester, 'Step forward (→)'), enabled(tester, 'Newest (End)')), (true, true));
+    player.step(1);
+    await tester.pump();
+    expect(enabled(tester, 'Step back (←)') && enabled(tester, 'Step forward (→)'), isTrue);
   });
 
   testWidgets('narrow windows move the extra controls into a menu', (

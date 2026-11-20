@@ -269,8 +269,8 @@ void main() {
     );
     expect(
       tester.getSize(find.byType(LoopControlBar)).height,
-      0,
-      reason: 'one frame: no bar',
+      kLoopBarHeight,
+      reason: 'one frame: the bar stays, its controls disabled',
     );
 
     await show('../crates/darxen_core/tests/fixtures/p94r0-sample.sn');

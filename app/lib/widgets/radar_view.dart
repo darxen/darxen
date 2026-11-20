@@ -32,6 +32,7 @@ class RadarView extends StatefulWidget {
     this.siteInteraction,
     this.siteLookup = const FfiSiteLookup(),
     this.view,
+    this.viewRangeKm,
     this.onFrame,
     this.sweeps,
   });
@@ -51,6 +52,11 @@ class RadarView extends StatefulWidget {
   final SiteInteraction? siteInteraction;
   final SiteLookup siteLookup;
   final ValueListenable<Matrix4>? view;
+
+  /// The range [view]'s zoom 1 fits to the shorter side; every layer maps
+  /// km to pixels with it. `null` uses the sweep's own range. A viewport
+  /// fixes it so that frames with other ranges keep the scale.
+  final double? viewRangeKm;
 
   /// Where sweeps come from when set (a loop's preloaded frames): a frame
   /// already in the cache is swapped in without waiting, and the cache, not
@@ -223,15 +229,18 @@ class _RadarViewState extends State<RadarView> {
     if (sweep == null || site == null) {
       return const SizedBox.expand();
     }
-    // Every layer maps km to pixels with the sweep's range, so they align.
-    final maxRangeKm = sweep.frame.maxRangeKm;
+    // Every layer maps km to pixels with the same range, so they align.
+    final maxRangeKm = widget.viewRangeKm ?? sweep.frame.maxRangeKm;
     final cities = site.cities;
     final sites = widget.showSites ? site.sites : null;
     return Stack(
       fit: StackFit.expand,
       alignment: Alignment.topLeft,
       children: [
-        CustomPaint(painter: RadarPainter(sweep, view: widget.view), size: Size.infinite),
+        CustomPaint(
+          painter: RadarPainter(sweep, view: widget.view, viewRangeKm: maxRangeKm),
+          size: Size.infinite,
+        ),
         // The map in its own layer: a new sweep repaints only the radar
         // beneath it, and the rasterised map is reused from the GPU until
         // the view or site changes.
@@ -490,10 +499,16 @@ class RadarSweepResource {
 /// of the range circle; all polar math is in the shader, so radials stay
 /// sharp at any zoom.
 class RadarPainter extends CustomPainter {
-  RadarPainter(this.sweep, {this.view}) : super(repaint: view);
+  RadarPainter(this.sweep, {this.view, double? viewRangeKm})
+    : viewRangeKm = viewRangeKm ?? sweep.frame.maxRangeKm,
+      super(repaint: view);
 
   final RadarSweepResource sweep;
   final ValueListenable<Matrix4>? view;
+
+  /// The range the view's scale is measured against (see
+  /// [RadarView.viewRangeKm]); the sweep still ends at its own range.
+  final double viewRangeKm;
 
   /// Paint calls so far, for tests that check which layers repaint.
   @visibleForTesting
@@ -503,10 +518,11 @@ class RadarPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     paintCount++;
     final matrix = view?.value ?? Matrix4.identity();
-    final geometry = RadarGeometry.fromView(size, sweep.frame.maxRangeKm, matrix);
+    final geometry = RadarGeometry.fromView(size, viewRangeKm, matrix);
     // Zoomed out, most of the canvas is beyond range: don't shade it.
-    final area = (Offset.zero & size)
-        .intersect(Rect.fromCircle(center: geometry.origin, radius: geometry.rangeRadiusPx));
+    final area = (Offset.zero & size).intersect(
+      Rect.fromCircle(center: geometry.origin, radius: sweep.frame.maxRangeKm * geometry.pxPerKm),
+    );
     if (area.width <= 0 || area.height <= 0) return;
     sweep.bindGeometry(geometry);
     canvas.drawRect(area, Paint()..shader = sweep.shader);
@@ -514,5 +530,5 @@ class RadarPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(RadarPainter oldDelegate) =>
-      !identical(oldDelegate.sweep, sweep) || oldDelegate.view != view;
+      !identical(oldDelegate.sweep, sweep) || oldDelegate.view != view || oldDelegate.viewRangeKm != viewRangeKm;
 }

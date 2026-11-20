@@ -170,8 +170,17 @@ const double _kFlingDrag = 0.0000135;
 const double _kWheelScaleFactor = 200.0;
 
 class RadarViewportState extends State<RadarViewport> with TickerProviderStateMixin {
-  /// The shown frame's range; 460 km until the first frame arrives.
-  double _maxRangeKm = 460;
+  /// The range zoom 1 fits to the shorter side: the first frame's, then
+  /// fixed. Every layer maps km to pixels with it, so a product or site
+  /// with another range (velocity's 300 km after reflectivity's 460, a
+  /// TDWR) keeps the scale and nothing moves when it arrives.
+  double? _viewRangeKm;
+
+  /// [_viewRangeKm], or 460 km until the first frame arrives.
+  double get _maxRangeKm => _viewRangeKm ?? 460;
+
+  /// The shown frame's own range, for the double-tap reset.
+  double? _frameRangeKm;
 
   /// The shown frame's radar, once a frame is on screen.
   (double, double)? _site;
@@ -180,13 +189,15 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
 
   void _onFrame(RadarFrame frame) {
     final oldSite = _site;
-    final oldRange = _maxRangeKm;
-    _maxRangeKm = frame.maxRangeKm;
+    // The first frame sets the scale; RadarView drew it with its own range
+    // until now, which is the same.
+    if (_viewRangeKm == null) setState(() => _viewRangeKm = frame.maxRangeKm);
+    _frameRangeKm = frame.maxRangeKm;
     _site = (frame.siteLat, frame.siteLon);
     if (oldSite != null &&
         ((oldSite.$1 - frame.siteLat).abs() > SiteMapResource.siteToleranceDeg ||
             (oldSite.$2 - frame.siteLon).abs() > SiteMapResource.siteToleranceDeg)) {
-      _recenter(oldSite, oldRange, frame);
+      _recenter(oldSite, frame);
       // The sites move with the new radar. Another frame from the same
       // radar (a playing loop) keeps the hover and its tooltip.
       _setHover(null, null);
@@ -195,7 +206,7 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
   }
 
   /// Holds the new radar where it was on screen, then glides it to the centre.
-  void _recenter((double, double) oldSite, double oldRange, RadarFrame frame) {
+  void _recenter((double, double) oldSite, RadarFrame frame) {
     final size = context.size;
     if (size == null || size.isEmpty) return;
     final (double, double) newSiteKm;
@@ -207,8 +218,9 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
     final views = recenterViews(
       size: size,
       oldView: _controller.value,
-      oldMaxRangeKm: oldRange,
-      newMaxRangeKm: frame.maxRangeKm,
+      // One scale for every frame: the zoom carries over unchanged.
+      oldMaxRangeKm: _maxRangeKm,
+      newMaxRangeKm: _maxRangeKm,
       newSiteKm: newSiteKm,
     );
     _stopMotion();
@@ -420,7 +432,15 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
     if (tween != null) _controller.value = tween.value;
   }
 
-  void _resetView() => animateTo(Matrix4.identity());
+  /// Fits the shown frame's range to the view, centred on the radar.
+  void _resetView() {
+    final size = context.size;
+    final frameRange = _frameRangeKm;
+    if (size == null || frameRange == null) return animateTo(Matrix4.identity());
+    final scale = _maxRangeKm / frameRange;
+    final centre = size.center(Offset.zero);
+    animateTo(viewMatrix(scale, centre - centre * scale));
+  }
 
   /// Animates the view to [target] (a uniform scale + translation) over
   /// [duration] (default [RadarViewport.resetDuration]). New input stops it.
@@ -468,6 +488,7 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
               siteInteraction: _sites,
               siteLookup: widget.siteLookup,
               view: _controller,
+              viewRangeKm: _viewRangeKm,
               onFrame: _onFrame,
               sweeps: widget.sweeps,
             ),

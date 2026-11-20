@@ -171,13 +171,10 @@ class LiveRadarViewport extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: controller,
-      builder: (context, child) =>
-          controller.selectedPath == null ? Center(child: _LiveMessage(controller)) : child!,
-      // The frames name their own radar (from the site table), so the
-      // label always matches the sweep on screen, even mid-switch.
-      child: RadarLoopView(
+    // The loop view (and its control bar) stays mounted from the start, so
+    // the map's size never changes; before the first frame the message is
+    // drawn over the empty map.
+    final view = RadarLoopView(
         source: controller,
         config: config,
         warm: sourceController?.warm,
@@ -187,7 +184,18 @@ class LiveRadarViewport extends StatelessWidget {
           final switching = sourceController;
           return switching == null ? line : SwitchStatusLine(controller: switching, child: line);
         },
-      ),
+    );
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        view,
+        ListenableBuilder(
+          listenable: controller,
+          builder: (context, _) => controller.selectedPath == null
+              ? Center(child: _LiveMessage(controller))
+              : const SizedBox.shrink(),
+        ),
+      ],
     );
   }
 }
