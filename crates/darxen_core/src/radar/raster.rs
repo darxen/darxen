@@ -61,9 +61,10 @@ pub struct RadarRaster {
 pub struct RadarMetadata {
     /// Four-letter radar id, e.g. `KTBW` or `TTPA`.
     ///
-    /// Derived from the AWIPS id as `K` + id (WSR-88D) or `T` + id (TDWR),
-    /// which is wrong outside CONUS (`TJUA`, `PHKI`): callers that know the
-    /// source replace it.
+    /// The listed site ([`crate::sites`]) within 3 km of the PDB's radar
+    /// location, so non-CONUS ids (`TJUA`, `PHKI`) come out right. Radars
+    /// missing from the table fall back to `K` + AWIPS id (WSR-88D) or
+    /// `T` + id (TDWR).
     pub site_icao: String,
     /// Level III product code (PDB HW16).
     pub product_code: i16,
@@ -266,10 +267,16 @@ fn value_scale(encoding: RadialEncoding, kind: ProductKind, pdb: &ProductDescrip
 
 /// [`RadarMetadata`] from the PDB, per ICD 2620001 Figure 3-6 and Table V.
 fn metadata(pdb: &ProductDescription, info: &ProductInfo, awips_site: &str, value_scale: ValueScale) -> RadarMetadata {
-    let site_icao = match (awips_site, info.network) {
-        ("UNKNOWN", _) => awips_site.to_owned(),
-        (id, Network::Wsr88d) => format!("K{id}"),
-        (id, Network::Tdwr) => format!("T{id}"),
+    // The radar's own location names it, which also covers non-CONUS ids
+    // (TJUA, PHKI, PGUA) the AWIPS id cannot; the K/T rule is the fallback
+    // for radars missing from the site table.
+    let listed = crate::sites::nearest_on(info.network, pdb.latitude_deg(), pdb.longitude_deg(), 3.0)
+        .map(|(site, _)| site.icao.clone());
+    let site_icao = match (listed, awips_site, info.network) {
+        (Some(icao), _, _) => icao,
+        (None, "UNKNOWN", _) => awips_site.to_owned(),
+        (None, id, Network::Wsr88d) => format!("K{id}"),
+        (None, id, Network::Tdwr) => format!("T{id}"),
     };
     // HW47 / HW48 are signed; -33 marks max reflectivity as unavailable (Table V, Note 6).
     let (hw47, hw48) = (f32::from(pdb.p4 as i16), f32::from(pdb.p5 as i16));

@@ -6,6 +6,8 @@ import 'src/rust/frb_generated.dart';
 import 'widgets/live_radar.dart';
 import 'widgets/radar_info_overlay.dart';
 import 'widgets/radar_loop.dart';
+import 'widgets/radar_source_controller.dart';
+import 'widgets/site_layer.dart';
 
 /// Choose the product with `--dart-define=RADAR_FILE=...`:
 /// * a Level III file path;
@@ -18,16 +20,14 @@ import 'widgets/radar_loop.dart';
 /// * `mock://` (the default), a synthetic frame generated in Rust.
 ///
 /// Loops play with Space, step with ←/→, change speed with `-`/`+` and
-/// length with `[`/`]`.
+/// length with `[`/`]`. Click a radar site on the map to switch to it (live);
+/// `S` shows or hides the sites.
 const radarFile = String.fromEnvironment('RADAR_FILE', defaultValue: 'mock://');
 
 /// Times in the overlay: `--dart-define=TIME_DISPLAY=both|utc|local`
 /// (default both). The `T` key cycles them at run time and `L` toggles the
 /// colour legend.
-const timeDisplay = String.fromEnvironment(
-  'TIME_DISPLAY',
-  defaultValue: 'both',
-);
+const timeDisplay = String.fromEnvironment('TIME_DISPLAY', defaultValue: 'both');
 
 Future<void> main() async {
   await RustLib.init();
@@ -49,67 +49,96 @@ class DarxenApp extends StatelessWidget {
       title: 'Darxen',
       home: Scaffold(
         backgroundColor: const Color(0xFF101418),
-        body: radarFile.toLowerCase().startsWith('live://')
-            ? LiveRadarHome(uri: radarFile, config: config)
-            : FileRadarHome(path: radarFile, config: config),
+        body: RadarHome(source: radarFile, config: config),
       ),
     );
   }
 }
 
-/// Owns the [LiveRadarController] for a `live://` source.
-class LiveRadarHome extends StatefulWidget {
-  const LiveRadarHome({super.key, required this.uri, required this.config});
+/// The app's radar: whatever [source] names first, then any radar site
+/// clicked on the map ([RadarSourceController]).
+class RadarHome extends StatefulWidget {
+  const RadarHome({
+    super.key,
+    required this.source,
+    required this.config,
+    this.open,
+    this.uriForSite,
+  });
 
-  final String uri;
+  /// A `live://` URI, a Level III file or directory, or `mock://`.
+  final String source;
   final ValueNotifier<AnnotationConfig> config;
 
+  /// Opens live sources (tests pass fakes).
+  final LiveControllerFactory? open;
+  final SiteUriBuilder? uriForSite;
+
   @override
-  State<LiveRadarHome> createState() => _LiveRadarHomeState();
+  State<RadarHome> createState() => RadarHomeState();
 }
 
-class _LiveRadarHomeState extends State<LiveRadarHome> {
-  LiveRadarController? _controller;
-  Object? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    try {
-      _controller = LiveRadarController.live(widget.uri);
-    } catch (error) {
-      _error = error;
-    }
-  }
+class RadarHomeState extends State<RadarHome> {
+  late final RadarSourceController sources = RadarSourceController(
+    widget.source,
+    open: widget.open,
+    uriForSite: widget.uriForSite,
+  );
 
   @override
   void dispose() {
-    _controller?.dispose();
+    sources.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final controller = _controller;
-    if (controller == null) {
-      return Center(
-        child: Text(
-          '${widget.uri}: $_error',
-          style: const TextStyle(color: Color(0xFFFF6E6E)),
-        ),
-      );
-    }
-    return LiveRadarViewport(controller: controller, config: widget.config);
+    return SitePickerScope(
+      picker: sources,
+      child: ListenableBuilder(
+        listenable: sources,
+        builder: (context, _) {
+          final active = sources.active;
+          if (active != null) {
+            // One viewport across site switches: its view, and the old
+            // picture until the new one is ready, carry over.
+            return LiveRadarViewport(
+              key: const ValueKey('live'),
+              controller: active,
+              config: widget.config,
+              sourceController: sources,
+            );
+          }
+          final path = sources.filePath;
+          if (path != null) {
+            return FileRadarHome(
+              path: path,
+              config: widget.config,
+              status: (child) => SwitchStatusLine(controller: sources, child: child),
+            );
+          }
+          return Center(
+            child: Text(
+              '${sources.activeUri}: ${sources.error}',
+              style: const TextStyle(color: Color(0xFFFF6E6E)),
+            ),
+          );
+        },
+      ),
+    );
   }
 }
 
 /// A file, or a directory played as a loop: asks Rust to list [path] as a
 /// directory first, and shows it as a single file if that fails.
 class FileRadarHome extends StatefulWidget {
-  const FileRadarHome({super.key, required this.path, required this.config});
+  const FileRadarHome({super.key, required this.path, required this.config, this.status});
 
   final String path;
   final ValueNotifier<AnnotationConfig> config;
+
+  /// Wraps the bottom-right block (the site-switch status line).
+  final Widget Function(Widget child)? status;
 
   @override
   State<FileRadarHome> createState() => _FileRadarHomeState();
@@ -183,12 +212,20 @@ class _FileRadarHomeState extends State<FileRadarHome> {
         child: Text(error, style: const TextStyle(color: Color(0xFFFF6E6E))),
       );
     }
-    if (loop != null) return RadarLoopView(source: loop, config: widget.config);
+    final status = widget.status ?? (child) => child;
+    if (loop != null) {
+      return RadarLoopView(
+        source: loop,
+        config: widget.config,
+        bottomRight: (player) => status(LoopStatusLine(player: player)),
+      );
+    }
     return RadarInfoShortcuts(
       config: widget.config,
       child: AnnotatedRadarViewport(
         filePath: widget.path,
         config: widget.config,
+        bottomRight: status(const SizedBox.shrink()),
       ),
     );
   }

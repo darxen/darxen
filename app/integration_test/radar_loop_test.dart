@@ -9,6 +9,7 @@ import 'package:darxen/widgets/radar_info_overlay.dart';
 import 'package:darxen/widgets/radar_loop.dart';
 import 'package:darxen/widgets/radar_view.dart';
 import 'package:darxen/widgets/radar_viewport.dart';
+import 'package:darxen/widgets/site_layer.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -148,7 +149,7 @@ void main() {
   );
 
   testWidgets(
-    'loop steps repaint only the radar: map, cities and legend stay cached',
+    'loop steps repaint only the radar: map, cities, sites and legend stay cached',
     (tester) async {
       final state = await pumpLoop(tester);
       bool has<T>() => tester
@@ -156,7 +157,7 @@ void main() {
           .any((p) => p.painter is T);
       await _waitUntil(
         tester,
-        () => has<CityPainter>() && has<OverlayPainter>(),
+        () => has<CityPainter>() && has<OverlayPainter>() && has<SitePainter>(),
       );
       await _waitUntil(
         tester,
@@ -170,6 +171,7 @@ void main() {
       OverlayPainter.paintCount = 0;
       CityPainter.paintCount = 0;
       RadarLegend.paintCount = 0;
+      SitePainter.paintCount = 0;
       var builds = 0;
       for (final step in [-1, -1, 2]) {
         state.player.step(step);
@@ -196,6 +198,7 @@ void main() {
         reason: 'the map layer stays cached',
       );
       expect(CityPainter.paintCount, 0, reason: 'cities stay cached');
+      expect(SitePainter.paintCount, 0, reason: 'radar sites stay cached');
       expect(
         RadarLegend.paintCount,
         0,

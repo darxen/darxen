@@ -579,3 +579,115 @@
     - buffering resuming on load completion.
   - The new integration test steps and plays a preloaded 3-frame mock loop. `RadarPainter` repaints each step, while `OverlayPainter`, `CityPainter` and the legend paint 0 times. With the boundary removed, the same test sees `OverlayPainter` paint 6 times.
   - Not yet done: measuring CPU use in the running app (`flutter run`, loop playing, compared with GRLevel3).
+
+## Radar site picker: site pips, click to switch sites
+- **Goal**: Every WSR-88D and TDWR site is drawn on the map as a labelled pip, more prominent than cities. Hovering shows the site's name. Clicking a site switches the view to it: the map is re-projected around the new site and recentered, its frames are fetched, and the new site is monitored. Builds on *Unlimited map extent* (the wide base map and `RadarProjection::unproject`).
+- **Crate / File Targets**:
+  - `crates/darxen_mapprep/src/bin/radar-sites.rs` (new): converts NCEI's `nexrad-stations.txt` to CSV.
+  - `crates/darxen_core/data/radar_sites.csv` (new, checked in).
+  - `crates/darxen_core/src/sites.rs` (new top-level module).
+  - `crates/darxen_core/src/annotation.rs` / `radar/raster.rs`: take `site_icao` from the site table.
+  - `crates/darxen_fetch/src/source.rs`: product equivalents across networks.
+  - `app/rust/src/api/sites.rs` (new), then regenerate the bindings.
+  - `app/lib/widgets/site_layer.dart` (new): `SiteLayer`, `SitePainter`, `placeSites`, `SiteStyle`.
+  - `app/lib/widgets/city_painter.dart`: `placeCities` accepts already-occupied label rects.
+  - `app/lib/widgets/radar_view.dart`: the site layer is drawn above cities.
+  - `app/lib/widgets/radar_viewport.dart`: tap/hover hit-testing and `animateTo`.
+  - `app/lib/widgets/live_radar.dart` / `app/lib/main.dart`: `RadarSourceController` handles site switching.
+  - `app/test/site_layer_test.dart`, `app/test/site_switch_test.dart` (new).
+- **Technical Design**:
+  - **Site data**:
+    - Source: NCEI HOMR `nexrad-stations.txt` (fixed-width, header row; `https://www.ncei.noaa.gov/access/homr/file/nexrad-stations.txt`). Fetch it manually, and record the URL and the fetch date in the CSV header comment.
+    - `radar-sites <stations.txt> > crates/darxen_core/data/radar_sites.csv` finds the column positions from the header and dashes rows, so it doesn't hard-code offsets. It keeps `STNTYPE` `NEXRAD` and `TDWR` and writes `icao,network,name,state,lat,lon,elevation_ft`, sorted by ICAO.
+    - Optional `--check-tgftp` lists `DS.p94r0` and `DS.180z0` (2 `LIST`s through `FtpRemote`) and drops sites with no `SI.<id>` directory, such as test and decommissioned sites. Their count is printed.
+    - Compare the output with legacy `../darxen-c/src/darxen/Sites.xml` (157 WSR-88D sites) in a test-time check: every legacy site is present (or listed as removed), and coordinates are within 0.01°.
+  - **`darxen_core::sites`**:
+    - `RadarSite { icao, network: Network, name, state, lat_deg, lon_deg, elevation_ft }`, parsed once from `include_str!` into a `LazyLock<Vec<RadarSite>>`. `Network` is the one from `product_info`.
+    - API: `all() -> &'static [RadarSite]`, `by_icao(&str)` (case-insensitive; also accepts the 3-letter id for `K` sites), and `nearest(lat, lon, max_km) -> Option<(&RadarSite, f64)>` (haversine).
+    - `RadarMetadata.site_icao` becomes `sites::nearest(pdb_lat, pdb_lon, 3.0)` → its ICAO, falling back to today's K/T prefix rule. That fixes non-CONUS ICAOs (TJUA, PHKI, PGUA) without the bridge's `site_icao` override, which stays as an explicit override.
+  - **Product equivalents** (`darxen_fetch::ProductSpec::for_network(&self, Network) -> ProductSpec`):
+    - WSR-88D → TDWR: `p94r0`/`153r0`/`p19r0` → `180z0`, and `p99v0`/`154v0`/`p27v0` → `182v0`.
+    - TDWR → WSR-88D: `180z0`/`186z0` → `p94r0`, and `182v0` → `p99v0`.
+    - Anything else falls back to that network's default reflectivity product. Keep it as a table next to `ALIASES`.
+  - **Bridge `api/sites.rs`**:
+    - `#[frb(sync)] radar_sites() -> Vec<RadarSiteInfo>`, called once and cached in Dart.
+    - `#[frb(sync)] project_sites(site_lat, site_lon) -> Float32List`: `[dx, dy]` per site in `radar_sites()` order, with `Hemisphere` culling as `NaN`.
+    - `#[frb(sync)] unproject(site_lat, site_lon, x_km, y_km) -> (f64, f64)`.
+    - `#[frb(sync)] nearest_site(lat, lon, max_km) -> Option<u32>` (index).
+    - `#[frb(sync)] live_uri_for_site(icao, current_product) -> String`, which applies `for_network`.
+  - **Drawing** (`SiteLayer`/`SitePainter`, a layer above cities in `RadarView`'s stack; it shares `RadarGeometry`):
+    - **WSR-88D**: a 7 dp square pip in `0xFF00D8FF` (cyan) with a 1.5 dp `0xFF101418` outline, and a bold 12.5 sp label in the same cyan with a 2 px black shadow, 5 dp right of the pip.
+    - **TDWR**: a 7 dp diamond in `0xFF7FE0C8` with a matching label, so the two networks are easy to tell apart.
+    - **Current site**: a 10 dp white ring around its pip and a white label.
+    - **Hovered site**: a brighter label with an underline.
+    - Sites are drawn at every zoom, with no cut-off.
+    - **Label placement**: `placeSites` places the current site first, then the others by distance from the screen centre. A label that would overlap one already placed is dropped, but its pip still draws and stays clickable.
+    - `placeCities(…, occupied: _RectGrid)` is then seeded with the site label rects *and* pip rects, so city labels avoid sites. That makes sites strictly more prominent.
+    - `S` toggles the site layer (`RadarInfoShortcuts`).
+  - **Hit-testing (click → lat/lon → site)**:
+    - In `RadarViewport`, a tap and a mouse hover both go through `RadarGeometry.screenToKm` → `unproject` (bridge) → lat/lon.
+    - That's matched with `nearest_site(lat, lon, maxKm)`, where `maxKm = 16 px / pxPerKm`. A tap inside a placed label's rect also selects that label's site.
+    - The tap goes through `GestureDetector.onTapUp`. The existing double-tap reset delays single taps by `kDoubleTapTimeout`, which is acceptable.
+    - Hovering over a site shows a pointer cursor (`SystemMouseCursors.click`) and a tooltip: `KTLX · Oklahoma City, OK · WSR-88D`, with the cursor's lat/lon on a second line (`35.33°N 97.28°W`).
+    - Tapping the current site does nothing.
+  - **Switching** (`RadarSourceController`, a `ChangeNotifier` owning the current `LiveRadarController`/`RadarLoopPlayer` pair; `main.dart` builds the view from it):
+    1. `selectSite(icao)` builds the new URI with `live_uri_for_site(icao, currentProduct)`. File and `mock://` sources switch to live too.
+    2. It creates the new controller and player. They keep the frame count and speed, the trim is cleared, and playback stays playing if it was.
+    3. The **old picture stays on screen** until the new source's first frame is ready. Meanwhile the overlay's bottom-right block shows `Switching to KTLX…`. Cached frames usually make this immediate.
+    4. When the first frame is ready, the old controller is disposed, which stops its watch and releases the FTP connection if idle. The `SweepCache` is cleared and the new site's map is projected (`SiteMapResource` misses on the site).
+    5. **Recenter animation**: the view jumps so the new site sits at the screen position it had in the old projection, at the same zoom (forward-project the new site in the old geometry, then set the translation). It then animates to centered over 300 ms via a new `RadarViewport.animateTo(Matrix4)`, which reuses the reset animation.
+    6. If the new source fails with no frames (e.g. a site is down), the error shows in the overlay with the new site selected. Clicking another site, or the old one, switches again.
+- **Verification / Done Criteria**:
+  - `cargo test -p darxen_core`:
+    - The CSV parses, with ≥ 150 WSR-88D and ≥ 40 TDWR sites, unique ICAOs, and coordinates in range.
+    - `by_icao("ktbw")`, `by_icao("TBW")` and `by_icao("TTPA")` all resolve.
+    - `nearest` near Tampa returns KTBW or TTPA, depending on the point.
+    - Every legacy `Sites.xml` site is present within 0.01°, or listed in the test's removed list.
+    - The fixture metadata gives `KTBW`/`TTPA`.
+  - `cargo test -p darxen_fetch`: `for_network` round-trips the reflectivity and velocity pairs and falls back for unmapped products.
+  - `cargo run -p darxen_mapprep --bin radar-sites -- <stations.txt>` reproduces the checked-in CSV byte for byte.
+  - `cargo clippy --workspace --all-targets` is clean, `flutter_rust_bridge_codegen generate` succeeds, and `flutter test` passes:
+    - `site_layer_test.dart`: placement order puts the current site first; overlapping labels are dropped but the pips are kept; city labels avoid site rects; a tap at a pip's screen position resolves to that site through `screenToKm` + `unproject` (with a fake bridge); a tap 30 px away resolves to nothing; `S` toggles the layer.
+    - `site_switch_test.dart` (fakes for the controller factory): the old frame stays shown until the new first frame; the old controller is disposed afterwards; frame count and speed carry over and the trim is cleared; the `Switching to…` text shows; a failed switch shows the error; the recenter animation ends with the new site at the canvas centre.
+  - `flutter test integration_test -d linux` with the real FFI: tap KTLX's pip from a KTBW mock view and confirm `selectSite('KTLX')` is requested. A `unproject` round trip through the bridge matches Rust within 1e-6°.
+  - GUI: with `flutter run -d linux --dart-define=RADAR_FILE=live://KTBW/N0Q`, check that:
+    - zoomed out, neighbouring sites (KTLH, KJAX, KMLB, KAMX, KBYX, TTPA, TMCO) show as cyan pips with labels that win over city labels;
+    - hovering shows the tooltip with lat/lon;
+    - clicking KJAX recenters smoothly, shows `Switching to KJAX…` only briefly, and starts updating;
+    - clicking TTPA switches the product to TR0;
+    - clicking back to KTBW returns to N0Q.
+
+- **Completed 2026-11-19.** Implementation notes:
+  - **Site table**: `radar-sites` (`crates/darxen_mapprep/src/bin/radar-sites.rs`) finds the columns from the header and dash rows and title-cases names, keeping acronyms such as AFB and NSSL. It read the copy of `nexrad-stations.txt` already in `../shapefiles/noaa/`, so nothing was downloaded.
+    - `--check-tgftp` lists `DS.p94r0`/`DS.180z0` through a new `FtpRemote::list_dir`. It dropped 6 of 210 stations: KCRI, KOUN, KLIX (replaced by KHDC), LPLA, TJBQ and TJRV.
+    - The checked-in CSV has 159 WSR-88D and 45 TDWR sites, and rerunning with `--check-tgftp` reproduces it byte for byte.
+  - **Legacy check**: `tests/sites_test.rs` compares the table with a copy of the legacy `Sites.xml` (`crates/darxen_core/tests/legacy_sites.xml`).
+    - KLIX is listed as removed.
+    - KFDX is listed as a legacy error: the legacy longitude is off by 0.01°, while HOMR's matches Cannon AFB.
+  - **`darxen_core::sites`**: `all`/`by_icao`/`nearest`, plus `nearest_on(network, …)`. `RadarMetadata.site_icao` is the same-network site within 3 km of the PDB location, falling back to the K/T rule. `LiveRadarViewport` no longer passes the bridge's `site_icao` override, so the label always matches the sweep on screen, even mid-switch.
+  - **`ProductSpec`**: added `for_network`, `network`, `default_for` and `alias`. `alias` is used for `live_uri_for_site`, so `N0Q` ↔ `TR0` round-trips.
+  - **Bridge `api/sites.rs`**: as specified, except that `unproject` returns a `GeoPoint { lat_deg, lon_deg }` struct rather than a tuple. It also adds `project_point(site, lat, lon) -> (x, y)` for the recenter animation.
+  - **Site layer** (`site_layer.dart`): `SiteStyle`/`standardSites`, `SiteLookup` (FFI or fake), `placeSites`, `siteAt`, `SiteLayer` (part of `SiteMapResource`, projected once per site), `SiteInteraction`, `SitePainter`, and the `SitePicker`/`SitePickerScope` interface.
+    - Two placement rules beyond the spec, added after the integration test showed a neighbour's label stealing clicks:
+      - Labels other than the current site's also avoid other sites' pips.
+      - A direct pip hit (≤ 6 px) wins over a label hit.
+    - City labels avoid site pips and labels through `placeCities(occupied:)`. `_RectGrid` became the public `RectGrid`.
+  - **Repaint boundaries**: `SitePainter` has its own `RepaintBoundary` above the map boundary, not inside it as the last note suggested, so that hovering repaints only the sites. The loop paint test now also expects 0 `SitePainter` paints while stepping.
+  - **`S` toggle**: hiding sites keeps the projected layer, so showing them again is instant.
+  - **`RadarViewport`**:
+    - The state is now public (`RadarViewportState.animateTo`), and the double-tap reset uses `animateTo`.
+    - Hovering a site shows a pointer cursor and a tooltip (site line plus the cursor's lat/lon).
+    - `onTapUp` is registered only under a `SitePickerScope` with sites shown.
+    - When the frame's site changes, it applies `recenterViews` (a pure function): the view jumps to hold the new radar at its old screen spot at the same px/km, then eases to the centre over 300 ms.
+  - **`RadarSourceController`** (`radar_source_controller.dart`, a `SitePicker`) holds the active and pending `LiveRadarController`s.
+    - The pending source is promoted when it lists frames, and the old one is disposed then.
+    - Selecting the active site cancels a pending switch.
+    - A pending failure (stream error, update error, or offline with no frames) shows in `SwitchStatusLine` while the old picture stays.
+    - `main.dart`'s `RadarHome` replaces `LiveRadarHome`. File and `mock://` sources switch to live; that path remounts the view, so the recenter animation applies to live → live switches only.
+  - **`RadarLoopView` source swap**: on a source change, `RadarLoopView` swaps in `player.successor(newSource)`, which carries speed and playing state and clears the trim. The viewport and the old sweep (the `SweepCache` `shown` frame) stay until the new sweep decodes.
+    - Bug fixed: preloads completing after a player was disposed called `notifyListeners`. They now return early.
+  - **Verification**:
+    - `cargo check`/`clippy --workspace --all-targets` clean; `cargo test --workspace` passes 187 tests.
+    - `flutter analyze` clean; `flutter test` passes 97 (new: `site_layer_test.dart`, `site_switch_test.dart`).
+    - `flutter test integration_test -d linux` passes 31 (new: `site_picker_test.dart`, which round-trips `unproject` within 1e-6° and hovers and clicks KTLX on a KTBW mock view through the real FFI). The full run caught a tooltip `Column` that needed `Directionality`; it is fixed.
+  - **Not done**: the GUI checks in the spec (pips around KTBW, smooth KJAX switch, TTPA → TR0 and back) need a `flutter run` session.

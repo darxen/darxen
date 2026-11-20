@@ -89,6 +89,12 @@ impl FtpRemote {
         self.lock().config.clone()
     }
 
+    /// `LIST` of an absolute server directory, as raw lines, e.g. the
+    /// `SI.*` site directories under a product directory.
+    pub fn list_dir(&self, dir: &str) -> Result<Vec<String>, FetchError> {
+        self.lock().transfer("LIST", |stream| stream.list(Some(dir)))
+    }
+
     /// Closes the connection (it reopens on the next request).
     pub fn disconnect(&self) {
         self.lock().close();

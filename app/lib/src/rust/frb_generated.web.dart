@@ -11,6 +11,7 @@ import 'api/annotation.dart';
 import 'api/live.dart';
 import 'api/overlay.dart';
 import 'api/radar.dart';
+import 'api/sites.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -111,6 +112,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Legend dco_decode_box_autoadd_legend(dynamic raw);
 
   @protected
+  int dco_decode_box_autoadd_u_32(dynamic raw);
+
+  @protected
   CityPoint dco_decode_city_point(dynamic raw);
 
   @protected
@@ -124,6 +128,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   FrameInfo dco_decode_frame_info(dynamic raw);
+
+  @protected
+  GeoPoint dco_decode_geo_point(dynamic raw);
 
   @protected
   int dco_decode_i_16(dynamic raw);
@@ -180,6 +187,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
   @protected
+  List<RadarSiteInfo> dco_decode_list_radar_site_info(dynamic raw);
+
+  @protected
   LiveFrameInfo dco_decode_live_frame_info(dynamic raw);
 
   @protected
@@ -201,6 +211,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Legend? dco_decode_opt_box_autoadd_legend(dynamic raw);
 
   @protected
+  int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
+
+  @protected
   Uint8List? dco_decode_opt_list_prim_u_8_strict(dynamic raw);
 
   @protected
@@ -208,6 +221,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   RadarFrame dco_decode_radar_frame(dynamic raw);
+
+  @protected
+  RadarSiteInfo dco_decode_radar_site_info(dynamic raw);
+
+  @protected
+  (double, double) dco_decode_record_f_64_f_64(dynamic raw);
+
+  @protected
+  SiteNetwork dco_decode_site_network(dynamic raw);
 
   @protected
   TimeDisplay dco_decode_time_display(dynamic raw);
@@ -313,6 +335,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Legend sse_decode_box_autoadd_legend(SseDeserializer deserializer);
 
   @protected
+  int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
   CityPoint sse_decode_city_point(SseDeserializer deserializer);
 
   @protected
@@ -326,6 +351,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   FrameInfo sse_decode_frame_info(SseDeserializer deserializer);
+
+  @protected
+  GeoPoint sse_decode_geo_point(SseDeserializer deserializer);
 
   @protected
   int sse_decode_i_16(SseDeserializer deserializer);
@@ -388,6 +416,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
+  List<RadarSiteInfo> sse_decode_list_radar_site_info(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   LiveFrameInfo sse_decode_live_frame_info(SseDeserializer deserializer);
 
   @protected
@@ -409,6 +442,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Legend? sse_decode_opt_box_autoadd_legend(SseDeserializer deserializer);
 
   @protected
+  int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
   Uint8List? sse_decode_opt_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
@@ -416,6 +452,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   RadarFrame sse_decode_radar_frame(SseDeserializer deserializer);
+
+  @protected
+  RadarSiteInfo sse_decode_radar_site_info(SseDeserializer deserializer);
+
+  @protected
+  (double, double) sse_decode_record_f_64_f_64(SseDeserializer deserializer);
+
+  @protected
+  SiteNetwork sse_decode_site_network(SseDeserializer deserializer);
 
   @protected
   TimeDisplay sse_decode_time_display(SseDeserializer deserializer);
@@ -544,6 +589,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_legend(Legend self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
+
+  @protected
   void sse_encode_city_point(CityPoint self, SseSerializer serializer);
 
   @protected
@@ -557,6 +605,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_frame_info(FrameInfo self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_geo_point(GeoPoint self, SseSerializer serializer);
 
   @protected
   void sse_encode_i_16(int self, SseSerializer serializer);
@@ -646,6 +697,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_radar_site_info(
+    List<RadarSiteInfo> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_live_frame_info(LiveFrameInfo self, SseSerializer serializer);
 
   @protected
@@ -673,6 +730,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
+
+  @protected
   void sse_encode_opt_list_prim_u_8_strict(
     Uint8List? self,
     SseSerializer serializer,
@@ -686,6 +746,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_radar_frame(RadarFrame self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_radar_site_info(RadarSiteInfo self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_record_f_64_f_64(
+    (double, double) self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_site_network(SiteNetwork self, SseSerializer serializer);
 
   @protected
   void sse_encode_time_display(TimeDisplay self, SseSerializer serializer);

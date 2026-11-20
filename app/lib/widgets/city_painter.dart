@@ -7,6 +7,7 @@ import '../src/rust/api/overlay.dart';
 import 'map_sources.dart';
 import 'overlay_painter.dart' show packCell;
 import 'radar_geometry.dart';
+import 'site_layer.dart';
 
 /// Bundled city point layer (`.shp` + `.dbf`) and how to draw it.
 @immutable
@@ -95,18 +96,20 @@ class CityPlacement {
 /// returns them): larger cities are placed first, so they win label space,
 /// and the scan stops at the first city below the zoom's population cut-off.
 /// Cities outside the canvas are skipped. A label is placed to the right of
-/// its marker unless its box intersects a label placed earlier this frame;
-/// the marker is drawn either way.
+/// its marker unless its box intersects a label placed earlier this frame
+/// or a box in [occupied] (the radar sites' pips and labels, which win over
+/// cities); the marker is drawn either way. [occupied] is added to.
 List<CityPlacement> placeCities({
   required List<CityPoint> cities,
   required RadarGeometry geometry,
   required Size canvasSize,
   required Size Function(int index) labelSize,
   double labelGap = 4.0,
+  RectGrid? occupied,
 }) {
   final minimum = minimumPopulationForView(geometry.zoom, geometry.pxPerKm);
   final visible = Offset.zero & canvasSize;
-  final placedLabels = _RectGrid(64);
+  final placedLabels = occupied ?? RectGrid();
   final placements = <CityPlacement>[];
 
   for (var i = 0; i < cities.length; i++) {
@@ -134,8 +137,8 @@ List<CityPlacement> placeCities({
 
 /// Uniform grid over placed label boxes so overlap tests touch only nearby
 /// labels instead of every label placed so far.
-class _RectGrid {
-  _RectGrid(this.cell);
+class RectGrid {
+  RectGrid([this.cell = 64]);
 
   final double cell;
   final Map<int, List<Rect>> _cells = {};
@@ -200,12 +203,16 @@ class CityLayer {
 }
 
 /// Draws city markers (one batched `drawRawPoints` call) and decluttered labels.
+///
+/// With [sites], city labels keep clear of the radar sites' pips and labels.
 class CityPainter extends CustomPainter {
-  CityPainter({required this.layer, required this.maxRangeKm, this.view}) : super(repaint: view);
+  CityPainter({required this.layer, required this.maxRangeKm, this.view, this.sites})
+      : super(repaint: view);
 
   final CityLayer layer;
   final double maxRangeKm;
   final ValueListenable<Matrix4>? view;
+  final SiteLayer? sites;
 
   /// Paint calls so far, for tests that check which layers repaint.
   @visibleForTesting
@@ -223,6 +230,7 @@ class CityPainter extends CustomPainter {
       canvasSize: size,
       labelSize: (i) => layer.label(i).size,
       labelGap: style.labelGap,
+      occupied: sites?.occupied(geometry, size),
     );
     if (placements.isEmpty) return;
 
@@ -260,5 +268,6 @@ class CityPainter extends CustomPainter {
   bool shouldRepaint(CityPainter oldDelegate) =>
       !identical(oldDelegate.layer, layer) ||
       oldDelegate.maxRangeKm != maxRangeKm ||
-      oldDelegate.view != view;
+      oldDelegate.view != view ||
+      !identical(oldDelegate.sites, sites);
 }

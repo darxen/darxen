@@ -1,0 +1,167 @@
+//! FFI surface for the radar site table: the sites themselves, where they
+//! fall on the map around the current radar, and the `live://` URI that
+//! switches to one.
+
+use darxen_core::{
+    overlay::{MapExtent, RadarProjection},
+    radar::product_info::Network,
+    sites,
+};
+use darxen_fetch::ProductSpec;
+use flutter_rust_bridge::frb;
+
+/// Which network a site belongs to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SiteNetwork {
+    /// WSR-88D (NEXRAD).
+    Wsr88d,
+    /// Terminal Doppler Weather Radar.
+    Tdwr,
+}
+
+impl From<Network> for SiteNetwork {
+    fn from(n: Network) -> Self {
+        match n {
+            Network::Wsr88d => SiteNetwork::Wsr88d,
+            Network::Tdwr => SiteNetwork::Tdwr,
+        }
+    }
+}
+
+/// One radar site, as [`darxen_core::sites::RadarSite`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct RadarSiteInfo {
+    /// Upper case: `KTBW`.
+    pub icao: String,
+    pub network: SiteNetwork,
+    /// Title case: `Tampa`.
+    pub name: String,
+    /// Two letters, empty outside the US.
+    pub state: String,
+    pub lat_deg: f64,
+    pub lon_deg: f64,
+    pub elevation_ft: f64,
+}
+
+/// A geographic position, degrees (WGS84, longitude negative west).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GeoPoint {
+    pub lat_deg: f64,
+    pub lon_deg: f64,
+}
+
+fn hemisphere(site_lat: f64, site_lon: f64) -> Result<RadarProjection, String> {
+    RadarProjection::new(site_lat, site_lon, MapExtent::Hemisphere).map_err(|e| e.to_string())
+}
+
+/// Every site, sorted by ICAO id. The order is the index every other call
+/// here uses; Dart reads it once and keeps it.
+#[frb(sync)]
+pub fn radar_sites() -> Vec<RadarSiteInfo> {
+    sites::all()
+        .iter()
+        .map(|s| RadarSiteInfo {
+            icao: s.icao.clone(),
+            network: s.network.into(),
+            name: s.name.clone(),
+            state: s.state.clone(),
+            lat_deg: s.lat_deg,
+            lon_deg: s.lon_deg,
+            elevation_ft: s.elevation_ft,
+        })
+        .collect()
+}
+
+/// Every site projected around the radar at (`site_lat`, `site_lon`):
+/// `[dx, dy]` km per site in [`radar_sites`] order, x east and y north.
+/// Sites past the map's hemisphere are `NaN`.
+#[frb(sync)]
+pub fn project_sites(site_lat: f64, site_lon: f64) -> Result<Vec<f32>, String> {
+    let projection = hemisphere(site_lat, site_lon)?;
+    let radius = projection.radius_km();
+    Ok(sites::all()
+        .iter()
+        .flat_map(|s| {
+            let (x, y) = projection.project(s.lon_deg, s.lat_deg);
+            if x.hypot(y) <= radius { [x as f32, y as f32] } else { [f32::NAN; 2] }
+        })
+        .collect())
+}
+
+/// The position `x_km` east and `y_km` north of the radar at
+/// (`site_lat`, `site_lon`) on the map's projection.
+#[frb(sync)]
+pub fn unproject(site_lat: f64, site_lon: f64, x_km: f64, y_km: f64) -> Result<GeoPoint, String> {
+    let (lon_deg, lat_deg) = hemisphere(site_lat, site_lon)?.unproject(x_km, y_km);
+    Ok(GeoPoint { lat_deg, lon_deg })
+}
+
+/// Where (`lat`, `lon`) falls on the map around the radar at
+/// (`site_lat`, `site_lon`): km east and north of it.
+#[frb(sync)]
+pub fn project_point(site_lat: f64, site_lon: f64, lat: f64, lon: f64) -> Result<(f64, f64), String> {
+    Ok(hemisphere(site_lat, site_lon)?.project(lon, lat))
+}
+
+/// The index in [`radar_sites`] of the site closest to (`lat`, `lon`)
+/// within `max_km`.
+#[frb(sync)]
+pub fn nearest_site(lat: f64, lon: f64, max_km: f64) -> Option<u32> {
+    let (site, _) = sites::nearest(lat, lon, max_km)?;
+    sites::all().iter().position(|s| std::ptr::eq(s, site)).map(|i| i as u32)
+}
+
+/// The `live://` URI that shows site `icao` with the product closest to
+/// `current_product` (an alias such as `N0Q` or a directory such as
+/// `p94r0`) on the site's network: `N0Q` at a TDWR becomes `TR0`, and back.
+#[frb(sync)]
+pub fn live_uri_for_site(icao: String, current_product: String) -> Result<String, String> {
+    let site = sites::by_icao(&icao).ok_or_else(|| format!("unknown radar site {icao}"))?;
+    let current = ProductSpec::parse(&current_product).unwrap_or_default();
+    let product = current.for_network(site.network);
+    let label = if product == current && !current_product.trim().is_empty() {
+        current_product.trim().to_ascii_uppercase()
+    } else {
+        product.alias().map_or_else(|| product.name().to_ascii_uppercase(), str::to_owned)
+    };
+    Ok(format!("live://{}/{label}", site.icao))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn product_follows_the_network() {
+        let uri = |icao: &str, product: &str| live_uri_for_site(icao.into(), product.into()).unwrap();
+        assert_eq!(uri("ktlx", "N0Q"), "live://KTLX/N0Q");
+        assert_eq!(uri("TTPA", "N0Q"), "live://TTPA/TR0");
+        assert_eq!(uri("KTBW", "TR0"), "live://KTBW/N0Q");
+        assert_eq!(uri("TTPA", "n0u"), "live://TTPA/TV0");
+        assert_eq!(uri("KJAX", "P94R0"), "live://KJAX/P94R0", "same network: kept as given");
+        assert_eq!(uri("TTPA", "DHR"), "live://TTPA/TR0", "no TDWR equivalent: reflectivity");
+        assert!(live_uri_for_site("XXXX".into(), "N0Q".into()).is_err());
+    }
+
+    #[test]
+    fn projection_round_trips_through_the_site_table() {
+        let all = radar_sites();
+        let tbw = all.iter().position(|s| s.icao == "KTBW").unwrap();
+        let tlx = all.iter().position(|s| s.icao == "KTLX").unwrap();
+        let (lat, lon) = (all[tbw].lat_deg, all[tbw].lon_deg);
+        let xy = project_sites(lat, lon).unwrap();
+        assert_eq!(xy.len(), 2 * all.len());
+        assert!(xy[2 * tbw].abs() < 1e-3 && xy[2 * tbw + 1].abs() < 1e-3, "the radar is at the origin");
+        let (x, y) = (f64::from(xy[2 * tlx]), f64::from(xy[2 * tlx + 1]));
+        assert!(x < -1000.0 && y > 500.0, "KTLX is far west-north-west: ({x}, {y})");
+        let (px, py) = project_point(lat, lon, all[tlx].lat_deg, all[tlx].lon_deg).unwrap();
+        assert!((px - x).abs() < 1e-2 && (py - y).abs() < 1e-2, "project_point agrees with project_sites");
+        let p = unproject(lat, lon, x, y).unwrap();
+        assert!((p.lat_deg - all[tlx].lat_deg).abs() < 1e-4 && (p.lon_deg - all[tlx].lon_deg).abs() < 1e-4);
+        assert_eq!(nearest_site(p.lat_deg, p.lon_deg, 5.0), Some(tlx as u32));
+        assert_eq!(nearest_site(0.0, 0.0, 5.0), None);
+
+        let guam = all.iter().position(|s| s.icao == "PGUA").unwrap();
+        assert!(xy[2 * guam].is_nan(), "the other side of the world is culled");
+    }
+}

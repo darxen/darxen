@@ -12,6 +12,7 @@ import 'live_radar.dart';
 import 'radar_loop.dart';
 import 'radar_view.dart';
 import 'radar_viewport.dart';
+import 'site_layer.dart';
 import 'sweep_cache.dart';
 
 // Metrics, in logical pixels. Keep in sync with
@@ -604,7 +605,8 @@ String countdown(int seconds) {
 }
 
 /// Keyboard shortcuts for the annotations: `T` cycles the time display
-/// (both → UTC → local), `L` shows or hides the legend.
+/// (both → UTC → local), `L` shows or hides the legend, and `S` shows or
+/// hides the radar sites (with a [SitePickerScope] above).
 class RadarInfoShortcuts extends StatelessWidget {
   const RadarInfoShortcuts({
     super.key,
@@ -628,6 +630,9 @@ class RadarInfoShortcuts extends StatelessWidget {
           config.value = config.value.copyWith(
             showLegend: !config.value.showLegend,
           );
+        } else if (key == LogicalKeyboardKey.keyS &&
+            SitePickerScope.read(context) != null) {
+          SitePickerScope.read(context)!.toggleSites();
         } else {
           return KeyEventResult.ignored;
         }

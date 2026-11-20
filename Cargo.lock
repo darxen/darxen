@@ -429,6 +429,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "darxen_core",
+ "darxen_fetch",
  "geo",
  "shapefile",
 ]

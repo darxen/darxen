@@ -9,6 +9,7 @@ import '../src/rust/api/radar.dart';
 import 'city_painter.dart';
 import 'overlay_painter.dart';
 import 'radar_geometry.dart';
+import 'site_layer.dart';
 import 'sweep_cache.dart';
 
 /// Renders one Level III radial product, centred, with the outermost range
@@ -16,7 +17,8 @@ import 'sweep_cache.dart';
 ///
 /// Pass a file path, or `mock://` for the synthetic frame generated in Rust.
 /// Layers are projected around the product's radar site and drawn bottom to
-/// top: radar, then [overlays] in list order, then [cities]. [view] (e.g. a
+/// top: radar, then [overlays] in list order, then [cities], then the radar
+/// [sites] (while [showSites]). [view] (e.g. a
 /// `TransformationController`) pans and zooms every layer together; it
 /// repaints without rebuilding.
 class RadarView extends StatefulWidget {
@@ -25,6 +27,10 @@ class RadarView extends StatefulWidget {
     super.key,
     this.overlays = const [],
     this.cities,
+    this.sites,
+    this.showSites = true,
+    this.siteInteraction,
+    this.siteLookup = const FfiSiteLookup(),
     this.view,
     this.onFrame,
     this.sweeps,
@@ -33,6 +39,17 @@ class RadarView extends StatefulWidget {
   final String filePath;
   final List<OverlayStyle> overlays;
   final CityStyle? cities;
+
+  /// Radar site pips and labels, projected with the map; `null` for none.
+  final SiteStyle? sites;
+
+  /// Draws [sites] (hiding them keeps the projected layer, so showing them
+  /// again is instant).
+  final bool showSites;
+
+  /// The hovered site, and where sites were drawn (for hit-testing).
+  final SiteInteraction? siteInteraction;
+  final SiteLookup siteLookup;
   final ValueListenable<Matrix4>? view;
 
   /// Where sweeps come from when set (a loop's preloaded frames): a frame
@@ -64,8 +81,9 @@ class _RadarViewState extends State<RadarView> {
   @override
   void didUpdateWidget(RadarView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final mapChanged =
-        !listEquals(oldWidget.overlays, widget.overlays) || oldWidget.cities != widget.cities;
+    final mapChanged = !listEquals(oldWidget.overlays, widget.overlays) ||
+        oldWidget.cities != widget.cities ||
+        oldWidget.sites != widget.sites;
     if (oldWidget.filePath != widget.filePath || mapChanged) {
       // build() follows, so a ready sweep is on screen this frame.
       if (mapChanged || !_swapInReady()) _load();
@@ -80,7 +98,9 @@ class _RadarViewState extends State<RadarView> {
     final sweep = sweeps?.ready(path);
     final site = _site;
     if (sweeps == null || sweep == null || site == null) return false;
-    if (!site.matches(sweep.frame, overlays: widget.overlays, cities: widget.cities)) return false;
+    if (!site.matches(sweep.frame, overlays: widget.overlays, cities: widget.cities, sites: widget.sites)) {
+      return false;
+    }
     _generation++; // supersedes any load in flight
     _sweep = sweep;
     _sweepPath = path;
@@ -107,6 +127,7 @@ class _RadarViewState extends State<RadarView> {
     final path = widget.filePath;
     final overlays = widget.overlays;
     final cities = widget.cities;
+    final sites = widget.sites;
 
     final cache = widget.sweeps;
     try {
@@ -118,7 +139,7 @@ class _RadarViewState extends State<RadarView> {
 
       final site = _site;
       final reusedSite =
-          site != null && site.matches(frame, overlays: overlays, cities: cities) ? site : null;
+          site != null && site.matches(frame, overlays: overlays, cities: cities, sites: sites) ? site : null;
 
       // Texture upload and map projection run concurrently. If either fails,
       // release whatever the other produced and surface the first error.
@@ -130,7 +151,13 @@ class _RadarViewState extends State<RadarView> {
               ? RadarSweepResource.create(frame)
               : Future<RadarSweepResource?>.value(cachedSweep),
           reusedSite == null
-              ? SiteMapResource.load(frame, overlays: overlays, cities: cities)
+              ? SiteMapResource.load(
+                  frame,
+                  overlays: overlays,
+                  cities: cities,
+                  sites: sites,
+                  siteLookup: widget.siteLookup,
+                )
               : Future<SiteMapResource?>.value(),
         ).wait;
       } on ParallelWaitError<(RadarSweepResource?, SiteMapResource?), (AsyncError?, AsyncError?)> catch (e) {
@@ -199,6 +226,7 @@ class _RadarViewState extends State<RadarView> {
     // Every layer maps km to pixels with the sweep's range, so they align.
     final maxRangeKm = sweep.frame.maxRangeKm;
     final cities = site.cities;
+    final sites = widget.showSites ? site.sites : null;
     return Stack(
       fit: StackFit.expand,
       alignment: Alignment.topLeft,
@@ -222,11 +250,30 @@ class _RadarViewState extends State<RadarView> {
                 ),
               if (cities != null)
                 CustomPaint(
-                  painter: CityPainter(layer: cities, maxRangeKm: maxRangeKm, view: widget.view),
+                  painter: CityPainter(
+                    layer: cities,
+                    maxRangeKm: maxRangeKm,
+                    view: widget.view,
+                    sites: sites,
+                  ),
                 ),
             ],
           ),
         ),
+        // Sites above the map in a layer of their own: hovering one
+        // repaints only the sites, not the map beneath.
+        if (sites != null)
+          RepaintBoundary(
+            child: CustomPaint(
+              painter: SitePainter(
+                layer: sites,
+                maxRangeKm: maxRangeKm,
+                view: widget.view,
+                interaction: widget.siteInteraction,
+              ),
+              size: Size.infinite,
+            ),
+          ),
       ],
     );
   }
@@ -244,8 +291,10 @@ class SiteMapResource {
     this.overlayStyles,
     this.cityStyle,
     this.overlays,
-    this.cities,
-  );
+    this.cities, {
+    this.siteStyle,
+    this.sites,
+  });
 
   /// Site coordinates closer than this (degrees, ≈ 11 m) are the same site.
   static const siteToleranceDeg = 1e-4;
@@ -256,25 +305,36 @@ class SiteMapResource {
   final CityStyle? cityStyle;
   final List<ProjectedOverlay> overlays;
   final CityLayer? cities;
+  final SiteStyle? siteStyle;
+  final SiteLayer? sites;
 
   /// True if this resource can draw the map for [frame] with these styles.
   bool matches(
     RadarFrame frame, {
     required List<OverlayStyle> overlays,
     required CityStyle? cities,
+    SiteStyle? sites,
   }) =>
       (frame.siteLat - siteLat).abs() <= siteToleranceDeg &&
       (frame.siteLon - siteLon).abs() <= siteToleranceDeg &&
       listEquals(overlays, overlayStyles) &&
-      cities == cityStyle;
+      cities == cityStyle &&
+      sites == siteStyle;
 
   static Future<SiteMapResource> load(
     RadarFrame frame, {
     required List<OverlayStyle> overlays,
     required CityStyle? cities,
+    SiteStyle? sites,
+    SiteLookup siteLookup = const FfiSiteLookup(),
   }) async {
     final siteLat = frame.siteLat;
     final siteLon = frame.siteLon;
+    // Synchronous and cheap (a few hundred points), so it goes first: a
+    // failure here leaves nothing to release.
+    final siteLayer = sites == null
+        ? null
+        : SiteLayer.load(sites, siteLat: siteLat, siteLon: siteLon, lookup: siteLookup);
     try {
       final (projected, cityLayer) = await (
         Future.wait([
@@ -292,9 +352,12 @@ class SiteMapResource {
         cities,
         projected,
         cityLayer,
+        siteStyle: sites,
+        sites: siteLayer,
       );
     } on ParallelWaitError<(List<ProjectedOverlay>?, CityLayer?), (AsyncError?, AsyncError?)> catch (e) {
       e.values.$2?.dispose();
+      siteLayer?.dispose();
       final first = e.errors.$1 ?? e.errors.$2!;
       Error.throwWithStackTrace(first.error, first.stackTrace);
     }
@@ -302,6 +365,7 @@ class SiteMapResource {
 
   void dispose() {
     cities?.dispose();
+    sites?.dispose();
   }
 }
 

@@ -288,12 +288,15 @@ class RadarLoopPlayer extends ChangeNotifier {
           .preload(path)
           .then(
             (_) {
+              // A switch to another source may have retired this player.
+              if (_disposed) return;
               _failed.remove(path);
               // Holding for this frame: it is here, go on at once.
               if (_playing && _buffering && preloader.isReady(path)) _advance();
               notifyListeners();
             },
             onError: (Object _) {
+              if (_disposed) return;
               _failed.add(path);
               notifyListeners();
             },
@@ -457,8 +460,21 @@ class RadarLoopPlayer extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// A player for [next] that carries on from this one: the same preloader,
+  /// schedule and speed, and playing if this one is. The trim range stays
+  /// behind (it names the old source's frames). Dispose this one after.
+  RadarLoopPlayer successor(LoopSource next) {
+    final player = RadarLoopPlayer(source: next, preloader: preloader, durations: durations)
+      .._speedIndex = _speedIndex;
+    if (_playing) player.play();
+    return player;
+  }
+
+  bool _disposed = false;
+
   @override
   void dispose() {
+    _disposed = true;
     source.removeListener(_onSource);
     _timer?.cancel();
     super.dispose();
@@ -638,11 +654,24 @@ class RadarLoopViewState extends State<RadarLoopView> {
   late final SweepCache<RadarSweepResource> sweeps = SweepCache.gpu(
     budgetBytes: widget.budgetBytes,
   );
-  late final RadarLoopPlayer player = RadarLoopPlayer(
+  late RadarLoopPlayer player = RadarLoopPlayer(
     source: widget.source,
     preloader: sweeps,
     durations: widget.durations,
   );
+
+  @override
+  void didUpdateWidget(RadarLoopView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Another source (a site switch): the viewport, its view and the sweep
+    // on screen stay, so the old picture shows until the new one is ready;
+    // the new player carries on at the same speed.
+    if (!identical(oldWidget.source, widget.source)) {
+      final old = player;
+      player = old.successor(widget.source);
+      old.dispose();
+    }
+  }
 
   @override
   void dispose() {

@@ -6,6 +6,7 @@ import '../src/rust/api/annotation.dart';
 import '../src/rust/api/live.dart';
 import 'radar_info_overlay.dart';
 import 'radar_loop.dart';
+import 'radar_source_controller.dart';
 
 /// The frame window of a watched `live://` source, and which frame is shown.
 ///
@@ -153,11 +154,20 @@ String liveSourceLabel(String uri) {
 ///
 /// The viewport stays mounted across updates, so pan and zoom survive, and
 /// the previous sweep stays on screen until the new one is ready.
+///
+/// With a [sourceController], the bottom-right block says when a site
+/// switch is in progress.
 class LiveRadarViewport extends StatelessWidget {
-  const LiveRadarViewport({super.key, required this.controller, required this.config});
+  const LiveRadarViewport({
+    super.key,
+    required this.controller,
+    required this.config,
+    this.sourceController,
+  });
 
   final LiveRadarController controller;
   final ValueNotifier<AnnotationConfig> config;
+  final RadarSourceController? sourceController;
 
   @override
   Widget build(BuildContext context) {
@@ -165,11 +175,16 @@ class LiveRadarViewport extends StatelessWidget {
       listenable: controller,
       builder: (context, child) =>
           controller.selectedPath == null ? Center(child: _LiveMessage(controller)) : child!,
+      // The frames name their own radar (from the site table), so the
+      // label always matches the sweep on screen, even mid-switch.
       child: RadarLoopView(
         source: controller,
         config: config,
-        siteIcao: () => controller.lastUpdate?.site,
-        bottomRight: (player) => NextUpdateLine(controller: controller, player: player),
+        bottomRight: (player) {
+          final line = NextUpdateLine(controller: controller, player: player);
+          final switching = sourceController;
+          return switching == null ? line : SwitchStatusLine(controller: switching, child: line);
+        },
       ),
     );
   }

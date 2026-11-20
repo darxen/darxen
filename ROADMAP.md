@@ -1,84 +1,6 @@
 
 # Ready to implement
 
-## Radar site picker: site pips, click to switch sites
-- **Goal**: Every WSR-88D and TDWR site is drawn on the map as a labelled pip, more prominent than cities. Hovering shows the site's name. Clicking a site switches the view to it: the map is re-projected around the new site and recentered, its frames are fetched, and the new site is monitored. Builds on *Unlimited map extent* (the wide base map and `RadarProjection::unproject`).
-- **Crate / File Targets**:
-  - `crates/darxen_mapprep/src/bin/radar-sites.rs` (new): converts NCEI's `nexrad-stations.txt` to CSV.
-  - `crates/darxen_core/data/radar_sites.csv` (new, checked in).
-  - `crates/darxen_core/src/sites.rs` (new top-level module).
-  - `crates/darxen_core/src/annotation.rs` / `radar/raster.rs`: take `site_icao` from the site table.
-  - `crates/darxen_fetch/src/source.rs`: product equivalents across networks.
-  - `app/rust/src/api/sites.rs` (new), then regenerate the bindings.
-  - `app/lib/widgets/site_layer.dart` (new): `SiteLayer`, `SitePainter`, `placeSites`, `SiteStyle`.
-  - `app/lib/widgets/city_painter.dart`: `placeCities` accepts already-occupied label rects.
-  - `app/lib/widgets/radar_view.dart`: the site layer is drawn above cities.
-  - `app/lib/widgets/radar_viewport.dart`: tap/hover hit-testing and `animateTo`.
-  - `app/lib/widgets/live_radar.dart` / `app/lib/main.dart`: `RadarSourceController` handles site switching.
-  - `app/test/site_layer_test.dart`, `app/test/site_switch_test.dart` (new).
-- **Technical Design**:
-  - **Site data**:
-    - Source: NCEI HOMR `nexrad-stations.txt` (fixed-width, header row; `https://www.ncei.noaa.gov/access/homr/file/nexrad-stations.txt`). Fetch it manually, and record the URL and the fetch date in the CSV header comment.
-    - `radar-sites <stations.txt> > crates/darxen_core/data/radar_sites.csv` finds the column positions from the header and dashes rows, so it doesn't hard-code offsets. It keeps `STNTYPE` `NEXRAD` and `TDWR` and writes `icao,network,name,state,lat,lon,elevation_ft`, sorted by ICAO.
-    - Optional `--check-tgftp` lists `DS.p94r0` and `DS.180z0` (2 `LIST`s through `FtpRemote`) and drops sites with no `SI.<id>` directory, such as test and decommissioned sites. Their count is printed.
-    - Compare the output with legacy `../darxen-c/src/darxen/Sites.xml` (157 WSR-88D sites) in a test-time check: every legacy site is present (or listed as removed), and coordinates are within 0.01°.
-  - **`darxen_core::sites`**:
-    - `RadarSite { icao, network: Network, name, state, lat_deg, lon_deg, elevation_ft }`, parsed once from `include_str!` into a `LazyLock<Vec<RadarSite>>`. `Network` is the one from `product_info`.
-    - API: `all() -> &'static [RadarSite]`, `by_icao(&str)` (case-insensitive; also accepts the 3-letter id for `K` sites), and `nearest(lat, lon, max_km) -> Option<(&RadarSite, f64)>` (haversine).
-    - `RadarMetadata.site_icao` becomes `sites::nearest(pdb_lat, pdb_lon, 3.0)` → its ICAO, falling back to today's K/T prefix rule. That fixes non-CONUS ICAOs (TJUA, PHKI, PGUA) without the bridge's `site_icao` override, which stays as an explicit override.
-  - **Product equivalents** (`darxen_fetch::ProductSpec::for_network(&self, Network) -> ProductSpec`):
-    - WSR-88D → TDWR: `p94r0`/`153r0`/`p19r0` → `180z0`, and `p99v0`/`154v0`/`p27v0` → `182v0`.
-    - TDWR → WSR-88D: `180z0`/`186z0` → `p94r0`, and `182v0` → `p99v0`.
-    - Anything else falls back to that network's default reflectivity product. Keep it as a table next to `ALIASES`.
-  - **Bridge `api/sites.rs`**:
-    - `#[frb(sync)] radar_sites() -> Vec<RadarSiteInfo>`, called once and cached in Dart.
-    - `#[frb(sync)] project_sites(site_lat, site_lon) -> Float32List`: `[dx, dy]` per site in `radar_sites()` order, with `Hemisphere` culling as `NaN`.
-    - `#[frb(sync)] unproject(site_lat, site_lon, x_km, y_km) -> (f64, f64)`.
-    - `#[frb(sync)] nearest_site(lat, lon, max_km) -> Option<u32>` (index).
-    - `#[frb(sync)] live_uri_for_site(icao, current_product) -> String`, which applies `for_network`.
-  - **Drawing** (`SiteLayer`/`SitePainter`, a layer above cities in `RadarView`'s stack; it shares `RadarGeometry`):
-    - **WSR-88D**: a 7 dp square pip in `0xFF00D8FF` (cyan) with a 1.5 dp `0xFF101418` outline, and a bold 12.5 sp label in the same cyan with a 2 px black shadow, 5 dp right of the pip.
-    - **TDWR**: a 7 dp diamond in `0xFF7FE0C8` with a matching label, so the two networks are easy to tell apart.
-    - **Current site**: a 10 dp white ring around its pip and a white label.
-    - **Hovered site**: a brighter label with an underline.
-    - Sites are drawn at every zoom, with no cut-off.
-    - **Label placement**: `placeSites` places the current site first, then the others by distance from the screen centre. A label that would overlap one already placed is dropped, but its pip still draws and stays clickable.
-    - `placeCities(…, occupied: _RectGrid)` is then seeded with the site label rects *and* pip rects, so city labels avoid sites. That makes sites strictly more prominent.
-    - `S` toggles the site layer (`RadarInfoShortcuts`).
-  - **Hit-testing (click → lat/lon → site)**:
-    - In `RadarViewport`, a tap and a mouse hover both go through `RadarGeometry.screenToKm` → `unproject` (bridge) → lat/lon.
-    - That's matched with `nearest_site(lat, lon, maxKm)`, where `maxKm = 16 px / pxPerKm`. A tap inside a placed label's rect also selects that label's site.
-    - The tap goes through `GestureDetector.onTapUp`. The existing double-tap reset delays single taps by `kDoubleTapTimeout`, which is acceptable.
-    - Hovering over a site shows a pointer cursor (`SystemMouseCursors.click`) and a tooltip: `KTLX · Oklahoma City, OK · WSR-88D`, with the cursor's lat/lon on a second line (`35.33°N 97.28°W`).
-    - Tapping the current site does nothing.
-  - **Switching** (`RadarSourceController`, a `ChangeNotifier` owning the current `LiveRadarController`/`RadarLoopPlayer` pair; `main.dart` builds the view from it):
-    1. `selectSite(icao)` builds the new URI with `live_uri_for_site(icao, currentProduct)`. File and `mock://` sources switch to live too.
-    2. It creates the new controller and player. They keep the frame count and speed, the trim is cleared, and playback stays playing if it was.
-    3. The **old picture stays on screen** until the new source's first frame is ready. Meanwhile the overlay's bottom-right block shows `Switching to KTLX…`. Cached frames usually make this immediate.
-    4. When the first frame is ready, the old controller is disposed, which stops its watch and releases the FTP connection if idle. The `SweepCache` is cleared and the new site's map is projected (`SiteMapResource` misses on the site).
-    5. **Recenter animation**: the view jumps so the new site sits at the screen position it had in the old projection, at the same zoom (forward-project the new site in the old geometry, then set the translation). It then animates to centered over 300 ms via a new `RadarViewport.animateTo(Matrix4)`, which reuses the reset animation.
-    6. If the new source fails with no frames (e.g. a site is down), the error shows in the overlay with the new site selected. Clicking another site, or the old one, switches again.
-- **Verification / Done Criteria**:
-  - `cargo test -p darxen_core`:
-    - The CSV parses, with ≥ 150 WSR-88D and ≥ 40 TDWR sites, unique ICAOs, and coordinates in range.
-    - `by_icao("ktbw")`, `by_icao("TBW")` and `by_icao("TTPA")` all resolve.
-    - `nearest` near Tampa returns KTBW or TTPA, depending on the point.
-    - Every legacy `Sites.xml` site is present within 0.01°, or listed in the test's removed list.
-    - The fixture metadata gives `KTBW`/`TTPA`.
-  - `cargo test -p darxen_fetch`: `for_network` round-trips the reflectivity and velocity pairs and falls back for unmapped products.
-  - `cargo run -p darxen_mapprep --bin radar-sites -- <stations.txt>` reproduces the checked-in CSV byte for byte.
-  - `cargo clippy --workspace --all-targets` is clean, `flutter_rust_bridge_codegen generate` succeeds, and `flutter test` passes:
-    - `site_layer_test.dart`: placement order puts the current site first; overlapping labels are dropped but the pips are kept; city labels avoid site rects; a tap at a pip's screen position resolves to that site through `screenToKm` + `unproject` (with a fake bridge); a tap 30 px away resolves to nothing; `S` toggles the layer.
-    - `site_switch_test.dart` (fakes for the controller factory): the old frame stays shown until the new first frame; the old controller is disposed afterwards; frame count and speed carry over and the trim is cleared; the `Switching to…` text shows; a failed switch shows the error; the recenter animation ends with the new site at the canvas centre.
-  - `flutter test integration_test -d linux` with the real FFI: tap KTLX's pip from a KTBW mock view and confirm `selectSite('KTLX')` is requested. A `unproject` round trip through the bridge matches Rust within 1e-6°.
-  - GUI: with `flutter run -d linux --dart-define=RADAR_FILE=live://KTBW/N0Q`, check that:
-    - zoomed out, neighbouring sites (KTLH, KJAX, KMLB, KAMX, KBYX, TTPA, TMCO) show as cyan pips with labels that win over city labels;
-    - hovering shows the tooltip with lat/lon;
-    - clicking KJAX recenters smoothly, shows `Switching to KJAX…` only briefly, and starts updating;
-    - clicking TTPA switches the product to TR0;
-    - clicking back to KTBW returns to N0Q.
-
-
 ## Product selector: readable product toolbar, tilts, dual-pol, SRV and SW
 - **Goal**: A toolbar above the map switches the product with plain-English names: Reflectivity, Velocity, Storm-relative velocity, Spectrum width, and the dual-pol products. It also switches the elevation tilt, showing the real angle. The three everyday products are one click or one key away, and switching back to the previous product is instant. Adds decoding and palettes for SRV, SW, ZDR, CC, KDP and HCA, and fixes the super-resolution directory names. Builds on the *Radar site picker* (`RadarSourceController`, network-aware products) and the *Loop control bar* (state carried across switches).
 - **Crate / File Targets**:
@@ -166,6 +88,133 @@
     - switching to TTPA disables the dual-pol chips and keeps Velocity selected if it was.
 
 
+## Startup site discovery, location marker and radar chooser
+- **Goal**: No more `--dart-define=RADAR_FILE` to pick a site.
+  - **First launch**: the app opens on a national map with a welcome card. You either share your location (the nearest radar is picked and a location dot is shown) or choose a radar by search (ICAO, site name, state, ZIP code, city), from a list sorted by distance, or by clicking a pip on the map.
+  - **Later launches**: the remembered site and product open immediately. A background location fix may switch sites, or offer to, only if you've moved meaningfully. Optimized for people who mostly stay put.
+  - The same chooser is available any time from the toolbar, with recent sites.
+  - Builds on the *Radar site picker* (`sites` table, pips, switch-and-recenter) and the *Product selector* (`ProductChoice`).
+- **Crate / File Targets**:
+  - `crates/darxen_mapprep/src/bin/zcta.rs` (new): Census ZCTA gazetteer → `crates/darxen_core/data/zcta.bin` (new, checked in, with the source URL, vintage and public-domain note in `crates/darxen_core/data/README.md`).
+  - `crates/darxen_core/src/sites.rs`: `search`, plus ZIP lookup in a new `crates/darxen_core/src/zip.rs`.
+  - `app/rust/src/api/sites.rs`: search and ZIP bridge functions, plus a city search on `ShapefileSource`.
+  - `app/pubspec.yaml`: add `geolocator` (^14.1; Linux comes via `geolocator_linux`/GeoClue) and `shared_preferences` (^2.5).
+  - Platform permission config:
+    - `android/app/src/main/AndroidManifest.xml`: `ACCESS_COARSE_LOCATION` only.
+    - `ios/Runner/Info.plist`: `NSLocationWhenInUseUsageDescription`.
+    - `macos/Runner/Info.plist`: the same key, plus `com.apple.security.personal-information.location` in both entitlements files.
+    - Windows, Linux and web need no config. Web requires a secure context, which `localhost` and https both are.
+  - New Flutter files:
+    - `app/lib/src/app_prefs.dart`: `AppPrefs`.
+    - `app/lib/src/location_service.dart`: `LocationService`, behind an interface for tests.
+    - `app/lib/src/startup_controller.dart`: `StartupController`.
+    - `app/lib/widgets/national_map_view.dart`: `NationalMapView`.
+    - `app/lib/widgets/welcome_card.dart`.
+    - `app/lib/widgets/radar_chooser.dart`: `RadarChooser` dialog/sheet.
+    - `app/lib/widgets/location_layer.dart`: `LocationLayer` painter.
+    - `app/lib/widgets/site_switch_banner.dart`.
+  - `app/lib/main.dart`: `RADAR_FILE` becomes an optional override, with no `mock://` default.
+  - The product toolbar from the product selector spec gets a "Choose radar" button.
+  - Tests: `app/test/startup_controller_test.dart`, `app/test/radar_chooser_test.dart`, `app/test/app_prefs_test.dart`; `crates/darxen_core/tests/search_test.rs`.
+- **Technical Design**:
+  - **ZIP data**:
+    - Source: the Census 2020-based ZCTA gazetteer (`2026_Gaz_zcta_national.zip`, pipe-delimited; columns `GEOID … INTPTLAT INTPTLONG`; 50 states + DC + PR; about 33,800 rows).
+    - `zcta <gazetteer.txt> > zcta.bin` writes a magic number and version, a count, then records sorted by ZIP: `u32` ZIP, `i32` lat × 1e5 and `i32` lon × 1e5, little-endian (12 bytes each, about 400 KB). Columns are found from the header, not fixed positions.
+    - `darxen_core::zip::centroid("33612") -> Option<(lat, lon)>` uses `include_bytes!` and a binary search, with no parse at startup.
+    - The tool reproduces the checked-in file byte for byte.
+  - **Search** (`sites::search(query, near: Option<(lat, lon)>, limit) -> Vec<SiteMatch { site, reason: MatchReason, distance_km: Option<f64> }>`, pure):
+    - `MatchReason` is one of `Icao`, `Name`, `State`, `Zip(String)`, `City(String)`, `Nearby`.
+    - The query is trimmed and case-folded.
+    - **5 digits**: ZIP → centroid → the nearest 8 sites by distance, labelled `Zip`.
+    - **2 letters matching a state code**: that state's sites.
+    - **Otherwise**: ICAO exact or prefix (`TBW`, `KTB…`, `TTPA`), then site-name substring (`tampa`, `oklahoma`).
+    - **Empty query with `near`**: the nearest 8 sites (`Nearby`).
+    - **Ordering**: exact ICAO, then prefix, then name; within a group, by distance from `near` when it's known, otherwise alphabetically.
+    - **City search** is separate because cities live in the Flutter asset: `ShapefileSource::find_cities(prefix, limit) -> Vec<CityMatch { name, lat, lon, population }>`, with population > 10,000 and prefix match, largest first. Dart then calls `sites::nearest` for each match. The NOAA cities layer has no state column, so results show the population and the nearest radar to tell e.g. the different Springfields apart.
+  - **Bridge**: `search_sites(query, near_lat, near_lon, limit)`, `zip_centroid(zip)` and `nearest_site_preferring(lat, lon, network)`, all sync.
+    - `nearest_site_preferring` exists because automatic selection prefers **WSR-88D**. TDWRs are short-range and lack dual-pol and SRV. It returns the nearest WSR-88D unless a TDWR is more than 150 km closer. The chooser still lists TDWRs normally.
+  - **`AppPrefs`** (a thin typed wrapper over `SharedPreferencesAsync`, every key versioned with a `v1.` prefix):
+    - `site` (ICAO);
+    - `product` (`ProductChoice` as a short string, e.g. `BR/0/hd`);
+    - `siteChosenBy` (`location` | `manual`);
+    - `siteChosenAt` (lat/lon where the user was when location chose the site; absent for manual);
+    - `recentSites` (≤ 5 ICAOs, most recent first);
+    - `locationOptIn` (`unset` | `yes` | `no`);
+    - `dismissedSuggestion` (an ICAO plus the lat/lon where it was dismissed).
+    - Reads return defaults when storage is unavailable or corrupt, and are never fatal.
+    - The settings screen (Planning) will build on this store.
+  - **`LocationService`** (interface `{ Future<LocationStatus> status(); Future<LocationStatus> request(); Future<Fix?> lastKnown(); Future<Fix?> current(); }`, implemented with `geolocator`):
+    - Fixes are low accuracy (city level), with a 10 s timeout. `lastKnown` is used first for an instant dot, and `current` then refines it.
+    - `LocationStatus` is `unsupported` (no plugin implementation, GeoClue missing, or web without a secure context), `servicesOff`, `denied`, `deniedForever` or `granted`. Each is handled quietly. "No location" is a normal path, never an error dialog.
+    - Platform exceptions map to `unsupported`.
+    - Fake for tests: `FakeLocationService`.
+  - **`StartupController`** (decides what the app shows; `main.dart` builds from its state):
+    1. **`RADAR_FILE` override** (dart-define): exactly today's behaviour, skipping everything below. Tests and dev runs stay deterministic.
+    2. **Remembered site**: open `live://<site>/<product>` immediately, through the site picker's `RadarSourceController`.
+       - Only if `locationOptIn == yes` *and* `status()` is `granted` without prompting, start a background fix and apply the **moved rule** below.
+       - Never show the OS permission prompt on relaunch.
+    3. **No remembered site (first launch)**: show `NationalMapView` with the `WelcomeCard`.
+  - **Moved rule** (applied to the launch fix and every refresh):
+    - Find `candidate = nearest_site_preferring(fix)`. Act only if `dist(fix, current) − dist(fix, candidate) > 50 km`.
+    - If `siteChosenBy == location`: switch automatically through the site picker's switch flow, which keeps the product family and tilt via `for_network`. Then show a toast, "Switched to KJAX, the radar nearest you · Undo". Undo switches back and sets `siteChosenBy = manual`, so location stops overriding that choice.
+    - If `siteChosenBy == manual`: show a dismissible `SiteSwitchBanner` under the toolbar, "You're near KJAX (35 km) · Switch · Not now". Switch marks the site `location`-chosen. "Not now" stores `dismissedSuggestion`, which suppresses suggestions for that ICAO until the user has moved more than 100 km from where they dismissed it.
+  - **Refresh**: refresh the fix every 15 minutes while the app is open, and on `AppLifecycleState.resumed` if more than 15 minutes have passed since the last fix. No continuous stream.
+  - **`NationalMapView`** (the map with no radar loaded):
+    - The existing projection is centred on 39.5°N 98.35°W (the geographic centre of CONUS) with `MapExtent::Hemisphere`.
+    - It reuses the map layer, LOD, city and site-pip painters with a synthetic geometry: range 460 km, initial zoom fitted so that 4,800 km spans the canvas width.
+    - Pan/zoom works as in `RadarViewport`, with no radar shader, overlay corners or loop bar. The product toolbar shows disabled.
+    - Clicking a pip runs the site picker's switch: the site's screen position in the national projection is known by forward projection, so the recenter animation works unchanged. That sets `siteChosenBy = manual`.
+    - Alaska, Hawaii, PR and Guam pips are reachable by panning, or through the chooser.
+  - **`WelcomeCard`** (centred, dismissible only by making a choice):
+    - Title "Pick a radar to start".
+    - **"Use my location"**: shown only when `status()` isn't `unsupported`. It calls `request()`, which is the only place the OS prompt appears, then a fix, then `nearest_site_preferring`. The site opens with `siteChosenBy = location` and `locationOptIn = yes`.
+    - **"Choose a radar"**: opens the chooser.
+    - One line of help: "or click any cyan radar on the map".
+    - On a denial, a timeout or no fix, the card says "Couldn't get your location" and keeps the other two options, and `locationOptIn` is set to `no` for a denial.
+  - **`RadarChooser`** (dialog on desktop, full-height bottom sheet under 520 dp):
+    - It opens from the welcome card, from a "Choose radar" button on the product toolbar (an ICAO chip, e.g. `KTBW ▾`), and from the `/` key.
+    - A search field with the hint "ICAO, city, state or ZIP code" filters the list as you type (`search_sites`, debounced 100 ms).
+    - Sections appear in this order:
+      1. **Recent**: up to 5, when the query is empty.
+      2. **Near you**: when a fix is known and the query is empty.
+      3. **Matches**: e.g. `KTBW · Tampa Bay, FL · 12 km`, or for a ZIP match `KTBW · Tampa Bay, FL · 9 km from 33612`.
+      4. **Cities**: `Springfield (pop. 167k) → KSGF · 18 km`.
+    - Rows show network badges (WSR-88D / TDWR).
+    - Selecting a row switches sites (`manual`), adds the site to `recentSites`, and closes. Arrow keys and Enter work, and Esc closes, except on first launch, where the welcome card stays.
+    - With no matches, it says "No radar matches 'xyz'. Try a ZIP code or a state like FL".
+  - **`LocationLayer`** (above cities, below site pips, in both `RadarView` and `NationalMapView`):
+    - A 10 dp blue dot (`0xFF4C9AFF`, 2 dp white outline), with a translucent accuracy circle when accuracy is greater than 1 km, drawn in km via `RadarGeometry`.
+    - Hover/tap tooltip: "Your location · 12 km from KTBW".
+    - Hidden when there's no fix. A `G` key recenters the view on your location.
+  - **Persistence on every switch**: any site or product change (pip click, chooser, toolbar, auto-switch) writes `site`/`product`/`siteChosenBy` and updates `recentSites`, so relaunch reopens whatever was last shown.
+- **Verification / Done Criteria**:
+  - `cargo test -p darxen_core` (`search_test.rs`):
+    - `zip::centroid("33612")` is within 5 km of the Tampa ZCTA internal point recorded in the test, and `"00000"` gives `None`.
+    - The ZIP search returns KTBW (or TTPA) first for 33612, and KTLX for 73069.
+    - `FL` returns only Florida sites; `tbw`, `KTBW` and `ttpa` resolve by ICAO; `oklahoma` matches by name.
+    - An empty query with `near` returns the nearest 8 by distance.
+    - `nearest_site_preferring` picks the nearest WSR-88D when a TDWR is closer by less than 150 km, and picks the TDWR when it's more than 150 km closer.
+    - The `zcta` tool reproduces `zcta.bin` byte for byte.
+  - `flutter test`:
+    - `app_prefs_test.dart`: round-trips every key; defaults on missing or corrupt values.
+    - `startup_controller_test.dart` (`FakeLocationService` and in-memory prefs):
+      - The override bypasses everything.
+      - First launch shows the national map and welcome card; "Use my location" → the nearest site, `location`; denial → the card stays with its message.
+      - Relaunch opens the remembered site with no `request()` call.
+      - A granted relaunch fix 300 km away auto-switches a `location` site and shows Undo, and Undo marks it `manual`.
+      - The same fix on a `manual` site shows the banner; "Not now" suppresses it until a 100 km move; moves under 50 km closer do nothing.
+      - The 15-minute refresh applies the same rule, and the `resumed` lifecycle triggers a refresh.
+      - `unsupported` hides "Use my location".
+    - `radar_chooser_test.dart`: sections and their order, typing a ZIP shows `from 33612` rows, the city rows map to the nearest radar, keyboard navigation and Enter select, Esc closes except on first launch, and a selection updates the recents.
+    - Location layer: the dot sits at the projected fix and the accuracy ring scales with zoom.
+  - `flutter test integration_test -d linux`: first launch with empty prefs and a fake location service. Clicking a pip on the national map runs the recenter animation into that site's view and persists the site.
+  - GUI, on each platform available (Linux desktop at minimum; note any platform not tried):
+    - Clear prefs (delete the app's shared_preferences file) and `flutter run -d linux` with no dart-define. The national map and welcome card appear. "Use my location" either picks the nearest site with the blue dot or, without GeoClue, the button is hidden or shows the failure line.
+    - The chooser finds sites by `33612`, `FL`, `tampa` and `TBW`.
+    - Relaunch reopens the same site and product immediately.
+    - With an Android emulator (when the Android build exists), set a mock location 400 km away and relaunch: it auto-switches with Undo.
+
+
 
 # Planning
 
@@ -177,9 +226,7 @@ Misc:
 
 TODO:
  * unbounded frame history: database-backed archive beyond the 60-frame cache and the server's 251-slot ring, so long loops are possible (e.g. render a multi-day hurricane passage). Thin out or skip trivial clear-air / empty scans. Probably needs a historical source (NCEI / AWS Level III archive) for backfill. GUI: scale the loop window and scrub back to earlier storms.
- * site search: type an ICAO or city name to jump to a radar site (keyboard and mobile alternative to clicking pips), plus a favourites/recent list
- * location marker on map (automatic if location services are possible/allowed)
- * initial site selection of first startup (automatic if location services are possible/allowed, or manually by searching by site name [zip code would be nice too], remembering for next time)
+ * favourite radar sites: star sites in the radar chooser, with a Favourites section above Recent, and favourites shown with a star on their map pips
  * cursor readout (GRLevel3 status bar): azimuth/range from the radar, value under the cursor (`RadarRaster::value_of`), beam height, lat/lon
  * settings screen with persisted preferences (overlay `AnnotationConfig`, map layers, default site/product), replacing the temporary dart-define and keyboard toggles
  * in-app animation export: write the trimmed loop range to GIF from the GUI (save dialog, or the share sheet on mobile), reusing `darxen_render::animation` through the bridge

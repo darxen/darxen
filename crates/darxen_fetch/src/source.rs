@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use darxen_core::radar::product_info::Network;
+
 use crate::FetchError;
 
 /// Prefix for live-data URIs: `live://<site>[/<product>]`.
@@ -23,6 +25,26 @@ const ALIASES: [(&str, &str); 10] = [
     ("DHR", "p32r0"),   // digital hybrid scan reflectivity
     ("N0S", "p56r0"),   // storm-relative velocity
 ];
+
+/// The same quantity on the other network, by directory: WSR-88D → TDWR
+/// first, then TDWR → WSR-88D. [`ProductSpec::for_network`] reads it.
+const NETWORK_EQUIVALENTS: [(&str, &str); 9] = [
+    ("p94r0", "180z0"), // reflectivity
+    ("153r0", "180z0"),
+    ("p19r0", "180z0"),
+    ("p99v0", "182v0"), // velocity
+    ("154v0", "182v0"),
+    ("p27v0", "182v0"),
+    ("180z0", "p94r0"),
+    ("186z0", "p94r0"),
+    ("182v0", "p99v0"),
+];
+
+/// Which network a product directory belongs to: TDWR directories start
+/// with a digit and `18`.
+fn directory_network(name: &str) -> Network {
+    if name.starts_with("18") { Network::Tdwr } else { Network::Wsr88d }
+}
 
 /// Product codes of the RPG directories, for checking downloads.
 const PRODUCT_CODES: [(&str, i16); 11] = [
@@ -80,6 +102,42 @@ impl ProductSpec {
     /// The directory name without `DS.`: `p94r0`.
     pub fn name(&self) -> &str {
         &self.name
+    }
+
+    /// The short name for this directory, if it has one: `N0Q` for `p94r0`,
+    /// `TR0` for `180z0`.
+    pub fn alias(&self) -> Option<&'static str> {
+        ALIASES
+            .iter()
+            .find(|(alias, name)| *name == self.name && !alias.eq_ignore_ascii_case(name))
+            .map(|(alias, _)| *alias)
+    }
+
+    /// The network this directory's product comes from.
+    pub fn network(&self) -> Network {
+        directory_network(&self.name)
+    }
+
+    /// The closest product to this one that `network` publishes: itself if
+    /// it is already that network's, else the equivalent from
+    /// [`NETWORK_EQUIVALENTS`], else that network's default reflectivity.
+    pub fn for_network(&self, network: Network) -> ProductSpec {
+        if self.network() == network {
+            return self.clone();
+        }
+        let name = NETWORK_EQUIVALENTS
+            .iter()
+            .find(|(from, to)| *from == self.name && directory_network(to) == network)
+            .map_or_else(|| Self::default_for(network).name, |(_, to)| (*to).to_owned());
+        ProductSpec { name }
+    }
+
+    /// Base reflectivity on `network`: `p94r0` or `180z0`.
+    pub fn default_for(network: Network) -> Self {
+        match network {
+            Network::Wsr88d => Self::base_reflectivity(),
+            Network::Tdwr => ProductSpec { name: "180z0".to_owned() },
+        }
     }
 
     /// The Level III product code files in this directory carry, when known.
@@ -227,6 +285,27 @@ mod tests {
         assert_eq!(ProductSpec::parse("N0Q").unwrap().product_code(), Some(94));
         assert_eq!(ProductSpec::parse("TV0").unwrap().product_code(), Some(182));
         assert_eq!(ProductSpec::parse("DS.zzzzz").unwrap().product_code(), None);
+    }
+
+    #[test]
+    fn products_map_across_networks() {
+        let map = |p: &str, n| ProductSpec::parse(p).unwrap().for_network(n).name().to_owned();
+        for (wsr, tdwr) in [("p94r0", "180z0"), ("p99v0", "182v0")] {
+            assert_eq!(map(wsr, Network::Tdwr), tdwr);
+            assert_eq!(map(tdwr, Network::Wsr88d), wsr, "round trip");
+            assert_eq!(map(wsr, Network::Wsr88d), wsr, "same network: unchanged");
+        }
+        for (wsr, tdwr) in [("153r0", "180z0"), ("p19r0", "180z0"), ("154v0", "182v0"), ("p27v0", "182v0")] {
+            assert_eq!(map(wsr, Network::Tdwr), tdwr, "{wsr}");
+        }
+        assert_eq!(map("186z0", Network::Wsr88d), "p94r0");
+        assert_eq!(map("p32r0", Network::Tdwr), "180z0", "unmapped: default reflectivity");
+        assert_eq!(map("187z0", Network::Wsr88d), "p94r0");
+        assert_eq!(ProductSpec::parse("TR0").unwrap().network(), Network::Tdwr);
+        assert_eq!(ProductSpec::parse("p94r0").unwrap().alias(), Some("N0Q"));
+        assert_eq!(ProductSpec::parse("180z0").unwrap().alias(), Some("TR0"));
+        assert_eq!(ProductSpec::parse("186z0").unwrap().alias(), None);
+        assert_eq!(ProductSpec::parse("N0Q").unwrap().network(), Network::Wsr88d);
     }
 
     #[test]
