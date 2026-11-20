@@ -221,6 +221,7 @@
 ## Known issues
 
 Misc:
+ * when resuming an animation while paused on the last frame, don't use the longer frame delay for that last frame the first time in the loop.
 
 ## New features
 
