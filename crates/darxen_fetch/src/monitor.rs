@@ -337,7 +337,9 @@ where
             // however long the downloads took.
             let started = Instant::now();
             let now = self.cache.now();
-            let (update, next_state) = self.poll(now, frame_count, state);
+            let Some((update, next_state)) = self.poll(now, frame_count, state) else {
+                return;
+            };
             state = next_state;
             let delay = (update.next_check - now).to_std().unwrap_or_default();
             if (self.on_update)(update).is_break() {
@@ -369,9 +371,34 @@ where
         })
     }
 
-    fn poll(&self, now: DateTime<Utc>, frame_count: usize, state: PollState) -> (MonitorUpdate, PollState) {
+    /// Syncs and builds the update. Once the newest scan is downloaded and
+    /// older ones are still to come, an interim update goes out first, so a
+    /// new source shows its newest scan without waiting for the backfill.
+    /// `None` when the listener asked to stop.
+    fn poll(&mut self, now: DateTime<Utc>, frame_count: usize, state: PollState) -> Option<(MonitorUpdate, PollState)> {
         let max_files = self.cache.config().max_files_per_sync;
-        let (frames, new_frames, listed, offline, failed, errors) = match self.cache.sync(&self.source, frame_count) {
+        let cache = Arc::clone(&self.cache);
+        let on_update = &mut self.on_update;
+        let mut stopped = false;
+        let synced = cache.sync_with_progress(&self.source, frame_count, |so_far| {
+            if stopped {
+                return;
+            }
+            let interim = MonitorUpdate {
+                frames: so_far.to_vec(),
+                new_frames: 1,
+                listed_at: Some(now),
+                // Still downloading: the next check is under way.
+                next_check: now,
+                offline: false,
+                errors: Vec::new(),
+            };
+            stopped = on_update(interim).is_break();
+        });
+        if stopped {
+            return None;
+        }
+        let (frames, new_frames, listed, offline, failed, errors) = match synced {
             Ok(report) => {
                 // Without a listing but with errors, the server was unreachable.
                 let offline = !report.listed && !report.errors.is_empty();
@@ -399,7 +426,7 @@ where
             offline,
             errors,
         };
-        (update, next_state)
+        Some((update, next_state))
     }
 
     /// Sleeps until `deadline`. Returns early, `true`, when woken for a poll;

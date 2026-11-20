@@ -154,6 +154,11 @@ fn backfill_new_scans_resizing_offline_and_stop() {
     let (first, _) = next(&rx);
     assert!(first.frames.is_empty());
 
+    // The newest scan goes out as soon as it is in, before the backfill.
+    let (newest, _) = next(&rx);
+    assert_eq!(scans(&newest), env.last_scans(1));
+    assert_eq!(newest.new_frames, 1);
+
     // Backfill: 5 files per sync, polled back to back until 12 are cached.
     let mut sizes = Vec::new();
     let full = loop {
@@ -208,6 +213,8 @@ fn a_short_ring_does_not_backfill_forever() {
     env.push(3);
     let (monitor, rx) = env.start(12);
     next(&rx);
+    let (newest, _) = next(&rx);
+    assert_eq!(newest.frames.len(), 1, "the newest scan first");
     let (update, _) = next(&rx);
     assert_eq!(update.frames.len(), 3);
     assert!(rx.recv_timeout(Duration::from_millis(200)).is_err(), "no busy loop on a short ring");

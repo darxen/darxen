@@ -13,14 +13,15 @@ pub const LIVE_URI_SCHEME: &str = "live://";
 pub const RADAR_ROOT: &str = "/SL.us008001/DF.of/DC.radar";
 
 /// Short names accepted for common products, and their RPG directories.
-const ALIASES: [(&str, &str); 10] = [
+const ALIASES: [(&str, &str); 11] = [
     ("N0Q", "p94r0"),   // digital base reflectivity, 0.5°
     ("P94R0", "p94r0"),
     ("N0U", "p99v0"),   // digital base velocity, 0.5°
     ("P99V0", "p99v0"),
     ("N0R", "p19r0"),   // base reflectivity, 16 levels
     ("N0V", "p27v0"),   // base velocity, 16 levels
-    ("TR0", "180z0"),   // TDWR digital base reflectivity
+    ("TR0", "180z0"),   // TDWR digital base reflectivity, 48 nmi
+    ("TZL", "186zl"),   // TDWR long-range reflectivity, 225 nmi
     ("TV0", "182v0"),   // TDWR digital base velocity
     ("DHR", "p32r0"),   // digital hybrid scan reflectivity
     ("N0S", "p56r0"),   // storm-relative velocity
@@ -29,14 +30,16 @@ const ALIASES: [(&str, &str); 10] = [
 /// The same quantity on the other network, by directory: WSR-88D → TDWR
 /// first, then TDWR → WSR-88D. [`ProductSpec::for_network`] reads it.
 const NETWORK_EQUIVALENTS: [(&str, &str); 9] = [
-    ("p94r0", "180z0"), // reflectivity
-    ("153r0", "180z0"),
-    ("p19r0", "180z0"),
+    // Reflectivity goes to the TDWR long-range scan: 225 nmi, close to a
+    // WSR-88D's 248, where the 48 nmi base scan would shrink the view.
+    ("p94r0", "186zl"),
+    ("153r0", "186zl"),
+    ("p19r0", "186zl"),
     ("p99v0", "182v0"), // velocity
     ("154v0", "182v0"),
     ("p27v0", "182v0"),
     ("180z0", "p94r0"),
-    ("186z0", "p94r0"),
+    ("186zl", "p94r0"),
     ("182v0", "p99v0"),
 ];
 
@@ -58,7 +61,7 @@ const PRODUCT_CODES: [(&str, i16); 11] = [
     ("154v0", 154),
     ("180z0", 180),
     ("182v0", 182),
-    ("186z0", 186),
+    ("186zl", 186), // the long-range directory is `zl`, not `z0`
 ];
 
 /// A Level III product directory such as `DS.p94r0`.
@@ -75,7 +78,7 @@ impl ProductSpec {
     }
 
     /// Accepts an RPG directory (`DS.p94r0`, any case), its bare name
-    /// (`p94r0`), or an alias (`N0Q`, `P94R0`, `N0U`, `N0R`, `N0V`, `TR0`, `TV0`, …).
+    /// (`p94r0`), or an alias (`N0Q`, `P94R0`, `N0U`, `N0R`, `N0V`, `TR0`, `TZL`, `TV0`, …).
     pub fn parse(product: &str) -> Result<Self, FetchError> {
         let trimmed = product.trim();
         if let Some((_, name)) = ALIASES.iter().find(|(alias, _)| alias.eq_ignore_ascii_case(trimmed)) {
@@ -132,11 +135,12 @@ impl ProductSpec {
         ProductSpec { name }
     }
 
-    /// Base reflectivity on `network`: `p94r0` or `180z0`.
+    /// Default reflectivity on `network`: `p94r0`, or the TDWR long-range
+    /// scan `186zl` (225 nmi, about a WSR-88D's reach).
     pub fn default_for(network: Network) -> Self {
         match network {
             Network::Wsr88d => Self::base_reflectivity(),
-            Network::Tdwr => ProductSpec { name: "180z0".to_owned() },
+            Network::Tdwr => ProductSpec { name: "186zl".to_owned() },
         }
     }
 
@@ -274,7 +278,8 @@ mod tests {
             ("TV0", "DS.182v0"),
             ("DS.153r0", "DS.153r0"),
             ("DS.154v0", "DS.154v0"),
-            ("DS.186z0", "DS.186z0"),
+            ("DS.186zl", "DS.186zl"),
+            ("TZL", "DS.186zl"),
         ];
         for (input, dir) in cases {
             assert_eq!(ProductSpec::parse(input).unwrap().dir(), dir, "{input}");
@@ -290,21 +295,23 @@ mod tests {
     #[test]
     fn products_map_across_networks() {
         let map = |p: &str, n| ProductSpec::parse(p).unwrap().for_network(n).name().to_owned();
-        for (wsr, tdwr) in [("p94r0", "180z0"), ("p99v0", "182v0")] {
+        for (wsr, tdwr) in [("p94r0", "186zl"), ("p99v0", "182v0")] {
             assert_eq!(map(wsr, Network::Tdwr), tdwr);
             assert_eq!(map(tdwr, Network::Wsr88d), wsr, "round trip");
             assert_eq!(map(wsr, Network::Wsr88d), wsr, "same network: unchanged");
         }
-        for (wsr, tdwr) in [("153r0", "180z0"), ("p19r0", "180z0"), ("154v0", "182v0"), ("p27v0", "182v0")] {
+        for (wsr, tdwr) in [("153r0", "186zl"), ("p19r0", "186zl"), ("154v0", "182v0"), ("p27v0", "182v0")] {
             assert_eq!(map(wsr, Network::Tdwr), tdwr, "{wsr}");
         }
-        assert_eq!(map("186z0", Network::Wsr88d), "p94r0");
-        assert_eq!(map("p32r0", Network::Tdwr), "180z0", "unmapped: default reflectivity");
+        assert_eq!(map("180z0", Network::Wsr88d), "p94r0", "the short-range scan maps back too");
+        assert_eq!(map("p32r0", Network::Tdwr), "186zl", "unmapped: default reflectivity");
         assert_eq!(map("187z0", Network::Wsr88d), "p94r0");
         assert_eq!(ProductSpec::parse("TR0").unwrap().network(), Network::Tdwr);
         assert_eq!(ProductSpec::parse("p94r0").unwrap().alias(), Some("N0Q"));
         assert_eq!(ProductSpec::parse("180z0").unwrap().alias(), Some("TR0"));
-        assert_eq!(ProductSpec::parse("186z0").unwrap().alias(), None);
+        assert_eq!(ProductSpec::parse("186zl").unwrap().alias(), Some("TZL"));
+        assert_eq!(ProductSpec::parse("TZL").unwrap().product_code(), Some(186));
+        assert_eq!(ProductSpec::parse("p32r0").unwrap().alias(), Some("DHR"));
         assert_eq!(ProductSpec::parse("N0Q").unwrap().network(), Network::Wsr88d);
     }
 

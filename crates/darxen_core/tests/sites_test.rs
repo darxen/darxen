@@ -54,11 +54,29 @@ fn every_legacy_site_is_listed_at_the_same_place() {
 #[test]
 fn fixture_metadata_names_sites_from_the_table() {
     use darxen_core::radar::{self, RadarRaster};
-    for (file, icao) in [("p94r0-sample.sn", "KTBW"), ("tdwr-base-48nmi-sample.last", "TTPA")] {
+    for (file, icao) in [
+        ("p94r0-sample.sn", "KTBW"),
+        ("tdwr-base-48nmi-sample.last", "TTPA"),
+        ("../samples/tdwr-long-range-sample.sn", "TTPA"),
+    ] {
         let bytes = std::fs::read(format!("{}/tests/fixtures/{file}", env!("CARGO_MANIFEST_DIR"))).unwrap();
         let raster = RadarRaster::from_product(&radar::parse(&bytes).unwrap()).unwrap();
         assert_eq!(raster.metadata.site_icao, icao, "{file}");
         let (nearest, km) = sites::nearest(raster.site_lat, raster.site_lon, 3.0).unwrap();
         assert_eq!(nearest.icao, icao, "{file}: {km} km from the listed site");
     }
+}
+
+/// `tests/samples/` rather than `tests/fixtures/`, which tests also read as
+/// one loop directory.
+#[test]
+fn tdwr_long_range_reaches_225_nmi() {
+    use darxen_core::radar::{self, RadarRaster};
+    let bytes = std::fs::read(format!("{}/tests/samples/tdwr-long-range-sample.sn", env!("CARGO_MANIFEST_DIR"))).unwrap();
+    let raster = RadarRaster::from_product(&radar::parse(&bytes).unwrap()).unwrap();
+    assert_eq!(raster.metadata.product_code, 186);
+    // 1390 bins of 0.3 km: 417 km = 225 nmi, the TDWR long-range scan's
+    // reach (WSR-88D base reflectivity reaches 248 nmi, 460 km).
+    assert_eq!(raster.num_bins, 1390);
+    assert!((raster.max_range_km - 225.0 * 1.852).abs() < 1.0, "{} km", raster.max_range_km);
 }

@@ -1,5 +1,6 @@
 import 'package:darxen/src/rust/api/sites.dart';
 import 'package:darxen/src/rust/frb_generated.dart';
+import 'package:darxen/widgets/overlay_painter.dart';
 import 'package:darxen/widgets/radar_geometry.dart';
 import 'package:darxen/widgets/radar_view.dart';
 import 'package:darxen/widgets/radar_viewport.dart';
@@ -92,6 +93,7 @@ void main() {
     final pip = geometry.kmToScreen(km[2 * tlx], km[2 * tlx + 1]);
     expect((Offset.zero & const Size(400, 400)).contains(pip), isTrue, reason: 'KTLX is in view: $pip');
 
+    final mapState = tester.state(find.byType(RadarView));
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     addTearDown(mouse.removePointer);
     await mouse.addPointer(location: Offset.zero);
@@ -100,6 +102,18 @@ void main() {
     final tooltip = find.descendant(of: find.byKey(const Key('siteTooltip')), matching: find.byType(Text));
     expect(tester.widget<Text>(tooltip.first).data, 'KTLX · Oklahoma City, OK · WSR-88D');
     expect(tester.widget<Text>(tooltip.last).data, matches(RegExp(r'^35\.\d\d°N 97\.\d\d°W$')));
+    expect(tester.state(find.byType(RadarView)), same(mapState), reason: 'the tooltip must not remount the map');
+    expect(
+      tester.widgetList<CustomPaint>(find.byType(CustomPaint)).any((p) => p.painter is OverlayPainter),
+      isTrue,
+      reason: 'the map stays drawn under the tooltip',
+    );
+    await mouse.moveTo(geometry.kmToScreen(-300, -400)); // the open Gulf
+    await tester.pump();
+    expect(find.byKey(const Key('siteTooltip')), findsNothing);
+    expect(tester.state(find.byType(RadarView)), same(mapState));
+    await mouse.moveTo(pip);
+    await tester.pump();
 
     await tester.tapAt(pip);
     await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 20));

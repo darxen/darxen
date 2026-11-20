@@ -473,17 +473,20 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
         ),
       ),
     );
-    if (tooltip == null || hoverPoint == null) return viewport;
+    // Always the same Stack, with the tooltip as an optional second child:
+    // wrapping the viewport only while hovering would remount the RadarView
+    // beneath and reload its map.
     return Stack(
       fit: StackFit.expand,
       alignment: Alignment.topLeft,
       children: [
         viewport,
-        Positioned(
-          left: hoverPoint.dx + 14,
-          top: hoverPoint.dy + 16,
-          child: IgnorePointer(child: SiteTooltip(lines: tooltip)),
-        ),
+        if (tooltip != null && hoverPoint != null)
+          Positioned(
+            left: hoverPoint.dx + 14,
+            top: hoverPoint.dy + 16,
+            child: IgnorePointer(child: SiteTooltip(lines: tooltip)),
+          ),
       ],
     );
   }

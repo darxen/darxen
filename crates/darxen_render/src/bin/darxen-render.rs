@@ -19,7 +19,7 @@
 //! already cached is not downloaded again, and the server is listed at most
 //! once a minute per product. `--frames N` keeps the newest N scans.
 //! `--product` takes an RPG directory (`DS.p94r0`) or an alias (`N0Q`,
-//! `N0U`, `TR0`, …; default `P94R0`).
+//! `N0U`, `TR0`, `TZL`, …; default `P94R0`).
 //!
 //! **Output.** One frame writes a PNG. Several frames write an animated GIF
 //! (the default name is `<site>_<product>_<first>-<last>.gif`), each frame

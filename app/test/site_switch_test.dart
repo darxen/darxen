@@ -28,10 +28,10 @@ class FakeSources {
     );
   }
 
-  /// `N0Q` at a WSR-88D becomes `TR0` at a TDWR, as `liveUriForSite` does.
+  /// `N0Q` at a WSR-88D becomes `TZL` at a TDWR, as `liveUriForSite` does.
   static String uriFor(String icao, String product) => icao.startsWith('T')
-      ? 'live://$icao/TR0'
-      : 'live://$icao/${product.isEmpty || product == 'TR0' ? 'N0Q' : product}';
+      ? 'live://$icao/TZL'
+      : 'live://$icao/${product.isEmpty || product == 'TZL' ? 'N0Q' : product}';
 
   Future<void> send(
     WidgetTester tester,
@@ -95,8 +95,8 @@ void main() {
     await fakes.send(tester, 'live://KTBW/N0Q', window(0, 3));
     sources.active!.setFrameCount(20);
     sources.selectSite('TTPA');
-    expect(fakes.opened.last, ('live://TTPA/TR0', 20));
-    await fakes.send(tester, 'live://TTPA/TR0', window(0, 1));
+    expect(fakes.opened.last, ('live://TTPA/TZL', 20));
+    await fakes.send(tester, 'live://TTPA/TZL', window(0, 1));
     sources.selectSite('KTBW');
     expect(fakes.opened.last, ('live://KTBW/N0Q', 20));
   });

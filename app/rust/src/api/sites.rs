@@ -113,7 +113,7 @@ pub fn nearest_site(lat: f64, lon: f64, max_km: f64) -> Option<u32> {
 
 /// The `live://` URI that shows site `icao` with the product closest to
 /// `current_product` (an alias such as `N0Q` or a directory such as
-/// `p94r0`) on the site's network: `N0Q` at a TDWR becomes `TR0`, and back.
+/// `p94r0`) on the site's network: `N0Q` at a TDWR becomes `TZL` (long range), and back.
 #[frb(sync)]
 pub fn live_uri_for_site(icao: String, current_product: String) -> Result<String, String> {
     let site = sites::by_icao(&icao).ok_or_else(|| format!("unknown radar site {icao}"))?;
@@ -135,11 +135,13 @@ mod tests {
     fn product_follows_the_network() {
         let uri = |icao: &str, product: &str| live_uri_for_site(icao.into(), product.into()).unwrap();
         assert_eq!(uri("ktlx", "N0Q"), "live://KTLX/N0Q");
-        assert_eq!(uri("TTPA", "N0Q"), "live://TTPA/TR0");
+        assert_eq!(uri("TTPA", "N0Q"), "live://TTPA/TZL");
+        assert_eq!(uri("KTBW", "TZL"), "live://KTBW/N0Q");
         assert_eq!(uri("KTBW", "TR0"), "live://KTBW/N0Q");
+        assert_eq!(uri("TTPA", "TR0"), "live://TTPA/TR0", "a TDWR product stays on a TDWR");
         assert_eq!(uri("TTPA", "n0u"), "live://TTPA/TV0");
         assert_eq!(uri("KJAX", "P94R0"), "live://KJAX/P94R0", "same network: kept as given");
-        assert_eq!(uri("TTPA", "DHR"), "live://TTPA/TR0", "no TDWR equivalent: reflectivity");
+        assert_eq!(uri("TTPA", "DHR"), "live://TTPA/TZL", "no TDWR equivalent: reflectivity");
         assert!(live_uri_for_site("XXXX".into(), "N0Q".into()).is_err());
     }
 

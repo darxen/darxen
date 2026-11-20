@@ -139,6 +139,19 @@ impl<R: RadarRemote> RadarCache<R> {
     /// `count` is capped at [`CacheConfig::max_frames_per_product`].
     /// Fails only when nothing at all can be returned.
     pub fn sync(&self, source: &SourceId, count: usize) -> Result<SyncReport, FetchError> {
+        self.sync_with_progress(source, count, |_| {})
+    }
+
+    /// [`RadarCache::sync`], calling `progress` with the newest scan alone
+    /// when it had to be downloaded and older ones are about to follow (a
+    /// cold start or a new site): a view can show it while the rest of the
+    /// window backfills. Not called when one download (or none) does it.
+    pub fn sync_with_progress(
+        &self,
+        source: &SourceId,
+        count: usize,
+        mut progress: impl FnMut(&[CachedFrame]),
+    ) -> Result<SyncReport, FetchError> {
         let count = count.clamp(1, self.config.max_frames_per_product.max(1));
         let mut remote = self.remote.lock().unwrap_or_else(PoisonError::into_inner);
         let now = (self.clock)();
@@ -172,6 +185,13 @@ impl<R: RadarRemote> RadarCache<R> {
             }
             if attempts == self.config.max_files_per_sync {
                 break; // the rest are older; leave them for a later sync
+            }
+            // The newest scan was just downloaded (nothing newer was
+            // cached) and older ones follow: hand it out now.
+            if attempts == 1 && report.downloaded == 1 && report.frames.len() == 1 {
+                let mut so_far = report.frames.clone();
+                so_far.sort_by_key(|f| (f.scan_time, f.ftp_mtime, f.seq));
+                progress(&so_far);
             }
             attempts += 1;
             match remote.retrieve(source, entry.seq) {

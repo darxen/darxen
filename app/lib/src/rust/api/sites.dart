@@ -66,7 +66,7 @@ int? nearestSite({
 
 /// The `live://` URI that shows site `icao` with the product closest to
 /// `current_product` (an alias such as `N0Q` or a directory such as
-/// `p94r0`) on the site's network: `N0Q` at a TDWR becomes `TR0`, and back.
+/// `p94r0`) on the site's network: `N0Q` at a TDWR becomes `TZL` (long range), and back.
 String liveUriForSite({required String icao, required String currentProduct}) =>
     RustLib.instance.api.crateApiSitesLiveUriForSite(
       icao: icao,
