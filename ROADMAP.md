@@ -1,6 +1,55 @@
 
 # Ready to implement
 
+## Don't flash old cached frames when switching products or sites
+- **Goal**: When you switch product (or site), the radar layer never shows cached frames that are much older than what you were just looking at, even when they're days old. If the new product has no frame from within the last few scans of the product you switched from, the radar layer clears to an empty map (map layers, site pips and overlay text stay) until a fresh frame arrives. On a cold launch, the remembered site gets the same treatment.
+- **Crate / File Targets**:
+  - `app/lib/widgets/radar_source_controller.dart`: the freshness gate in `_onPending`, a cleared-radar state, and the initial open.
+  - `app/lib/widgets/live_radar.dart`: `LiveRadarViewport` passes the cleared state through.
+  - `app/lib/widgets/radar_view.dart` / `radar_viewport.dart`: a `showSweep` flag. Map-only paint keeps the current `SiteMapResource` and geometry.
+  - `app/lib/widgets/radar_info_overlay.dart`: product line and legend hidden while cleared.
+  - The loop control bar: timeline empty while cleared.
+  - `app/test/radar_source_controller_test.dart` (extend).
+  - No Rust changes.
+- **Technical Design**:
+  - **Today**: `_onPending` promotes the pending controller as soon as `pending.frames.isNotEmpty`. The monitor's first `LiveUpdate` is built from the disk cache alone, before any listing, so a product last viewed days ago is promoted with days-old frames and only replaced once the sync finishes.
+  - **Freshness reference** (computed when the switch starts):
+    - `refEpoch` is the newest scan time of the **active** product (`_active.frames.last.scanTimeEpoch`), so all tilts and families of one site compare within a volume or two.
+    - When there's no active frame (cold launch, or the startup spec's national map), `refEpoch` is the wall-clock time (`clock.now()`).
+    - `cadence` is the median gap between scan times in the active window, clamped to [1 min, 12 min]: the same rule as `PollSchedule`, mirrored in Dart. It falls back to 5 min with fewer than 2 frames, and on cold launch.
+    - A pending window is **fresh** when `pending.frames.last.scanTimeEpoch ≥ refEpoch − 3 × cadence`, i.e. within the last three scans. `freshScans = 3` is a named constant.
+  - **Gate in `_onPending`**, in this order:
+    1. Pending has frames, and they're fresh → promote, as today. The old picture stays on screen until the new sweep is decoded, so a fresh switch looks unchanged.
+    2. Pending has frames but none fresh, and the pending watch **hasn't finished its first listing** (`lastUpdate.listedAtEpoch == null`, not `offline`, no error) → **don't promote**. Set `radarCleared = true` (a controller getter) and notify. The view drops the old product's sweep at once, because it no longer matches what was asked for, and shows the map only. The overlay's bottom-right block keeps `Loading Velocity 0.5°…` (or `Switching to KJAX…`).
+    3. Pending has finished its first listing, or is `offline`, or has an error, or **10 s** have passed since the switch began (`pendingFreshTimeout`) → promote whatever it has, even if stale, and clear `radarCleared`. The existing stale-tilt note (`No recent scans at this tilt`) then explains old data, and offline shows `offline (cached)` as today.
+    4. Pending has no frames at all → unchanged (the old picture stays and the error shows, as today).
+  - **Cold launch**: the controller's initial open goes through the same gate, with `refEpoch = now`. A remembered site whose cache is days old shows the empty map with `Loading KTBW Reflectivity 0.5°…` until the first listing, instead of flashing an old loop.
+  - **Not gated**:
+    - Switching back to the **warm** previous product, because it has been watched all along and is current.
+    - `RADAR_FILE` file/directory sources, which aren't live.
+  - **Cleared-radar rendering**:
+    - `RadarView(showSweep: false)` skips the radar painter, but keeps the current `SiteMapResource`, the geometry (`maxRangeKm` from the last frame, or the site's current product) and the view transform. The map doesn't move or re-project.
+    - The overlay hides the product/elevation line and the legend. The site/VCP and time blocks show `—`.
+    - The loop control bar shows an empty, disabled timeline and keeps the frame count and speed.
+    - When the gate promotes, the sweep fades in as any new sweep does. There's no special animation.
+  - **Site switches** take the same path. A stale cached site is equally jarring, and the gate is shared code: `_pendingIsProduct` only changes the loading text.
+- **Verification / Done Criteria**:
+  - `flutter analyze` is clean and `flutter test` passes. `radar_source_controller_test.dart` (fake catalog and fake `LiveUpdate` streams, `package:clock` for time) covers:
+    - a pending cache-only update within 3 cadences → promoted immediately, no clearing;
+    - a pending cache-only update 2 days old → `radarCleared` with the old controller not yet replaced, then the first listed update with fresh frames → promoted and cleared state off;
+    - the same, but the first listed update is still old (stale tilt) → promoted with the stale note;
+    - offline before listing → promoted with cached frames;
+    - 10 s with no listing → promoted;
+    - cadence taken from a 1-min TDWR-like window, so "3 scans" means 3 min;
+    - warm switch-back not gated;
+    - cold launch with a stale cache → cleared until the first listing;
+    - a site switch with stale cache → cleared with `Switching to …`.
+  - Widget test: while `radarCleared`, `RadarView` paints no sweep but still paints map layers at the same transform, and the overlay hides the product line and legend.
+  - GUI: with `flutter run -d linux --dart-define=RADAR_FILE=live://KTBW/N0Q`, check that:
+    - switching to a product not viewed for days shows the map with `Loading …`, then fresh data, never old frames;
+    - switching between two products both watched recently is unchanged, with no clearing;
+    - relaunching after a day away shows the empty map briefly, not yesterday's loop.
+
 ## Startup site discovery, location marker and radar chooser
 - **Goal**: No more `--dart-define=RADAR_FILE` to pick a site.
   - **First launch**: the app opens on a national map with a welcome card. You either share your location (the nearest radar is picked and a location dot is shown) or choose a radar by search (ICAO, site name, state, ZIP code, city), from a list sorted by distance, or by clicking a pip on the map.
@@ -128,6 +177,84 @@
     - With an Android emulator (when the Android build exists), set a mock location 400 km away and relaunch: it auto-switches with Undo.
 
 
+## SAILS cut labels and sub-0.5° tilts
+- **Goal**:
+  - Show which frames in a loop are SAILS / MESO-SAILS supplemental cuts, with a label in the overlay and a marker on the timeline, so the uneven spacing of a severe-weather loop makes sense.
+  - Offer the below-0.5° tilts that four mountaintop radars publish, today unreachable, as their lowest and default tilt.
+  - Loops keep showing every cut. A volume-only toggle is deferred until the labels have been tried (see Planning).
+- **Background** (checked on the server 2026-11-24 by decoding the PDBs):
+  - **SAILS cuts already arrive in the normal directory.** KRTX (VCP 215) writes both 0.5° cuts of each volume to `DS.p94r0`: elevation number 1, then the SAILS repeat at elevation number 7, about 3.5 min apart. Both carry the same volume scan number. The PDB's "volume scan time" (HW21–23) holds each **cut's** start time (23:19:36 then 23:23:15 within volume 13). No extra fetching is needed.
+  - **`x`/`y`/`z` directories are tilts below 0.5°, not SAILS.** `DS.p94rx` exists only for `SI.kfsx`, `SI.kgjx`, `SI.kmax` and `SI.kmsx`. KMAX `NXQ` is −0.2° at elevation numbers 1 and 5 (it is the tilt that gets SAILS repeats there), while its `N0Q` 0.5° is an ordinary cut at elevation number 2. `ry`/`rz` were empty at the time of the check.
+  - This replaces the old Planning item "SAILS / MESO-SAILS merged lowest-tilt loop", which assumed SAILS cuts lived in `x/y/z`.
+- **Crate / File Targets**:
+  - `crates/darxen_core/src/radar/summary.rs`: `FrameSummary` gains `vcp`, `volume_scan_number`, `elevation_number` and `elevation_deg`, all from the PDB with no decompression.
+  - `crates/darxen_core/src/radar/raster.rs`: `RadarMetadata` gains `elevation_number`.
+  - `crates/darxen_core/src/radar/cuts.rs` (new): `classify_cuts`.
+  - `crates/darxen_core/src/annotation.rs`: an optional cut parameter.
+  - `crates/darxen_fetch/src/catalog.rs`: tilts `X`/`Y`/`Z` and per-site availability.
+  - `crates/darxen_mapprep/src/bin/radar-sites.rs`: under `--check-tgftp`, also record which sites have `x/y/z` directories.
+  - `app/rust/src/api/live.rs` and `app/rust/src/api/animation.rs` (`list_radar_frames`): `LiveFrameInfo` gains `cut`.
+  - `app/rust/src/api/annotation.rs`, `app/rust/src/api/products.rs`.
+  - `crates/darxen_render/src/bin/darxen-render.rs`: GIF frames get labels.
+  - `app/lib/widgets/radar_info_overlay.dart`, `app/lib/widgets/loop_control_bar.dart` (timeline markers) and the product toolbar's tilt menu.
+  - New fixtures from the 2026-11-24 KRTX/KMAX downloads: `crates/darxen_core/tests/samples/sails-krtx-{base,supp}.sn` and `sub-half-kmax-nxq.sn`.
+- **Technical Design**:
+  - **Header fields**: `parse_summary` already reads the PDB. Expose HW18 `vcp`, HW20 `volume_scan_number`, HW29 `elevation_number`, and HW30 ÷ 10 as `elevation_deg` (`None` for products that aren't elevation-based). Add `elevation_number` to `RadarMetadata` too.
+  - **Cut classification** (`darxen_core::radar::cuts`, pure): `classify_cuts(frames: &[CutKey]) -> Vec<CutKind>`.
+    - `CutKey { scan_epoch, vcp, volume_scan_number, elevation_number, elevation_deg }`.
+    - `CutKind` is `Base` | `Supplemental { index: u8 }` | `Unknown`.
+    - Frames are grouped by `(vcp, round(elevation_deg × 10))`. Within a group, the smallest `elevation_number` seen is the base cut number, and any frame with a larger number is supplemental.
+    - `index` counts supplemental cuts within the same volume: 1, 2 or 3 for MESO-SAILS. A volume is defined by `volume_scan_number`, plus a scan time within 15 min of the volume's base or earliest cut (volume numbers roll over 1–80).
+    - Because the window-wide minimum is used, a supplemental cut is still recognised after its base cut has scrolled out of the window.
+    - Frames with no elevation are `Unknown`, and so is a group with only one elevation number seen. With a single frame there's nothing to compare against, so its label is omitted rather than guessed.
+    - A VCP change mid-window starts new groups automatically (the VCP is part of the key).
+  - **Where it's computed**:
+    - Live: in `api/live.rs` when building each `LiveUpdate`, from the cached frames' summaries. Read the first 4 KiB per file and memoize by path, so each file is read once.
+    - Directories: in `list_radar_frames`.
+    - Both fill `LiveFrameInfo.cut` (`base` | `supplemental` + index | `unknown`).
+    - The CLI computes it over its frame list before encoding a GIF.
+  - **Overlay**:
+    - `annotate(meta, config, local, cut: Option<CutKind>)` appends `· SAILS` to the bottom-left product line for `Supplemental { index: 1 }`, and `· SAILS 2` / `· SAILS 3` for higher indices, e.g. `BR 0.5° · SAILS · max 53 dBZ`. Base and unknown cuts are unchanged.
+    - The `VT` line already shows the cut's own time, because the PDB carries it.
+    - The app passes the selected frame's `cut`. The CLI passes it per GIF frame, and passes `None` for single PNGs.
+  - **Timeline**: supplemental slots get a 3 dp dot under the slot, in the slot's colour, with tooltip text `SAILS cut · 19:23:15Z`. Gap marks (`≈`) keep working: the median gap shrinks with SAILS, which is correct.
+  - **Sub-0.5° tilts**:
+    - `catalog::Tilt` gains `X`, `Y` and `Z` (ids `x`/`y`/`z`), ordered below `T0` with nominal angles `None`. The menu shows "Lowest (−0.2°)" once a frame has been seen, and "Below 0.5° (x)" before that.
+    - Directories: `p94r{x,y,z}`, `p99v{x,y,z}`, `159x{x,y,z}`, `161c{x,y,z}`, `163k{x,y,z}` and `165h{x,y,z}`, matching the families that have them in the 2026-11-20 server listing (SRV, SW and TDWR have none).
+    - Availability is **per site**: `SUB_HALF_DEGREE_SITES` is a static table in `catalog.rs`: KFSX, KGJX, KMAX and KMSX with `[X, Y, Z]`. The `radar-sites --check-tgftp` run regenerates it with one extra `LIST` of `DS.p94rx/` and fails if the table and the server disagree.
+    - `available_choices` becomes `available_choices(network, icao)`, and the bridge's `available_products(icao)` already takes the ICAO.
+    - **Default tilt** at those four sites is `X`. Elsewhere nothing changes.
+    - `closest_choice` / `for_network`: switching from an `X` tilt to a site without one goes to `T0`, and switching to one of the four sites from `T0` stays on `T0`. Only `default_choice` picks `X`.
+    - **Empty directories** (`y`/`z` were empty): the product selector's stale-tilt rule already marks them. Additionally, hide `Y`/`Z` from the menu while their directory has never yielded a frame this session (`NoFrames`). `X` is always shown at those sites.
+  - **Aliases**: `NXQ`, `NYQ`, `NZQ`, `NXU`…, generated by the catalogue's existing `N<tilt><letter>` scheme.
+- **Verification / Done Criteria**:
+  - `cargo test -p darxen_core`:
+    - `parse_summary` on the KRTX fixtures gives VCP 215, volume 13, and elevation numbers 1 and 7 at 0.5°. On KMAX NXQ it gives −0.2° at elevation number 1 or 5, matching the values decoded on 2026-11-24 and written into the test.
+    - `classify_cuts` cases:
+      - KRTX-like base/supplemental alternation;
+      - a MESO-SAILS volume with 3 supplemental cuts (indices 1, 2, 3);
+      - a base that has scrolled out (still supplemental);
+      - volume-number rollover from 80 to 1;
+      - a VCP change mid-window;
+      - KMAX's 0.5° at elevation number 2 alone (`Base`, not SAILS);
+      - a single frame (`Unknown`).
+    - `annotate` adds `· SAILS` / `· SAILS 2` only for supplemental cuts.
+  - `cargo test -p darxen_fetch`:
+    - `available_choices(Wsr88d, "KMAX")` includes `X`/`Y`/`Z` and "KTBW" doesn't.
+    - `default_choice` at KMAX is `X`.
+    - `for_network`/`closest_choice` from `X` to KTBW gives `T0`.
+    - The `NXQ` alias parses to `p94rx`.
+  - CLI: `darxen-render <dir with the KRTX fixtures> -o /tmp/sails.gif` labels the supplemental frame `· SAILS`.
+  - `cargo clippy --workspace --all-targets` is clean, `flutter_rust_bridge_codegen generate` succeeds, and `flutter test` passes:
+    - the overlay shows the SAILS suffix for a supplemental `cut`;
+    - the timeline draws dots only under supplemental slots, with the tooltip text;
+    - the tilt menu at a fake KMAX lists "Below 0.5° (x)" first and selects it by default, and hides `Y`/`Z` after `NoFrames`.
+  - GUI:
+    - With `flutter run -d linux --dart-define=RADAR_FILE=live://KRTX/N0Q` (or any site in VCP 212/215 with SAILS during precipitation), alternate frames show `· SAILS` and timeline dots.
+    - `live://KMAX/NXQ` and the tilt menu at KMAX show the −0.2° tilt as lowest.
+    - Note in the commit if no SAILS site was active at test time; the fixtures cover the logic.
+
+
 
 # Planning
 
@@ -145,7 +272,7 @@ TODO:
  * settings screen with persisted preferences (overlay `AnnotationConfig`, map layers, default site/product), replacing the temporary dart-define and keyboard toggles
  * in-app animation export: write the trimmed loop range to GIF from the GUI (save dialog, or the share sheet on mobile), reusing `darxen_render::animation` through the bridge
  * radar smoothing with marching squares (+ gui toggle)
- * SAILS / MESO-SAILS merged lowest-tilt loop (GRLevel3's AVSET/SAILS view): watch `p94r0` together with its supplemental 0.5° cuts (`p94rx/ry/rz`, and the matching velocity/dual-pol `x/y/z` directories) as one time-ordered frame window, giving 2–4× the frame rate in severe weather. Needs a multi-directory monitor in `darxen_fetch` and a toggle on tilt 0. Design soon after the product selector.
+ * (maybe) volume-only loop toggle: hide SAILS supplemental cuts for an evenly spaced loop (key, toolbar control, CLI `--no-sails`), with the frame count meaning visible frames. Decide after trying the SAILS labels.
  * precipitation and derived radial products (GRLevel3's RAINFALL / DERIVED menus): DSP 138, DAA 170, DTA 172, DPR 176 (generic packet 28), DVL 134, EET 135, DHR 32, plus the 16-level OHP/THP/STP (78/79/80). Each needs a palette and legend, and accumulations need an "inches" unit setting. Add them as a third group under "More".
  * support for raster products
  * support for storm tracks
