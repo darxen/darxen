@@ -1,14 +1,27 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'src/app_prefs.dart';
+import 'src/location_service.dart';
+import 'src/site_directory.dart';
+import 'src/startup_controller.dart';
 
 import 'src/rust/api/animation.dart';
 import 'src/rust/api/annotation.dart';
 import 'src/rust/frb_generated.dart';
 import 'widgets/live_radar.dart';
+import 'widgets/location_layer.dart';
+import 'widgets/loop_control_bar.dart' show kLoopBarHeight;
+import 'widgets/national_map_view.dart';
 import 'widgets/product_toolbar.dart';
+import 'widgets/radar_chooser.dart';
 import 'widgets/radar_info_overlay.dart';
 import 'widgets/radar_loop.dart';
 import 'widgets/radar_source_controller.dart';
+import 'widgets/radar_viewport.dart' show MapViewHandoff, MapViewHandoffScope;
 import 'widgets/site_layer.dart';
+import 'widgets/site_switch_banner.dart';
+import 'widgets/welcome_card.dart';
 
 /// Choose the product with `--dart-define=RADAR_FILE=...`:
 /// * a Level III file path;
@@ -18,13 +31,17 @@ import 'widgets/site_layer.dart';
 ///   follows each new scan as it arrives;
 /// * a directory of Level III files (e.g. `sample_data`): its most common
 ///   site and product, played as a loop;
-/// * `mock://` (the default), a synthetic frame generated in Rust.
+/// * `mock://`, a synthetic frame generated in Rust.
+///
+/// Without it (the normal app), the last radar shown opens, or on first
+/// launch a national map asks for a radar: by location, by search (`/`) or
+/// by clicking one.
 ///
 /// Loops play with Space, step with ←/→, change speed with `-`/`+` and
 /// length with `[`/`]`. Click a radar site on the map to switch to it (live);
 /// `S` shows or hides the sites. Live sources get a product toolbar: `1`–`8`
 /// pick a product, PageUp / PageDown the tilt, `` ` `` the previous product.
-const radarFile = String.fromEnvironment('RADAR_FILE', defaultValue: 'mock://');
+const radarFile = String.fromEnvironment('RADAR_FILE');
 
 /// Times in the overlay: `--dart-define=TIME_DISPLAY=both|utc|local`
 /// (default both). The `T` key cycles them at run time and `L` toggles the
@@ -57,19 +74,27 @@ class DarxenApp extends StatelessWidget {
   }
 }
 
-/// The app's radar: whatever [source] names first, then any radar site
-/// clicked on the map ([RadarSourceController]).
+/// The app's radar ([StartupController] decides what shows): [source]
+/// when given (the `RADAR_FILE` override); otherwise the remembered radar,
+/// or on first launch the national map with the welcome card. Then any
+/// radar picked on the map, in the chooser (`/` or the toolbar's radar
+/// chip), or by location.
 class RadarHome extends StatefulWidget {
   const RadarHome({
     super.key,
-    required this.source,
+    this.source = '',
     required this.config,
     this.open,
     this.uriForSite,
     this.catalog,
+    this.prefs,
+    this.location,
+    this.directory,
+    this.siteLookup,
   });
 
-  /// A `live://` URI, a Level III file or directory, or `mock://`.
+  /// A `live://` URI, a Level III file or directory, or `mock://`; empty
+  /// for the normal startup.
   final String source;
   final ValueNotifier<AnnotationConfig> config;
 
@@ -78,68 +103,226 @@ class RadarHome extends StatefulWidget {
   final SiteUriBuilder? uriForSite;
   final ProductCatalog? catalog;
 
+  /// The remembered choices (shared preferences by default).
+  final AppPrefs? prefs;
+  final LocationService? location;
+  final SiteDirectory? directory;
+
+  /// For the national map (the bridge by default).
+  final SiteLookup? siteLookup;
+
   @override
   State<RadarHome> createState() => RadarHomeState();
 }
 
-class RadarHomeState extends State<RadarHome> {
-  late final RadarSourceController sources = RadarSourceController(
-    widget.source,
+class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
+  late final StartupController startup = StartupController(
+    prefs: widget.prefs ?? AppPrefs(SharedPreferencesStore()),
+    location: widget.location ?? const GeolocatorLocationService(),
+    directory: widget.directory ?? const FfiSiteDirectory(),
+    sourceOverride: widget.source,
     open: widget.open,
     uriForSite: widget.uriForSite,
     catalog: widget.catalog,
   );
 
+  /// The national map's view, carried into the first radar's viewport.
+  final _nationalView = TransformationController();
+  MapViewHandoff? _handoff;
+  bool _wasNational = false;
+  final _nationalKey = GlobalKey();
+
+  /// The national map's size, read while it is still laid out.
+  Size? get _nationalSize => (_nationalKey.currentContext?.findRenderObject() as RenderBox?)?.size;
+
+  /// The sources, once [StartupController.start] has created them.
+  RadarSourceController? get sources => startup.sources;
+
   @override
-  void dispose() {
-    sources.dispose();
-    super.dispose();
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    startup.start();
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) startup.onResumed();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    startup.dispose();
+    _nationalView.dispose();
+    super.dispose();
+  }
+
+  Future<void> openChooser() async {
+    final fix = startup.fix.value;
+    final icao = await showRadarChooser(
+      context,
+      directory: startup.directory,
+      recentSites: startup.prefs.recentSites,
+      near: fix == null ? null : GeoPoint(latDeg: fix.lat, lonDeg: fix.lon),
+      dismissible: !startup.showWelcome,
+    );
+    if (icao != null && mounted) startup.chooseSite(icao);
+  }
+
+  /// `/` opens the chooser and `G` centres the location, wherever the
+  /// focus is below.
+  Widget _keys(Widget child) => Focus(
+    canRequestFocus: false,
+    skipTraversal: true,
+    onKeyEvent: (node, event) {
+      if (event is! KeyDownEvent || HardwareKeyboard.instance.isControlPressed) return KeyEventResult.ignored;
+      if (event.logicalKey == LogicalKeyboardKey.slash) {
+        openChooser();
+        return KeyEventResult.handled;
+      }
+      if (event.logicalKey == LogicalKeyboardKey.keyG) {
+        startup.recenterOnLocation();
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    },
+    child: child,
+  );
+
+  @override
   Widget build(BuildContext context) {
-    return SitePickerScope(
-      picker: sources,
-      child: ListenableBuilder(
-        listenable: sources,
-        builder: (context, _) {
-          final active = sources.active;
-          if (active != null) {
-            // One viewport across site and product switches: its view, and
-            // the old picture until the new one is ready, carry over.
-            return ProductShortcuts(
-              controller: sources,
-              child: Column(
-                children: [
-                  ProductToolbar(controller: sources),
-                  Expanded(
-                    child: LiveRadarViewport(
-                      key: const ValueKey('live'),
-                      controller: active,
-                      config: widget.config,
-                      sourceController: sources,
+    return ListenableBuilder(
+      listenable: startup,
+      builder: (context, _) {
+        final sources = startup.sources;
+        if (sources == null) return const SizedBox.expand();
+        final live = startup.sourceOverride?.isNotEmpty ?? false;
+        final chooser = live ? null : openChooser;
+        return LocationScope(
+          location: startup.fix,
+          recenter: startup.recenterRequests,
+          child: SitePickerScope(
+            picker: sources,
+            child: ListenableBuilder(
+              listenable: sources,
+              builder: (context, _) {
+                final active = sources.active;
+                if (active != null) {
+                  if (_wasNational) {
+                    // The first radar from the national map: start from its view.
+                    _wasNational = false;
+                    _handoff = NationalMapView.handoffFrom(_nationalView, size: _nationalSize);
+                  }
+                  final suggestion = startup.suggestion;
+                  final switched = startup.autoSwitched;
+                  // One viewport across site and product switches: its view,
+                  // and the old picture until the new one is ready, carry over.
+                  return _keys(
+                    ProductShortcuts(
+                      controller: sources,
+                      child: Column(
+                        children: [
+                          ProductToolbar(controller: sources, onChooseRadar: chooser),
+                          if (suggestion != null)
+                            SiteSwitchBanner(
+                              icao: suggestion.icao,
+                              km: suggestion.km,
+                              onSwitch: startup.acceptSuggestion,
+                              onDismiss: startup.dismissSuggestion,
+                            ),
+                          Expanded(
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                MapViewHandoffScope(
+                                  handoff: _handoff,
+                                  child: LiveRadarViewport(
+                                    key: const ValueKey('live'),
+                                    controller: active,
+                                    config: widget.config,
+                                    sourceController: sources,
+                                  ),
+                                ),
+                                if (switched != null)
+                                  Positioned(
+                                    left: 0,
+                                    right: 0,
+                                    bottom: kLoopBarHeight + 16,
+                                    child: Center(
+                                      child: AutoSwitchToast(
+                                        key: ValueKey('toast-${switched.to}'),
+                                        icao: switched.to,
+                                        onUndo: startup.undoAutoSwitch,
+                                        onTimeout: startup.dismissAutoSwitch,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
+                  );
+                }
+                final path = sources.filePath;
+                if (path != null) {
+                  return FileRadarHome(
+                    path: path,
+                    config: widget.config,
+                    status: (child) => SwitchStatusLine(controller: sources, child: child),
+                  );
+                }
+                if (startup.phase == StartupPhase.national) {
+                  _wasNational = true;
+                  return _keys(
+                    ProductShortcuts(
+                      controller: sources,
+                      child: Focus(
+                        autofocus: true,
+                        child: Column(
+                          children: [
+                            ProductToolbar(controller: sources, onChooseRadar: chooser),
+                            Expanded(
+                              child: NationalMapView(
+                                key: _nationalKey,
+                                controller: _nationalView,
+                                siteLookup: widget.siteLookup ?? const FfiSiteLookup(),
+                                children: [
+                                  if (startup.showWelcome)
+                                    WelcomeCard(
+                                      locationAvailable: startup.locationAvailable,
+                                      locating: startup.locating,
+                                      message: startup.welcomeMessage,
+                                      onUseLocation: startup.useMyLocation,
+                                      onChoose: openChooser,
+                                    ),
+                                  Positioned(
+                                    right: kInfoMargin,
+                                    bottom: kInfoMargin,
+                                    child: SwitchStatusLine(controller: sources, child: const SizedBox.shrink()),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }
+                return Center(
+                  child: Text(
+                    '${sources.activeUri}: ${sources.error}',
+                    style: const TextStyle(color: Color(0xFFFF6E6E)),
                   ),
-                ],
-              ),
-            );
-          }
-          final path = sources.filePath;
-          if (path != null) {
-            return FileRadarHome(
-              path: path,
-              config: widget.config,
-              status: (child) => SwitchStatusLine(controller: sources, child: child),
-            );
-          }
-          return Center(
-            child: Text(
-              '${sources.activeUri}: ${sources.error}',
-              style: const TextStyle(color: Color(0xFFFF6E6E)),
+                );
+              },
             ),
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }

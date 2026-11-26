@@ -6,7 +6,8 @@
 //!   radar-centred kilometre frame as the sweep.
 //! * [`annotation`]: the text and colour legend displays draw over a sweep.
 //! * [`animation`]: how long each frame of a loop is shown.
-//! * [`sites`]: every WSR-88D and TDWR radar site.
+//! * [`sites`]: every WSR-88D and TDWR radar site, and searching them.
+//! * [`zip`]: ZIP code centroids.
 //!
 //! ```no_run
 //! use darxen_core::{overlay, radar};
@@ -27,3 +28,4 @@ pub mod annotation;
 pub mod overlay;
 pub mod radar;
 pub mod sites;
+pub mod zip;

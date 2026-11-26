@@ -9,7 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `hemisphere`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `ParsedSource`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `eq`, `fmt`, `from`
 
 /// The levels of detail the app projects lines at: Douglas–Peucker
 /// tolerances in km, full detail first (`DEFAULT_LOD_TOLERANCES_KM`).
@@ -18,6 +18,10 @@ Float64List defaultLodTolerancesKm() =>
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShapefileSource>>
 abstract class ShapefileSource implements RustOpaqueInterface {
+  /// Cities over [`CITY_SEARCH_MIN_POPULATION`] whose name starts with
+  /// `prefix` (any case), largest first, at most `limit`.
+  List<CityMatch> findCities({required String prefix, required int limit});
+
   // HINT: Make it `#[frb(sync)]` to let it become the default constructor of Dart class.
   /// Parses a `.shp` file as a line/polygon layer or, when `dbf_bytes` is
   /// given, as a city point layer with its attribute table.
@@ -47,6 +51,35 @@ abstract class ShapefileSource implements RustOpaqueInterface {
     required double siteLon,
     required List<double> tolerancesKm,
   });
+}
+
+/// A city found by [`ShapefileSource::find_cities`].
+class CityMatch {
+  final String name;
+  final double latDeg;
+  final double lonDeg;
+  final int population;
+
+  const CityMatch({
+    required this.name,
+    required this.latDeg,
+    required this.lonDeg,
+    required this.population,
+  });
+
+  @override
+  int get hashCode =>
+      name.hashCode ^ latDeg.hashCode ^ lonDeg.hashCode ^ population.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CityMatch &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          latDeg == other.latDeg &&
+          lonDeg == other.lonDeg &&
+          population == other.population;
 }
 
 /// A populated place projected around a radar site (km, x east, y north).

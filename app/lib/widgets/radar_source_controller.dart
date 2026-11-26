@@ -157,7 +157,7 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
   }) : _open = open ?? ((uri, n) => LiveRadarController.live(uri, frameCount: n)),
        _uriForSite = uriForSite ?? ((icao, p) => liveUriForSite(icao: icao, currentProduct: p)),
        catalog = catalog ?? const FfiProductCatalog(),
-       filePath = isLiveUri(initial) ? null : initial {
+       filePath = isLiveUri(initial) || initial.isEmpty ? null : initial {
     if (isLiveUri(initial)) {
       _activeUri = initial;
       try {
@@ -199,8 +199,12 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
   static const recentListingSeconds = 90;
 
   /// The initial file, directory or `mock://` source, shown until a site is
-  /// selected; `null` for a `live://` start.
+  /// selected; `null` for a `live://` start, or for none (an empty initial
+  /// source: the national map, until a site is selected).
   final String? filePath;
+
+  /// Nothing is shown yet: no source was given and none has been selected.
+  bool get isEmpty => _active == null && filePath == null && _activeUri == null;
 
   LiveRadarController? _active;
   String? _activeUri;

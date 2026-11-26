@@ -50,11 +50,17 @@ String _networkName(RadarSourceController c) => c.selectedIsTdwr ? 'TDWR' : 'WSR
 /// a [MoreProductsMenu], and a [TiltMenu]. Families the site's network lacks
 /// are disabled. Below [kProductBarCompactWidth] it is two dropdowns.
 ///
-/// Takes no space while no live site is shown (a file or `mock://`).
+/// With [onChooseRadar], it starts with the radar chip (`KTBW ▾`), and
+/// before any radar is shown (the national map) it shows that chip and the
+/// quick products disabled. Otherwise it takes no space while no live site
+/// is shown (a file or `mock://`).
 class ProductToolbar extends StatelessWidget {
-  const ProductToolbar({super.key, required this.controller});
+  const ProductToolbar({super.key, required this.controller, this.onChooseRadar});
 
   final RadarSourceController controller;
+
+  /// Opens the radar chooser (`/`).
+  final VoidCallback? onChooseRadar;
 
   @override
   Widget build(BuildContext context) {
@@ -62,7 +68,35 @@ class ProductToolbar extends StatelessWidget {
       listenable: controller,
       builder: (context, _) {
         final selected = controller.selectedProduct;
-        if (selected == null) return const SizedBox.shrink();
+        final choose = onChooseRadar;
+        if (selected == null && choose == null) return const SizedBox.shrink();
+        final radarChip = choose == null
+            ? null
+            : RadarChip(label: '${controller.selectedSite ?? 'Choose radar'} ▾', onTap: choose);
+        if (selected == null) {
+          // Nothing shown yet: the radar chip, and the products disabled.
+          return Material(
+            color: kLoopBarColor,
+            shape: const Border(bottom: BorderSide(color: kLoopBarDivider)),
+            child: SizedBox(
+              height: kProductBarHeight,
+              child: Row(
+                children: [
+                  ?radarChip,
+                  for (final family in quickFamilies)
+                    ProductChip(
+                      key: ValueKey('chip-${family.name}'),
+                      label: _chipLabels[family] ?? controller.familyName(family),
+                      selected: false,
+                      enabled: false,
+                      tooltip: 'Choose a radar first',
+                      onTap: () {},
+                    ),
+                ],
+              ),
+            ),
+          );
+        }
         return Material(
           color: kLoopBarColor,
           shape: const Border(bottom: BorderSide(color: kLoopBarDivider)),
@@ -73,6 +107,7 @@ class ProductToolbar extends StatelessWidget {
                 if (constraints.maxWidth < kProductBarCompactWidth) {
                   return Row(
                     children: [
+                      ?radarChip,
                       ProductMenu(controller: controller),
                       TiltMenu(controller: controller),
                     ],
@@ -81,6 +116,7 @@ class ProductToolbar extends StatelessWidget {
                 final extra = quickFamilies.contains(selected.family) ? null : selected.family;
                 return Row(
                   children: [
+                    ?radarChip,
                     // The chips scroll rather than overflow with large
                     // text; the menus stay put.
                     Flexible(
@@ -120,6 +156,29 @@ class ProductToolbar extends StatelessWidget {
           ? '${controller.familyName(family)} (${Family.values.indexOf(family) + 1})'
           : 'Not available from ${_networkName(controller)} sites',
       onTap: () => controller.selectProduct(family),
+    );
+  }
+}
+
+/// The radar chip: the site shown (`KTBW ▾`), opening the chooser.
+class RadarChip extends StatelessWidget {
+  const RadarChip({super.key, required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Choose radar (/)',
+      child: InkWell(
+        key: const Key('radarChip'),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+          child: Text(label, style: _labelStyle.copyWith(fontWeight: FontWeight.w600)),
+        ),
+      ),
     );
   }
 }

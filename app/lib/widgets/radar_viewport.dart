@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 
 import '../src/rust/api/radar.dart';
 import 'city_painter.dart';
+import 'location_layer.dart';
 import 'overlay_painter.dart';
 import 'radar_geometry.dart';
 import 'radar_view.dart';
@@ -87,9 +88,19 @@ class RadarViewport extends StatefulWidget {
     this.onFrame,
     this.sweeps,
     this.showSweep = true,
+    this.mapCenter,
+    this.initialKmAcross,
   });
 
-  final String filePath;
+  /// The Level III file to draw; `null` draws the map alone around
+  /// [mapCenter] (the national map).
+  final String? filePath;
+
+  /// The map's centre (lat, lon) when there is no file.
+  final (double, double)? mapCenter;
+
+  /// Without a file: the initial zoom, as the km the canvas width spans.
+  final double? initialKmAcross;
 
   /// `false` draws the map without the radar (see [RadarView.showSweep]).
   final bool showSweep;
@@ -150,14 +161,18 @@ Matrix4 viewMatrix(double scale, Offset translation) => Matrix4.identity()
 ///   the old view ([newSiteKm]: the new radar in the old projection), at the
 ///   same km scale, so the switch itself does not move the map;
 /// * `centred`: the same scale with the new radar at the canvas centre.
+///
+/// [oldSize] is the old view's canvas when it was another viewport (the
+/// national map, before the loop bar took its share of the height).
 ({Matrix4 jump, Matrix4 centred}) recenterViews({
   required Size size,
   required Matrix4 oldView,
   required double oldMaxRangeKm,
   required double newMaxRangeKm,
   required (double, double) newSiteKm,
+  Size? oldSize,
 }) {
-  final old = RadarGeometry.fromView(size, oldMaxRangeKm, oldView);
+  final old = RadarGeometry.fromView(oldSize ?? size, oldMaxRangeKm, oldView);
   final at = old.kmToScreen(newSiteKm.$1, newSiteKm.$2);
   final scale = old.pxPerKm / (size.shortestSide / 2 / newMaxRangeKm);
   final centre = size.center(Offset.zero);
@@ -165,6 +180,33 @@ Matrix4 viewMatrix(double scale, Offset translation) => Matrix4.identity()
     jump: viewMatrix(scale, at - centre * scale),
     centred: viewMatrix(scale, centre - centre * scale),
   );
+}
+
+/// A map view to carry into the next viewport: the national map's view
+/// when a radar opens from it, so that the new viewport starts where the
+/// map was and glides to the radar as a site switch does.
+@immutable
+class MapViewHandoff {
+  const MapViewHandoff({required this.center, required this.view, required this.viewRangeKm, this.size});
+
+  /// The old view's centre (lat, lon): where its "radar" was.
+  final (double, double) center;
+  final Matrix4 view;
+  final double viewRangeKm;
+
+  /// The old viewport's size, when known: the km scale is kept across a
+  /// size change.
+  final Size? size;
+}
+
+/// Offers a [MapViewHandoff] to the first [RadarViewport] created below it.
+class MapViewHandoffScope extends InheritedWidget {
+  const MapViewHandoffScope({super.key, required this.handoff, required super.child});
+
+  final MapViewHandoff? handoff;
+
+  @override
+  bool updateShouldNotify(MapViewHandoffScope oldWidget) => handoff != oldWidget.handoff;
 }
 
 /// Friction coefficient for pan flings, the same one `InteractiveViewer` uses.
@@ -226,7 +268,9 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
       oldMaxRangeKm: _maxRangeKm,
       newMaxRangeKm: _maxRangeKm,
       newSiteKm: newSiteKm,
+      oldSize: _handoffSize,
     );
+    _handoffSize = null;
     _stopMotion();
     _controller.value = views.jump;
     animateTo(views.centred, duration: widget.recenterDuration);
@@ -278,6 +322,15 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
   }
 
   void _onHover(PointerHoverEvent event) {
+    final mine = _locationTooltip(event.localPosition);
+    if (mine != null) {
+      _sites.hovered = null;
+      setState(() {
+        _hoverPoint = event.localPosition;
+        _tooltip = mine;
+      });
+      return;
+    }
     final index = _siteAt(event.localPosition);
     _setHover(index, index == null ? null : event.localPosition);
   }
@@ -317,6 +370,104 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
     _resetAnimation = AnimationController(vsync: this, duration: widget.resetDuration)
       ..addListener(_onResetTick);
     _flingTicker = createTicker(_onFlingTick);
+    _site = widget.mapCenter;
+    if (widget.filePath == null && widget.initialKmAcross != null) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _controller.value = _homeView();
+      });
+    }
+  }
+
+  bool _handoffChecked = false;
+
+  /// The handed-over view's canvas, until the first recenter uses it.
+  Size? _handoffSize;
+  LocationScope? _location;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_handoffChecked) {
+      _handoffChecked = true;
+      final handoff = context.getInheritedWidgetOfExactType<MapViewHandoffScope>()?.handoff;
+      // Start where the old map was: the first frame then glides from there.
+      if (handoff != null && _site == null) {
+        _site = handoff.center;
+        _viewRangeKm = handoff.viewRangeKm;
+        _controller.value = handoff.view.clone();
+        _handoffSize = handoff.size;
+      }
+    }
+    final location = LocationScope.maybeOf(context);
+    if (!identical(location, _location)) {
+      _location?.location.removeListener(_onLocation);
+      _location?.recenter.removeListener(_centreLocation);
+      _location = location;
+      location?.location.addListener(_onLocation);
+      location?.recenter.addListener(_centreLocation);
+    }
+  }
+
+  void _onLocation() => setState(() {});
+
+  /// The view a map without a file opens at: [RadarViewport.initialKmAcross]
+  /// across the width, centred.
+  Matrix4 _homeView() {
+    final size = context.size;
+    final across = widget.initialKmAcross;
+    if (size == null || size.isEmpty || across == null) return Matrix4.identity();
+    final basePxPerKm = size.shortestSide / 2 / _maxRangeKm;
+    final scale = (size.width / across / basePxPerKm).clamp(_minScale, widget.maxScale);
+    final centre = size.center(Offset.zero);
+    return viewMatrix(scale, centre - centre * scale);
+  }
+
+  /// The location marker around the map's centre, cached per site and fix.
+  LocationMarker? _marker;
+  Object? _markerKey;
+
+  LocationMarker? _locationMarker() {
+    final fix = _location?.location.value;
+    final site = _site;
+    if (fix == null || site == null) return null;
+    final key = (site, fix);
+    if (key == _markerKey) return _marker;
+    _markerKey = key;
+    try {
+      final (x, y) = widget.siteLookup.projectPoint(site.$1, site.$2, fix.lat, fix.lon);
+      return _marker = LocationMarker(xKm: x, yKm: y, accuracyKm: fix.accuracyM / 1000);
+    } catch (_) {
+      return _marker = null;
+    }
+  }
+
+  /// Brings the location to the centre at the current zoom (`G`).
+  void _centreLocation() {
+    final marker = _locationMarker();
+    final size = context.size;
+    if (marker == null || size == null || size.isEmpty) return;
+    final at = LocationPainter.dotAt(marker, size, _maxRangeKm, _controller.value);
+    final shift = size.center(Offset.zero) - at;
+    animateTo(viewMatrix(_scale, _translation + shift), duration: widget.recenterDuration);
+  }
+
+  /// The location tooltip's lines if [point] is on the dot.
+  List<String>? _locationTooltip(Offset point) {
+    final marker = _locationMarker();
+    final fix = _location?.location.value;
+    final size = context.size;
+    if (marker == null || fix == null || size == null) return null;
+    final at = LocationPainter.dotAt(marker, size, _maxRangeKm, _controller.value);
+    if ((point - at).distance > LocationPainter.dotRadius + LocationPainter.outline + 4) return null;
+    final lookup = widget.siteLookup;
+    // From the radar shown, or (the national map) the nearest one.
+    final site = _site;
+    final shown = widget.filePath == null || site == null ? null : lookup.nearest(site.$1, site.$2, 1);
+    final index = shown ?? lookup.nearest(fix.lat, fix.lon, 20000);
+    if (index == null) return const ['Your location'];
+    final radar = lookup.sites[index];
+    final km = _haversineKm(fix.lat, fix.lon, radar.latDeg, radar.lonDeg);
+    return ['Your location · ${km.round()} km from ${radar.icao}'];
   }
 
   @override
@@ -336,6 +487,8 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
 
   @override
   void dispose() {
+    _location?.location.removeListener(_onLocation);
+    _location?.recenter.removeListener(_centreLocation);
     _flingTicker.dispose();
     _resetAnimation.dispose();
     _ownController?.dispose();
@@ -440,6 +593,7 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
   void _resetView() {
     final size = context.size;
     final frameRange = _frameRangeKm;
+    if (widget.filePath == null) return animateTo(_homeView());
     if (size == null || frameRange == null) return animateTo(Matrix4.identity());
     final scale = _maxRangeKm / frameRange;
     final centre = size.center(Offset.zero);
@@ -470,7 +624,7 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
       onPointerSignal: _onPointerSignal,
       child: MouseRegion(
         cursor: tooltip != null ? SystemMouseCursors.click : MouseCursor.defer,
-        onHover: sitesShown ? _onHover : null,
+        onHover: sitesShown || _location != null ? _onHover : null,
         onExit: (_) => _setHover(null, null),
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -496,6 +650,8 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
               onFrame: _onFrame,
               sweeps: widget.sweeps,
               showSweep: widget.showSweep,
+              mapCenter: widget.mapCenter,
+              location: _locationMarker(),
             ),
           ),
         ),
@@ -558,4 +714,11 @@ class SiteTooltip extends StatelessWidget {
       ),
     );
   }
+}
+
+double _haversineKm(double lat1, double lon1, double lat2, double lon2) {
+  double rad(double d) => d * math.pi / 180;
+  final a = math.pow(math.sin(rad(lat2 - lat1) / 2), 2) +
+      math.cos(rad(lat1)) * math.cos(rad(lat2)) * math.pow(math.sin(rad(lon2 - lon1) / 2), 2);
+  return 2 * 6371 * math.asin(math.min(1, math.sqrt(a)));
 }

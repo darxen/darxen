@@ -99,7 +99,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double dco_decode_box_autoadd_f_32(dynamic raw);
 
   @protected
+  double dco_decode_box_autoadd_f_64(dynamic raw);
+
+  @protected
   FrameInfo dco_decode_box_autoadd_frame_info(dynamic raw);
+
+  @protected
+  GeoPoint dco_decode_box_autoadd_geo_point(dynamic raw);
 
   @protected
   int dco_decode_box_autoadd_i_32(dynamic raw);
@@ -115,6 +121,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int dco_decode_box_autoadd_u_32(dynamic raw);
+
+  @protected
+  CityMatch dco_decode_city_match(dynamic raw);
 
   @protected
   CityPoint dco_decode_city_point(dynamic raw);
@@ -165,6 +174,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<AnnotationBlock> dco_decode_list_annotation_block(dynamic raw);
 
   @protected
+  List<CityMatch> dco_decode_list_city_match(dynamic raw);
+
+  @protected
   List<CityPoint> dco_decode_list_city_point(dynamic raw);
 
   @protected
@@ -213,6 +225,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<RadarSiteInfo> dco_decode_list_radar_site_info(dynamic raw);
 
   @protected
+  List<SiteMatchInfo> dco_decode_list_site_match_info(dynamic raw);
+
+  @protected
   List<TiltInfo> dco_decode_list_tilt_info(dynamic raw);
 
   @protected
@@ -226,6 +241,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   double? dco_decode_opt_box_autoadd_f_32(dynamic raw);
+
+  @protected
+  double? dco_decode_opt_box_autoadd_f_64(dynamic raw);
+
+  @protected
+  GeoPoint? dco_decode_opt_box_autoadd_geo_point(dynamic raw);
 
   @protected
   int? dco_decode_opt_box_autoadd_i_32(dynamic raw);
@@ -265,6 +286,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ScaleKind dco_decode_scale_kind(dynamic raw);
+
+  @protected
+  SiteMatchInfo dco_decode_site_match_info(dynamic raw);
+
+  @protected
+  SiteMatchReason dco_decode_site_match_reason(dynamic raw);
 
   @protected
   SiteNetwork dco_decode_site_network(dynamic raw);
@@ -361,7 +388,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double sse_decode_box_autoadd_f_32(SseDeserializer deserializer);
 
   @protected
+  double sse_decode_box_autoadd_f_64(SseDeserializer deserializer);
+
+  @protected
   FrameInfo sse_decode_box_autoadd_frame_info(SseDeserializer deserializer);
+
+  @protected
+  GeoPoint sse_decode_box_autoadd_geo_point(SseDeserializer deserializer);
 
   @protected
   int sse_decode_box_autoadd_i_32(SseDeserializer deserializer);
@@ -377,6 +410,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
+  CityMatch sse_decode_city_match(SseDeserializer deserializer);
 
   @protected
   CityPoint sse_decode_city_point(SseDeserializer deserializer);
@@ -427,6 +463,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<AnnotationBlock> sse_decode_list_annotation_block(
     SseDeserializer deserializer,
   );
+
+  @protected
+  List<CityMatch> sse_decode_list_city_match(SseDeserializer deserializer);
 
   @protected
   List<CityPoint> sse_decode_list_city_point(SseDeserializer deserializer);
@@ -487,6 +526,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<SiteMatchInfo> sse_decode_list_site_match_info(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<TiltInfo> sse_decode_list_tilt_info(SseDeserializer deserializer);
 
   @protected
@@ -500,6 +544,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   double? sse_decode_opt_box_autoadd_f_32(SseDeserializer deserializer);
+
+  @protected
+  double? sse_decode_opt_box_autoadd_f_64(SseDeserializer deserializer);
+
+  @protected
+  GeoPoint? sse_decode_opt_box_autoadd_geo_point(SseDeserializer deserializer);
 
   @protected
   int? sse_decode_opt_box_autoadd_i_32(SseDeserializer deserializer);
@@ -543,6 +593,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ScaleKind sse_decode_scale_kind(SseDeserializer deserializer);
+
+  @protected
+  SiteMatchInfo sse_decode_site_match_info(SseDeserializer deserializer);
+
+  @protected
+  SiteMatchReason sse_decode_site_match_reason(SseDeserializer deserializer);
 
   @protected
   SiteNetwork sse_decode_site_network(SseDeserializer deserializer);
@@ -656,8 +712,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_f_32(double self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_f_64(double self, SseSerializer serializer);
+
+  @protected
   void sse_encode_box_autoadd_frame_info(
     FrameInfo self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_geo_point(
+    GeoPoint self,
     SseSerializer serializer,
   );
 
@@ -681,6 +746,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_city_match(CityMatch self, SseSerializer serializer);
 
   @protected
   void sse_encode_city_point(CityPoint self, SseSerializer serializer);
@@ -733,6 +801,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_annotation_block(
     List<AnnotationBlock> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_city_match(
+    List<CityMatch> self,
     SseSerializer serializer,
   );
 
@@ -830,6 +904,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_site_match_info(
+    List<SiteMatchInfo> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_tilt_info(List<TiltInfo> self, SseSerializer serializer);
 
   @protected
@@ -843,6 +923,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_opt_box_autoadd_f_32(double? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_f_64(double? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_geo_point(
+    GeoPoint? self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_opt_box_autoadd_i_32(int? self, SseSerializer serializer);
@@ -903,6 +992,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_scale_kind(ScaleKind self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_site_match_info(SiteMatchInfo self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_site_match_reason(
+    SiteMatchReason self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_site_network(SiteNetwork self, SseSerializer serializer);

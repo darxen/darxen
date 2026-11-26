@@ -111,6 +111,70 @@ pub fn nearest_site(lat: f64, lon: f64, max_km: f64) -> Option<u32> {
     sites::all().iter().position(|s| std::ptr::eq(s, site)).map(|i| i as u32)
 }
 
+/// The index in [`radar_sites`] of `site`.
+fn index_of(site: &sites::RadarSite) -> u32 {
+    sites::all().iter().position(|s| std::ptr::eq(s, site)).expect("a site from the table") as u32
+}
+
+/// The radar to pick automatically for (`lat`, `lon`), as an index in
+/// [`radar_sites`]: the nearest WSR-88D unless a TDWR is more than 150 km
+/// closer.
+#[frb(sync)]
+pub fn nearest_site_preferring(lat: f64, lon: f64) -> Option<u32> {
+    sites::nearest_preferring(lat, lon).map(|(site, _)| index_of(site))
+}
+
+/// Why a site matched a search.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SiteMatchReason {
+    Icao,
+    Name,
+    State,
+    Zip,
+    City,
+    Nearby,
+}
+
+/// One [`search_sites`] result.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SiteMatchInfo {
+    /// Index in [`radar_sites`].
+    pub index: u32,
+    pub reason: SiteMatchReason,
+    /// The ZIP code (or city) for those reasons, else empty.
+    pub detail: String,
+    /// From the ZIP centroid for a ZIP match, else from the given position.
+    pub distance_km: Option<f64>,
+}
+
+/// Radar sites for what someone typed (an id, a place name, a two-letter
+/// state, a ZIP code; or empty with a position for the nearest), at most
+/// `limit`, best first. See `darxen_core::sites::search`.
+#[frb(sync)]
+pub fn search_sites(query: String, near_lat: Option<f64>, near_lon: Option<f64>, limit: u32) -> Vec<SiteMatchInfo> {
+    let near = near_lat.zip(near_lon);
+    sites::search(&query, near, limit as usize)
+        .into_iter()
+        .map(|m| {
+            let (reason, detail) = match m.reason {
+                sites::MatchReason::Icao => (SiteMatchReason::Icao, String::new()),
+                sites::MatchReason::Name => (SiteMatchReason::Name, String::new()),
+                sites::MatchReason::State => (SiteMatchReason::State, String::new()),
+                sites::MatchReason::Zip(zip) => (SiteMatchReason::Zip, zip),
+                sites::MatchReason::City(city) => (SiteMatchReason::City, city),
+                sites::MatchReason::Nearby => (SiteMatchReason::Nearby, String::new()),
+            };
+            SiteMatchInfo { index: index_of(m.site), reason, detail, distance_km: m.distance_km }
+        })
+        .collect()
+}
+
+/// The centroid of ZIP code `zip`, if it is one.
+#[frb(sync)]
+pub fn zip_centroid(zip: String) -> Option<GeoPoint> {
+    darxen_core::zip::centroid(&zip).map(|(lat_deg, lon_deg)| GeoPoint { lat_deg, lon_deg })
+}
+
 /// The `live://` URI that shows site `icao` with the product closest to
 /// `current_product` (an alias such as `N0Q` or a directory such as
 /// `p94r0`) on the site's network: `N0Q` at a TDWR becomes `TZL` (long range), and back.
@@ -143,6 +207,22 @@ mod tests {
         assert_eq!(uri("KJAX", "P94R0"), "live://KJAX/P94R0", "same network: kept as given");
         assert_eq!(uri("TTPA", "DHR"), "live://TTPA/TZL", "no TDWR equivalent: reflectivity");
         assert!(live_uri_for_site("XXXX".into(), "N0Q".into()).is_err());
+    }
+
+    #[test]
+    fn search_reports_indexes_reasons_and_distances() {
+        let all = radar_sites();
+        let found = search_sites("33612".into(), None, None, 3);
+        assert_eq!(found.len(), 3);
+        assert!(["KTBW", "TTPA"].contains(&all[found[0].index as usize].icao.as_str()));
+        assert_eq!((found[0].reason, found[0].detail.as_str()), (SiteMatchReason::Zip, "33612"));
+        assert!(found[0].distance_km.unwrap() < 30.0);
+        let near = search_sites(String::new(), Some(35.33), Some(-97.28), 8);
+        assert_eq!(all[near[0].index as usize].icao, "KTLX");
+        assert!(search_sites(String::new(), Some(35.33), None, 8).is_empty(), "both coordinates or none");
+        assert!(zip_centroid("33612".into()).is_some() && zip_centroid("nope".into()).is_none());
+        let pick = nearest_site_preferring(28.05, -82.45).unwrap();
+        assert_eq!(all[pick as usize].icao, "KTBW");
     }
 
     #[test]

@@ -7,8 +7,8 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `hemisphere`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `from`
+// These functions are ignored because they are not marked as `pub`: `hemisphere`, `index_of`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`
 
 /// Every site, sorted by ICAO id. The order is the index every other call
 /// here uses; Dart reads it once and keeps it.
@@ -63,6 +63,31 @@ int? nearestSite({
   lon: lon,
   maxKm: maxKm,
 );
+
+/// The radar to pick automatically for (`lat`, `lon`), as an index in
+/// [`radar_sites`]: the nearest WSR-88D unless a TDWR is more than 150 km
+/// closer.
+int? nearestSitePreferring({required double lat, required double lon}) =>
+    RustLib.instance.api.crateApiSitesNearestSitePreferring(lat: lat, lon: lon);
+
+/// Radar sites for what someone typed (an id, a place name, a two-letter
+/// state, a ZIP code; or empty with a position for the nearest), at most
+/// `limit`, best first. See `darxen_core::sites::search`.
+List<SiteMatchInfo> searchSites({
+  required String query,
+  double? nearLat,
+  double? nearLon,
+  required int limit,
+}) => RustLib.instance.api.crateApiSitesSearchSites(
+  query: query,
+  nearLat: nearLat,
+  nearLon: nearLon,
+  limit: limit,
+);
+
+/// The centroid of ZIP code `zip`, if it is one.
+GeoPoint? zipCentroid({required String zip}) =>
+    RustLib.instance.api.crateApiSitesZipCentroid(zip: zip);
 
 /// The `live://` URI that shows site `icao` with the product closest to
 /// `current_product` (an alias such as `N0Q` or a directory such as
@@ -140,6 +165,43 @@ class RadarSiteInfo {
           lonDeg == other.lonDeg &&
           elevationFt == other.elevationFt;
 }
+
+/// One [`search_sites`] result.
+class SiteMatchInfo {
+  /// Index in [`radar_sites`].
+  final int index;
+  final SiteMatchReason reason;
+
+  /// The ZIP code (or city) for those reasons, else empty.
+  final String detail;
+
+  /// From the ZIP centroid for a ZIP match, else from the given position.
+  final double? distanceKm;
+
+  const SiteMatchInfo({
+    required this.index,
+    required this.reason,
+    required this.detail,
+    this.distanceKm,
+  });
+
+  @override
+  int get hashCode =>
+      index.hashCode ^ reason.hashCode ^ detail.hashCode ^ distanceKm.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SiteMatchInfo &&
+          runtimeType == other.runtimeType &&
+          index == other.index &&
+          reason == other.reason &&
+          detail == other.detail &&
+          distanceKm == other.distanceKm;
+}
+
+/// Why a site matched a search.
+enum SiteMatchReason { icao, name, state, zip, city, nearby }
 
 /// Which network a site belongs to.
 enum SiteNetwork {

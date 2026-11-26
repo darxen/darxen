@@ -37,5 +37,7 @@
 	Terminal app.
 	See https://github.com/flutter/flutter/issues/70374 for more details.
 	-->
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Darxen uses your location to pick the radar nearest you and show where you are on the map.</string>
 </dict>
 </plist>

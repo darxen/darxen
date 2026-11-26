@@ -41,7 +41,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1383320909;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1709707402;
 
 // Section: executor
 
@@ -277,6 +277,58 @@ fn wire__crate__api__live__LiveWatch_subscribe_impl(
                     std::result::Result::Ok(output_ok)
                 })())
             }
+        },
+    )
+}
+fn wire__crate__api__overlay__ShapefileSource_find_cities_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ShapefileSource_find_cities",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShapefileSource>,
+            >>::sse_decode(&mut deserializer);
+            let api_prefix = <String>::sse_decode(&mut deserializer);
+            let api_limit = <u32>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let mut api_that_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_that_guard = api_that_guard.unwrap();
+                let output_ok = Ok::<_, ()>(crate::api::overlay::ShapefileSource::find_cities(
+                    &*api_that_guard,
+                    api_prefix,
+                    api_limit,
+                ))?;
+                std::result::Result::Ok(output_ok)
+            })())
         },
     )
 }
@@ -756,6 +808,38 @@ fn wire__crate__api__sites__nearest_site_impl(
         },
     )
 }
+fn wire__crate__api__sites__nearest_site_preferring_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "nearest_site_preferring",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_lat = <f64>::sse_decode(&mut deserializer);
+            let api_lon = <f64>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok =
+                    Ok::<_, ()>(crate::api::sites::nearest_site_preferring(api_lat, api_lon))?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__radar__parse_radar_bytes_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -975,6 +1059,44 @@ fn wire__crate__api__sites__radar_sites_impl(
         },
     )
 }
+fn wire__crate__api__sites__search_sites_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "search_sites",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_query = <String>::sse_decode(&mut deserializer);
+            let api_near_lat = <Option<f64>>::sse_decode(&mut deserializer);
+            let api_near_lon = <Option<f64>>::sse_decode(&mut deserializer);
+            let api_limit = <u32>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::sites::search_sites(
+                    api_query,
+                    api_near_lat,
+                    api_near_lon,
+                    api_limit,
+                ))?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__radar__set_radar_cache_dir_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -1070,6 +1192,36 @@ fn wire__crate__api__sites__unproject_impl(
             transform_result_sse::<_, String>((move || {
                 let output_ok =
                     crate::api::sites::unproject(api_site_lat, api_site_lon, api_x_km, api_y_km)?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__sites__zip_centroid_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "zip_centroid",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_zip = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::sites::zip_centroid(api_zip))?;
                 std::result::Result::Ok(output_ok)
             })())
         },
@@ -1203,6 +1355,22 @@ impl SseDecode for bool {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         deserializer.cursor.read_u8().unwrap() != 0
+    }
+}
+
+impl SseDecode for crate::api::overlay::CityMatch {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_latDeg = <f64>::sse_decode(deserializer);
+        let mut var_lonDeg = <f64>::sse_decode(deserializer);
+        let mut var_population = <u32>::sse_decode(deserializer);
+        return crate::api::overlay::CityMatch {
+            name: var_name,
+            lat_deg: var_latDeg,
+            lon_deg: var_lonDeg,
+            population: var_population,
+        };
     }
 }
 
@@ -1438,6 +1606,18 @@ impl SseDecode for Vec<crate::api::annotation::AnnotationBlock> {
     }
 }
 
+impl SseDecode for Vec<crate::api::overlay::CityMatch> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::overlay::CityMatch>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<crate::api::overlay::CityPoint> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1612,6 +1792,18 @@ impl SseDecode for Vec<crate::api::sites::RadarSiteInfo> {
     }
 }
 
+impl SseDecode for Vec<crate::api::sites::SiteMatchInfo> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::sites::SiteMatchInfo>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<crate::api::products::TiltInfo> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1682,6 +1874,28 @@ impl SseDecode for Option<f32> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<f32>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<f64> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<f64>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::sites::GeoPoint> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::sites::GeoPoint>::sse_decode(deserializer));
         } else {
             return None;
         }
@@ -1869,6 +2083,38 @@ impl SseDecode for crate::api::annotation::ScaleKind {
     }
 }
 
+impl SseDecode for crate::api::sites::SiteMatchInfo {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_index = <u32>::sse_decode(deserializer);
+        let mut var_reason = <crate::api::sites::SiteMatchReason>::sse_decode(deserializer);
+        let mut var_detail = <String>::sse_decode(deserializer);
+        let mut var_distanceKm = <Option<f64>>::sse_decode(deserializer);
+        return crate::api::sites::SiteMatchInfo {
+            index: var_index,
+            reason: var_reason,
+            detail: var_detail,
+            distance_km: var_distanceKm,
+        };
+    }
+}
+
+impl SseDecode for crate::api::sites::SiteMatchReason {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::sites::SiteMatchReason::Icao,
+            1 => crate::api::sites::SiteMatchReason::Name,
+            2 => crate::api::sites::SiteMatchReason::State,
+            3 => crate::api::sites::SiteMatchReason::Zip,
+            4 => crate::api::sites::SiteMatchReason::City,
+            5 => crate::api::sites::SiteMatchReason::Nearby,
+            _ => unreachable!("Invalid variant for SiteMatchReason: {}", inner),
+        };
+    }
+}
+
 impl SseDecode for crate::api::sites::SiteNetwork {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1964,26 +2210,26 @@ fn pde_ffi_dispatcher_primary_impl(
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
         5 => wire__crate__api__live__LiveWatch_subscribe_impl(port, ptr, rust_vec_len, data_len),
-        6 => wire__crate__api__overlay__ShapefileSource_new_impl(port, ptr, rust_vec_len, data_len),
-        7 => wire__crate__api__overlay__ShapefileSource_project_cities_impl(
+        7 => wire__crate__api__overlay__ShapefileSource_new_impl(port, ptr, rust_vec_len, data_len),
+        8 => wire__crate__api__overlay__ShapefileSource_project_cities_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        8 => wire__crate__api__overlay__ShapefileSource_project_lines_lod_impl(
+        9 => wire__crate__api__overlay__ShapefileSource_project_lines_lod_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        13 => wire__crate__api__radar__init_app_impl(port, ptr, rust_vec_len, data_len),
-        14 => {
+        14 => wire__crate__api__radar__init_app_impl(port, ptr, rust_vec_len, data_len),
+        15 => {
             wire__crate__api__animation__list_radar_frames_impl(port, ptr, rust_vec_len, data_len)
         }
-        17 => wire__crate__api__radar__mock_radar_frame_impl(port, ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__radar__parse_radar_bytes_impl(port, ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__radar__parse_radar_file_impl(port, ptr, rust_vec_len, data_len),
+        18 => wire__crate__api__radar__mock_radar_frame_impl(port, ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__radar__parse_radar_bytes_impl(port, ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__radar__parse_radar_file_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -2000,31 +2246,37 @@ fn pde_ffi_dispatcher_sync_impl(
         2 => wire__crate__api__live__LiveWatch_poll_now_impl(ptr, rust_vec_len, data_len),
         3 => wire__crate__api__live__LiveWatch_set_frame_count_impl(ptr, rust_vec_len, data_len),
         4 => wire__crate__api__live__LiveWatch_stop_impl(ptr, rust_vec_len, data_len),
-        9 => wire__crate__api__annotation__annotate_frame_impl(ptr, rust_vec_len, data_len),
-        10 => wire__crate__api__products__available_products_impl(ptr, rust_vec_len, data_len),
-        11 => wire__crate__api__annotation__default_annotation_config_impl(
+        6 => {
+            wire__crate__api__overlay__ShapefileSource_find_cities_impl(ptr, rust_vec_len, data_len)
+        }
+        10 => wire__crate__api__annotation__annotate_frame_impl(ptr, rust_vec_len, data_len),
+        11 => wire__crate__api__products__available_products_impl(ptr, rust_vec_len, data_len),
+        12 => wire__crate__api__annotation__default_annotation_config_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        12 => {
+        13 => {
             wire__crate__api__overlay__default_lod_tolerances_km_impl(ptr, rust_vec_len, data_len)
         }
-        15 => wire__crate__api__products__live_uri_for_impl(ptr, rust_vec_len, data_len),
-        16 => wire__crate__api__sites__live_uri_for_site_impl(ptr, rust_vec_len, data_len),
-        18 => wire__crate__api__sites__nearest_site_impl(ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__products__product_families_impl(ptr, rust_vec_len, data_len),
-        22 => wire__crate__api__products__product_of_uri_impl(ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__sites__project_point_impl(ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__sites__project_sites_impl(ptr, rust_vec_len, data_len),
-        25 => wire__crate__api__sites__radar_sites_impl(ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__radar__set_radar_cache_dir_impl(ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__animation__uniform_frame_durations_ms_impl(
+        16 => wire__crate__api__products__live_uri_for_impl(ptr, rust_vec_len, data_len),
+        17 => wire__crate__api__sites__live_uri_for_site_impl(ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__sites__nearest_site_impl(ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__sites__nearest_site_preferring_impl(ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__products__product_families_impl(ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__products__product_of_uri_impl(ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__sites__project_point_impl(ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__sites__project_sites_impl(ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__sites__radar_sites_impl(ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__sites__search_sites_impl(ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__radar__set_radar_cache_dir_impl(ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__animation__uniform_frame_durations_ms_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        28 => wire__crate__api__sites__unproject_impl(ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__sites__unproject_impl(ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__sites__zip_centroid_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -2125,6 +2377,29 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::annotation::Annotations>
     for crate::api::annotation::Annotations
 {
     fn into_into_dart(self) -> crate::api::annotation::Annotations {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::overlay::CityMatch {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.name.into_into_dart().into_dart(),
+            self.lat_deg.into_into_dart().into_dart(),
+            self.lon_deg.into_into_dart().into_dart(),
+            self.population.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::overlay::CityMatch
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::overlay::CityMatch>
+    for crate::api::overlay::CityMatch
+{
+    fn into_into_dart(self) -> crate::api::overlay::CityMatch {
         self
     }
 }
@@ -2536,6 +2811,54 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::annotation::ScaleKind>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::sites::SiteMatchInfo {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.index.into_into_dart().into_dart(),
+            self.reason.into_into_dart().into_dart(),
+            self.detail.into_into_dart().into_dart(),
+            self.distance_km.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::sites::SiteMatchInfo
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::sites::SiteMatchInfo>
+    for crate::api::sites::SiteMatchInfo
+{
+    fn into_into_dart(self) -> crate::api::sites::SiteMatchInfo {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::sites::SiteMatchReason {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Icao => 0.into_dart(),
+            Self::Name => 1.into_dart(),
+            Self::State => 2.into_dart(),
+            Self::Zip => 3.into_dart(),
+            Self::City => 4.into_dart(),
+            Self::Nearby => 5.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::sites::SiteMatchReason
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::sites::SiteMatchReason>
+    for crate::api::sites::SiteMatchReason
+{
+    fn into_into_dart(self) -> crate::api::sites::SiteMatchReason {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::sites::SiteNetwork {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self {
@@ -2717,6 +3040,16 @@ impl SseEncode for bool {
     }
 }
 
+impl SseEncode for crate::api::overlay::CityMatch {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.name, serializer);
+        <f64>::sse_encode(self.lat_deg, serializer);
+        <f64>::sse_encode(self.lon_deg, serializer);
+        <u32>::sse_encode(self.population, serializer);
+    }
+}
+
 impl SseEncode for crate::api::overlay::CityPoint {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -2895,6 +3228,16 @@ impl SseEncode for Vec<crate::api::annotation::AnnotationBlock> {
     }
 }
 
+impl SseEncode for Vec<crate::api::overlay::CityMatch> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::overlay::CityMatch>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<crate::api::overlay::CityPoint> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -3035,6 +3378,16 @@ impl SseEncode for Vec<crate::api::sites::RadarSiteInfo> {
     }
 }
 
+impl SseEncode for Vec<crate::api::sites::SiteMatchInfo> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::sites::SiteMatchInfo>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<crate::api::products::TiltInfo> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -3086,6 +3439,26 @@ impl SseEncode for Option<f32> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <f32>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<f64> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <f64>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::sites::GeoPoint> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::sites::GeoPoint>::sse_encode(value, serializer);
         }
     }
 }
@@ -3223,6 +3596,36 @@ impl SseEncode for crate::api::annotation::ScaleKind {
                 crate::api::annotation::ScaleKind::ScaleOffset => 1,
                 crate::api::annotation::ScaleKind::Thresholds => 2,
                 crate::api::annotation::ScaleKind::Categorical => 3,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for crate::api::sites::SiteMatchInfo {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u32>::sse_encode(self.index, serializer);
+        <crate::api::sites::SiteMatchReason>::sse_encode(self.reason, serializer);
+        <String>::sse_encode(self.detail, serializer);
+        <Option<f64>>::sse_encode(self.distance_km, serializer);
+    }
+}
+
+impl SseEncode for crate::api::sites::SiteMatchReason {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::sites::SiteMatchReason::Icao => 0,
+                crate::api::sites::SiteMatchReason::Name => 1,
+                crate::api::sites::SiteMatchReason::State => 2,
+                crate::api::sites::SiteMatchReason::Zip => 3,
+                crate::api::sites::SiteMatchReason::City => 4,
+                crate::api::sites::SiteMatchReason::Nearby => 5,
                 _ => {
                     unimplemented!("");
                 }

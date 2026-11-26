@@ -76,6 +76,38 @@ impl ShapefileSource {
     }
 }
 
+impl ShapefileSource {
+    /// Cities over [`CITY_SEARCH_MIN_POPULATION`] whose name starts with
+    /// `prefix` (any case), largest first, at most `limit`.
+    #[frb(sync)]
+    pub fn find_cities(&self, prefix: String, limit: u32) -> Vec<CityMatch> {
+        let ParsedSource::Cities(cities) = &self.layer else { return Vec::new() };
+        let prefix = prefix.trim().to_lowercase();
+        if prefix.is_empty() {
+            return Vec::new();
+        }
+        // Already sorted largest first.
+        cities
+            .iter()
+            .filter(|c| c.population > CITY_SEARCH_MIN_POPULATION && c.name.to_lowercase().starts_with(&prefix))
+            .take(limit as usize)
+            .map(|c| CityMatch { name: c.name.clone(), lat_deg: c.lat_deg, lon_deg: c.lon_deg, population: c.population })
+            .collect()
+    }
+}
+
+/// Smaller places are left out of the city search.
+pub const CITY_SEARCH_MIN_POPULATION: u32 = 10_000;
+
+/// A city found by [`ShapefileSource::find_cities`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct CityMatch {
+    pub name: String,
+    pub lat_deg: f64,
+    pub lon_deg: f64,
+    pub population: u32,
+}
+
 /// A populated place projected around a radar site (km, x east, y north).
 pub struct CityPoint {
     pub name: String,
@@ -125,6 +157,19 @@ mod tests {
         assert!(cities.windows(2).all(|w| w[0].population >= w[1].population));
         assert!(cities.iter().any(|c| c.name == "Seattle"));
         assert!(source.project_lines_lod(27.705, -82.402, vec![0.0]).is_err(), "point layer");
+    }
+
+    #[test]
+    fn cities_are_found_by_prefix_largest_first() {
+        let source = ShapefileSource::new(asset("cities.shp"), Some(asset("cities.dbf"))).unwrap();
+        let springfields = source.find_cities("springf".into(), 10);
+        assert!(springfields.len() >= 3, "{springfields:?}");
+        assert!(springfields.iter().all(|c| c.name.starts_with("Springfield") && c.population > 10_000));
+        assert!(springfields.windows(2).all(|w| w[0].population >= w[1].population));
+        assert_eq!(source.find_cities("TAMPA".into(), 5)[0].name, "Tampa");
+        assert!(source.find_cities("  ".into(), 5).is_empty());
+        let lines = ShapefileSource::new(asset("states.shp"), None).unwrap();
+        assert!(lines.find_cities("tampa".into(), 5).is_empty());
     }
 
     #[test]

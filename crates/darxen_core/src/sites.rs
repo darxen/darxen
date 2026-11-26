@@ -75,6 +75,117 @@ pub fn haversine_km(lat1: f64, lon1: f64, lat2: f64, lon2: f64) -> f64 {
     2.0 * 6371.0 * a.sqrt().min(1.0).asin()
 }
 
+/// How far closer a TDWR must be than the nearest WSR-88D for
+/// [`nearest_preferring`] to pick it.
+pub const TDWR_PREFERENCE_KM: f64 = 150.0;
+
+/// The radar to pick automatically for (`lat`, `lon`): the nearest WSR-88D,
+/// unless a TDWR is more than [`TDWR_PREFERENCE_KM`] closer. TDWRs are
+/// short-range and lack dual-pol and storm-relative velocity.
+pub fn nearest_preferring(lat: f64, lon: f64) -> Option<(&'static RadarSite, f64)> {
+    prefer(nearest_on(Network::Wsr88d, lat, lon, f64::INFINITY), nearest_on(Network::Tdwr, lat, lon, f64::INFINITY))
+}
+
+/// The rule of [`nearest_preferring`], given the nearest of each network.
+fn prefer<T>(wsr: Option<(T, f64)>, tdwr: Option<(T, f64)>) -> Option<(T, f64)> {
+    match (wsr, tdwr) {
+        (Some(w), Some(t)) if t.1 + TDWR_PREFERENCE_KM < w.1 => Some(t),
+        (Some(w), _) => Some(w),
+        (None, t) => t,
+    }
+}
+
+/// Why a site matched a [`search`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MatchReason {
+    /// Its id: `KTBW`, `TBW`, `KTB…`.
+    Icao,
+    /// Its place name contains the query.
+    Name,
+    /// It is in the two-letter state or territory queried.
+    State,
+    /// It is among the nearest to this ZIP code's centroid.
+    Zip(String),
+    /// It is the nearest to this city (found by the app's city search).
+    City(String),
+    /// It is among the nearest to the given position (empty query).
+    Nearby,
+}
+
+/// One [`search`] result.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SiteMatch {
+    pub site: &'static RadarSite,
+    pub reason: MatchReason,
+    /// From the ZIP centroid for [`MatchReason::Zip`], otherwise from
+    /// `near` when given.
+    pub distance_km: Option<f64>,
+}
+
+/// Sites listed for a ZIP code or an empty query: the nearest this many.
+pub const NEARBY_COUNT: usize = 8;
+
+/// Finds radar sites for what someone typed, at most `limit`:
+///
+/// * five digits: a ZIP code, and the [`NEARBY_COUNT`] sites nearest its
+///   centroid (none for an unknown ZIP);
+/// * two letters that are a state or territory with radars: its sites;
+/// * otherwise ids (exact, `TBW` for `KTBW`, then prefixes) and then place
+///   names containing the query;
+/// * empty, with `near`: the [`NEARBY_COUNT`] nearest sites.
+///
+/// Case and surrounding space are ignored. Within each group, sites are
+/// ordered by distance from `near` when given, else by id.
+pub fn search(query: &str, near: Option<(f64, f64)>, limit: usize) -> Vec<SiteMatch> {
+    let q = query.trim().to_ascii_uppercase();
+    let distance = |s: &RadarSite, from: Option<(f64, f64)>| from.map(|(lat, lon)| haversine_km(lat, lon, s.lat_deg, s.lon_deg));
+    let nearest_to = |(lat, lon): (f64, f64), reason: MatchReason| {
+        let mut all: Vec<SiteMatch> = all()
+            .iter()
+            .map(|site| SiteMatch { site, reason: reason.clone(), distance_km: distance(site, Some((lat, lon))) })
+            .collect();
+        all.sort_by(|a, b| a.distance_km.unwrap_or(0.0).total_cmp(&b.distance_km.unwrap_or(0.0)));
+        all.truncate(NEARBY_COUNT.min(limit));
+        all
+    };
+
+    if q.is_empty() {
+        return near.map_or_else(Vec::new, |p| nearest_to(p, MatchReason::Nearby));
+    }
+    if q.len() == 5 && q.bytes().all(|b| b.is_ascii_digit()) {
+        return crate::zip::centroid(&q).map_or_else(Vec::new, |p| nearest_to(p, MatchReason::Zip(q.clone())));
+    }
+
+    // (group, site, reason): 0 exact id, 1 id prefix, 2 name; states alone.
+    let mut found: Vec<(u8, &'static RadarSite, MatchReason)> = Vec::new();
+    if q.len() == 2 && q.bytes().all(|b| b.is_ascii_alphabetic()) && all().iter().any(|s| s.state == q) {
+        found.extend(all().iter().filter(|s| s.state == q).map(|s| (0, s, MatchReason::State)));
+    } else {
+        let k = format!("K{q}");
+        let name = q.to_lowercase();
+        for site in all() {
+            if site.icao == q || (q.len() == 3 && site.icao == k) {
+                found.push((0, site, MatchReason::Icao));
+            } else if site.icao.starts_with(&q) {
+                found.push((1, site, MatchReason::Icao));
+            } else if name.len() >= 2 && site.name.to_lowercase().contains(&name) {
+                found.push((2, site, MatchReason::Name));
+            }
+        }
+    }
+    let mut matches: Vec<(u8, SiteMatch)> = found
+        .into_iter()
+        .map(|(group, site, reason)| (group, SiteMatch { site, reason, distance_km: distance(site, near) }))
+        .collect();
+    matches.sort_by(|(ga, a), (gb, b)| {
+        ga.cmp(gb).then_with(|| match (a.distance_km, b.distance_km) {
+            (Some(x), Some(y)) => x.total_cmp(&y),
+            _ => a.site.icao.cmp(&b.site.icao),
+        })
+    });
+    matches.into_iter().map(|(_, m)| m).take(limit).collect()
+}
+
 /// Parses the CSV; it is checked in and tested, so a bad row is a bug.
 fn parse(csv: &str) -> Vec<RadarSite> {
     let mut rows = csv.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty());
@@ -104,6 +215,14 @@ fn parse(csv: &str) -> Vec<RadarSite> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_tdwr_wins_only_when_much_closer() {
+        assert_eq!(prefer(Some(("W", 200.0)), Some(("T", 60.0))), Some(("W", 200.0)), "140 km closer");
+        assert_eq!(prefer(Some(("W", 200.0)), Some(("T", 40.0))), Some(("T", 40.0)), "160 km closer");
+        assert_eq!(prefer(None, Some(("T", 40.0))), Some(("T", 40.0)));
+        assert_eq!(prefer::<&str>(None, None), None);
+    }
 
     #[test]
     fn the_table_parses_with_both_networks() {
