@@ -185,6 +185,23 @@ Matrix4 viewMatrix(double scale, Offset translation) => Matrix4.identity()
   );
 }
 
+/// [view] on a canvas resized from [oldSize] to [newSize] (a rotation, a
+/// fold, a window resize, a banner taking some height): the km scale and the
+/// map point at the centre stay; only the edges show more or less map.
+Matrix4 resizedView({
+  required Matrix4 view,
+  required Size oldSize,
+  required Size newSize,
+  required double maxRangeKm,
+}) {
+  final old = RadarGeometry.fromView(oldSize, maxRangeKm, view);
+  final (x, y) = old.screenToKm(oldSize.center(Offset.zero));
+  final centre = newSize.center(Offset.zero);
+  final scale = old.pxPerKm / (newSize.shortestSide / 2 / maxRangeKm);
+  final origin = centre - Offset(x, -y) * old.pxPerKm;
+  return viewMatrix(scale, origin - centre * scale);
+}
+
 /// A map view to carry into the next viewport: the national map's view
 /// when a radar opens from it, so that the new viewport starts where the
 /// map was and glides to the radar as a site switch does.
@@ -609,6 +626,45 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
     if (tween != null) _controller.value = tween.value;
   }
 
+  /// The running [animateTo]'s ends, to carry it across a resize.
+  Matrix4? _resetBegin;
+  Matrix4? _resetEnd;
+
+  void _setResetTween(Matrix4 begin, Matrix4 end) {
+    _resetBegin = begin;
+    _resetEnd = end;
+    _resetTween = Matrix4Tween(begin: begin, end: end)
+        .chain(CurveTween(curve: Curves.easeOutCubic))
+        .animate(_resetAnimation);
+  }
+
+  /// The size the view was last laid out at.
+  Size? _laidOutSize;
+
+  /// Keeps the map's centre and scale when the viewport changes size
+  /// ([resizedView]). Called during layout, before anything paints at the
+  /// new size; only painters listen to the view.
+  void _onLayout(Size size) {
+    if (!size.isFinite || size.isEmpty) return;
+    final old = _laidOutSize;
+    _laidOutSize = size;
+    // A handed-over view still waits for the first frame, which places it
+    // by the old viewport's size ([recenterViews]).
+    if (old == null || old == size || _handoffSize != null) return;
+    Matrix4 resized(Matrix4 view) =>
+        resizedView(view: view, oldSize: old, newSize: size, maxRangeKm: _maxRangeKm);
+    if (_flingTicker.isActive) _flingTicker.stop();
+    final begin = _resetBegin;
+    final end = _resetEnd;
+    if (_resetAnimation.isAnimating && begin != null && end != null) {
+      // A glide keeps going, to the same place on the map.
+      _setResetTween(resized(begin), resized(end));
+      _onResetTick();
+    } else {
+      _controller.value = resized(_controller.value);
+    }
+  }
+
   /// Fits the shown frame's range to the view, centred on the radar.
   void _resetView() {
     final size = context.size;
@@ -625,9 +681,7 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
   void animateTo(Matrix4 target, {Duration? duration}) {
     _stopMotion();
     _resetAnimation.duration = duration ?? widget.resetDuration;
-    _resetTween = Matrix4Tween(begin: _controller.value.clone(), end: target)
-        .chain(CurveTween(curve: Curves.easeOutCubic))
-        .animate(_resetAnimation);
+    _setResetTween(_controller.value.clone(), target);
     _resetAnimation.forward(from: 0);
   }
 
@@ -680,18 +734,23 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
     // Always the same Stack, with the tooltip as an optional second child:
     // wrapping the viewport only while hovering would remount the RadarView
     // beneath and reload its map.
-    return Stack(
-      fit: StackFit.expand,
-      alignment: Alignment.topLeft,
-      children: [
-        viewport,
-        if (tooltip != null && hoverPoint != null)
-          Positioned(
-            left: hoverPoint.dx + 14,
-            top: hoverPoint.dy + 16,
-            child: IgnorePointer(child: SiteTooltip(lines: tooltip)),
-          ),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        _onLayout(constraints.biggest);
+        return Stack(
+          fit: StackFit.expand,
+          alignment: Alignment.topLeft,
+          children: [
+            viewport,
+            if (tooltip != null && hoverPoint != null)
+              Positioned(
+                left: hoverPoint.dx + 14,
+                top: hoverPoint.dy + 16,
+                child: IgnorePointer(child: SiteTooltip(lines: tooltip)),
+              ),
+          ],
+        );
+      },
     );
   }
 }

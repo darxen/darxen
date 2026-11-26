@@ -196,6 +196,49 @@ void main() {
     });
   });
 
+  testWidgets('rotating keeps the map point at the centre and the scale; rotating back restores the view', (
+    tester,
+  ) async {
+    final controller = TransformationController();
+    final size = ValueNotifier(const Size(300, 520));
+    await tester.pumpWidget(
+      Align(
+        alignment: Alignment.topLeft,
+        child: ValueListenableBuilder(
+          valueListenable: size,
+          builder: (context, s, child) => SizedBox.fromSize(size: s, child: child),
+          child: RadarViewport(filePath: 'mock://', controller: controller),
+        ),
+      ),
+    );
+    await _waitForRadar(tester);
+    // Zoomed in and panned off the radar.
+    controller.value = viewMatrix(3, const Offset(-420, -610));
+    await tester.pump();
+    final portraitView = controller.value.clone();
+
+    (double, double) centreKm() {
+      final s = size.value;
+      return RadarGeometry.fromView(s, _mockRangeKm, controller.value).screenToKm(s.center(Offset.zero));
+    }
+
+    double pxPerKm() => RadarGeometry.fromView(size.value, _mockRangeKm, controller.value).pxPerKm;
+    final (x0, y0) = centreKm();
+    final scale0 = pxPerKm();
+
+    size.value = const Size(520, 300);
+    await tester.pump();
+    final (x1, y1) = centreKm();
+    expect(pxPerKm(), closeTo(scale0, 1e-9));
+    expect((x1 - x0).abs() + (y1 - y0).abs(), lessThan(1e-6), reason: 'the same place at the centre');
+
+    size.value = const Size(300, 520);
+    await tester.pump();
+    for (var i = 0; i < 16; i++) {
+      expect(controller.value.storage[i], closeTo(portraitView.storage[i], 1e-6));
+    }
+  });
+
   testWidgets('swapping controllers moves gestures to the new one', (tester) async {
     final first = TransformationController();
     final second = TransformationController();
