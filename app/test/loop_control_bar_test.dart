@@ -32,7 +32,7 @@ void main() {
     final player = RadarLoopPlayer(
       source: source,
       preloader: FakePreloader(),
-        durations: testDurations,
+      durations: testDurations,
     );
     addTearDown(player.dispose);
     return player;
@@ -199,6 +199,8 @@ void main() {
         frames: window(0, 3),
         newFrames: 0,
         nextCheckEpoch: 0,
+        transport: 'HTTPS',
+        transportFallback: false,
         offline: false,
       ),
     );
@@ -219,6 +221,44 @@ void main() {
     await tester.pump();
     expect((player.playing, player.trimEnd, player.index), (false, null, 3));
     expect(badge(), LiveBadge.liveColor);
+  });
+
+  testWidgets("the LIVE badge's tooltip says when FTP stands in for HTTPS", (
+    tester,
+  ) async {
+    final updates = StreamController<LiveUpdate>();
+    final controller = LiveRadarController(updates.stream);
+    addTearDown(controller.dispose);
+    LiveUpdate update({required bool fallback}) => LiveUpdate(
+      site: 'KTBW',
+      product: 'N0Q',
+      frames: window(0, 3),
+      newFrames: 0,
+      nextCheckEpoch: 0,
+      transport: fallback ? 'FTP' : 'HTTPS',
+      transportFallback: fallback,
+      offline: false,
+    );
+    updates.add(update(fallback: false));
+    await tester.pump();
+    await pumpBar(tester, playerFor(controller));
+    String tooltip() => tester
+        .widget<Tooltip>(
+          find.ancestor(of: find.text('LIVE'), matching: find.byType(Tooltip)),
+        )
+        .message!;
+    expect(
+      tooltip(),
+      'Show the newest scan and follow new ones',
+      reason: 'nothing different while healthy',
+    );
+    updates.add(update(fallback: true));
+    await tester.pump();
+    await tester.pump();
+    expect(
+      tooltip(),
+      'Show the newest scan and follow new ones\nvia FTP (HTTPS unavailable)',
+    );
   });
 
   testWidgets('directory sources have no LIVE badge', (tester) async {
@@ -270,44 +310,86 @@ void main() {
   });
 
   IconButton button(WidgetTester tester, String tooltip) =>
-      tester.widget<IconButton>(find.widgetWithIcon(IconButton, {
-        'Oldest (Home)': Icons.first_page,
-        'Step back (←)': Icons.chevron_left,
-        'Play (Space)': Icons.play_arrow,
-        'Step forward (→)': Icons.chevron_right,
-        'Newest (End)': Icons.last_page,
-      }[tooltip]!));
+      tester.widget<IconButton>(
+        find.widgetWithIcon(
+          IconButton,
+          {
+            'Oldest (Home)': Icons.first_page,
+            'Step back (←)': Icons.chevron_left,
+            'Play (Space)': Icons.play_arrow,
+            'Step forward (→)': Icons.chevron_right,
+            'Newest (End)': Icons.last_page,
+          }[tooltip]!,
+        ),
+      );
 
-  bool enabled(WidgetTester tester, String tooltip) => button(tester, tooltip).onPressed != null;
+  bool enabled(WidgetTester tester, String tooltip) =>
+      button(tester, tooltip).onPressed != null;
 
-  testWidgets('one frame or none: the bar stays, with nothing to step or play', (tester) async {
-    for (final frames in [window(0, 0), window(0, -1)]) {
-      final player = playerFor(StaticLoopSource(frames));
-      await pumpBar(tester, player);
-      expect(tester.getSize(find.byType(LoopControlBar)).height, kLoopBarHeight, reason: '${frames.length} frames');
-      expect(find.byKey(LoopTimeline.trackKey), findsNothing);
-      expect(find.byKey(const Key('emptyTrack')), findsOneWidget);
-      for (final b in ['Oldest (Home)', 'Step back (←)', 'Play (Space)', 'Step forward (→)', 'Newest (End)']) {
-        expect(enabled(tester, b), isFalse, reason: '$b with ${frames.length} frames');
+  testWidgets(
+    'one frame or none: the bar stays, with nothing to step or play',
+    (tester) async {
+      for (final frames in [window(0, 0), window(0, -1)]) {
+        final player = playerFor(StaticLoopSource(frames));
+        await pumpBar(tester, player);
+        expect(
+          tester.getSize(find.byType(LoopControlBar)).height,
+          kLoopBarHeight,
+          reason: '${frames.length} frames',
+        );
+        expect(find.byKey(LoopTimeline.trackKey), findsNothing);
+        expect(find.byKey(const Key('emptyTrack')), findsOneWidget);
+        for (final b in [
+          'Oldest (Home)',
+          'Step back (←)',
+          'Play (Space)',
+          'Step forward (→)',
+          'Newest (End)',
+        ]) {
+          expect(
+            enabled(tester, b),
+            isFalse,
+            reason: '$b with ${frames.length} frames',
+          );
+        }
+        expect(
+          find.byType(FrameCountMenu),
+          findsOneWidget,
+          reason: 'more frames can still be asked for',
+        );
       }
-      expect(find.byType(FrameCountMenu), findsOneWidget, reason: 'more frames can still be asked for');
-    }
-  });
+    },
+  );
 
   testWidgets('the ends disable stepping past them', (tester) async {
     final player = playerFor(StaticLoopSource(window(0, 3)));
     await pumpBar(tester, player);
     // The newest frame is selected.
-    expect((enabled(tester, 'Step back (←)'), enabled(tester, 'Oldest (Home)')), (true, true));
-    expect((enabled(tester, 'Step forward (→)'), enabled(tester, 'Newest (End)')), (false, false));
+    expect(
+      (enabled(tester, 'Step back (←)'), enabled(tester, 'Oldest (Home)')),
+      (true, true),
+    );
+    expect(
+      (enabled(tester, 'Step forward (→)'), enabled(tester, 'Newest (End)')),
+      (false, false),
+    );
     expect(enabled(tester, 'Play (Space)'), isTrue);
     player.first();
     await tester.pump();
-    expect((enabled(tester, 'Step back (←)'), enabled(tester, 'Oldest (Home)')), (false, false));
-    expect((enabled(tester, 'Step forward (→)'), enabled(tester, 'Newest (End)')), (true, true));
+    expect(
+      (enabled(tester, 'Step back (←)'), enabled(tester, 'Oldest (Home)')),
+      (false, false),
+    );
+    expect(
+      (enabled(tester, 'Step forward (→)'), enabled(tester, 'Newest (End)')),
+      (true, true),
+    );
     player.step(1);
     await tester.pump();
-    expect(enabled(tester, 'Step back (←)') && enabled(tester, 'Step forward (→)'), isTrue);
+    expect(
+      enabled(tester, 'Step back (←)') && enabled(tester, 'Step forward (→)'),
+      isTrue,
+    );
   });
 
   testWidgets('narrow windows move the extra controls into a menu', (

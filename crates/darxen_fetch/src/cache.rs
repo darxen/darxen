@@ -6,7 +6,10 @@
 //! server's modification time, both Unix seconds, and `seq` the ring slot.
 //! Listing a directory therefore yields every [`CachedFrame`] without
 //! opening a file, and a ring slot is recognised as already cached by its
-//! `(seq, mtime, size)`.
+//! `(seq, mtime)`, and its size when the listing gives an exact one. FTP and
+//! HTTPS list the same minute for a file, so a frame downloaded over one is
+//! reused by the other; a slot is rewritten every few minutes at most, and
+//! the 251-slot ring never wraps within a minute.
 //!
 //! Files are validated before they are stored and written atomically
 //! (temporary file + rename), so the cache never holds a partial download.
@@ -35,7 +38,8 @@ pub struct CachedFrame {
     pub path: PathBuf,
     /// Volume scan start (Product Description Block), UTC.
     pub scan_time: DateTime<Utc>,
-    /// Modification time on the server when it was downloaded.
+    /// The server mtime (either transport; the name predates HTTPS) when
+    /// it was downloaded, to the minute.
     pub ftp_mtime: DateTime<Utc>,
     /// Ring slot it was downloaded from.
     pub seq: u16,
@@ -45,7 +49,7 @@ pub struct CachedFrame {
 impl CachedFrame {
     /// Whether this is the download of `entry`, as currently listed.
     pub fn is_download_of(&self, entry: &RingEntry) -> bool {
-        self.seq == entry.seq && self.ftp_mtime == entry.mtime && self.size_bytes == entry.size
+        self.seq == entry.seq && self.ftp_mtime == entry.mtime && entry.size.is_none_or(|s| s == self.size_bytes)
     }
 
     /// Reads the file.

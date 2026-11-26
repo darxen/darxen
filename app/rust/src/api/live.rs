@@ -45,6 +45,11 @@ pub struct LiveUpdate {
     pub offline: bool,
     /// Problems during this poll, joined.
     pub error: Option<String>,
+    /// How the server was last listed: `HTTPS`, `FTP`, or empty before the
+    /// first listing.
+    pub transport: String,
+    /// Listed by FTP because HTTPS is unavailable.
+    pub transport_fallback: bool,
 }
 
 /// A watched `live://` source. Create it, then [`LiveWatch::subscribe`].
@@ -163,6 +168,8 @@ fn live_update(site: &str, product: &str, update: MonitorUpdate) -> LiveUpdate {
         next_check_epoch: update.next_check.timestamp(),
         offline: update.offline,
         error: (!update.errors.is_empty()).then(|| update.errors.join("; ")),
+        transport: update.via.map_or(String::new(), |via| via.transport.to_string()),
+        transport_fallback: update.via.is_some_and(|via| via.fallback),
     }
 }
 

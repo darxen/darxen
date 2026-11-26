@@ -171,6 +171,8 @@ void main() {
           frames: frames,
           newFrames: 1,
           nextCheckEpoch: 0,
+          transport: 'HTTPS',
+          transportFallback: false,
           offline: false,
         ),
       );

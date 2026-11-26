@@ -16,7 +16,10 @@ use std::{
 
 use chrono::{DateTime, Utc};
 
-use crate::{remote::RadarRemote, CachedFrame, FetchError, RadarCache, SourceId};
+use crate::{
+    remote::{RadarRemote, Via},
+    CachedFrame, FetchError, RadarCache, SourceId,
+};
 
 /// When to poll next. Pure: no clock, no I/O.
 ///
@@ -196,6 +199,9 @@ pub struct MonitorUpdate {
     pub offline: bool,
     /// Problems during this poll.
     pub errors: Vec<String>,
+    /// How the server was last listed for this source, if it has been by
+    /// this monitor.
+    pub via: Option<Via>,
 }
 
 /// A background thread keeping a source's newest scans synced.
@@ -253,7 +259,7 @@ impl RadarMonitor {
         });
         let mut schedule = config.schedule;
         schedule.min_recheck_interval = schedule.min_recheck_interval.max(cache.config().min_recheck_interval);
-        let worker = Worker { cache, source, schedule, shared: Arc::clone(&shared), on_update };
+        let worker = Worker { cache, source, schedule, shared: Arc::clone(&shared), on_update, via: None };
         let thread = thread::Builder::new()
             .name("darxen-monitor".to_owned())
             .spawn(move || worker.run())
@@ -306,6 +312,7 @@ struct Worker<R: RadarRemote, F> {
     schedule: PollSchedule,
     shared: Arc<Shared>,
     on_update: F,
+    via: Option<Via>,
 }
 
 impl<R, F> Worker<R, F>
@@ -368,6 +375,7 @@ where
             next_check: self.cache.now(),
             offline: false,
             errors,
+            via: None,
         })
     }
 
@@ -379,6 +387,7 @@ where
         let max_files = self.cache.config().max_files_per_sync;
         let cache = Arc::clone(&self.cache);
         let on_update = &mut self.on_update;
+        let via = self.via;
         let mut stopped = false;
         let synced = cache.sync_with_progress(&self.source, frame_count, |so_far| {
             if stopped {
@@ -392,6 +401,7 @@ where
                 next_check: now,
                 offline: false,
                 errors: Vec::new(),
+                via,
             };
             stopped = on_update(interim).is_break();
         });
@@ -400,6 +410,9 @@ where
         }
         let (frames, new_frames, listed, offline, failed, errors) = match synced {
             Ok(report) => {
+                if report.via.is_some() {
+                    self.via = report.via;
+                }
                 // Without a listing but with errors, the server was unreachable.
                 let offline = !report.listed && !report.errors.is_empty();
                 let failed = offline || (report.downloaded == 0 && report.errors.iter().any(is_remote_error));
@@ -425,6 +438,7 @@ where
             next_check: now + chrono_duration(delay),
             offline,
             errors,
+            via: self.via,
         };
         Some((update, next_state))
     }
@@ -454,7 +468,7 @@ fn newest(mut frames: Vec<CachedFrame>, count: usize) -> Vec<CachedFrame> {
 }
 
 fn is_remote_error(e: &FetchError) -> bool {
-    matches!(e, FetchError::Remote { .. })
+    matches!(e, FetchError::Remote { .. } | FetchError::Missing { .. })
 }
 
 #[cfg(test)]

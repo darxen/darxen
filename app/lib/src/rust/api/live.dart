@@ -93,6 +93,13 @@ class LiveUpdate {
   /// Problems during this poll, joined.
   final String? error;
 
+  /// How the server was last listed: `HTTPS`, `FTP`, or empty before the
+  /// first listing.
+  final String transport;
+
+  /// Listed by FTP because HTTPS is unavailable.
+  final bool transportFallback;
+
   const LiveUpdate({
     required this.site,
     required this.product,
@@ -102,6 +109,8 @@ class LiveUpdate {
     required this.nextCheckEpoch,
     required this.offline,
     this.error,
+    required this.transport,
+    required this.transportFallback,
   });
 
   @override
@@ -113,7 +122,9 @@ class LiveUpdate {
       listedAtEpoch.hashCode ^
       nextCheckEpoch.hashCode ^
       offline.hashCode ^
-      error.hashCode;
+      error.hashCode ^
+      transport.hashCode ^
+      transportFallback.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -127,5 +138,7 @@ class LiveUpdate {
           listedAtEpoch == other.listedAtEpoch &&
           nextCheckEpoch == other.nextCheckEpoch &&
           offline == other.offline &&
-          error == other.error;
+          error == other.error &&
+          transport == other.transport &&
+          transportFallback == other.transportFallback;
 }

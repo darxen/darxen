@@ -1649,6 +1649,8 @@ impl SseDecode for crate::api::live::LiveUpdate {
         let mut var_nextCheckEpoch = <i64>::sse_decode(deserializer);
         let mut var_offline = <bool>::sse_decode(deserializer);
         let mut var_error = <Option<String>>::sse_decode(deserializer);
+        let mut var_transport = <String>::sse_decode(deserializer);
+        let mut var_transportFallback = <bool>::sse_decode(deserializer);
         return crate::api::live::LiveUpdate {
             site: var_site,
             product: var_product,
@@ -1658,6 +1660,8 @@ impl SseDecode for crate::api::live::LiveUpdate {
             next_check_epoch: var_nextCheckEpoch,
             offline: var_offline,
             error: var_error,
+            transport: var_transport,
+            transport_fallback: var_transportFallback,
         };
     }
 }
@@ -2376,6 +2380,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::live::LiveUpdate {
             self.next_check_epoch.into_into_dart().into_dart(),
             self.offline.into_into_dart().into_dart(),
             self.error.into_into_dart().into_dart(),
+            self.transport.into_into_dart().into_dart(),
+            self.transport_fallback.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -3059,6 +3065,8 @@ impl SseEncode for crate::api::live::LiveUpdate {
         <i64>::sse_encode(self.next_check_epoch, serializer);
         <bool>::sse_encode(self.offline, serializer);
         <Option<String>>::sse_encode(self.error, serializer);
+        <String>::sse_encode(self.transport, serializer);
+        <bool>::sse_encode(self.transport_fallback, serializer);
     }
 }
 

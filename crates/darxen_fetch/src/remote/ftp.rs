@@ -20,7 +20,7 @@ use std::{
 use chrono::{DateTime, Utc};
 use suppaftp::{types::FileType, FtpError, FtpStream};
 
-use super::RadarRemote;
+use super::{RadarRemote, Transport, Via};
 use crate::{
     listing::{parse_listing, seq_file_name, RingListing},
     FetchError, SourceId,
@@ -146,8 +146,17 @@ impl Session {
         match run(stream) {
             Ok(value) => Ok(value),
             Err(e) => {
-                let permanent = matches!(&e, FtpError::UnexpectedResponse(r) if (500..600).contains(&r.status.code()));
-                let error = FetchError::Remote { op, message: e.to_string() };
+                let code = match &e {
+                    FtpError::UnexpectedResponse(r) => Some(r.status.code()),
+                    _ => None,
+                };
+                let permanent = code.is_some_and(|c| (500..600).contains(&c));
+                let error = if op == "RETR" && code == Some(550) {
+                    // The caller names the file.
+                    FetchError::Missing { op, file: String::new() }
+                } else {
+                    FetchError::Remote { op, message: e.to_string() }
+                };
                 if permanent {
                     // e.g. 550 no such file: the session is still fine.
                     Err(Failure::Permanent(error))
@@ -230,13 +239,19 @@ impl RadarRemote for FtpRemote {
 
     fn retrieve(&mut self, source: &SourceId, seq: u16) -> Result<Vec<u8>, FetchError> {
         let path = format!("{}{}", source.remote_dir(), seq_file_name(seq));
-        let bytes = self.lock().transfer("RETR", |stream| {
-            stream.retr(&path, |reader| {
-                let mut bytes = Vec::new();
-                reader.take(MAX_FILE_BYTES + 1).read_to_end(&mut bytes).map_err(FtpError::ConnectionError)?;
-                Ok(bytes)
+        let bytes = self
+            .lock()
+            .transfer("RETR", |stream| {
+                stream.retr(&path, |reader| {
+                    let mut bytes = Vec::new();
+                    reader.take(MAX_FILE_BYTES + 1).read_to_end(&mut bytes).map_err(FtpError::ConnectionError)?;
+                    Ok(bytes)
+                })
             })
-        })?;
+            .map_err(|e| match e {
+                FetchError::Missing { op, .. } => FetchError::Missing { op, file: path.clone() },
+                other => other,
+            })?;
         if bytes.len() as u64 > MAX_FILE_BYTES {
             return Err(FetchError::Remote { op: "RETR", message: format!("{path} is over {MAX_FILE_BYTES} bytes") });
         }
@@ -246,6 +261,10 @@ impl RadarRemote for FtpRemote {
     /// Same as [`FtpRemote::disconnect`].
     fn release(&mut self) {
         self.disconnect();
+    }
+
+    fn transport(&self, _source: &SourceId) -> Option<Via> {
+        Some(Via { transport: Transport::Ftp, fallback: false })
     }
 }
 

@@ -4,9 +4,11 @@
 //! * [`SourceId`] / [`ProductSpec`]: a site and product, and where they live
 //!   on the server (`/SL.us008001/DF.of/DC.radar/DS.p94r0/SI.ktbw/`).
 //! * [`listing`]: parsing the server's `sn.0000` … `sn.0250` ring buffers.
-//! * [`remote`]: the transport. [`remote::FtpRemote`] talks FTP, one paced
-//!   connection at a time; [`remote::FakeRemote`] is an in-memory server for
-//!   tests.
+//! * [`remote`]: the transport. [`remote::NwsRemote`] (the default) fetches
+//!   over HTTPS ([`remote::HttpsRemote`], one kept-alive connection) and
+//!   falls back to FTP ([`remote::FtpRemote`], one paced session) when HTTPS
+//!   fails or its listing lags; `DARXEN_TRANSPORT=https|ftp` picks one.
+//!   [`remote::FakeRemote`] is an in-memory server for tests.
 //! * [`DiskCache`]: validated, atomically written frames under
 //!   `<root>/level3/<site>/<product>/`.
 //! * [`RadarCache`]: the cache in front of a remote: downloads only what is
@@ -56,6 +58,10 @@ pub enum FetchError {
     /// The server or the connection to it failed.
     #[error("{op}: {message}")]
     Remote { op: &'static str, message: String },
+    /// The server answered, and the file is not there (the ring moved on):
+    /// not a transport failure, so no other transport is tried.
+    #[error("{op} {file}: no such file")]
+    Missing { op: &'static str, file: String },
     /// A downloaded file was not a Level III product for its source.
     #[error("{source_id} {file}: not a usable product: {reason}")]
     InvalidFrame { source_id: String, file: String, reason: String },

@@ -148,6 +148,8 @@ void main() {
         frames: scans('u', _now() - 300),
         newFrames: 0,
         nextCheckEpoch: 0,
+        transport: 'HTTPS',
+        transportFallback: false,
         offline: false,
       ),
     );

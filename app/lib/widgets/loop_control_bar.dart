@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../src/rust/api/annotation.dart';
+import 'live_radar.dart';
 import 'radar_info_overlay.dart';
 import 'radar_loop.dart';
 
@@ -168,7 +169,11 @@ class LoopControlBar extends StatelessWidget {
                 }
                 return Row(
                   children: [
-                    _button(Icons.first_page, 'Oldest (Home)', atStart ? null : player.first),
+                    _button(
+                      Icons.first_page,
+                      'Oldest (Home)',
+                      atStart ? null : player.first,
+                    ),
                     _button(
                       Icons.chevron_left,
                       'Step back (←)',
@@ -180,7 +185,11 @@ class LoopControlBar extends StatelessWidget {
                       'Step forward (→)',
                       atEnd ? null : () => player.step(1),
                     ),
-                    _button(Icons.last_page, 'Newest (End)', atEnd ? null : player.last),
+                    _button(
+                      Icons.last_page,
+                      'Newest (End)',
+                      atEnd ? null : player.last,
+                    ),
                     const SizedBox(width: 8),
                     timeline,
                     const SizedBox(width: 8),
@@ -219,7 +228,9 @@ class _EmptyTrack extends StatelessWidget {
   Widget build(BuildContext context) {
     return const Padding(
       key: Key('emptyTrack'),
-      padding: EdgeInsets.symmetric(horizontal: LoopTimeline.handleHitWidth / 2),
+      padding: EdgeInsets.symmetric(
+        horizontal: LoopTimeline.handleHitWidth / 2,
+      ),
       child: Center(
         child: SizedBox(
           height: 4,
@@ -335,6 +346,8 @@ class FrameCountMenu extends StatelessWidget {
 
 /// `LIVE`: red while showing the newest scan and following new ones (not
 /// playing, trim end open), grey otherwise. Tapping returns to that state.
+/// Its tooltip says when the server is being reached over FTP because
+/// HTTPS is unavailable.
 class LiveBadge extends StatelessWidget {
   const LiveBadge({super.key, required this.player});
 
@@ -352,8 +365,13 @@ class LiveBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final live = isLive(player);
+    final source = player.source;
+    final update = source is LiveRadarController ? source.lastUpdate : null;
+    final via = update != null && update.transportFallback
+        ? '\nvia ${update.transport} (HTTPS unavailable)'
+        : '';
     return Tooltip(
-      message: 'Show the newest scan and follow new ones',
+      message: 'Show the newest scan and follow new ones$via',
       child: InkWell(
         onTap: player.goLive,
         borderRadius: BorderRadius.circular(4),
@@ -405,7 +423,8 @@ class _OverflowMenu extends StatelessWidget {
         ),
         PopupMenuItem(
           value: () => player.step(1),
-          enabled: enabled && player.length >= 2 && player.index < player.length - 1,
+          enabled:
+              enabled && player.length >= 2 && player.index < player.length - 1,
           child: const Text('Step forward'),
         ),
         const PopupMenuDivider(),

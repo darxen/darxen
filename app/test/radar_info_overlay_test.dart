@@ -263,6 +263,8 @@ void main() {
       ],
       newFrames: 0,
       nextCheckEpoch: nextCheck,
+      transport: 'HTTPS',
+      transportFallback: false,
       offline: offline,
       error: error,
     );

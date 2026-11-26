@@ -10,7 +10,7 @@ use chrono::{DateTime, Utc};
 
 use crate::{
     cache::{default_cache_dir, CachedFrame, DiskCache},
-    remote::{FtpRemote, RadarRemote},
+    remote::{NwsRemote, RadarRemote, Via},
     FetchError, SourceId,
 };
 
@@ -63,24 +63,26 @@ pub struct SyncReport {
     /// Problems that did not stop the sync: an unreachable server (the
     /// frames are then from the cache), failed or invalid downloads.
     pub errors: Vec<FetchError>,
+    /// How the server was listed, when it was.
+    pub via: Option<Via>,
 }
 
 /// Level III frames from a remote ring, kept on disk.
 ///
 /// All methods take `&self`; syncs are serialised, so one cache never makes
 /// parallel requests.
-pub struct RadarCache<R: RadarRemote = FtpRemote> {
+pub struct RadarCache<R: RadarRemote = NwsRemote> {
     disk: DiskCache,
     config: CacheConfig,
     remote: Mutex<R>,
     clock: Clock,
 }
 
-impl RadarCache<FtpRemote> {
-    /// A cache in front of `tgftp.nws.noaa.gov`, sharing the process-wide
-    /// connection ([`FtpRemote::shared`]).
+impl RadarCache<NwsRemote> {
+    /// A cache in front of `tgftp.nws.noaa.gov`, over HTTPS with FTP as the
+    /// fallback, sharing the process-wide remote ([`NwsRemote::shared`]).
     pub fn nws(config: CacheConfig) -> Self {
-        Self::new(config, FtpRemote::shared())
+        Self::new(config, NwsRemote::shared())
     }
 }
 
@@ -176,7 +178,7 @@ impl<R: RadarRemote> RadarCache<R> {
         };
         self.disk.mark_checked(source, now)?;
 
-        let mut report = SyncReport { listed: true, ..Default::default() };
+        let mut report = SyncReport { listed: true, via: remote.transport(source), ..Default::default() };
         let mut attempts = 0;
         for entry in listing.newest_first.iter().take(count) {
             if let Some(frame) = cached.iter().find(|f| f.is_download_of(entry)) {

@@ -2,13 +2,14 @@
 name = "darxen_fetch"
 version = "0.1.0"
 edition = "2024"
-description = "Live NEXRAD Level III fetching from the NWS tgftp server, with a persistent on-disk cache"
+description = "Live NEXRAD Level III fetching from the NWS tgftp server (HTTPS, falling back to FTP), with a persistent on-disk cache"
 
 [dependencies]
 chrono = { version = "0.4.45", default-features = false, features = ["std", "clock"] }
 darxen_core = { version = "0.1.0", path = "../darxen_core" }
 suppaftp = { version = "12.2.1", default-features = false }
 thiserror = "2.0.21"
+ureq = { version = "3.5.2", default-features = false, features = ["rustls", "gzip"] }
 
 [dev-dependencies]
 tempfile = "3.27.0"

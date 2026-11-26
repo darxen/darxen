@@ -16,6 +16,10 @@
 //!
 //! The year is left out for recent files and has to be inferred from the
 //! time of the listing.
+//!
+//! Over HTTPS the same directory is an Apache index page
+//! ([`parse_index_html`]), with full dates but sizes rounded to `95K`, so
+//! its entries have no size.
 
 use chrono::{DateTime, Datelike, Duration, NaiveDate, TimeZone, Utc};
 
@@ -35,7 +39,8 @@ pub enum FileName {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ListEntry {
     pub name: FileName,
-    pub size: u64,
+    /// Exact size in bytes; `None` where the listing rounds it (HTTPS).
+    pub size: Option<u64>,
     /// Modification time, UTC, to the minute (or day, for old files).
     pub mtime: DateTime<Utc>,
 }
@@ -44,7 +49,8 @@ pub struct ListEntry {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RingEntry {
     pub seq: u16,
-    pub size: u64,
+    /// Exact size in bytes; `None` where the listing rounds it (HTTPS).
+    pub size: Option<u64>,
     pub mtime: DateTime<Utc>,
 }
 
@@ -101,25 +107,30 @@ pub fn parse_list_line(line: &str, now: DateTime<Utc>) -> Result<ListEntry, Line
         return Err(LineError::Malformed("expected 9 fields"));
     }
     // Names never contain spaces here; anything after the 9th field is junk.
-    let name = match fields[8] {
-        "sn.last" => FileName::Last,
-        n => match n.strip_prefix("sn.") {
-            Some(digits) if digits.len() == 4 && digits.bytes().all(|b| b.is_ascii_digit()) => {
-                let seq: u16 = digits.parse().map_err(|_| LineError::Malformed("sequence number"))?;
-                if seq >= RING_SIZE {
-                    return Err(LineError::Malformed("sequence number beyond the ring"));
-                }
-                FileName::Seq(seq)
-            }
-            _ => return Err(LineError::OtherFile(n.to_owned())),
-        },
-    };
+    let name = parse_file_name(fields[8])?;
     if fields.len() > 9 {
         return Err(LineError::Malformed("trailing fields"));
     }
     let size = fields[4].parse().map_err(|_| LineError::Malformed("size"))?;
     let mtime = parse_mtime(fields[5], fields[6], fields[7], now)?;
-    Ok(ListEntry { name, size, mtime })
+    Ok(ListEntry { name, size: Some(size), mtime })
+}
+
+/// `sn.last` or `sn.NNNN` within the ring.
+fn parse_file_name(name: &str) -> Result<FileName, LineError> {
+    if name == "sn.last" {
+        return Ok(FileName::Last);
+    }
+    match name.strip_prefix("sn.") {
+        Some(digits) if digits.len() == 4 && digits.bytes().all(|b| b.is_ascii_digit()) => {
+            let seq: u16 = digits.parse().map_err(|_| LineError::Malformed("sequence number"))?;
+            if seq >= RING_SIZE {
+                return Err(LineError::Malformed("sequence number beyond the ring"));
+            }
+            Ok(FileName::Seq(seq))
+        }
+        _ => Err(LineError::OtherFile(name.to_owned())),
+    }
 }
 
 /// `Nov 10 03:22` (year inferred) or `Nov  9 2025` (midnight).
@@ -161,17 +172,101 @@ fn parse_mtime(month: &str, day: &str, time_or_year: &str, now: DateTime<Utc>) -
 
 /// Parses a whole `LIST` response and orders the ring newest first.
 pub fn parse_listing<S: AsRef<str>>(lines: &[S], now: DateTime<Utc>) -> RingListing {
-    let mut slots: Vec<Option<RingEntry>> = vec![None; RING_SIZE as usize];
-    let mut last = None;
+    let mut entries = Vec::new();
     let mut malformed = 0;
     for line in lines {
         match parse_list_line(line.as_ref(), now) {
-            Ok(ListEntry { name: FileName::Seq(seq), size, mtime }) => {
-                slots[seq as usize] = Some(RingEntry { seq, size, mtime });
-            }
-            Ok(entry @ ListEntry { name: FileName::Last, .. }) => last = Some(entry),
+            Ok(entry) => entries.push(entry),
             Err(LineError::Malformed(_)) => malformed += 1,
             Err(LineError::NotAFile | LineError::OtherFile(_)) => {}
+        }
+    }
+    RingListing { malformed, ..ring_from_entries(entries) }
+}
+
+/// Parses an Apache index page of a ring directory (the HTTPS listing) and
+/// orders the ring newest first. Rows look like
+///
+/// ```text
+/// <tr><td><a href="sn.0001">sn.0001</a></td><td align="right">25-Nov-2026 18:27  </td><td align="right"> 95K</td></tr>
+/// ```
+///
+/// Times are UTC, to the minute; the rounded sizes are ignored. `None` when
+/// the page is not a directory index at all (a login or captive portal
+/// page), which must not pass for an empty ring.
+pub fn parse_index_html(html: &str) -> Option<RingListing> {
+    if !html.contains("<title>Index of /") {
+        return None;
+    }
+    let mut entries = Vec::new();
+    let mut malformed = 0;
+    for line in html.lines() {
+        match parse_index_row(line) {
+            Ok(entry) => entries.push(entry),
+            Err(LineError::Malformed(_)) => malformed += 1,
+            Err(LineError::NotAFile | LineError::OtherFile(_)) => {}
+        }
+    }
+    Some(RingListing { malformed, ..ring_from_entries(entries) })
+}
+
+/// One index row: the `href` names the file, and the first
+/// `DD-Mon-YYYY HH:MM` after the link is its time.
+fn parse_index_row(line: &str) -> Result<ListEntry, LineError> {
+    const LINK: &str = "<a href=\"";
+    let Some(start) = line.find(LINK).map(|i| i + LINK.len()) else { return Err(LineError::NotAFile) };
+    let rest = &line[start..];
+    let Some(end) = rest.find('"') else { return Err(LineError::NotAFile) };
+    let href = &rest[..end];
+    if !href.starts_with("sn.") {
+        return Err(LineError::NotAFile); // parent directory, sort links
+    }
+    let name = parse_file_name(href)?;
+    let after = rest[end..].find("</a>").map_or("", |i| &rest[end + i..]);
+    let text = strip_tags(after);
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let mtime = words
+        .windows(2)
+        .find_map(|w| parse_index_time(w[0], w[1]))
+        .ok_or(LineError::Malformed("date"))?;
+    Ok(ListEntry { name, size: None, mtime })
+}
+
+/// Text with every `<…>` tag replaced by a space.
+fn strip_tags(html: &str) -> String {
+    let mut out = String::with_capacity(html.len());
+    let mut in_tag = false;
+    for c in html.chars() {
+        match c {
+            '<' => in_tag = true,
+            '>' if in_tag => {
+                in_tag = false;
+                out.push(' ');
+            }
+            _ if !in_tag => out.push(c),
+            _ => {}
+        }
+    }
+    out
+}
+
+/// `25-Nov-2026` `18:27`.
+fn parse_index_time(date: &str, time: &str) -> Option<DateTime<Utc>> {
+    let t = chrono::NaiveDateTime::parse_from_str(&format!("{date} {time}"), "%d-%b-%Y %H:%M").ok()?;
+    Some(Utc.from_utc_datetime(&t))
+}
+
+/// Orders listed files into the ring, newest first, whatever order they
+/// were listed in. `malformed` is left at 0 for the caller.
+pub fn ring_from_entries(entries: Vec<ListEntry>) -> RingListing {
+    let mut slots: Vec<Option<RingEntry>> = vec![None; RING_SIZE as usize];
+    let mut last = None;
+    for entry in entries {
+        match entry {
+            ListEntry { name: FileName::Seq(seq), size, mtime } => {
+                slots[seq as usize] = Some(RingEntry { seq, size, mtime });
+            }
+            entry @ ListEntry { name: FileName::Last, .. } => last = Some(entry),
         }
     }
     let newest_first = match newest_slot(&slots, last.as_ref()) {
@@ -180,12 +275,13 @@ pub fn parse_listing<S: AsRef<str>>(lines: &[S], now: DateTime<Utc>) -> RingList
             .collect(),
         None => Vec::new(),
     };
-    RingListing { newest_first, last, malformed }
+    RingListing { newest_first, last, malformed: 0 }
 }
 
 /// The slot most recently written, by (in order of preference):
 ///
-/// 1. `sn.last`: the one newest-time slot with the same time and size;
+/// 1. `sn.last`: the one slot with the same time and size (time alone
+///    when the listing has no sizes);
 /// 2. the ring break: the only slot whose next present slot is older;
 /// 3. the newest time, taking the end of the run if several slots share it.
 fn newest_slot(slots: &[Option<RingEntry>], last: Option<&ListEntry>) -> Option<u16> {
@@ -239,9 +335,9 @@ mod tests {
     fn parses_recent_and_dated_lines() {
         let now = at("2026-11-10T03:29:00Z");
         let e = parse_list_line("-rw-r--r--   1 205      10001       28727 Nov 10 03:22 sn.0086", now).unwrap();
-        assert_eq!(e, ListEntry { name: FileName::Seq(86), size: 28727, mtime: at("2026-11-10T03:22:00Z") });
+        assert_eq!(e, ListEntry { name: FileName::Seq(86), size: Some(28727), mtime: at("2026-11-10T03:22:00Z") });
         let e = parse_list_line("-rw-r--r-- 1 1002 1002 23841 Nov 09 21:35 sn.0142", now).unwrap();
-        assert_eq!(e, ListEntry { name: FileName::Seq(142), size: 23841, mtime: at("2026-11-09T21:35:00Z") });
+        assert_eq!(e, ListEntry { name: FileName::Seq(142), size: Some(23841), mtime: at("2026-11-09T21:35:00Z") });
         let e = parse_list_line("-rw-r--r--   2 205      10001       28250 Nov 10 03:27 sn.last", now).unwrap();
         assert_eq!(e.name, FileName::Last);
         let e = parse_list_line("-rw-r--r--   1 205      10001       19269 Nov  9  2025 sn.0249", now).unwrap();
@@ -372,6 +468,54 @@ mod tests {
         assert_eq!(listing.newest_first.len(), RING_SIZE as usize);
         assert_eq!(listing.newest_first[..3].iter().map(|e| e.seq).collect::<Vec<_>>(), [17, 16, 15]);
         assert_eq!(listing.newest_first.last().unwrap().seq, 18);
+    }
+
+    const INDEX: &str = include_str!("../tests/data/index_ktbw_p99v0.html");
+    const LIST: &str = include_str!("../tests/data/list_ktbw_p99v0.txt");
+
+    #[test]
+    fn index_page_orders_the_ring_like_the_ftp_listing() {
+        // Both saved at 2026-11-26 01:38 UTC.
+        let ftp = parse_listing(&LIST.lines().collect::<Vec<_>>(), at("2026-11-26T01:38:00Z"));
+        let https = parse_index_html(INDEX).expect("an index page");
+        assert_eq!(https.malformed, 0);
+        assert_eq!(https.newest_first.len(), 22, "parent and sort-link rows are not files");
+        let key = |l: &RingListing| l.newest_first.iter().map(|e| (e.seq, e.mtime)).collect::<Vec<_>>();
+        assert_eq!(key(&https), key(&ftp));
+        assert_eq!(https.newest().unwrap().seq, 153, "the wrap point");
+        assert!(https.newest_first.iter().all(|e| e.size.is_none()));
+        assert!(ftp.newest_first.iter().all(|e| e.size.is_some()));
+        assert_eq!(https.last.as_ref().map(|l| (l.mtime, l.size)), Some((at("2026-11-26T01:37:00Z"), None)));
+
+        // Order on the page does not matter.
+        let mut lines: Vec<&str> = INDEX.lines().collect();
+        lines.reverse();
+        assert_eq!(key(&parse_index_html(&lines.join("\n")).unwrap()), key(&ftp));
+    }
+
+    #[test]
+    fn index_rows_beyond_the_ring_or_without_a_date_are_malformed() {
+        let row = |name: &str, when: &str| {
+            format!(r#"<tr><td><a href="{name}">{name}</a></td><td align="right">{when}  </td><td align="right"> 95K</td></tr>"#)
+        };
+        let page = [
+            "<title>Index of /SL.us008001/DF.of/DC.radar/DS.p99v0/SI.ktbw</title>".to_owned(),
+            row("sn.0251", "25-Nov-2026 18:27"),
+            row("sn.0001", "yesterday"),
+            row("sn.0002", "25-Nov-2026 18:27"),
+            row("README", "25-Nov-2026 18:27"),
+        ]
+        .join("\n");
+        let listing = parse_index_html(&page).unwrap();
+        assert_eq!(listing.malformed, 2);
+        assert_eq!(listing.newest_first.iter().map(|e| e.seq).collect::<Vec<_>>(), [2]);
+    }
+
+    #[test]
+    fn a_page_that_is_not_an_index_is_not_an_empty_ring() {
+        assert!(parse_index_html("<html><title>Sign in</title><form>…</form></html>").is_none());
+        let empty = parse_index_html("<title>Index of /x</title>").unwrap();
+        assert!(empty.newest_first.is_empty());
     }
 
     #[test]

@@ -15,18 +15,28 @@ use darxen_fetch::{
     chrono::{DateTime, SecondsFormat, Utc},
     default_cache_dir,
     listing::RingListing,
-    remote::{FtpRemote, RadarRemote},
+    remote::{NwsRemote, RadarRemote, Via},
     CacheConfig, FetchError, MonitorConfig, MonitorUpdate, RadarCache, RadarMonitor, SourceId,
 };
 
-/// The shared FTP connection, logging every request.
-struct Logged(FtpRemote);
+/// The shared NWS remote (HTTPS, falling back to FTP), logging every
+/// request.
+struct Logged(NwsRemote);
 
 impl RadarRemote for Logged {
     fn list(&mut self, source: &SourceId, now: DateTime<Utc>) -> Result<RingListing, FetchError> {
         let result = self.0.list(source, now);
         match &result {
-            Ok(listing) => log(&format!("LIST {} → {} entries", source.remote_dir(), listing.newest_first.len())),
+            Ok(listing) => log(&format!(
+                "LIST {} → {} entries{}",
+                source.remote_dir(),
+                listing.newest_first.len(),
+                self.0.transport(source).map_or(String::new(), |v| format!(
+                    " via {}{}",
+                    v.transport,
+                    if v.fallback { " (fallback)" } else { "" }
+                )),
+            )),
             Err(e) => log(&format!("LIST {} failed: {e}", source.remote_dir())),
         }
         result
@@ -44,6 +54,10 @@ impl RadarRemote for Logged {
     fn release(&mut self) {
         log("release: connection closed");
         self.0.release();
+    }
+
+    fn transport(&self, source: &SourceId) -> Option<Via> {
+        self.0.transport(source)
     }
 }
 
@@ -80,7 +94,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let root = args.next().map_or_else(default_cache_dir, PathBuf::from);
 
     log(&format!("watching {source} ({frame_count} frames), cache {}", root.display()));
-    let cache = Arc::new(RadarCache::new(CacheConfig::new(root), Logged(FtpRemote::shared())));
+    let cache = Arc::new(RadarCache::new(CacheConfig::new(root), Logged(NwsRemote::shared())));
     let config = MonitorConfig { frame_count, ..MonitorConfig::default() };
     let _monitor = RadarMonitor::start(cache, source, config, |update| {
         report(&update);

@@ -1,7 +1,10 @@
 //! Where frames come from: the [`RadarRemote`] transport trait, the
-//! [`FtpRemote`] for the NWS server, and an in-memory [`FakeRemote`] for tests.
+//! [`HttpsRemote`] and [`FtpRemote`] for the NWS server, [`NwsRemote`] (HTTPS
+//! falling back to FTP), and an in-memory [`FakeRemote`] for tests.
 
+mod fallback;
 mod ftp;
+mod https;
 
 use std::{
     collections::{BTreeMap, HashMap},
@@ -10,7 +13,36 @@ use std::{
 
 use chrono::{DateTime, Utc};
 
+pub use fallback::{Backend, FallbackConfig, FallbackRemote, NwsRemote, TransportMode};
 pub use ftp::{FtpConfig, FtpRemote};
+pub use https::{HttpsConfig, HttpsRemote};
+
+/// A wire protocol.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Transport {
+    Https,
+    Ftp,
+    /// [`FakeRemote`].
+    Fake,
+}
+
+impl std::fmt::Display for Transport {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Transport::Https => "HTTPS",
+            Transport::Ftp => "FTP",
+            Transport::Fake => "fake",
+        })
+    }
+}
+
+/// How a source's latest listing was fetched.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Via {
+    pub transport: Transport,
+    /// By the backup, because the preferred transport is unavailable.
+    pub fallback: bool,
+}
 
 use crate::{
     listing::{parse_listing, seq_file_name, RingListing, RING_SIZE},
@@ -33,6 +65,11 @@ pub trait RadarRemote: Send {
     /// Gives up any open connection before a long idle period (the NWS
     /// server drops sessions idle for 5 minutes). The next request reconnects.
     fn release(&mut self);
+
+    /// How `source`'s latest listing was fetched, if known.
+    fn transport(&self, _source: &SourceId) -> Option<Via> {
+        None
+    }
 }
 
 impl<R: RadarRemote + ?Sized> RadarRemote for Box<R> {
@@ -46,6 +83,10 @@ impl<R: RadarRemote + ?Sized> RadarRemote for Box<R> {
 
     fn release(&mut self) {
         (**self).release();
+    }
+
+    fn transport(&self, source: &SourceId) -> Option<Via> {
+        (**self).transport(source)
     }
 }
 
@@ -178,10 +219,14 @@ impl RadarRemote for FakeRemote {
             .get(source)
             .and_then(|ring| ring.files.get(&seq))
             .map(|file| file.bytes.clone())
-            .ok_or_else(|| FetchError::Remote { op: "RETR", message: format!("550 {}: no such file", seq_file_name(seq)) })
+            .ok_or_else(|| FetchError::Missing { op: "RETR", file: seq_file_name(seq) })
     }
 
     fn release(&mut self) {
         self.state().release_count += 1;
+    }
+
+    fn transport(&self, _source: &SourceId) -> Option<Via> {
+        Some(Via { transport: Transport::Fake, fallback: false })
     }
 }

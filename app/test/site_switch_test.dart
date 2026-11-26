@@ -53,6 +53,8 @@ class FakeSources {
         // false: then a cache-only first update, as a new watch sends.
         listedAtEpoch: listed ? clock.now().millisecondsSinceEpoch ~/ 1000 : null,
         nextCheckEpoch: 0,
+        transport: 'HTTPS',
+        transportFallback: false,
         offline: offline,
         error: error,
       ),

@@ -237,7 +237,7 @@ mod tests {
         let bytes = std::fs::read(fixture("p94r0-sample.sn")).unwrap();
         let disk = DiskCache::new(dir.path());
         let now = darxen_fetch::chrono::Utc::now();
-        let entry = RingEntry { seq: 42, size: bytes.len() as u64, mtime: now };
+        let entry = RingEntry { seq: 42, size: Some(bytes.len() as u64), mtime: now };
         disk.store(&source, &entry, &bytes).unwrap();
         disk.mark_checked(&source, now).unwrap(); // fresh: no LIST needed
 

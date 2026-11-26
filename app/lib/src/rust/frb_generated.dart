@@ -1538,8 +1538,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   LiveUpdate dco_decode_live_update(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 8)
-      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
+    if (arr.length != 10)
+      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
     return LiveUpdate(
       site: dco_decode_String(arr[0]),
       product: dco_decode_String(arr[1]),
@@ -1549,6 +1549,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       nextCheckEpoch: dco_decode_i_64(arr[5]),
       offline: dco_decode_bool(arr[6]),
       error: dco_decode_opt_String(arr[7]),
+      transport: dco_decode_String(arr[8]),
+      transportFallback: dco_decode_bool(arr[9]),
     );
   }
 
@@ -2327,6 +2329,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_nextCheckEpoch = sse_decode_i_64(deserializer);
     var var_offline = sse_decode_bool(deserializer);
     var var_error = sse_decode_opt_String(deserializer);
+    var var_transport = sse_decode_String(deserializer);
+    var var_transportFallback = sse_decode_bool(deserializer);
     return LiveUpdate(
       site: var_site,
       product: var_product,
@@ -2336,6 +2340,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       nextCheckEpoch: var_nextCheckEpoch,
       offline: var_offline,
       error: var_error,
+      transport: var_transport,
+      transportFallback: var_transportFallback,
     );
   }
 
@@ -3153,6 +3159,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_64(self.nextCheckEpoch, serializer);
     sse_encode_bool(self.offline, serializer);
     sse_encode_opt_String(self.error, serializer);
+    sse_encode_String(self.transport, serializer);
+    sse_encode_bool(self.transportFallback, serializer);
   }
 
   @protected

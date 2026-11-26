@@ -19,6 +19,8 @@ LiveUpdate update(List<LiveFrameInfo> frames, {bool offline = false, String? err
   frames: frames,
   newFrames: 1,
   nextCheckEpoch: 1794931200 + 3600,
+  transport: 'HTTPS',
+  transportFallback: false,
   offline: offline,
   error: error,
 );
