@@ -115,4 +115,61 @@ void main() {
     expect(store.values['v1.recentSites'], 'KTBW');
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('a radar picked from the chooser glides in and zooms until its range fills the view', (tester) async {
+    final fakes = FakeSources();
+    final config = ValueNotifier(defaultAnnotationConfig().copyWith(time: TimeDisplay.utc));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: 800,
+            height: 600,
+            child: RadarHome(
+              config: config,
+              open: fakes.open,
+              prefs: AppPrefs(MemoryStore()),
+              location: FakeLocationService(statusValue: LocationStatus.unsupported),
+            ),
+          ),
+        ),
+      ),
+    );
+    final national = find.byKey(const Key('nationalMap'));
+    await _waitUntil(tester, () => national.evaluate().isNotEmpty);
+    final nationalView = tester.widget<RadarViewport>(national).controller!;
+    final nationalPxPerKm = RadarGeometry.fromView(tester.getSize(national), 460, nationalView.value).pxPerKm;
+
+    await tester.tap(find.byKey(const Key('chooseRadar')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('chooserSearch')), 'KTBW');
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chooserRow-0')));
+    await tester.pumpAndSettle();
+    expect(fakes.opened.last.$1, 'live://KTBW/N0Q');
+
+    await fakes.send(tester, 'live://KTBW/N0Q', [
+      for (var i = 0; i < 2; i++) LiveFrameInfo(path: 'mock://t$i', scanTimeEpoch: 1794931200 + 300 * i, seq: i),
+    ]);
+    List<CustomPainter?> painters() =>
+        tester.widgetList<CustomPaint>(find.byType(CustomPaint)).map((p) => p.painter).toList();
+    RadarPainter? radar() => painters().whereType<RadarPainter>().firstOrNull;
+    await _waitUntil(tester, () => radar() != null);
+    final live = radar()!.view! as TransformationController;
+    final liveRect = tester.getRect(find.byType(RadarView));
+    final range = radar()!.viewRangeKm;
+    final frameRange = radar()!.sweep.frame.maxRangeKm;
+    RadarGeometry liveGeometry() => RadarGeometry.fromView(liveRect.size, range, live.value);
+    final fitted = liveRect.size.shortestSide / 2 / frameRange;
+    await _waitUntil(
+      tester,
+      () =>
+          (liveRect.topLeft + liveGeometry().origin - liveRect.center).distance < 1 &&
+          (liveGeometry().pxPerKm - fitted).abs() < 1e-6,
+    );
+    expect(fitted, greaterThan(nationalPxPerKm * 2), reason: 'zoomed in from the national map');
+    await tester.pumpWidget(const SizedBox());
+  });
 }

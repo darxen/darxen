@@ -130,6 +130,10 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
   final _nationalView = TransformationController();
   MapViewHandoff? _handoff;
   bool _wasNational = false;
+
+  /// The first radar was picked from a list (the chooser, or "Use my
+  /// location"), not found on the map: its glide also zooms to fit it.
+  bool _fitFirst = false;
   final _nationalKey = GlobalKey();
 
   /// The national map's size, read while it is still laid out.
@@ -167,7 +171,16 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
       near: fix == null ? null : GeoPoint(latDeg: fix.lat, lonDeg: fix.lon),
       dismissible: !startup.showWelcome,
     );
-    if (icao != null && mounted) startup.chooseSite(icao);
+    if (icao == null || !mounted) return;
+    _fitFirst = _wasNational;
+    startup.chooseSite(icao);
+  }
+
+  Future<void> _useMyLocation() async {
+    _fitFirst = true;
+    await startup.useMyLocation();
+    // No fix: a pip clicked later keeps the map's zoom.
+    if (startup.showWelcome) _fitFirst = false;
   }
 
   /// `/` opens the chooser and `G` centres the location, wherever the
@@ -212,7 +225,8 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
                   if (_wasNational) {
                     // The first radar from the national map: start from its view.
                     _wasNational = false;
-                    _handoff = NationalMapView.handoffFrom(_nationalView, size: _nationalSize);
+                    _handoff = NationalMapView.handoffFrom(_nationalView, size: _nationalSize, fit: _fitFirst);
+                    _fitFirst = false;
                   }
                   final suggestion = startup.suggestion;
                   final switched = startup.autoSwitched;
@@ -295,7 +309,7 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
                                       locationAvailable: startup.locationAvailable,
                                       locating: startup.locating,
                                       message: startup.welcomeMessage,
-                                      onUseLocation: startup.useMyLocation,
+                                      onUseLocation: _useMyLocation,
                                       onChoose: openChooser,
                                     ),
                                   Positioned(

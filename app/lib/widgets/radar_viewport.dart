@@ -160,7 +160,8 @@ Matrix4 viewMatrix(double scale, Offset translation) => Matrix4.identity()
 /// * `jump`: the new radar's frame drawn where that radar sat on screen in
 ///   the old view ([newSiteKm]: the new radar in the old projection), at the
 ///   same km scale, so the switch itself does not move the map;
-/// * `centred`: the same scale with the new radar at the canvas centre.
+/// * `centred`: the same scale with the new radar at the canvas centre, or
+///   with [fitRangeKm] filling the canvas's shorter side when given.
 ///
 /// [oldSize] is the old view's canvas when it was another viewport (the
 /// national map, before the loop bar took its share of the height).
@@ -171,14 +172,16 @@ Matrix4 viewMatrix(double scale, Offset translation) => Matrix4.identity()
   required double newMaxRangeKm,
   required (double, double) newSiteKm,
   Size? oldSize,
+  double? fitRangeKm,
 }) {
   final old = RadarGeometry.fromView(oldSize ?? size, oldMaxRangeKm, oldView);
   final at = old.kmToScreen(newSiteKm.$1, newSiteKm.$2);
   final scale = old.pxPerKm / (size.shortestSide / 2 / newMaxRangeKm);
+  final fitted = fitRangeKm == null ? scale : newMaxRangeKm / fitRangeKm;
   final centre = size.center(Offset.zero);
   return (
     jump: viewMatrix(scale, at - centre * scale),
-    centred: viewMatrix(scale, centre - centre * scale),
+    centred: viewMatrix(fitted, centre - centre * fitted),
   );
 }
 
@@ -187,7 +190,13 @@ Matrix4 viewMatrix(double scale, Offset translation) => Matrix4.identity()
 /// map was and glides to the radar as a site switch does.
 @immutable
 class MapViewHandoff {
-  const MapViewHandoff({required this.center, required this.view, required this.viewRangeKm, this.size});
+  const MapViewHandoff({
+    required this.center,
+    required this.view,
+    required this.viewRangeKm,
+    this.size,
+    this.fit = false,
+  });
 
   /// The old view's centre (lat, lon): where its "radar" was.
   final (double, double) center;
@@ -197,6 +206,11 @@ class MapViewHandoff {
   /// The old viewport's size, when known: the km scale is kept across a
   /// size change.
   final Size? size;
+
+  /// The radar was picked from a list rather than found on the map: the
+  /// glide also zooms until its first frame's range fills the view, as it
+  /// would opening that radar directly.
+  final bool fit;
 }
 
 /// Offers a [MapViewHandoff] to the first [RadarViewport] created below it.
@@ -269,8 +283,10 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
       newMaxRangeKm: _maxRangeKm,
       newSiteKm: newSiteKm,
       oldSize: _handoffSize,
+      fitRangeKm: _fitHandoff ? frame.maxRangeKm : null,
     );
     _handoffSize = null;
+    _fitHandoff = false;
     _stopMotion();
     _controller.value = views.jump;
     animateTo(views.centred, duration: widget.recenterDuration);
@@ -382,6 +398,9 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
 
   /// The handed-over view's canvas, until the first recenter uses it.
   Size? _handoffSize;
+
+  /// The first recenter zooms to fit ([MapViewHandoff.fit]).
+  bool _fitHandoff = false;
   LocationScope? _location;
 
   @override
@@ -396,6 +415,7 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
         _viewRangeKm = handoff.viewRangeKm;
         _controller.value = handoff.view.clone();
         _handoffSize = handoff.size;
+        _fitHandoff = handoff.fit;
       }
     }
     final location = LocationScope.maybeOf(context);

@@ -5,8 +5,8 @@ import 'package:geolocator/geolocator.dart';
 /// Whether the app may and can get a location fix. "No location" is a
 /// normal path: every status but [granted] is handled quietly.
 enum LocationStatus {
-  /// No implementation on this platform, GeoClue missing, or web without a
-  /// secure context.
+  /// No implementation on this platform, or web without a secure context.
+  /// (Linux reads as [granted]: GeoClue answers each request, or gives no fix.)
   unsupported,
 
   /// The device's location services are off.
@@ -64,7 +64,9 @@ class GeolocatorLocationService implements LocationService {
     LocationPermission.always || LocationPermission.whileInUse => LocationStatus.granted,
     LocationPermission.denied => LocationStatus.denied,
     LocationPermission.deniedForever => LocationStatus.deniedForever,
-    LocationPermission.unableToDetermine => LocationStatus.unsupported,
+    // Linux: no permission API; GeoClue (and its desktop agent, which may
+    // ask) decides on each request, and a refusal reads as no fix.
+    LocationPermission.unableToDetermine => LocationStatus.granted,
   };
 
   @override

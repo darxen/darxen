@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- City-level location, to pick the nearest radar. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Radar data: the debug and profile manifests have this; release needs it too. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:label="darxen"
         android:name="${applicationName}"
