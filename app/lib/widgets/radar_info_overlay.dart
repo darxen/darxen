@@ -125,9 +125,14 @@ class AnnotatedRadarViewport extends StatefulWidget {
     this.annotate = annotateFrame,
     this.localZone = systemZoneAt,
     this.onFrame,
+    this.showSweep = true,
   });
 
   final String filePath;
+
+  /// `false` draws the map only, with the overlay cleared
+  /// ([RadarInfoOverlay.cleared]).
+  final bool showSweep;
   final ValueListenable<AnnotationConfig> config;
 
   /// Each frame as it is drawn (see `RadarView.onFrame`).
@@ -163,6 +168,7 @@ class _AnnotatedRadarViewportState extends State<AnnotatedRadarViewport> {
         RadarViewport(
           filePath: widget.filePath,
           sweeps: widget.sweeps,
+          showSweep: widget.showSweep,
           onFrame: (frame) {
             if (mounted && !identical(frame, _frame)) {
               setState(() => _frame = frame);
@@ -180,6 +186,7 @@ class _AnnotatedRadarViewportState extends State<AnnotatedRadarViewport> {
               bottomRight: widget.bottomRight,
               annotate: widget.annotate,
               localZone: widget.localZone,
+              cleared: !widget.showSweep,
             ),
           ),
       ],
@@ -203,9 +210,14 @@ class RadarInfoOverlay extends StatefulWidget {
     this.bottomRight,
     this.annotate = annotateFrame,
     this.localZone = systemZoneAt,
+    this.cleared = false,
   });
 
   final RadarFrame frame;
+
+  /// The radar is cleared (a stale source held back): the site and time
+  /// blocks show `—`, and the product line and legend are hidden.
+  final bool cleared;
   final AnnotationConfig config;
   final String? siteIcao;
   final Widget? bottomRight;
@@ -251,10 +263,11 @@ class _RadarInfoOverlayState extends State<RadarInfoOverlay> {
     final annotations = _current;
     List<String>? lines(Corner corner) =>
         annotations.blocks.where((b) => b.corner == corner).firstOrNull?.lines;
-    final topLeft = lines(Corner.topLeft);
-    final topRight = lines(Corner.topRight);
-    final bottomLeft = lines(Corner.bottomLeft);
-    final legend = annotations.legend;
+    final cleared = widget.cleared;
+    final topLeft = cleared ? const ['—'] : lines(Corner.topLeft);
+    final topRight = cleared ? const ['—'] : lines(Corner.topRight);
+    final bottomLeft = cleared ? null : lines(Corner.bottomLeft);
+    final legend = cleared ? null : annotations.legend;
     final bottomRight = widget.bottomRight;
 
     return IgnorePointer(

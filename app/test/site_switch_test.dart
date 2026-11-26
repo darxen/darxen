@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:darxen/src/rust/api/live.dart';
 import 'package:darxen/widgets/live_radar.dart';
 import 'package:darxen/widgets/radar_geometry.dart';
@@ -40,6 +41,7 @@ class FakeSources {
     List<LiveFrameInfo> frames, {
     String? error,
     bool offline = false,
+    bool listed = true,
   }) async {
     streams[uri]!.add(
       LiveUpdate(
@@ -47,6 +49,9 @@ class FakeSources {
         product: liveSourceLabel(uri).split(' ').last,
         frames: frames,
         newFrames: frames.length,
+        // A listed update (the server was just checked) unless [listed] is
+        // false: then a cache-only first update, as a new watch sends.
+        listedAtEpoch: listed ? clock.now().millisecondsSinceEpoch ~/ 1000 : null,
         nextCheckEpoch: 0,
         offline: offline,
         error: error,

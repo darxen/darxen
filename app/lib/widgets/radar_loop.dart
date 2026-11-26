@@ -636,6 +636,7 @@ class RadarLoopView extends StatefulWidget {
     this.budgetBytes = SweepCache.defaultBudgetBytes,
     this.warm,
     this.onFrame,
+    this.showSweep = true,
   });
 
   final LoopSource source;
@@ -647,6 +648,10 @@ class RadarLoopView extends StatefulWidget {
 
   /// Each frame as it is drawn (see `RadarView.onFrame`).
   final ValueChanged<RadarFrame>? onFrame;
+
+  /// `false` clears the radar layer (the map stays), hides the product line
+  /// and legend, and empties the loop bar's timeline.
+  final bool showSweep;
 
   /// Replaces the files' site id (live sources know theirs).
   final String? Function()? siteIcao;
@@ -735,6 +740,7 @@ class RadarLoopViewState extends State<RadarLoopView> {
                     config: widget.config,
                     sweeps: sweeps,
                     onFrame: widget.onFrame,
+                    showSweep: widget.showSweep,
                     siteIcao: widget.siteIcao?.call(),
                     bottomRight:
                         widget.bottomRight?.call(player) ??
@@ -743,7 +749,7 @@ class RadarLoopViewState extends State<RadarLoopView> {
                 },
               ),
             ),
-            LoopControlBar(player: player, config: widget.config),
+            LoopControlBar(player: player, config: widget.config, enabled: widget.showSweep),
           ],
         ),
       ),

@@ -816,3 +816,77 @@
     - `flutter test integration_test -d linux` passes 32 (new: `product_switch_test.dart`: map, view and old picture kept, and `` ` `` reuses the decoded sweep).
     - `darxen-render --live KTBW` wrote PNGs for N0X, N0C, N0K, N0H, N0S and NSW, plus KDGX N0B. CC, HCA, SRV and ZDR were checked by eye: legends readable, colours conventional.
   - **Not done**: the GUI checks in `flutter run` (key flipping without a reload flash, the PageUp walk, TTPA disabling dual-pol) are still to do by hand.
+
+## Don't flash old cached frames when switching products or sites
+- **Goal**: When you switch product (or site), the radar layer never shows cached frames that are much older than what you were just looking at, even when they're days old. If the new product has no frame from within the last few scans of the product you switched from, the radar layer clears to an empty map (map layers, site pips and overlay text stay) until a fresh frame arrives. On a cold launch, the remembered site gets the same treatment.
+- **Crate / File Targets**:
+  - `app/lib/widgets/radar_source_controller.dart`: the freshness gate in `_onPending`, a cleared-radar state, and the initial open.
+  - `app/lib/widgets/live_radar.dart`: `LiveRadarViewport` passes the cleared state through.
+  - `app/lib/widgets/radar_view.dart` / `radar_viewport.dart`: a `showSweep` flag. Map-only paint keeps the current `SiteMapResource` and geometry.
+  - `app/lib/widgets/radar_info_overlay.dart`: product line and legend hidden while cleared.
+  - The loop control bar: timeline empty while cleared.
+  - `app/test/radar_source_controller_test.dart` (extend).
+  - No Rust changes.
+- **Technical Design**:
+  - **Today**: `_onPending` promotes the pending controller as soon as `pending.frames.isNotEmpty`. The monitor's first `LiveUpdate` is built from the disk cache alone, before any listing, so a product last viewed days ago is promoted with days-old frames and only replaced once the sync finishes.
+  - **Freshness reference** (computed when the switch starts):
+    - `refEpoch` is the newest scan time of the **active** product (`_active.frames.last.scanTimeEpoch`), so all tilts and families of one site compare within a volume or two.
+    - When there's no active frame (cold launch, or the startup spec's national map), `refEpoch` is the wall-clock time (`clock.now()`).
+    - `cadence` is the median gap between scan times in the active window, clamped to [1 min, 12 min]: the same rule as `PollSchedule`, mirrored in Dart. It falls back to 5 min with fewer than 2 frames, and on cold launch.
+    - A pending window is **fresh** when `pending.frames.last.scanTimeEpoch ≥ refEpoch − 3 × cadence`, i.e. within the last three scans. `freshScans = 3` is a named constant.
+  - **Gate in `_onPending`**, in this order:
+    1. Pending has frames, and they're fresh → promote, as today. The old picture stays on screen until the new sweep is decoded, so a fresh switch looks unchanged.
+    2. Pending has frames but none fresh, and the pending watch **hasn't finished its first listing** (`lastUpdate.listedAtEpoch == null`, not `offline`, no error) → **don't promote**. Set `radarCleared = true` (a controller getter) and notify. The view drops the old product's sweep at once, because it no longer matches what was asked for, and shows the map only. The overlay's bottom-right block keeps `Loading Velocity 0.5°…` (or `Switching to KJAX…`).
+    3. Pending has finished its first listing, or is `offline`, or has an error, or **10 s** have passed since the switch began (`pendingFreshTimeout`) → promote whatever it has, even if stale, and clear `radarCleared`. The existing stale-tilt note (`No recent scans at this tilt`) then explains old data, and offline shows `offline (cached)` as today.
+    4. Pending has no frames at all → unchanged (the old picture stays and the error shows, as today).
+  - **Cold launch**: the controller's initial open goes through the same gate, with `refEpoch = now`. A remembered site whose cache is days old shows the empty map with `Loading KTBW Reflectivity 0.5°…` until the first listing, instead of flashing an old loop.
+  - **Not gated**:
+    - Switching back to the **warm** previous product, because it has been watched all along and is current.
+    - `RADAR_FILE` file/directory sources, which aren't live.
+  - **Cleared-radar rendering**:
+    - `RadarView(showSweep: false)` skips the radar painter, but keeps the current `SiteMapResource`, the geometry (`maxRangeKm` from the last frame, or the site's current product) and the view transform. The map doesn't move or re-project.
+    - The overlay hides the product/elevation line and the legend. The site/VCP and time blocks show `—`.
+    - The loop control bar shows an empty, disabled timeline and keeps the frame count and speed.
+    - When the gate promotes, the sweep fades in as any new sweep does. There's no special animation.
+  - **Site switches** take the same path. A stale cached site is equally jarring, and the gate is shared code: `_pendingIsProduct` only changes the loading text.
+- **Verification / Done Criteria**:
+  - `flutter analyze` is clean and `flutter test` passes. `radar_source_controller_test.dart` (fake catalog and fake `LiveUpdate` streams, `package:clock` for time) covers:
+    - a pending cache-only update within 3 cadences → promoted immediately, no clearing;
+    - a pending cache-only update 2 days old → `radarCleared` with the old controller not yet replaced, then the first listed update with fresh frames → promoted and cleared state off;
+    - the same, but the first listed update is still old (stale tilt) → promoted with the stale note;
+    - offline before listing → promoted with cached frames;
+    - 10 s with no listing → promoted;
+    - cadence taken from a 1-min TDWR-like window, so "3 scans" means 3 min;
+    - warm switch-back not gated;
+    - cold launch with a stale cache → cleared until the first listing;
+    - a site switch with stale cache → cleared with `Switching to …`.
+  - Widget test: while `radarCleared`, `RadarView` paints no sweep but still paints map layers at the same transform, and the overlay hides the product line and legend.
+  - GUI: with `flutter run -d linux --dart-define=RADAR_FILE=live://KTBW/N0Q`, check that:
+    - switching to a product not viewed for days shows the map with `Loading …`, then fresh data, never old frames;
+    - switching between two products both watched recently is unchanged, with no clearing;
+    - relaunching after a day away shows the empty map briefly, not yesterday's loop.
+
+- **Completed 2026-11-25.** Implementation notes:
+  - **Gate** (`RadarSourceController`): a private `_FreshGate` holds `refEpoch`, `cadence` and the time the source was opened.
+    - The reference is the active product's newest scan, or now when nothing is shown, including while the cold-launch gate is still holding.
+    - The cadence comes from `scanCadenceSeconds`, a public mirror of `PollSchedule::cadence`: the median gap over the newest 6 scans, clamped to 1–12 min, 5 min with fewer than 2.
+    - Constants: `freshScans = 3`, `pendingFreshTimeout = 10 s`.
+  - **What "finished its first listing" means**: `LiveUpdate.listedAtEpoch` isn't null on a cache-only first update when the product was ever listed before, because the monitor reports the disk cache's `last_checked`. So the gate counts a listing only if it is at most `recentListingSeconds` (90 s) older than the moment the source was opened. The 90 s covers the monitor skipping a listing for a product checked within the last minute.
+  - **The 10 s timer** is armed only while a source is being held back, and counts from the switch. Creating one on every switch left fake timers pending in widget tests.
+  - **`radarCleared`** is `_pendingHeld || _activeHeld`.
+    - Cold launch: the initial controller is still made active, because its stale frames supply the site map. Only the sweep is hidden, and `status` shows `Loading KTBW Reflectivity 0.5°…`.
+    - Cancelling a switch, a warm switch-back, or any promotion clears it.
+  - **Rendering**: `showSweep` is threaded from `LiveRadarViewport` through `RadarLoopView`, `AnnotatedRadarViewport` and `RadarViewport` to `RadarView`.
+    - `RadarView` keeps the same `CustomPaint` with a null painter, so the map layer's elements above it survive.
+    - `RadarInfoOverlay(cleared:)` shows `—` in the site and time blocks, and hides the product line and legend.
+    - `LoopControlBar(enabled:)` shows the empty track and disables play and stepping; speed and frame count stay.
+    - The old product's player keeps running underneath, unseen.
+  - **Tests**:
+    - `FakeSources.send` now sends listed updates by default (`listedAtEpoch` = now); `listed: false` gives a cache-only update.
+    - New `test/radar_source_controller_test.dart` (11 tests) covers every case in the spec, plus cancelling a held switch.
+    - `integration_test/product_switch_test.dart` adds a cleared-render case: no `RadarPainter`; the map at the same scale, view and `RadarView` state; `—` ×2; no legend; the empty track; then fresh frames are drawn again.
+  - **Verification**:
+    - `flutter analyze` is clean.
+    - `flutter test` passes 123, and `flutter test integration_test -d linux` passes 33.
+    - Rust is unchanged: `cargo test --workspace` passes 212, and clippy is clean.
+  - **Not done**: the three GUI checks in `flutter run` are still to do by hand.

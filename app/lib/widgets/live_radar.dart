@@ -178,6 +178,7 @@ class LiveRadarViewport extends StatelessWidget {
         source: controller,
         config: config,
         warm: sourceController?.warm,
+        showSweep: !(sourceController?.radarCleared ?? false),
         onFrame: sourceController == null ? null : (frame) => sourceController!.noteFrame(frame.info),
         bottomRight: (player) {
           final line = NextUpdateLine(controller: controller, player: player);

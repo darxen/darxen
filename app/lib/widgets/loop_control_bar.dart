@@ -116,11 +116,16 @@ class LoopControlBar extends StatelessWidget {
     required this.player,
     required this.config,
     this.zoneAt = systemZoneAt,
+    this.enabled = true,
   });
 
   final RadarLoopPlayer player;
   final ValueListenable<AnnotationConfig> config;
   final LocalZoneAt zoneAt;
+
+  /// `false` while the radar is cleared: an empty timeline, and stepping
+  /// and play disabled (speed and frame count stay).
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -130,7 +135,7 @@ class LoopControlBar extends StatelessWidget {
         // Always docked, so the map never changes size: controls that can do
         // nothing right now (a single frame, or already at an end) are
         // disabled instead.
-        final n = player.length;
+        final n = enabled ? player.length : 0;
         final atStart = n < 2 || player.index <= 0;
         final atEnd = n < 2 || player.index >= n - 1;
         // Its own Material: the buttons' ink needs one wherever it is docked.
@@ -155,9 +160,9 @@ class LoopControlBar extends StatelessWidget {
                 if (compact) {
                   return Row(
                     children: [
-                      _PlayButton(player: player),
+                      _PlayButton(player: player, enabled: enabled),
                       timeline,
-                      _OverflowMenu(player: player),
+                      _OverflowMenu(player: player, enabled: enabled),
                     ],
                   );
                 }
@@ -169,7 +174,7 @@ class LoopControlBar extends StatelessWidget {
                       'Step back (←)',
                       atStart ? null : () => player.step(-1),
                     ),
-                    _PlayButton(player: player),
+                    _PlayButton(player: player, enabled: enabled),
                     _button(
                       Icons.chevron_right,
                       'Step forward (→)',
@@ -227,24 +232,26 @@ class _EmptyTrack extends StatelessWidget {
 }
 
 class _PlayButton extends StatelessWidget {
-  const _PlayButton({required this.player});
+  const _PlayButton({required this.player, required this.enabled});
 
   final RadarLoopPlayer player;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
     final playing = player.playing;
+    final can = enabled && (playing || player.length >= 2);
     return Stack(
       alignment: Alignment.center,
       children: [
         IconButton(
           icon: Icon(
             playing ? Icons.pause : Icons.play_arrow,
-            color: playing || player.length >= 2 ? _iconColor : _disabledColor,
+            color: can ? _iconColor : _disabledColor,
           ),
           tooltip: playing ? 'Pause (Space)' : 'Play (Space)',
           // Nothing to play with a single frame.
-          onPressed: playing || player.length >= 2 ? player.togglePlay : null,
+          onPressed: can ? player.togglePlay : null,
         ),
         if (player.buffering)
           const Positioned(
@@ -378,9 +385,10 @@ class LiveBadge extends StatelessWidget {
 /// The compact layout's `⋯` menu: stepping, speed, frame count and clearing
 /// the trim.
 class _OverflowMenu extends StatelessWidget {
-  const _OverflowMenu({required this.player});
+  const _OverflowMenu({required this.player, required this.enabled});
 
   final RadarLoopPlayer player;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -392,12 +400,12 @@ class _OverflowMenu extends StatelessWidget {
       itemBuilder: (context) => [
         PopupMenuItem(
           value: () => player.step(-1),
-          enabled: player.length >= 2 && player.index > 0,
+          enabled: enabled && player.length >= 2 && player.index > 0,
           child: const Text('Step back'),
         ),
         PopupMenuItem(
           value: () => player.step(1),
-          enabled: player.length >= 2 && player.index < player.length - 1,
+          enabled: enabled && player.length >= 2 && player.index < player.length - 1,
           child: const Text('Step forward'),
         ),
         const PopupMenuDivider(),

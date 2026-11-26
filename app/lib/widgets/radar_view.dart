@@ -35,9 +35,14 @@ class RadarView extends StatefulWidget {
     this.viewRangeKm,
     this.onFrame,
     this.sweeps,
+    this.showSweep = true,
   });
 
   final String filePath;
+
+  /// `false` skips the radar layer: the map, sites and view stay as they
+  /// are (the sweep is still loaded, for its site and range).
+  final bool showSweep;
   final List<OverlayStyle> overlays;
   final CityStyle? cities;
 
@@ -237,8 +242,10 @@ class _RadarViewState extends State<RadarView> {
       fit: StackFit.expand,
       alignment: Alignment.topLeft,
       children: [
+        // Always this CustomPaint, painting nothing while the radar is
+        // cleared, so the map layers' elements above it are kept.
         CustomPaint(
-          painter: RadarPainter(sweep, view: widget.view, viewRangeKm: maxRangeKm),
+          painter: widget.showSweep ? RadarPainter(sweep, view: widget.view, viewRangeKm: maxRangeKm) : null,
           size: Size.infinite,
         ),
         // The map in its own layer: a new sweep repaints only the radar

@@ -86,9 +86,13 @@ class RadarViewport extends StatefulWidget {
     this.recenterDuration = const Duration(milliseconds: 300),
     this.onFrame,
     this.sweeps,
+    this.showSweep = true,
   });
 
   final String filePath;
+
+  /// `false` draws the map without the radar (see [RadarView.showSweep]).
+  final bool showSweep;
 
   /// Preloaded sweeps to draw from (see [RadarView.sweeps]).
   final SweepCache<RadarSweepResource>? sweeps;
@@ -491,6 +495,7 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
               viewRangeKm: _viewRangeKm,
               onFrame: _onFrame,
               sweeps: widget.sweeps,
+              showSweep: widget.showSweep,
             ),
           ),
         ),

@@ -1,6 +1,9 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/widgets.dart';
+
+import '../src/rust/api/live.dart';
 
 import '../src/rust/api/annotation.dart';
 import '../src/rust/api/products.dart';
@@ -71,6 +74,51 @@ String tiltLabel(TiltInfo tilt, double? realDeg) {
   return realDeg != null ? '${realDeg.toStringAsFixed(1)}°' : '~${tilt.nominalDeg.toStringAsFixed(1)}°';
 }
 
+/// The scan cadence of [frames] (oldest first), in seconds: the median gap
+/// between the newest [window] scans, clamped to 1–12 min; 5 min with fewer
+/// than two. The same rule as the Rust `PollSchedule::cadence`.
+int scanCadenceSeconds(List<LiveFrameInfo> frames, {int window = 6}) {
+  final recent = frames.sublist((frames.length - window).clamp(0, frames.length));
+  final gaps = [
+    for (var i = 1; i < recent.length; i++) (recent[i].scanTimeEpoch - recent[i - 1].scanTimeEpoch).toInt(),
+  ].where((g) => g > 0).toList()..sort();
+  if (gaps.isEmpty) return 5 * 60;
+  final mid = gaps.length ~/ 2;
+  final median = gaps.length.isOdd ? gaps[mid] : (gaps[mid - 1] + gaps[mid]) ~/ 2;
+  return median.clamp(60, 12 * 60);
+}
+
+/// Holds back a newly opened source's cached frames while they are much
+/// older than what was on screen, until its first listing (or a timeout).
+class _FreshGate {
+  _FreshGate({required this.refEpoch, required this.cadence, required this.started, required this.onTimeout});
+
+  /// Scans at least this new are fresh (see [RadarSourceController.freshScans]).
+  int get freshFrom => refEpoch - RadarSourceController.freshScans * cadence;
+
+  final int refEpoch;
+  final int cadence;
+
+  /// When the source was opened.
+  final DateTime started;
+  int get startEpoch => started.millisecondsSinceEpoch ~/ 1000;
+
+  /// Re-checks the gate once [RadarSourceController.pendingFreshTimeout]
+  /// has passed; armed only while holding a source back.
+  final VoidCallback onTimeout;
+  Timer? _timer;
+
+  bool get timedOut => !clock.now().isBefore(started.add(RadarSourceController.pendingFreshTimeout));
+
+  void arm() {
+    if (_timer != null) return;
+    final remaining = started.add(RadarSourceController.pendingFreshTimeout).difference(clock.now());
+    _timer = Timer(remaining.isNegative ? Duration.zero : remaining, onTimeout);
+  }
+
+  void cancel() => _timer?.cancel();
+}
+
 /// What the app shows, which radar site and which product.
 ///
 /// Holds the [active] live controller (or, until a site is picked, the
@@ -90,6 +138,14 @@ String tiltLabel(TiltInfo tilt, double? realDeg) {
 ///
 /// Selecting what is already shown cancels a switch in flight; selecting
 /// what is already being switched to does nothing.
+///
+/// A new source's first update comes from the disk cache, before any
+/// listing, and may be days old. Its frames are shown only when fresh:
+/// within [freshScans] scans of the active product's newest (of now, with
+/// nothing on screen: a cold launch). Until then the radar is cleared
+/// ([radarCleared]: the map stays, the sweep goes) and the switch waits for
+/// the source's first listing, an error or offline update, or
+/// [pendingFreshTimeout], then shows whatever it has.
 class RadarSourceController extends ChangeNotifier implements SitePicker {
   RadarSourceController(
     String initial, {
@@ -106,6 +162,10 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
       _activeUri = initial;
       try {
         _setActive(_open(initial, defaultFrameCount));
+        _activeGate = _startGate(() {
+          if (_checkActiveGate()) notifyListeners();
+        });
+        _checkActiveGate();
       } catch (error) {
         _error = error;
       }
@@ -127,6 +187,17 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
   /// some VCPs.
   static const staleAfterSeconds = 20 * 60;
 
+  /// A new source's newest scan is fresh within this many scans of the
+  /// newest one on screen.
+  static const freshScans = 3;
+
+  /// How long a stale cached source is held back waiting for its listing.
+  static const pendingFreshTimeout = Duration(seconds: 10);
+
+  /// A listing this recent before the source opened counts as its own (the
+  /// monitor skips listing a product checked within the last minute).
+  static const recentListingSeconds = 90;
+
   /// The initial file, directory or `mock://` source, shown until a site is
   /// selected; `null` for a `live://` start.
   final String? filePath;
@@ -140,6 +211,13 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
   String? _pendingSite;
   bool _pendingIsProduct = false;
   Object? _switchError;
+
+  _FreshGate? _pendingGate;
+  bool _pendingHeld = false;
+
+  /// The initial source's gate (a cold launch), until it passes.
+  _FreshGate? _activeGate;
+  bool _activeHeld = false;
 
   LiveRadarController? _warm;
   String? _warmUri;
@@ -164,6 +242,11 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
 
   late final List<FamilyInfo> _families = catalog.families();
   final _available = <String, List<ProductChoiceInfo>>{};
+
+  /// Whether the radar layer is cleared: a new source's cached frames are
+  /// too old to show until its first listing. The map, site pips and
+  /// overlay text stay.
+  bool get radarCleared => _pendingHeld || _activeHeld;
 
   /// The live source on screen; `null` while the initial file is shown (or
   /// the initial URI was invalid: see [error]).
@@ -371,6 +454,11 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
       if (error != null) return (text: '$name: $error', error: true);
       return (text: _pendingIsProduct ? 'Loading $name…' : 'Switching to $site…', error: false);
     }
+    if (_activeHeld) {
+      final uri = _activeUri;
+      final p = uri == null ? null : catalog.productOf(uri);
+      return (text: 'Loading ${p == null ? liveSourceLabel(uri ?? '') : '${p.site} ${productLabel(p)}'}…', error: false);
+    }
     if (activeIsStale) {
       final vcp = _vcp == null ? '' : ' (VCP $_vcp)';
       return (text: 'No recent scans at this tilt$vcp', error: false);
@@ -431,6 +519,7 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
     try {
       final controller = _open(uri, _active?.frameCount ?? defaultFrameCount);
       _pending = controller;
+      _pendingGate = _startGate(_onPending);
       controller.addListener(_onPending);
     } catch (error) {
       _switchError = error;
@@ -443,7 +532,19 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
     final pending = _pending;
     if (pending == null) return;
     if (pending.frames.isNotEmpty) {
+      final gate = _pendingGate!;
+      if (!_passes(gate, pending)) {
+        gate.arm();
+        if (!_pendingHeld) {
+          _pendingHeld = true;
+          notifyListeners();
+        }
+        return;
+      }
       pending.removeListener(_onPending);
+      _pendingGate?.cancel();
+      _pendingGate = null;
+      _pendingHeld = false;
       final uri = _pendingUri!;
       _pending = null;
       _pendingUri = null;
@@ -474,6 +575,9 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
     _setActive(next);
     _activeUri = uri;
     _error = null;
+    _activeGate?.cancel();
+    _activeGate = null;
+    _activeHeld = false;
     if (old != null && oldUri != null && sameSite) {
       _previousUri = oldUri;
       _keepWarm(old, oldUri);
@@ -518,7 +622,48 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
   }
 
   void _checkStaleAndNotify() {
-    if (_checkStale()) notifyListeners();
+    final gate = _checkActiveGate();
+    if (_checkStale() | gate) notifyListeners();
+  }
+
+  /// A gate from what is on screen now: the active product's newest scan
+  /// and cadence, or the time now and 5 min with nothing shown.
+  _FreshGate _startGate(VoidCallback onTimeout) {
+    final now = clock.now().millisecondsSinceEpoch ~/ 1000;
+    final frames = _activeHeld ? const <LiveFrameInfo>[] : _active?.frames ?? const <LiveFrameInfo>[];
+    return _FreshGate(
+      refEpoch: frames.isEmpty ? now : frames.last.scanTimeEpoch.toInt(),
+      cadence: scanCadenceSeconds(frames),
+      started: clock.now(),
+      onTimeout: onTimeout,
+    );
+  }
+
+  /// Whether [source]'s frames (not empty) may be shown: fresh, or there is
+  /// nothing better to wait for.
+  bool _passes(_FreshGate gate, LiveRadarController source) {
+    if (source.frames.last.scanTimeEpoch.toInt() >= gate.freshFrom || gate.timedOut) return true;
+    final update = source.lastUpdate;
+    if (source.streamError != null || update == null || update.offline || update.error != null) return true;
+    final listed = update.listedAtEpoch?.toInt();
+    return listed != null && listed >= gate.startEpoch - recentListingSeconds;
+  }
+
+  /// Updates [_activeHeld] for the initial source; true if it changed.
+  bool _checkActiveGate() {
+    final gate = _activeGate;
+    final active = _active;
+    if (gate == null || active == null || active.frames.isEmpty) return false;
+    final held = !_passes(gate, active);
+    if (held) {
+      gate.arm();
+    } else {
+      gate.cancel();
+      _activeGate = null;
+    }
+    if (held == _activeHeld) return false;
+    _activeHeld = held;
+    return true;
   }
 
   /// Updates each site's newest scan and whether the active product is
@@ -549,12 +694,16 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
     _pendingSite = null;
     _pendingIsProduct = false;
     _switchError = null;
+    _pendingGate?.cancel();
+    _pendingGate = null;
+    _pendingHeld = false;
   }
 
   @override
   void dispose() {
     _disposed = true;
     _cancelPending();
+    _activeGate?.cancel();
     _dropWarm();
     _active?.removeListener(_checkStaleAndNotify);
     _active?.dispose();
