@@ -50,6 +50,155 @@
     - switching between two products both watched recently is unchanged, with no clearing;
     - relaunching after a day away shows the empty map briefly, not yesterday's loop.
 
+## HTTPS transport for tgftp, with FTP as the fallback
+- **Goal**: Fetch radar products over HTTPS from `https://tgftp.nws.noaa.gov/` by default. On FTP a cold load of 12 frames takes 13 s; over HTTPS it should take about 1.5 s. The HTTPS endpoint is unofficial and has been seen behind HTTP auth before. When HTTPS fails, or its listing looks stale, the transport falls back to the existing FTP client, per request, with no user action. Same cache, same `RadarRemote` API, same frame identity, so frames cached over either protocol are reused by the other.
+- **Measurements** (2026-11-25, KTBW `DS.p99v0`; `crates/darxen_fetch/examples/probe.rs`):
+  - **FTP, warm session**:
+    - banner: 362 ms;
+    - `LIST`: 380–490 ms;
+    - `RETR` of a ~95 KB file: 660–800 ms;
+    - control round trip: 64 ms.
+    - Each transfer opens a new PASV data connection, so it costs several round trips.
+  - **FTP, first sync through `RadarMonitor`**: `LIST` took 1.09 s, then each `RETR` 0.93–1.2 s. The newest frame arrived at 2.07 s and all 12 frames at 13.2 s.
+  - **HTTPS** (curl, one kept-alive HTTP/1.1 connection):
+    - TCP + TLS: 230 ms;
+    - index request: about 90 ms to first byte; the index is 30 KB, or 3 KB gzipped;
+    - each `sn.NNNN` file: 85–180 ms.
+    - 12 frames come to about 1.5 s cold.
+    - There is no HTTP/2. Plain `http://` gets a 302 to HTTPS.
+  - **Same backing store**: the `sn.last` mtime is the same minute on both protocols (KMLB `p94r0`, `01:31`).
+  - **Index format**: Apache autoindex HTML, one row per file:
+    ```html
+    <tr><td><a href="sn.0001">sn.0001</a></td><td align="right">25-Nov-2026 18:27  </td><td align="right"> 95K</td></tr>
+    ```
+    - Times are UTC, to the minute, with the full year.
+    - Sizes are rounded (`95K`), unlike the exact byte counts from FTP `LIST`.
+    - The `Parent Directory` row and the sort links (`?C=N;O=D`) are not files.
+  - **Per file**:
+    - `HEAD` returns `Last-Modified` (to the second) and `Content-Length`.
+    - `If-Modified-Since` gets a 304, and `Range` gets a 206. Neither is needed for this spec.
+  - **Errors**:
+    - a missing file returns **301** (a redirect, not 404);
+    - a missing site directory returns **403**.
+  - **Other headers**:
+    - The server sets a `session` cookie (`Max-Age=600`). It is not needed for any request.
+    - `Cache-Control: no-cache, private`.
+- **Crate / File Targets**:
+  - `crates/darxen_fetch/Cargo.toml`: `ureq` 3 with `rustls` (bundled `webpki-roots`, so Android/iOS need no platform verifier) and `gzip`. It's blocking, which matches the monitor's threads; no async runtime.
+  - `crates/darxen_fetch/src/listing.rs`: `parse_index_html` and a shared ring builder. `RingEntry.size` / `ListEntry.size` become `Option<u64>`.
+  - `crates/darxen_fetch/src/cache.rs`: `CachedFrame::is_download_of` compares size only when the listing has an exact one.
+  - `crates/darxen_fetch/src/remote/https.rs` (new): `HttpsRemote`, `HttpsConfig`.
+  - `crates/darxen_fetch/src/remote/fallback.rs` (new): `FallbackRemote<P, B>` and the `NwsRemote` alias.
+  - `crates/darxen_fetch/src/remote/ftp.rs`, `remote.rs` (`FakeRemote`): map "no such file" to the new `FetchError::Missing`.
+  - `crates/darxen_fetch/src/radar_cache.rs`: `RadarCache::nws` and the default type parameter switch to `NwsRemote`.
+  - `crates/darxen_fetch/src/lib.rs`, `crates/darxen_fetch/Cargo.toml` `description`, `AGENTS.md`: describe both transports.
+  - `crates/darxen_fetch/examples/probe.rs`: add the HTTPS steps and an HTTPS first sync next to the FTP ones.
+  - Callers keep compiling unchanged through `RadarCache::nws`:
+    - `app/rust/src/api/radar.rs`;
+    - `crates/darxen_render/src/bin/darxen-render.rs`;
+    - `crates/darxen_fetch/examples/watch.rs`, which wraps `FtpRemote`: switch it to `NwsRemote::shared()`.
+  - `crates/darxen_mapprep/src/bin/radar-sites.rs` keeps `FtpRemote::list_dir`. It is an offline tool and lists directories, not rings.
+- **Technical Design**:
+  1. **Listing identity without exact sizes**:
+     - `ListEntry.size` and `RingEntry.size` become `Option<u64>`: `Some` from FTP `LIST` and `FakeRemote`, `None` from the HTTPS index.
+     - `CachedFrame::is_download_of(entry)` becomes `seq == entry.seq && ftp_mtime == entry.mtime && entry.size.is_none_or(|s| s == size_bytes)`.
+     - Both protocols give the same UTC minute, so a frame cached over FTP matches its HTTPS listing entry and is not downloaded again.
+     - A slot is rewritten every few minutes at most, and 251 slots never wrap within a minute, so `(seq, minute)` alone is a safe identity.
+     - Keep the `ftp_mtime` field name: renaming it touches the cache file names and the monitor for no gain. Update its doc comment to "server mtime".
+  2. **Index parser**: `listing::parse_index_html(html: &str) -> RingListing`.
+     - Scan line by line; no HTML crate.
+     - A row is a file row when it contains `<a href="sn.` and a `DD-Mon-YYYY HH:MM` date in a later cell. Take the name from the `href` value. Use the same `sn.NNNN` / `sn.last` rules as `parse_list_line`, including the `RING_SIZE` bound.
+     - Ignore the size cell (`size: None`).
+     - Rows with an `sn.` link but no parsable date count in `malformed`. Everything else is skipped.
+     - Factor the "order the slots newest first and find the wrap" step out of `parse_listing` into a `ring_from_entries(Vec<ListEntry>) -> RingListing` that both parsers call. Ordering must not depend on the index's sort order.
+     - An HTTP 200 body with no `Index of /` title is a captive portal or auth page, not an empty ring. Report it as a transport failure (step 3), never as an empty listing.
+  3. **`HttpsRemote`**, implementing `RadarRemote`:
+     - **`HttpsConfig`**:
+       - `base_url`: `https://tgftp.nws.noaa.gov`;
+       - `connect_timeout`: 5 s, short so a dead endpoint falls back quickly;
+       - `timeout`: 15 s per request;
+       - `user_agent`: `darxen/<crate version>`, with no personal details;
+       - `min_request_interval`: 0 by default. Requests are already serialised by the cache's remote lock, and each costs the server one keep-alive GET.
+     - **The agent**:
+       - one `ureq::Agent`, with redirects off (a missing file answers 301);
+       - `Accept-Encoding: gzip`, which cuts the index from 30 KB to 3 KB, useful on mobile;
+       - responses capped at 16 MiB, like `MAX_FILE_BYTES`;
+       - cookies off.
+       - `HttpsRemote::shared()` is a process-wide instance, like `FtpRemote::shared()`.
+     - **Requests**:
+       - `list`: `GET {base}{source.remote_dir()}`, then `parse_index_html`.
+       - `retrieve`: `GET {base}{remote_dir}{seq_file_name(seq)}`.
+     - **Status mapping**:
+       - 200: OK.
+       - 301/302/404 on a file: `FetchError::Missing`. The ring moved on, so this is not a transport failure.
+       - 403/404 on a directory: an empty `RingListing`. This matches what FTP gives for a site that doesn't carry the product, and `RadarCache` already handles it.
+       - 401, any other 4xx, 5xx, connect, TLS or timeout errors, and the non-index 200 from step 2: `FetchError::Remote { op: "GET", .. }`, which the fallback treats as HTTPS being unavailable.
+     - `release()` drops the idle pooled connection. Rebuilding the agent is fine. The server closes idle keep-alives itself, but this keeps `RadarMonitor`'s release-before-idle behaviour meaningful.
+  4. **`FetchError::Missing { op, file }`**: a new variant for "the server answered, and the file isn't there".
+     - `FtpRemote` maps 550 replies to `RETR` to it. The FTP 550 handling (session kept open) is unchanged.
+     - `FakeRemote::retrieve` maps an unknown slot to it.
+     - `RadarCache::sync` treats it like the other errors: record it and stop.
+  5. **`FallbackRemote<P: RadarRemote, B: RadarRemote>`**: tries the primary (HTTPS) and falls back to the backup (FTP). It is generic so tests can run with two `FakeRemote`s.
+     - `pub type NwsRemote = FallbackRemote<HttpsRemote, FtpRemote>`.
+     - `NwsRemote::shared()` builds it from `HttpsRemote::shared()` and `FtpRemote::shared()`.
+     - It takes a `Clock`, like `RadarCache`, so tests control time.
+     - **State**:
+       - `primary_down_until: Option<DateTime<Utc>>`, with a backoff that starts at 5 min, doubles to a 30 min cap, and resets after the next successful primary listing.
+       - Per source, `listed_by: Backend` and `verified_stale: Option<(DateTime<Utc> /*primary newest mtime*/, DateTime<Utc> /*checked at*/)>`.
+     - **`list`**:
+       - While the primary is down, list from the backup.
+       - Otherwise list from the primary:
+         - **On `Remote` errors**, mark the primary down (log once at warn, with the error), then list from the backup.
+         - **Stale check**: if the listing's newest mtime is older than `now − stale_after` (default 20 min, the same threshold as the app's "No recent scans" note), the primary may be lagging behind FTP. Check once by listing the backup:
+           - **If the backup's newest is strictly later**, the primary is stale. Mark it down (with backoff) and return the backup's listing.
+           - **Otherwise** the radar or product really is quiet. Record `verified_stale = (primary newest, now)` and return the primary's listing.
+           - Don't check the backup again for that source until the primary's newest changes or 30 min pass. A radar that's down for maintenance then costs one FTP `LIST` per 30 min instead of one per poll.
+         - An empty primary listing gets the same backup check, so a missing directory over HTTPS can't hide a ring that FTP still has. It is rate-limited the same way.
+       - Record `listed_by` for the source.
+     - **`retrieve`**:
+       - Use the backend that produced the source's latest listing.
+       - If the primary returns a `Remote` error, mark the primary down and retry once on the backup. The `(seq, minute)` identity is shared, so the bytes are the same file.
+       - `Missing` is returned as is, with no fallback.
+     - **`release()`** releases both. FTP's idle-drop etiquette is unchanged. Nothing opens an FTP session until the first fallback, because `FtpRemote` connects lazily.
+     - **Visibility**:
+       - `FallbackRemote::active_backend()` returns `Https` or `Ftp`.
+       - `SyncReport` gains `via: Option<Backend>`, set when `listed`, and `MonitorUpdate` passes it through.
+       - The bridge's `LiveFrameInfo`/status stream gets a `transport: String`. The live status chip's tooltip shows `via FTP (HTTPS unavailable)` while degraded. There's no visible change while healthy.
+  6. **Override**:
+     - `DARXEN_TRANSPORT=auto|https|ftp` (default `auto`), read once in `NwsRemote::shared()`.
+     - `https` and `ftp` disable the fallback, for debugging and for comparing the two protocols.
+     - `DARXEN_HTTPS_BASE` overrides `base_url`. Tests point it at a dead port to exercise the fallback.
+  7. **Probe**: extend `examples/probe.rs`:
+     - a "Raw HTTPS steps" block: connect + TLS, index GET twice, `sn.last` GET three times;
+     - a second first sync through `RadarMonitor` with `HttpsRemote`, next to the FTP one, so the comparison above can be re-run.
+     - `--ftp-only` / `--https-only` flags skip the other half.
+- **Verification / Done Criteria**:
+  - `cargo test -p darxen_fetch`. **Listing parsing**:
+    - `parse_index_html` on a fixture saved from a real index: `crates/darxen_fetch/tests/data/index_ktbw_p99v0.html`, trimmed to about 20 rows, with the parent row, a wrap point and `sn.last` kept.
+      - It gives the same `newest_first` seqs and mtimes as `parse_listing` on the matching FTP `LIST` lines, with `size: None`.
+      - Parent and sort-link rows are ignored.
+      - A `sn.0251` row counts as malformed.
+    - A non-index 200 body, such as a login page, is an error, not an empty listing.
+  - **Frame identity**: `is_download_of` matches an FTP-cached frame (exact size) against an HTTPS entry (`None`) with the same `(seq, mtime)`, and rejects a different mtime.
+  - **`FallbackRemote` with two `FakeRemote`s and a test clock**:
+    - **Primary offline**: the backup is used, and the primary isn't retried until the backoff expires; the backoff then doubles.
+    - **Primary listing lagging** (the backup has a newer push): the backup's listing is returned, and the primary is marked down.
+    - **Both stale and equal**: the backup is listed once. Polls over the next 30 min don't list it again (`list_count`), unless the primary's newest changes.
+    - **Primary `retrieve` with a transport error**: retried on the backup.
+    - **`Missing`**: no retry.
+    - **Healthy primary**: the backup's `list_count` and `retr_count` stay 0.
+  - **Existing tests**: `RadarCache` and `RadarMonitor` tests pass unchanged, still using `FakeRemote`.
+  - **Probe**: `cargo run --release -p darxen_fetch --example probe -- KTBW N0U` has its HTTPS first sync of 12 frames finish in under 3 s. Record the numbers in the ROADMAPPED notes.
+  - **Live**:
+    - With the defaults, `darxen-render` and the app fetch over HTTPS. The status chip shows nothing different.
+    - `DARXEN_HTTPS_BASE=https://127.0.0.1:9 flutter run -d linux` falls back to FTP within about 5 s, and the tooltip shows `via FTP`.
+    - `DARXEN_TRANSPORT=ftp` behaves exactly as today.
+    - A site switch on a cold cache shows its first frame in under 1 s.
+  - **Builds and docs**:
+    - `cargo clippy --workspace --all-targets` is clean.
+    - If an Android target is configured, `flutter build apk` still builds: check that `ring` and `rustls` compile with the NDK.
+    - `AGENTS.md`'s `darxen_fetch` line mentions both transports and the fallback.
+
 ## Startup site discovery, location marker and radar chooser
 - **Goal**: No more `--dart-define=RADAR_FILE` to pick a site.
   - **First launch**: the app opens on a national map with a welcome card. You either share your location (the nearest radar is picked and a location dot is shown) or choose a radar by search (ICAO, site name, state, ZIP code, city), from a list sorted by distance, or by clicking a pip on the map.
