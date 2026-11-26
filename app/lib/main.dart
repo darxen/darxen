@@ -66,9 +66,33 @@ class DarxenApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Darxen',
-      home: Scaffold(
-        backgroundColor: const Color(0xFF101418),
-        body: RadarHome(source: radarFile, config: config),
+      home: AppFrame(child: RadarHome(source: radarFile, config: config)),
+    );
+  }
+}
+
+/// The app's window: a dark page that keeps [child] clear of the system's
+/// status and navigation bars (and display cutouts). Android 15 draws every
+/// app edge to edge, under those bars; the bars themselves get light icons
+/// over the dark background.
+class AppFrame extends StatelessWidget {
+  const AppFrame({super.key, required this.child});
+
+  static const background = Color(0xFF101418);
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light.copyWith(
+        statusBarColor: const Color(0x00000000),
+        systemNavigationBarColor: background,
+        systemNavigationBarIconBrightness: Brightness.light,
+      ),
+      child: Scaffold(
+        backgroundColor: background,
+        body: SafeArea(child: child),
       ),
     );
   }

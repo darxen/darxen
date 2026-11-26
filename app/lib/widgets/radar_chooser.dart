@@ -310,6 +310,7 @@ Future<String?> showRadarChooser(
     return showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       isDismissible: dismissible,
       enableDrag: dismissible,
       backgroundColor: const Color(0xFF181C20),
