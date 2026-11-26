@@ -7,7 +7,7 @@ use darxen_core::{
     radar::product_info::Network,
     sites,
 };
-use darxen_fetch::ProductSpec;
+use darxen_fetch::{catalog, ProductSpec};
 use flutter_rust_bridge::frb;
 
 /// Which network a site belongs to.
@@ -177,12 +177,19 @@ pub fn zip_centroid(zip: String) -> Option<GeoPoint> {
 
 /// The `live://` URI that shows site `icao` with the product closest to
 /// `current_product` (an alias such as `N0Q` or a directory such as
-/// `p94r0`) on the site's network: `N0Q` at a TDWR becomes `TZL` (long range), and back.
+/// `p94r0`) that the site offers: `N0Q` at a TDWR becomes `TZL` (long
+/// range), and back; KMAX's `NXQ` (below 0.5°) at KTBW becomes `N0Q`. With
+/// no current product, the site's default (`NXQ` at the four sites that
+/// have tilts below 0.5°).
 #[frb(sync)]
 pub fn live_uri_for_site(icao: String, current_product: String) -> Result<String, String> {
     let site = sites::by_icao(&icao).ok_or_else(|| format!("unknown radar site {icao}"))?;
-    let current = ProductSpec::parse(&current_product).unwrap_or_default();
-    let product = current.for_network(site.network);
+    let current = match ProductSpec::parse(&current_product) {
+        Ok(spec) => spec,
+        Err(_) => ProductSpec::for_choice(site.network, catalog::default_choice(site.network, &site.icao))
+            .unwrap_or_default(),
+    };
+    let product = current.for_site(site.network, &site.icao);
     let label = if product == current && !current_product.trim().is_empty() {
         current_product.trim().to_ascii_uppercase()
     } else {
@@ -207,6 +214,11 @@ mod tests {
         assert_eq!(uri("KJAX", "P94R0"), "live://KJAX/P94R0", "same network: kept as given");
         assert_eq!(uri("TTPA", "DHR"), "live://TTPA/TZL", "no TDWR equivalent: reflectivity");
         assert!(live_uri_for_site("XXXX".into(), "N0Q".into()).is_err());
+        assert_eq!(uri("KTBW", "NXQ"), "live://KTBW/N0Q", "no tilt below 0.5° at KTBW");
+        assert_eq!(uri("KMAX", "NXQ"), "live://KMAX/NXQ");
+        assert_eq!(uri("KMAX", "N0Q"), "live://KMAX/N0Q", "0.5° stays 0.5°");
+        assert_eq!(uri("KMAX", ""), "live://KMAX/NXQ", "the default is the lowest tilt");
+        assert_eq!(uri("KTBW", ""), "live://KTBW/N0Q");
     }
 
     #[test]

@@ -202,6 +202,9 @@ pub struct MonitorUpdate {
     /// How the server was last listed for this source, if it has been by
     /// this monitor.
     pub via: Option<Via>,
+    /// The server has no files for this source and none are cached
+    /// ([`crate::FetchError::NoFrames`]): an empty directory.
+    pub no_frames: bool,
 }
 
 /// A background thread keeping a source's newest scans synced.
@@ -376,6 +379,7 @@ where
             offline: false,
             errors,
             via: None,
+            no_frames: false,
         })
     }
 
@@ -402,12 +406,14 @@ where
                 offline: false,
                 errors: Vec::new(),
                 via,
+                no_frames: false,
             };
             stopped = on_update(interim).is_break();
         });
         if stopped {
             return None;
         }
+        let no_frames = matches!(synced, Err(FetchError::NoFrames(_)));
         let (frames, new_frames, listed, offline, failed, errors) = match synced {
             Ok(report) => {
                 if report.via.is_some() {
@@ -439,6 +445,7 @@ where
             offline,
             errors,
             via: self.via,
+            no_frames,
         };
         Some((update, next_state))
     }

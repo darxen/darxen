@@ -166,6 +166,7 @@ void main() {
     Future<void> send(WidgetTester tester, List<LiveFrameInfo> frames) async {
       updates.add(
         LiveUpdate(
+          noFrames: false,
           site: 'KTBW',
           product: 'N0Q',
           frames: frames,

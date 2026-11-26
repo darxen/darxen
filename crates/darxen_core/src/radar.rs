@@ -15,9 +15,11 @@
 //! products it supports.
 //!
 //! [`parse_summary`] reads only the headers, and [`list_frames`] uses it to
-//! find the loop in a directory of files.
+//! find the loop in a directory of files; [`classify_cuts`] tells a loop's
+//! SAILS repeats from its ordinary cuts.
 
 pub mod compression;
+pub mod cuts;
 mod error;
 pub mod header;
 pub mod pdb;
@@ -32,10 +34,13 @@ use std::io::Cursor;
 
 use binrw::BinRead;
 
+pub use cuts::{classify_cuts, CutKey, CutKind};
 pub use error::ParseError;
 pub use product_info::{ProductFamily, Units};
 pub use raster::{Level, MaxValue, RadarMetadata, RadarRaster, RasterError, Threshold, ValueScale};
-pub use summary::{list_frames, parse_summary, FrameListing, FrameSummary, ListedFrame, SUMMARY_READ_BYTES};
+pub use summary::{
+    list_frames, parse_summary, read_summary, FrameListing, FrameSummary, ListedFrame, SUMMARY_READ_BYTES,
+};
 
 use compression::Compression;
 use header::{MessageHeader, MESSAGE_HEADER_LEN};

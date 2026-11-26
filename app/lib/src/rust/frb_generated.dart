@@ -134,6 +134,8 @@ abstract class RustLibApi extends BaseApi {
     String? siteIcao,
     int? localOffsetSeconds,
     String? localAbbrev,
+    required FrameCut cut,
+    required int sailsIndex,
   });
 
   List<ProductChoiceInfo> crateApiProductsAvailableProducts({
@@ -561,6 +563,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     String? siteIcao,
     int? localOffsetSeconds,
     String? localAbbrev,
+    required FrameCut cut,
+    required int sailsIndex,
   }) {
     return handler.executeSync(
       SyncTask(
@@ -572,6 +576,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_opt_String(siteIcao, serializer);
           sse_encode_opt_box_autoadd_i_32(localOffsetSeconds, serializer);
           sse_encode_opt_String(localAbbrev, serializer);
+          sse_encode_frame_cut(cut, serializer);
+          sse_encode_u_8(sailsIndex, serializer);
           return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 10)!;
         },
         codec: SseCodec(
@@ -586,6 +592,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           siteIcao,
           localOffsetSeconds,
           localAbbrev,
+          cut,
+          sailsIndex,
         ],
         apiImpl: this,
       ),
@@ -602,6 +610,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           "siteIcao",
           "localOffsetSeconds",
           "localAbbrev",
+          "cut",
+          "sailsIndex",
         ],
       );
 
@@ -1471,11 +1481,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  FrameCut dco_decode_frame_cut(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return FrameCut.values[raw as int];
+  }
+
+  @protected
   FrameInfo dco_decode_frame_info(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 22)
-      throw Exception('unexpected arr length: expect 22 but see ${arr.length}');
+    if (arr.length != 23)
+      throw Exception('unexpected arr length: expect 23 but see ${arr.length}');
     return FrameInfo(
       siteIcao: dco_decode_String(arr[0]),
       productCode: dco_decode_i_16(arr[1]),
@@ -1485,20 +1501,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       volumeScanEpoch: dco_decode_i_64(arr[5]),
       generationEpoch: dco_decode_opt_box_autoadd_i_64(arr[6]),
       volumeScanNumber: dco_decode_u_16(arr[7]),
-      radarHeightFt: dco_decode_i_16(arr[8]),
-      maxDbz: dco_decode_opt_box_autoadd_f_32(arr[9]),
-      maxInboundKt: dco_decode_opt_box_autoadd_f_32(arr[10]),
-      maxOutboundKt: dco_decode_opt_box_autoadd_f_32(arr[11]),
-      maxWidthKt: dco_decode_opt_box_autoadd_f_32(arr[12]),
-      minZdrDb: dco_decode_opt_box_autoadd_f_32(arr[13]),
-      maxZdrDb: dco_decode_opt_box_autoadd_f_32(arr[14]),
-      scaleKind: dco_decode_scale_kind(arr[15]),
-      scaleA: dco_decode_f_32(arr[16]),
-      scaleB: dco_decode_f_32(arr[17]),
-      scaleFlag: dco_decode_bool(arr[18]),
-      scaleFirstLevel: dco_decode_u_8(arr[19]),
-      scaleLastLevel: dco_decode_u_8(arr[20]),
-      scaleCodes: dco_decode_list_prim_u_16_strict(arr[21]),
+      elevationNumber: dco_decode_u_16(arr[8]),
+      radarHeightFt: dco_decode_i_16(arr[9]),
+      maxDbz: dco_decode_opt_box_autoadd_f_32(arr[10]),
+      maxInboundKt: dco_decode_opt_box_autoadd_f_32(arr[11]),
+      maxOutboundKt: dco_decode_opt_box_autoadd_f_32(arr[12]),
+      maxWidthKt: dco_decode_opt_box_autoadd_f_32(arr[13]),
+      minZdrDb: dco_decode_opt_box_autoadd_f_32(arr[14]),
+      maxZdrDb: dco_decode_opt_box_autoadd_f_32(arr[15]),
+      scaleKind: dco_decode_scale_kind(arr[16]),
+      scaleA: dco_decode_f_32(arr[17]),
+      scaleB: dco_decode_f_32(arr[18]),
+      scaleFlag: dco_decode_bool(arr[19]),
+      scaleFirstLevel: dco_decode_u_8(arr[20]),
+      scaleLastLevel: dco_decode_u_8(arr[21]),
+      scaleCodes: dco_decode_list_prim_u_16_strict(arr[22]),
     );
   }
 
@@ -1704,12 +1721,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   LiveFrameInfo dco_decode_live_frame_info(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
     return LiveFrameInfo(
       path: dco_decode_String(arr[0]),
       scanTimeEpoch: dco_decode_i_64(arr[1]),
       seq: dco_decode_u_16(arr[2]),
+      cut: dco_decode_frame_cut(arr[3]),
+      sailsIndex: dco_decode_u_8(arr[4]),
     );
   }
 
@@ -1717,8 +1736,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   LiveUpdate dco_decode_live_update(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 10)
-      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
+    if (arr.length != 11)
+      throw Exception('unexpected arr length: expect 11 but see ${arr.length}');
     return LiveUpdate(
       site: dco_decode_String(arr[0]),
       product: dco_decode_String(arr[1]),
@@ -1730,6 +1749,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       error: dco_decode_opt_String(arr[7]),
       transport: dco_decode_String(arr[8]),
       transportFallback: dco_decode_bool(arr[9]),
+      noFrames: dco_decode_bool(arr[10]),
     );
   }
 
@@ -1919,7 +1939,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
     return TiltInfo(
       id: dco_decode_String(arr[0]),
-      nominalDeg: dco_decode_f_32(arr[1]),
+      nominalDeg: dco_decode_opt_box_autoadd_f_32(arr[1]),
       longRange: dco_decode_bool(arr[2]),
     );
   }
@@ -2233,6 +2253,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  FrameCut sse_decode_frame_cut(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return FrameCut.values[inner];
+  }
+
+  @protected
   FrameInfo sse_decode_frame_info(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_siteIcao = sse_decode_String(deserializer);
@@ -2243,6 +2270,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_volumeScanEpoch = sse_decode_i_64(deserializer);
     var var_generationEpoch = sse_decode_opt_box_autoadd_i_64(deserializer);
     var var_volumeScanNumber = sse_decode_u_16(deserializer);
+    var var_elevationNumber = sse_decode_u_16(deserializer);
     var var_radarHeightFt = sse_decode_i_16(deserializer);
     var var_maxDbz = sse_decode_opt_box_autoadd_f_32(deserializer);
     var var_maxInboundKt = sse_decode_opt_box_autoadd_f_32(deserializer);
@@ -2266,6 +2294,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       volumeScanEpoch: var_volumeScanEpoch,
       generationEpoch: var_generationEpoch,
       volumeScanNumber: var_volumeScanNumber,
+      elevationNumber: var_elevationNumber,
       radarHeightFt: var_radarHeightFt,
       maxDbz: var_maxDbz,
       maxInboundKt: var_maxInboundKt,
@@ -2575,10 +2604,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_path = sse_decode_String(deserializer);
     var var_scanTimeEpoch = sse_decode_i_64(deserializer);
     var var_seq = sse_decode_u_16(deserializer);
+    var var_cut = sse_decode_frame_cut(deserializer);
+    var var_sailsIndex = sse_decode_u_8(deserializer);
     return LiveFrameInfo(
       path: var_path,
       scanTimeEpoch: var_scanTimeEpoch,
       seq: var_seq,
+      cut: var_cut,
+      sailsIndex: var_sailsIndex,
     );
   }
 
@@ -2595,6 +2628,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_error = sse_decode_opt_String(deserializer);
     var var_transport = sse_decode_String(deserializer);
     var var_transportFallback = sse_decode_bool(deserializer);
+    var var_noFrames = sse_decode_bool(deserializer);
     return LiveUpdate(
       site: var_site,
       product: var_product,
@@ -2606,6 +2640,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       error: var_error,
       transport: var_transport,
       transportFallback: var_transportFallback,
+      noFrames: var_noFrames,
     );
   }
 
@@ -2852,7 +2887,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TiltInfo sse_decode_tilt_info(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_id = sse_decode_String(deserializer);
-    var var_nominalDeg = sse_decode_f_32(deserializer);
+    var var_nominalDeg = sse_decode_opt_box_autoadd_f_32(deserializer);
     var var_longRange = sse_decode_bool(deserializer);
     return TiltInfo(
       id: var_id,
@@ -3177,6 +3212,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_frame_cut(FrameCut self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
   void sse_encode_frame_info(FrameInfo self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.siteIcao, serializer);
@@ -3187,6 +3228,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_64(self.volumeScanEpoch, serializer);
     sse_encode_opt_box_autoadd_i_64(self.generationEpoch, serializer);
     sse_encode_u_16(self.volumeScanNumber, serializer);
+    sse_encode_u_16(self.elevationNumber, serializer);
     sse_encode_i_16(self.radarHeightFt, serializer);
     sse_encode_opt_box_autoadd_f_32(self.maxDbz, serializer);
     sse_encode_opt_box_autoadd_f_32(self.maxInboundKt, serializer);
@@ -3502,6 +3544,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.path, serializer);
     sse_encode_i_64(self.scanTimeEpoch, serializer);
     sse_encode_u_16(self.seq, serializer);
+    sse_encode_frame_cut(self.cut, serializer);
+    sse_encode_u_8(self.sailsIndex, serializer);
   }
 
   @protected
@@ -3517,6 +3561,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_String(self.error, serializer);
     sse_encode_String(self.transport, serializer);
     sse_encode_bool(self.transportFallback, serializer);
+    sse_encode_bool(self.noFrames, serializer);
   }
 
   @protected
@@ -3741,7 +3786,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_tilt_info(TiltInfo self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.id, serializer);
-    sse_encode_f_32(self.nominalDeg, serializer);
+    sse_encode_opt_box_autoadd_f_32(self.nominalDeg, serializer);
     sse_encode_bool(self.longRange, serializer);
   }
 

@@ -1,6 +1,9 @@
 import 'package:darxen/src/rust/api/products.dart';
 import 'package:darxen/widgets/radar_source_controller.dart';
 
+/// The four sites with tilts below 0.5° (`catalog::SUB_HALF_DEGREE_SITES`).
+const subHalfDegreeSites = {'KFSX', 'KGJX', 'KMAX', 'KMSX'};
+
 /// The Rust product catalogue without FFI: what `api/products.rs` answers
 /// for WSR-88D sites (`K…`) and TDWRs (`T…`), with the same aliases.
 class FakeCatalog implements ProductCatalog {
@@ -39,6 +42,7 @@ class FakeCatalog implements ProductCatalog {
         ProductChoiceInfo(family: Family.velocity, tilts: _tdwrTilts.map(_tilt).toList()),
       ];
     }
+    final subHalf = subHalfDegreeSites.contains(icao.toUpperCase());
     return [
       for (final f in Family.values)
         ProductChoiceInfo(
@@ -46,7 +50,11 @@ class FakeCatalog implements ProductCatalog {
           tilts: switch (f) {
             Family.stormRelativeVelocity => _wsrTilts.where((t) => !['a', 'b'].contains(t.$1)).map(_tilt).toList(),
             Family.spectrumWidth => [_tilt(_wsrTilts.first)],
-            _ => _wsrTilts.map(_tilt).toList(),
+            _ => [
+              if (subHalf)
+                for (final id in ['x', 'y', 'z']) TiltInfo(id: id, longRange: false),
+              ..._wsrTilts.map(_tilt),
+            ],
           },
         ),
     ];

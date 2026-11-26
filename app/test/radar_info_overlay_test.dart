@@ -17,6 +17,7 @@ RadarFrame mockFrame({int scanEpoch = 0}) => RadarFrame(
   siteLat: 27.705,
   siteLon: -82.402,
   info: FrameInfo(
+    elevationNumber: 1,
     siteIcao: 'MOCK',
     productCode: 94,
     vcp: 215,
@@ -63,6 +64,8 @@ typedef Call = ({
   String? siteIcao,
   int? offset,
   String? abbrev,
+  FrameCut cut,
+  int sailsIndex,
 });
 
 /// Stands in for Rust's `annotate_frame`: records each call and returns text
@@ -77,6 +80,8 @@ class FakeAnnotator {
     String? siteIcao,
     int? localOffsetSeconds,
     String? localAbbrev,
+    required FrameCut cut,
+    required int sailsIndex,
   }) {
     calls.add((
       info: info,
@@ -85,7 +90,14 @@ class FakeAnnotator {
       siteIcao: siteIcao,
       offset: localOffsetSeconds,
       abbrev: localAbbrev,
+      cut: cut,
+      sailsIndex: sailsIndex,
     ));
+    final sails = switch ((cut, sailsIndex)) {
+      (FrameCut.supplemental, 1) => ' · SAILS',
+      (FrameCut.supplemental, final i) => ' · SAILS $i',
+      _ => '',
+    };
     return Annotations(
       blocks: [
         if (config.showSite)
@@ -99,9 +111,9 @@ class FakeAnnotator {
             lines: ['VT ${config.time.name}', 'date'],
           ),
         if (config.showProduct)
-          const AnnotationBlock(
+          AnnotationBlock(
             corner: Corner.bottomLeft,
-            lines: ['BR 0.5° · max 95 dBZ'],
+            lines: ['BR 0.5°$sails · max 95 dBZ'],
           ),
       ],
       legend: paletteRgba == null
@@ -157,7 +169,10 @@ void main() {
     final screen = tester.getRect(find.byType(RadarInfoOverlay));
     final topLeft = boxOf(tester, 'MOCK\nVCP 215 · Precip');
     final topRight = boxOf(tester, 'VT both\ndate');
-    final bottomLeft = boxOf(tester, 'BR 0.5° · max 95 dBZ');
+    final bottomLeft = boxOf(
+      tester,
+      InfoBlock.breakOnlyAtSeparators('BR 0.5° · max 95 dBZ'),
+    );
     expect(
       topLeft.topLeft,
       screen.topLeft + const Offset(kInfoMargin, kInfoMargin),
@@ -189,6 +204,95 @@ void main() {
     final call = annotator.calls.single;
     expect((call.offset, call.abbrev, call.siteIcao), (-5 * 3600, 'EST', null));
     expect(call.palette, isNotNull, reason: 'the legend needs the palette');
+  });
+
+  group('SAILS', () {
+    Widget sails(
+      double width, {
+      required FrameCut cut,
+      int sailsIndex = 0,
+      int reserve = 0,
+    }) => Directionality(
+      textDirection: TextDirection.ltr,
+      child: Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          width: width,
+          height: 400,
+          child: RadarInfoOverlay(
+            frame: mockFrame(),
+            config: baseConfig,
+            annotate: annotator.call,
+            localZone: est,
+            cut: cut,
+            sailsIndex: sailsIndex,
+            reserveSailsIndex: reserve,
+            bottomRight: const SizedBox(
+              key: Key('nextUpdate'),
+              width: 140,
+              height: 30,
+            ),
+          ),
+        ),
+      ),
+    );
+    final product = find.byKey(const Key('productBlock'));
+    String text(WidgetTester tester) => tester
+        .widgetList<Text>(
+          find.descendant(of: product, matching: find.byType(Text)),
+        )
+        .last
+        .data!;
+
+    testWidgets('a repeat is labelled; others are not', (tester) async {
+      await tester.pumpWidget(
+        sails(800, cut: FrameCut.supplemental, sailsIndex: 1, reserve: 1),
+      );
+      expect(
+        text(tester),
+        InfoBlock.breakOnlyAtSeparators('BR 0.5° · SAILS · max 95 dBZ'),
+      );
+      await tester.pumpWidget(
+        sails(800, cut: FrameCut.supplemental, sailsIndex: 2, reserve: 2),
+      );
+      expect(
+        text(tester),
+        InfoBlock.breakOnlyAtSeparators('BR 0.5° · SAILS 2 · max 95 dBZ'),
+      );
+      for (final cut in [FrameCut.base, FrameCut.unknown]) {
+        await tester.pumpWidget(sails(800, cut: cut, reserve: 1));
+        expect(
+          text(tester),
+          InfoBlock.breakOnlyAtSeparators('BR 0.5° · max 95 dBZ'),
+        );
+      }
+    });
+
+    for (final width in [800.0, 330.0]) {
+      testWidgets(
+        'the product box keeps its place and size across frames ($width wide)',
+        (tester) async {
+          await tester.pumpWidget(sails(width, cut: FrameCut.base, reserve: 1));
+          final base = tester.getRect(product);
+          await tester.pumpWidget(
+            sails(width, cut: FrameCut.supplemental, sailsIndex: 1, reserve: 1),
+          );
+          final repeat = tester.getRect(product);
+          expect(repeat, base);
+          // Clear of the bottom-right block, wrapping if need be.
+          final right = tester.getRect(find.byKey(const Key('nextUpdate')));
+          expect(repeat.right, lessThanOrEqualTo(right.left - kInfoMargin));
+          if (width < 400) {
+            const line = kInfoFontSize * kInfoLineHeight;
+            expect(repeat.height, greaterThan(2 * line), reason: 'wrapped');
+          }
+          // Without a repeat in the loop, nothing is reserved.
+          if (width < 400) return;
+          await tester.pumpWidget(sails(width, cut: FrameCut.base));
+          expect(tester.getRect(product).width, lessThan(base.width));
+        },
+      );
+    }
   });
 
   testWidgets('recomputes only when the frame, config or site changes', (
@@ -236,7 +340,10 @@ void main() {
       ),
     );
     expect(find.byType(InfoBox), findsOneWidget);
-    expect(find.text('BR 0.5° · max 95 dBZ'), findsOneWidget);
+    expect(
+      find.text(InfoBlock.breakOnlyAtSeparators('BR 0.5° · max 95 dBZ')),
+      findsOneWidget,
+    );
   });
 
   group('NextUpdateLine', () {
@@ -255,11 +362,18 @@ void main() {
       String? error,
       bool frames = true,
     }) => LiveUpdate(
+      noFrames: false,
       site: 'KTBW',
       product: 'N0Q',
       frames: [
         if (frames)
-          LiveFrameInfo(path: '/cache/f0.sn', scanTimeEpoch: 0, seq: 0),
+          LiveFrameInfo(
+            path: '/cache/f0.sn',
+            scanTimeEpoch: 0,
+            seq: 0,
+            cut: FrameCut.unknown,
+            sailsIndex: 0,
+          ),
       ],
       newFrames: 0,
       nextCheckEpoch: nextCheck,

@@ -43,7 +43,7 @@ fn lines(
     local: Option<&LocalZone>,
     corner: Corner,
 ) -> Vec<String> {
-    annotate(meta, config, local)
+    annotate(meta, config, local, None)
         .into_iter()
         .find(|b| b.corner == corner)
         .map(|b| b.lines)
@@ -223,14 +223,14 @@ fn show_flags_drop_blocks() {
         show_times: false,
         ..Default::default()
     };
-    let blocks = annotate(&meta, &config, None);
+    let blocks = annotate(&meta, &config, None, None);
     assert_eq!(blocks.len(), 1);
     assert_eq!(blocks[0].corner, Corner::BottomLeft);
     let none = AnnotationConfig {
         show_product: false,
         ..config
     };
-    assert!(annotate(&meta, &none, None).is_empty());
+    assert!(annotate(&meta, &none, None, None).is_empty());
 }
 
 /// Super-resolution velocity: −63.5 m/s in 0.5 m/s steps, ±70 kt maxima.

@@ -47,7 +47,10 @@ use darxen_core::{
     annotation::{
         self, AnnotationBlock, AnnotationConfig, Corner, LocalZone, TimeDisplay, VelocityUnits,
     },
-    radar::{self, RadarMetadata, RadarRaster, SUMMARY_READ_BYTES, list_frames, parse_summary},
+    radar::{
+        self, CutKey, CutKind, RadarMetadata, RadarRaster, SUMMARY_READ_BYTES, classify_cuts, list_frames,
+        parse_summary, read_summary,
+    },
 };
 use darxen_fetch::{
     CacheConfig, ProductSpec, RadarCache, SourceId,
@@ -448,6 +451,8 @@ fn run(args: Args) -> Result<(), String> {
     let options = FrameOptions::new(args.width, args.height).with_view(args.view);
 
     let count = frames.len();
+    // A loop labels its SAILS repeats; a single PNG has nothing to compare.
+    let cuts: Vec<Option<CutKind>> = if animate { frame_cuts(frames) } else { vec![None; count] };
     let mut site_icao = String::new();
     let mut decorate = |i: usize, raster: &RadarRaster, rgba: &mut [u8]| {
         let mut metadata = raster.metadata.clone();
@@ -466,6 +471,7 @@ fn run(args: Args) -> Result<(), String> {
                 config,
                 &raster.palette_rgba,
                 label,
+                cuts[i],
             );
         }
     };
@@ -522,7 +528,18 @@ fn run(args: Args) -> Result<(), String> {
     Ok(())
 }
 
+/// Each frame's cut within the loop ([`classify_cuts`]), from its header;
+/// `Unknown` where a header can't be read.
+fn frame_cuts(frames: &[InputFrame]) -> Vec<Option<CutKind>> {
+    let keys: Vec<Option<CutKey>> =
+        frames.iter().map(|f| read_summary(&f.path).ok().flatten().as_ref().map(CutKey::from)).collect();
+    let known: Vec<CutKey> = keys.iter().flatten().copied().collect();
+    let mut kinds = classify_cuts(&known).into_iter();
+    keys.iter().map(|k| Some(k.and_then(|_| kinds.next()).unwrap_or(CutKind::Unknown))).collect()
+}
+
 /// Draws the corner text, legend and (in loops) the frame label over a frame.
+#[allow(clippy::too_many_arguments)]
 fn annotate(
     rgba: &mut [u8],
     width: u32,
@@ -531,6 +548,7 @@ fn annotate(
     config: &AnnotationConfig,
     palette: &[u8],
     frame_label: Option<String>,
+    cut: Option<CutKind>,
 ) {
     let local = (config.time != TimeDisplay::Utc)
         .then(|| Local.timestamp_opt(metadata.volume_scan_epoch, 0).single())
@@ -540,7 +558,7 @@ fn annotate(
             offset_seconds: t.offset().local_minus_utc(),
             abbrev: None,
         });
-    let mut blocks = annotation::annotate(metadata, config, local.as_ref());
+    let mut blocks = annotation::annotate(metadata, config, local.as_ref(), cut);
     if let Some(label) = frame_label {
         blocks.push(AnnotationBlock {
             corner: Corner::BottomRight,

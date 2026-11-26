@@ -59,10 +59,12 @@ pub struct FamilyInfo {
 /// One tilt a site offers for a family.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TiltInfo {
-    /// `0`, `a`, `1`, `b`, `2`, `3`, or `lr` (TDWR long range).
+    /// `x`, `y`, `z` (below 0.5°, a few sites), `0`, `a`, `1`, `b`, `2`,
+    /// `3`, or `lr` (TDWR long range).
     pub id: String,
-    /// The usual elevation; frames carry the real one.
-    pub nominal_deg: f32,
+    /// The usual elevation; frames carry the real one. `None` below 0.5°,
+    /// where each site has its own.
+    pub nominal_deg: Option<f32>,
     /// TDWR's long-range scan (225 nmi), labelled `Long range`.
     pub long_range: bool,
 }
@@ -93,17 +95,18 @@ pub fn product_families() -> Vec<FamilyInfo> {
         .collect()
 }
 
-/// The families and tilts site `icao`'s network offers (see
-/// `catalog::available_choices`).
+/// The families and tilts site `icao` offers (see
+/// `catalog::available_choices`): its network's, plus tilts below 0.5° at
+/// the few sites that publish them.
 #[frb(sync)]
 pub fn available_products(icao: String) -> Result<Vec<ProductChoiceInfo>, String> {
     let site = sites::by_icao(&icao).ok_or_else(|| format!("unknown radar site {icao}"))?;
-    Ok(products_on(site.network))
+    Ok(products_at(site.network, &site.icao))
 }
 
-fn products_on(network: Network) -> Vec<ProductChoiceInfo> {
+fn products_at(network: Network, icao: &str) -> Vec<ProductChoiceInfo> {
     let mut out: Vec<ProductChoiceInfo> = Vec::new();
-    for choice in catalog::available_choices(network) {
+    for choice in catalog::available_choices(network, icao) {
         let tilt = TiltInfo {
             id: choice.tilt.id().to_owned(),
             nominal_deg: catalog::nominal_deg(network, choice.tilt),
@@ -125,7 +128,8 @@ pub fn live_uri_for(icao: String, family: Family, tilt_id: String) -> Result<Str
     let site = sites::by_icao(&icao).ok_or_else(|| format!("unknown radar site {icao}"))?;
     let tilt = Tilt::from_id(&tilt_id).ok_or_else(|| format!("unknown tilt {tilt_id:?}"))?;
     let choice = ProductChoice::new(family.into(), tilt);
-    let spec = ProductSpec::for_choice(site.network, choice).ok_or_else(|| {
+    let offered = catalog::offers(site.network, &site.icao, choice);
+    let spec = ProductSpec::for_choice(site.network, choice).filter(|_| offered).ok_or_else(|| {
         let network = match site.network {
             Network::Wsr88d => "WSR-88D",
             Network::Tdwr => "TDWR",
@@ -171,7 +175,10 @@ mod tests {
         let ktbw = available_products("ktbw".into()).unwrap();
         assert_eq!(ktbw.len(), 8);
         assert_eq!(ktbw[0].tilts.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(), ["0", "a", "1", "b", "2", "3"]);
-        assert_eq!(ktbw[0].tilts[2].nominal_deg, 1.3);
+        assert_eq!(ktbw[0].tilts[2].nominal_deg, Some(1.3));
+        let kmax = available_products("KMAX".into()).unwrap();
+        assert_eq!(kmax[0].tilts.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(), ["x", "y", "z", "0", "a", "1", "b", "2", "3"]);
+        assert_eq!(kmax[0].tilts[0].nominal_deg, None);
         assert!(available_products("XXXX".into()).is_err());
     }
 
@@ -182,6 +189,10 @@ mod tests {
         assert_eq!(uri("KTBW", Family::CorrelationCoefficient, "0").unwrap(), "live://KTBW/N0C");
         assert_eq!(uri("KTBW", Family::SpectrumWidth, "0").unwrap(), "live://KTBW/NSW");
         assert_eq!(uri("TTPA", Family::Reflectivity, "lr").unwrap(), "live://TTPA/TZL");
+        assert_eq!(uri("KMAX", Family::Reflectivity, "x").unwrap(), "live://KMAX/NXQ");
+        assert!(uri("KTBW", Family::Reflectivity, "x").is_err(), "only at the sites that have it");
+        let r = product_of_uri("live://KMAX/NXQ".into()).unwrap();
+        assert_eq!((r.family, r.tilt_id.as_str()), (Family::Reflectivity, "x"));
         assert_eq!(
             uri("TTPA", Family::HydrometeorClass, "0").unwrap_err(),
             "Hydrometeor classification 0 is not available from TDWR sites"

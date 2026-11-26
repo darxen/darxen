@@ -737,6 +737,7 @@ class RadarLoopViewState extends State<RadarLoopView> {
                   if (frames.isEmpty) return const SizedBox.expand();
                   return AnnotatedRadarViewport(
                     filePath: frames[widget.source.selectedIndex].path,
+                    loop: frames,
                     config: widget.config,
                     sweeps: sweeps,
                     onFrame: widget.onFrame,

@@ -10,10 +10,17 @@ import 'package:flutter_test/flutter_test.dart';
 /// Frames `f<first>` … `f<last>`, scanned five minutes apart.
 List<LiveFrameInfo> window(int first, int last) => [
   for (var i = first; i <= last; i++)
-    LiveFrameInfo(path: '/cache/f$i.sn', scanTimeEpoch: 1794931200 + 300 * i, seq: i),
+    LiveFrameInfo(
+      path: '/cache/f$i.sn',
+      scanTimeEpoch: 1794931200 + 300 * i,
+      seq: i,
+      cut: FrameCut.unknown,
+      sailsIndex: 0,
+    ),
 ];
 
 LiveUpdate update(List<LiveFrameInfo> frames, {bool offline = false, String? error}) => LiveUpdate(
+  noFrames: false,
   site: 'KTBW',
   product: 'N0Q',
   frames: frames,

@@ -113,16 +113,18 @@ impl ProductSpec {
         directory_network(&self.name)
     }
 
-    /// The closest product to this one that `network` publishes (see
-    /// [`catalog::closest_choice`]): itself on its own network, the same
-    /// family at the nearest tilt on the other, else that network's default.
-    pub fn for_network(&self, network: Network) -> ProductSpec {
-        if self.network() == network {
+    /// The closest product to this one that site `icao` on `network`
+    /// publishes (see [`catalog::closest_choice`]): itself on its own network
+    /// (unless it is a below-0.5° tilt the site lacks), the same family at the
+    /// nearest tilt on the other, else that network's default.
+    pub fn for_site(&self, network: Network, icao: &str) -> ProductSpec {
+        let choice = self.choice();
+        if self.network() == network && choice.is_none_or(|c| catalog::offers(network, icao, c)) {
             return self.clone();
         }
-        let choice = match self.choice() {
-            Some(choice) => catalog::closest_choice(self.network(), choice, network),
-            None => catalog::default_choice(network),
+        let choice = match choice {
+            Some(choice) => catalog::closest_choice(self.network(), choice, network, icao),
+            None => catalog::default_choice(network, icao),
         };
         Self::for_choice(network, choice).unwrap_or_else(|| Self::default_for(network))
     }
@@ -300,7 +302,10 @@ mod tests {
 
     #[test]
     fn products_map_across_networks() {
-        let map = |p: &str, n| ProductSpec::parse(p).unwrap().for_network(n).name().to_owned();
+        let map = |p: &str, n| {
+            let site = if n == Network::Tdwr { "TTPA" } else { "KTBW" };
+            ProductSpec::parse(p).unwrap().for_site(n, site).name().to_owned()
+        };
         for (wsr, tdwr) in [("p94r0", "186zl"), ("p99v0", "182v0")] {
             assert_eq!(map(wsr, Network::Tdwr), tdwr);
             assert_eq!(map(tdwr, Network::Wsr88d), wsr, "round trip");
@@ -328,6 +333,16 @@ mod tests {
         assert_eq!(ProductSpec::parse("180z0").unwrap().alias(), Some("TR0"));
         assert_eq!(ProductSpec::parse("186zl").unwrap().alias(), Some("TZL"));
         assert_eq!(ProductSpec::parse("TZL").unwrap().product_code(), Some(186));
+
+        // Below 0.5°: only at the sites that publish it.
+        assert_eq!(ProductSpec::parse("NXQ").unwrap().name(), "p94rx");
+        assert_eq!(ProductSpec::parse("nzu").unwrap().name(), "p99vz");
+        assert_eq!(ProductSpec::parse("p94rx").unwrap().alias(), Some("NXQ"));
+        let at = |p: &str, site| ProductSpec::parse(p).unwrap().for_site(Network::Wsr88d, site).name().to_owned();
+        assert_eq!(at("NXQ", "KTBW"), "p94r0");
+        assert_eq!(at("NYU", "KTBW"), "p99v0");
+        assert_eq!(at("NXQ", "KMAX"), "p94rx");
+        assert_eq!(at("N0Q", "KMAX"), "p94r0", "0.5° stays 0.5°");
         assert_eq!(ProductSpec::parse("32dhr").unwrap().alias(), Some("DHR"));
         assert_eq!(ProductSpec::parse("N0Q").unwrap().network(), Network::Wsr88d);
     }

@@ -4,6 +4,7 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
+import 'annotation.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
@@ -47,14 +48,28 @@ class LiveFrameInfo {
   /// Server ring slot it was downloaded from.
   final int seq;
 
+  /// What the scan is within the window: a SAILS repeat is
+  /// [`FrameCut::Supplemental`] (`darxen_core::radar::classify_cuts`).
+  final FrameCut cut;
+
+  /// 1–3 for a supplemental cut (SAILS, MESO-SAILS 2 and 3), else 0.
+  final int sailsIndex;
+
   const LiveFrameInfo({
     required this.path,
     required this.scanTimeEpoch,
     required this.seq,
+    required this.cut,
+    required this.sailsIndex,
   });
 
   @override
-  int get hashCode => path.hashCode ^ scanTimeEpoch.hashCode ^ seq.hashCode;
+  int get hashCode =>
+      path.hashCode ^
+      scanTimeEpoch.hashCode ^
+      seq.hashCode ^
+      cut.hashCode ^
+      sailsIndex.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -63,7 +78,9 @@ class LiveFrameInfo {
           runtimeType == other.runtimeType &&
           path == other.path &&
           scanTimeEpoch == other.scanTimeEpoch &&
-          seq == other.seq;
+          seq == other.seq &&
+          cut == other.cut &&
+          sailsIndex == other.sailsIndex;
 }
 
 /// The window after a poll (the first one comes straight from the cache).
@@ -100,6 +117,10 @@ class LiveUpdate {
   /// Listed by FTP because HTTPS is unavailable.
   final bool transportFallback;
 
+  /// The server has no files for this product and none are cached: an
+  /// empty directory (some tilts exist but are never filled).
+  final bool noFrames;
+
   const LiveUpdate({
     required this.site,
     required this.product,
@@ -111,6 +132,7 @@ class LiveUpdate {
     this.error,
     required this.transport,
     required this.transportFallback,
+    required this.noFrames,
   });
 
   @override
@@ -124,7 +146,8 @@ class LiveUpdate {
       offline.hashCode ^
       error.hashCode ^
       transport.hashCode ^
-      transportFallback.hashCode;
+      transportFallback.hashCode ^
+      noFrames.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -140,5 +163,6 @@ class LiveUpdate {
           offline == other.offline &&
           error == other.error &&
           transport == other.transport &&
-          transportFallback == other.transportFallback;
+          transportFallback == other.transportFallback &&
+          noFrames == other.noFrames;
 }

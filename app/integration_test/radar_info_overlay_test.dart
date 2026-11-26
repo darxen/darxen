@@ -47,7 +47,10 @@ void main() {
     );
     expect(find.text('MOCK\nVCP 215 · Precip'), findsOneWidget);
     expect(find.text('VT 00:00:00Z\nPT 00:00:30Z\n1970-01-01'), findsOneWidget);
-    expect(find.text('BR 0.5° · max 95 dBZ'), findsOneWidget);
+    expect(
+      find.text(InfoBlock.breakOnlyAtSeparators('BR 0.5° · max 95 dBZ')),
+      findsOneWidget,
+    );
     expect(find.text('DBZ'), findsOneWidget);
   });
 
@@ -61,7 +64,10 @@ void main() {
     );
     final site = find.text('KTBW\nVCP 212 · Precip');
     expect(site, findsOneWidget);
-    expect(find.text('BR 0.5° · max 53 dBZ'), findsOneWidget);
+    expect(
+      find.text(InfoBlock.breakOnlyAtSeparators('BR 0.5° · max 53 dBZ')),
+      findsOneWidget,
+    );
     final before = tester.getRect(site);
 
     await tester.dragFrom(

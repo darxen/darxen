@@ -44,7 +44,7 @@ fn raster(name: &str) -> RadarRaster {
 }
 
 fn product_line(r: &RadarRaster) -> String {
-    annotate(&r.metadata, &AnnotationConfig::default(), None)
+    annotate(&r.metadata, &AnnotationConfig::default(), None, None)
         .into_iter()
         .find(|b| b.corner == Corner::BottomLeft)
         .unwrap()

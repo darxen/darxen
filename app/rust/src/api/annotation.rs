@@ -6,8 +6,40 @@
 
 use darxen_core::{
     annotation as shared,
-    radar::{MaxValue, RadarMetadata, ValueScale, pdb::OperationalMode},
+    radar::{CutKind, MaxValue, RadarMetadata, ValueScale, pdb::OperationalMode},
 };
+
+/// What a frame is within its loop (`darxen_core::radar::CutKind`):
+/// a SAILS repeat of the lowest tilt carries its number in `sails_index`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FrameCut {
+    /// The tilt's first (or only) cut in its volume.
+    Base,
+    /// A SAILS / MESO-SAILS repeat.
+    Supplemental,
+    /// Nothing to compare against (a single frame, a file).
+    Unknown,
+}
+
+/// `(cut, sails_index)` for the bridge: the index is 1–3 for a
+/// supplemental cut, 0 otherwise.
+#[flutter_rust_bridge::frb(ignore)]
+pub(crate) fn frame_cut(kind: CutKind) -> (FrameCut, u8) {
+    match kind {
+        CutKind::Base => (FrameCut::Base, 0),
+        CutKind::Supplemental { index } => (FrameCut::Supplemental, index),
+        CutKind::Unknown => (FrameCut::Unknown, 0),
+    }
+}
+
+#[flutter_rust_bridge::frb(ignore)]
+fn cut_kind(cut: FrameCut, sails_index: u8) -> CutKind {
+    match cut {
+        FrameCut::Base => CutKind::Base,
+        FrameCut::Supplemental => CutKind::Supplemental { index: sails_index.max(1) },
+        FrameCut::Unknown => CutKind::Unknown,
+    }
+}
 
 /// A frame's [`RadarMetadata`], flattened for the bridge.
 #[derive(Debug, Clone, PartialEq)]
@@ -27,6 +59,8 @@ pub struct FrameInfo {
     /// Product generation time, Unix seconds (UTC).
     pub generation_epoch: Option<i64>,
     pub volume_scan_number: u16,
+    /// Elevation number within the volume (PDB HW29).
+    pub elevation_number: u16,
     pub radar_height_ft: i16,
     /// Maximum reflectivity (reflectivity products).
     pub max_dbz: Option<f32>,
@@ -154,7 +188,10 @@ pub fn default_annotation_config() -> AnnotationConfig {
 ///   known (live sources), which fixes non-CONUS sites.
 /// * `local_offset_seconds` / `local_abbrev`: the viewer's zone at the
 ///   frame's scan time; without an offset, local times fall back to UTC.
+/// * `cut` / `sails_index`: the frame's place in its loop (`LiveFrameInfo`);
+///   a SAILS repeat adds `· SAILS` to the product line.
 #[flutter_rust_bridge::frb(sync)]
+#[allow(clippy::too_many_arguments)]
 pub fn annotate_frame(
     info: FrameInfo,
     palette_rgba: Option<Vec<u8>>,
@@ -162,6 +199,8 @@ pub fn annotate_frame(
     site_icao: Option<String>,
     local_offset_seconds: Option<i32>,
     local_abbrev: Option<String>,
+    cut: FrameCut,
+    sails_index: u8,
 ) -> Annotations {
     let mut meta = RadarMetadata::from(info);
     if let Some(site) = site_icao {
@@ -173,7 +212,7 @@ pub fn annotate_frame(
         abbrev: local_abbrev,
     });
     Annotations {
-        blocks: shared::annotate(&meta, &config, local.as_ref())
+        blocks: shared::annotate(&meta, &config, local.as_ref(), Some(cut_kind(cut, sails_index)))
             .into_iter()
             .map(Into::into)
             .collect(),
@@ -199,6 +238,7 @@ impl From<&RadarMetadata> for FrameInfo {
             volume_scan_epoch: m.volume_scan_epoch,
             generation_epoch: m.generation_epoch,
             volume_scan_number: m.volume_scan_number,
+            elevation_number: m.elevation_number,
             radar_height_ft: m.radar_height_ft,
             max_dbz: None,
             max_inbound_kt: None,
@@ -280,6 +320,7 @@ impl From<FrameInfo> for RadarMetadata {
             volume_scan_epoch: i.volume_scan_epoch,
             generation_epoch: i.generation_epoch,
             volume_scan_number: i.volume_scan_number,
+            elevation_number: i.elevation_number,
             radar_height_ft: i.radar_height_ft,
             max_value,
             value_scale,
@@ -420,6 +461,8 @@ mod tests {
             None,
             None,
             None,
+            FrameCut::Base,
+            0,
         );
         let blocks: Vec<_> = out
             .blocks
@@ -450,9 +493,14 @@ mod tests {
         );
         assert_eq!(out.legend.as_ref().unwrap().units, "DBZ");
 
-        let live = annotate_frame(info.clone(), None, config, Some("TJUA".into()), None, None);
+        let live = annotate_frame(info.clone(), None, config.clone(), Some("TJUA".into()), None, None, FrameCut::Unknown, 0);
         assert_eq!(live.blocks[0].lines[0], "TJUA");
         assert_eq!(live.legend, None, "no palette, no legend");
+
+        let product = |cut, index| annotate_frame(info.clone(), None, config.clone(), None, None, None, cut, index).blocks[2].lines[0].clone();
+        assert_eq!(product(FrameCut::Supplemental, 1), "BR 0.5° · SAILS · max 95 dBZ");
+        assert_eq!(product(FrameCut::Supplemental, 3), "BR 0.5° · SAILS 3 · max 95 dBZ");
+        assert_eq!(product(FrameCut::Unknown, 0), "BR 0.5° · max 95 dBZ");
 
         let local = annotate_frame(
             info,
@@ -461,6 +509,8 @@ mod tests {
             None,
             Some(-5 * 3600),
             Some("EST".into()),
+            FrameCut::Base,
+            0,
         );
         assert_eq!(local.blocks[1].lines[0], "VT 00:00:00Z  7:00:00 PM EST");
         assert_eq!(local.blocks[1].lines[2], "1970-01-01Z  1969-12-31 EST");

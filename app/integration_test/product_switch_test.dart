@@ -23,7 +23,14 @@ const _zdr = '../crates/darxen_core/tests/samples/zdr-159-sample.sn';
 
 /// Every `mock://` path decodes to the mock sweep (KTBW, 0.5°, 460 km).
 List<LiveFrameInfo> _frames(String prefix) => [
-  for (var i = 0; i < 2; i++) LiveFrameInfo(path: 'mock://$prefix$i', scanTimeEpoch: 1794931200 + 300 * i, seq: i),
+  for (var i = 0; i < 2; i++)
+    LiveFrameInfo(
+      path: 'mock://$prefix$i',
+      scanTimeEpoch: 1794931200 + 300 * i,
+      seq: i,
+      cut: FrameCut.unknown,
+      sailsIndex: 0,
+    ),
 ];
 
 Future<void> _waitUntil(WidgetTester tester, bool Function() condition) async {
@@ -90,7 +97,9 @@ void main() {
     expect(tester.getRect(find.byType(RadarViewport)), mapRect, reason: 'loading does not resize the map');
 
     // A single frame: the bar stays, with nothing to play.
-    await fakes.send(tester, 'live://KTBW/N0X', [LiveFrameInfo(path: _zdr, scanTimeEpoch: 1794931800, seq: 0)]);
+    await fakes.send(tester, 'live://KTBW/N0X', [
+      LiveFrameInfo(path: _zdr, scanTimeEpoch: 1794931800, seq: 0, cut: FrameCut.unknown, sailsIndex: 0),
+    ]);
     await _waitUntil(tester, () => !identical(painter()?.sweep, sweep));
     expect(painter()!.sweep.frame.maxRangeKm, 300);
     expect(find.text('Loading Differential reflectivity ~0.5°…'), findsNothing);
@@ -153,7 +162,13 @@ void main() {
     await tester.pump();
     await fakes.send(tester, 'live://KTBW/N0U', [
       for (var i = 0; i < 2; i++)
-        LiveFrameInfo(path: 'mock://old$i', scanTimeEpoch: 1794931200 - 2 * 86400 + 300 * i, seq: i),
+        LiveFrameInfo(
+          path: 'mock://old$i',
+          scanTimeEpoch: 1794931200 - 2 * 86400 + 300 * i,
+          seq: i,
+          cut: FrameCut.unknown,
+          sailsIndex: 0,
+        ),
     ], listed: false);
     await tester.pump();
     expect(painter(), isNull, reason: 'no sweep is painted');

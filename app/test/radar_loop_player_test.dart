@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:darxen/src/rust/api/annotation.dart' show FrameCut;
 import 'package:darxen/src/rust/api/live.dart';
 import 'package:darxen/widgets/live_radar.dart';
 import 'package:darxen/widgets/radar_loop.dart';
@@ -11,7 +12,13 @@ import 'package:flutter_test/flutter_test.dart';
 /// Frames `f<first>` … `f<last>`, five minutes apart.
 List<LiveFrameInfo> window(int first, int last) => [
   for (var i = first; i <= last; i++)
-    LiveFrameInfo(path: 'f$i', scanTimeEpoch: 1794931200 + 300 * i, seq: i),
+    LiveFrameInfo(
+      path: 'f$i',
+      scanTimeEpoch: 1794931200 + 300 * i,
+      seq: i,
+      cut: FrameCut.unknown,
+      sailsIndex: 0,
+    ),
 ];
 
 /// The shared schedule, without FFI: 250 ms a frame, 1.5 s on the newest.
@@ -266,6 +273,7 @@ void main() {
     Future<void> send(WidgetTester tester, List<LiveFrameInfo> frames) async {
       updates.add(
         LiveUpdate(
+          noFrames: false,
           site: 'KTBW',
           product: 'N0Q',
           frames: frames,

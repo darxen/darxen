@@ -285,7 +285,8 @@ class MoreProductsMenu extends StatelessWidget {
 
 /// `Tilt 0.5° ▾`: the current family's tilts, lowest first, labelled by
 /// their real angle once seen (`~` before), the lowest marked as such, and
-/// stale ones marked.
+/// stale ones marked. A tilt below 0.5° reads `Below 0.5° (x)` until a
+/// frame shows its angle, then `Lowest (−0.2°)`.
 class TiltMenu extends StatelessWidget {
   const TiltMenu({super.key, required this.controller});
 
@@ -299,11 +300,22 @@ class TiltMenu extends StatelessWidget {
     final current = tilts.where((t) => t.id == selected.tiltId).firstOrNull;
     final label = current == null ? selected.tiltId : controller.labelOfTilt(selected.family, current);
     String entry(int i, TiltInfo t) {
+      final stale = controller.isStale(selected.family, t.id);
+      if (isSubHalfDegree(t)) {
+        final real = controller.realAngle(selected.family, t.id);
+        final angle = real == null ? null : angleLabel(real);
+        final parts = [
+          if (real == null) 'Below 0.5° (${t.id})' else if (i == 0) 'Lowest ($angle)' else angle!,
+          if (stale) 'no recent scans',
+        ];
+        return parts.first + (parts.length > 1 ? ' (${parts.skip(1).join(', ')})' : '');
+      }
+      final lowest = i == 0 && !t.longRange;
       final parts = [
         controller.labelOfTilt(selected.family, t),
-        if (i == 0 && !t.longRange) 'lowest',
+        if (lowest) 'lowest',
         if (t.longRange) '225 nmi',
-        if (controller.isStale(selected.family, t.id)) 'no recent scans',
+        if (stale) 'no recent scans',
       ];
       return parts.first + (parts.length > 1 ? ' (${parts.skip(1).join(', ')})' : '');
     }

@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../src/rust/api/annotation.dart';
+import '../src/rust/api/live.dart';
 import 'live_radar.dart';
 import 'radar_info_overlay.dart';
 import 'radar_loop.dart';
@@ -455,7 +456,8 @@ class _OverflowMenu extends StatelessWidget {
 
 /// One slot per frame, oldest on the left: tap or drag to scrub (pauses),
 /// drag the `[` and `]` handles to trim the played range (double-tap one to
-/// open it), hover for the scan time.
+/// open it), hover for the scan time. A SAILS repeat has a dot under its
+/// slot, which explains the uneven spacing of a severe-weather loop.
 class LoopTimeline extends StatefulWidget {
   const LoopTimeline({
     super.key,
@@ -647,11 +649,14 @@ class _LoopTimelineState extends State<LoopTimeline>
                 key: const Key('hoverTime'),
                 lines: [
                   [
-                    formatScanTime(
-                      player.frames[hovered].scanTimeEpoch.toInt(),
-                      display,
-                      zoneAt: widget.zoneAt,
-                    ),
+                    [
+                      ?sailsCutLabel(player.frames[hovered]),
+                      formatScanTime(
+                        player.frames[hovered].scanTimeEpoch.toInt(),
+                        display,
+                        zoneAt: widget.zoneAt,
+                      ),
+                    ].join(' · '),
                     if (player.frameState(hovered) != FrameLoadState.ready)
                       'loading…',
                   ].join('  '),
@@ -692,6 +697,14 @@ class _LoopTimelineState extends State<LoopTimeline>
 /// Track vertical centre within the bar.
 const _trackY = 31.0;
 
+/// `SAILS cut`, `SAILS 2 cut` for a supplemental cut; `null` otherwise.
+String? sailsCutLabel(LiveFrameInfo frame) =>
+    switch ((frame.cut, frame.sailsIndex)) {
+      (FrameCut.supplemental, <= 1) => 'SAILS cut',
+      (FrameCut.supplemental, final i) => 'SAILS $i cut',
+      _ => null,
+    };
+
 class _TimelinePainter extends CustomPainter {
   _TimelinePainter({required this.player, required this.pulse})
     : super(repaint: Listenable.merge([player, pulse]));
@@ -703,6 +716,12 @@ class _TimelinePainter extends CustomPainter {
   static const loading = Color(0xFF3A4048);
   static const loadingPulse = Color(0xFF5A626B);
   static const knob = Color(0xFFFFFFFF);
+
+  /// Diameter of the dot under a SAILS slot.
+  static const sailsDot = 3.0;
+
+  /// Its centre, below the track centre.
+  static const sailsDotY = _trackY + 6;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -734,6 +753,13 @@ class _TimelinePainter extends CustomPainter {
         ),
         paint,
       );
+      if (player.frames[i].cut == FrameCut.supplemental) {
+        canvas.drawCircle(
+          Offset((i + 0.5) * slot, sailsDotY),
+          sailsDot / 2,
+          paint,
+        );
+      }
     }
 
     // Breaks in coverage: gaps over twice the median.

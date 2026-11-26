@@ -10,13 +10,18 @@ import 'radar_loop_player_test.dart' show window;
 import 'site_switch_test.dart' show FakeSources;
 
 /// What `liveUriForSite` does: velocity stays velocity on a TDWR,
-/// everything else becomes its long-range reflectivity.
+/// everything else becomes its long-range reflectivity; a tilt below 0.5°
+/// becomes 0.5° at a site without one; no product is the site's default.
 String uriForSite(String icao, String product) {
   if (icao.startsWith('T')) return 'live://$icao/${product.endsWith('U') || product.startsWith('TV') ? 'TV0' : 'TZL'}';
+  final subHalf = subHalfDegreeSites.contains(icao);
+  if (product.isEmpty) return 'live://$icao/${subHalf ? 'NXQ' : 'N0Q'}';
+  if (RegExp('^N[XYZ]').hasMatch(product) && !subHalf) return 'live://$icao/N0${product[2]}';
   return 'live://$icao/${product.startsWith('T') ? 'N0Q' : product}';
 }
 
 FrameInfo frameInfo({double elevation = 0.5, int vcp = 215}) => FrameInfo(
+  elevationNumber: 1,
   siteIcao: 'KTBW',
   productCode: 94,
   vcp: vcp,

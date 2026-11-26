@@ -507,6 +507,8 @@ fn wire__crate__api__annotation__annotate_frame_impl(
             let api_site_icao = <Option<String>>::sse_decode(&mut deserializer);
             let api_local_offset_seconds = <Option<i32>>::sse_decode(&mut deserializer);
             let api_local_abbrev = <Option<String>>::sse_decode(&mut deserializer);
+            let api_cut = <crate::api::annotation::FrameCut>::sse_decode(&mut deserializer);
+            let api_sails_index = <u8>::sse_decode(&mut deserializer);
             deserializer.end();
             transform_result_sse::<_, ()>((move || {
                 let output_ok = Ok::<_, ()>(crate::api::annotation::annotate_frame(
@@ -516,6 +518,8 @@ fn wire__crate__api__annotation__annotate_frame_impl(
                     api_site_icao,
                     api_local_offset_seconds,
                     api_local_abbrev,
+                    api_cut,
+                    api_sails_index,
                 ))?;
                 std::result::Result::Ok(output_ok)
             })())
@@ -1450,6 +1454,19 @@ impl SseDecode for crate::api::products::FamilyInfo {
     }
 }
 
+impl SseDecode for crate::api::annotation::FrameCut {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::annotation::FrameCut::Base,
+            1 => crate::api::annotation::FrameCut::Supplemental,
+            2 => crate::api::annotation::FrameCut::Unknown,
+            _ => unreachable!("Invalid variant for FrameCut: {}", inner),
+        };
+    }
+}
+
 impl SseDecode for crate::api::annotation::FrameInfo {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1461,6 +1478,7 @@ impl SseDecode for crate::api::annotation::FrameInfo {
         let mut var_volumeScanEpoch = <i64>::sse_decode(deserializer);
         let mut var_generationEpoch = <Option<i64>>::sse_decode(deserializer);
         let mut var_volumeScanNumber = <u16>::sse_decode(deserializer);
+        let mut var_elevationNumber = <u16>::sse_decode(deserializer);
         let mut var_radarHeightFt = <i16>::sse_decode(deserializer);
         let mut var_maxDbz = <Option<f32>>::sse_decode(deserializer);
         let mut var_maxInboundKt = <Option<f32>>::sse_decode(deserializer);
@@ -1484,6 +1502,7 @@ impl SseDecode for crate::api::annotation::FrameInfo {
             volume_scan_epoch: var_volumeScanEpoch,
             generation_epoch: var_generationEpoch,
             volume_scan_number: var_volumeScanNumber,
+            elevation_number: var_elevationNumber,
             radar_height_ft: var_radarHeightFt,
             max_dbz: var_maxDbz,
             max_inbound_kt: var_maxInboundKt,
@@ -1822,10 +1841,14 @@ impl SseDecode for crate::api::live::LiveFrameInfo {
         let mut var_path = <String>::sse_decode(deserializer);
         let mut var_scanTimeEpoch = <i64>::sse_decode(deserializer);
         let mut var_seq = <u16>::sse_decode(deserializer);
+        let mut var_cut = <crate::api::annotation::FrameCut>::sse_decode(deserializer);
+        let mut var_sailsIndex = <u8>::sse_decode(deserializer);
         return crate::api::live::LiveFrameInfo {
             path: var_path,
             scan_time_epoch: var_scanTimeEpoch,
             seq: var_seq,
+            cut: var_cut,
+            sails_index: var_sailsIndex,
         };
     }
 }
@@ -1843,6 +1866,7 @@ impl SseDecode for crate::api::live::LiveUpdate {
         let mut var_error = <Option<String>>::sse_decode(deserializer);
         let mut var_transport = <String>::sse_decode(deserializer);
         let mut var_transportFallback = <bool>::sse_decode(deserializer);
+        let mut var_noFrames = <bool>::sse_decode(deserializer);
         return crate::api::live::LiveUpdate {
             site: var_site,
             product: var_product,
@@ -1854,6 +1878,7 @@ impl SseDecode for crate::api::live::LiveUpdate {
             error: var_error,
             transport: var_transport,
             transport_fallback: var_transportFallback,
+            no_frames: var_noFrames,
         };
     }
 }
@@ -2131,7 +2156,7 @@ impl SseDecode for crate::api::products::TiltInfo {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_id = <String>::sse_decode(deserializer);
-        let mut var_nominalDeg = <f32>::sse_decode(deserializer);
+        let mut var_nominalDeg = <Option<f32>>::sse_decode(deserializer);
         let mut var_longRange = <bool>::sse_decode(deserializer);
         return crate::api::products::TiltInfo {
             id: var_id,
@@ -2496,6 +2521,28 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::products::FamilyInfo>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::annotation::FrameCut {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Base => 0.into_dart(),
+            Self::Supplemental => 1.into_dart(),
+            Self::Unknown => 2.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::annotation::FrameCut
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::annotation::FrameCut>
+    for crate::api::annotation::FrameCut
+{
+    fn into_into_dart(self) -> crate::api::annotation::FrameCut {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::annotation::FrameInfo {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -2507,6 +2554,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::annotation::FrameInfo {
             self.volume_scan_epoch.into_into_dart().into_dart(),
             self.generation_epoch.into_into_dart().into_dart(),
             self.volume_scan_number.into_into_dart().into_dart(),
+            self.elevation_number.into_into_dart().into_dart(),
             self.radar_height_ft.into_into_dart().into_dart(),
             self.max_dbz.into_into_dart().into_dart(),
             self.max_inbound_kt.into_into_dart().into_dart(),
@@ -2628,6 +2676,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::live::LiveFrameInfo {
             self.path.into_into_dart().into_dart(),
             self.scan_time_epoch.into_into_dart().into_dart(),
             self.seq.into_into_dart().into_dart(),
+            self.cut.into_into_dart().into_dart(),
+            self.sails_index.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -2657,6 +2707,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::live::LiveUpdate {
             self.error.into_into_dart().into_dart(),
             self.transport.into_into_dart().into_dart(),
             self.transport_fallback.into_into_dart().into_dart(),
+            self.no_frames.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -3123,6 +3174,23 @@ impl SseEncode for crate::api::products::FamilyInfo {
     }
 }
 
+impl SseEncode for crate::api::annotation::FrameCut {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::annotation::FrameCut::Base => 0,
+                crate::api::annotation::FrameCut::Supplemental => 1,
+                crate::api::annotation::FrameCut::Unknown => 2,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
 impl SseEncode for crate::api::annotation::FrameInfo {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -3134,6 +3202,7 @@ impl SseEncode for crate::api::annotation::FrameInfo {
         <i64>::sse_encode(self.volume_scan_epoch, serializer);
         <Option<i64>>::sse_encode(self.generation_epoch, serializer);
         <u16>::sse_encode(self.volume_scan_number, serializer);
+        <u16>::sse_encode(self.elevation_number, serializer);
         <i16>::sse_encode(self.radar_height_ft, serializer);
         <Option<f32>>::sse_encode(self.max_dbz, serializer);
         <Option<f32>>::sse_encode(self.max_inbound_kt, serializer);
@@ -3404,6 +3473,8 @@ impl SseEncode for crate::api::live::LiveFrameInfo {
         <String>::sse_encode(self.path, serializer);
         <i64>::sse_encode(self.scan_time_epoch, serializer);
         <u16>::sse_encode(self.seq, serializer);
+        <crate::api::annotation::FrameCut>::sse_encode(self.cut, serializer);
+        <u8>::sse_encode(self.sails_index, serializer);
     }
 }
 
@@ -3420,6 +3491,7 @@ impl SseEncode for crate::api::live::LiveUpdate {
         <Option<String>>::sse_encode(self.error, serializer);
         <String>::sse_encode(self.transport, serializer);
         <bool>::sse_encode(self.transport_fallback, serializer);
+        <bool>::sse_encode(self.no_frames, serializer);
     }
 }
 
@@ -3655,7 +3727,7 @@ impl SseEncode for crate::api::products::TiltInfo {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.id, serializer);
-        <f32>::sse_encode(self.nominal_deg, serializer);
+        <Option<f32>>::sse_encode(self.nominal_deg, serializer);
         <bool>::sse_encode(self.long_range, serializer);
     }
 }

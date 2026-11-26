@@ -91,7 +91,10 @@ GeoPoint? zipCentroid({required String zip}) =>
 
 /// The `live://` URI that shows site `icao` with the product closest to
 /// `current_product` (an alias such as `N0Q` or a directory such as
-/// `p94r0`) on the site's network: `N0Q` at a TDWR becomes `TZL` (long range), and back.
+/// `p94r0`) that the site offers: `N0Q` at a TDWR becomes `TZL` (long
+/// range), and back; KMAX's `NXQ` (below 0.5°) at KTBW becomes `N0Q`. With
+/// no current product, the site's default (`NXQ` at the four sites that
+/// have tilts below 0.5°).
 String liveUriForSite({required String icao, required String currentProduct}) =>
     RustLib.instance.api.crateApiSitesLiveUriForSite(
       icao: icao,

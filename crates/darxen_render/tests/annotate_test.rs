@@ -35,7 +35,7 @@ fn only_the_corner_and_legend_boxes_change() {
         time: TimeDisplay::Utc,
         ..Default::default()
     };
-    let blocks = annotate(&raster.metadata, &config, None);
+    let blocks = annotate(&raster.metadata, &config, None, None);
     let legend = legend(&raster.metadata, &config, &raster.palette_rgba).unwrap();
     let mut buffer = blank(W, H);
     draw_annotations(

@@ -11,18 +11,24 @@
 //!
 //! `--check-tgftp` lists `DS.p94r0` and `DS.180z0` on the NWS server and
 //! drops stations with no `SI.<id>` directory there (test and decommissioned
-//! radars), printing the dropped ids on stderr.
+//! radars), printing the dropped ids on stderr. It also lists `DS.p94rx`
+//! (tilts below 0.5°) and fails if the sites there differ from
+//! `darxen_fetch::catalog::SUB_HALF_DEGREE_SITES`, printing the list to put
+//! in the table.
 
 use std::{collections::BTreeSet, fmt::Write as _, process::ExitCode};
 
 use anyhow::{bail, Context, Result};
-use darxen_fetch::{remote::FtpRemote, RADAR_ROOT};
+use darxen_fetch::{catalog::SUB_HALF_DEGREE_SITES, remote::FtpRemote, RADAR_ROOT};
 
 /// Where the station file comes from, for the CSV header.
 const SOURCE_URL: &str = "https://www.ncei.noaa.gov/access/homr/file/nexrad-stations.txt";
 
 /// The product directories `--check-tgftp` lists, one per network.
 const CHECK_DIRS: [(&str, &str); 2] = [("wsr88d", "DS.p94r0"), ("tdwr", "DS.180z0")];
+
+/// The directory whose sites publish tilts below 0.5°.
+const SUB_HALF_DIR: &str = "DS.p94rx";
 
 /// Name words kept upper case when the name is title-cased.
 const ACRONYMS: [&str; 10] = ["AB", "AFB", "AP", "FAA", "JFK", "NSSL", "NW", "RDA", "ROC", "WFO"];
@@ -77,9 +83,32 @@ fn run() -> Result<()> {
             keep
         });
         eprintln!("radar-sites: dropped {} of {before} stations not served on tgftp", before - stations.len());
+
+        let lines = remote
+            .list_dir(&format!("{RADAR_ROOT}/{SUB_HALF_DIR}/"))
+            .with_context(|| format!("listing {SUB_HALF_DIR}"))?;
+        if let Some(problem) = sub_half_mismatch(&site_dirs(&lines)) {
+            bail!("{problem}");
+        }
+        eprintln!("radar-sites: {SUB_HALF_DIR} matches SUB_HALF_DEGREE_SITES");
     }
     print!("{}", to_csv(&stations, check));
     Ok(())
+}
+
+/// Why the sites serving [`SUB_HALF_DIR`] (lower case, as [`site_dirs`]
+/// gives them) differ from `SUB_HALF_DEGREE_SITES`; `None` when they agree.
+fn sub_half_mismatch(served: &[String]) -> Option<String> {
+    let served: BTreeSet<String> = served.iter().map(|s| s.to_ascii_uppercase()).collect();
+    let table: BTreeSet<String> = SUB_HALF_DEGREE_SITES.iter().map(|(icao, _)| (*icao).to_owned()).collect();
+    (served != table).then(|| {
+        let list = |set: &BTreeSet<String>| set.iter().cloned().collect::<Vec<_>>().join(", ");
+        format!(
+            "{SUB_HALF_DIR} is served for [{}] but SUB_HALF_DEGREE_SITES in crates/darxen_fetch/src/catalog.rs lists [{}]; update the table",
+            list(&served),
+            list(&table)
+        )
+    })
 }
 
 /// The `SI.xxxx` names in `LIST` lines, lower case and without `SI.`.
@@ -223,5 +252,14 @@ mod tests {
     fn site_directories_from_list_lines() {
         let lines = ["drwxrwxr-x 2 0 0 4096 Nov 19 18:00 SI.ktbw".to_owned(), "-rw-r--r-- 1 0 0 1 Nov 19 x.txt".to_owned()];
         assert_eq!(site_dirs(&lines), ["ktbw"]);
+    }
+
+    #[test]
+    fn sub_half_degree_sites_are_checked_against_the_table() {
+        let sites = |s: &[&str]| s.iter().map(|&x| x.to_owned()).collect::<Vec<_>>();
+        assert_eq!(sub_half_mismatch(&sites(&["kmsx", "kfsx", "kgjx", "kmax"])), None);
+        let problem = sub_half_mismatch(&sites(&["kfsx", "kgjx", "kmax", "kmsx", "kxyz"])).unwrap();
+        assert!(problem.contains("[KFSX, KGJX, KMAX, KMSX, KXYZ]"), "{problem}");
+        assert!(sub_half_mismatch(&sites(&["kmax"])).is_some());
     }
 }

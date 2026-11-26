@@ -6,13 +6,18 @@
 
 use std::{
     ops::ControlFlow,
+    path::Path,
     sync::{Arc, Mutex, PoisonError},
 };
 
 use darxen_fetch::{MonitorConfig, MonitorUpdate, RadarCache, RadarMonitor, SourceId, LIVE_URI_SCHEME};
 use flutter_rust_bridge::frb;
 
-use super::radar::live_cache;
+use super::{
+    annotation::{frame_cut, FrameCut},
+    radar::live_cache,
+};
+use crate::cut_memo::CutMemo;
 use crate::frb_generated::StreamSink;
 
 /// One cached scan in the window.
@@ -24,6 +29,11 @@ pub struct LiveFrameInfo {
     pub scan_time_epoch: i64,
     /// Server ring slot it was downloaded from.
     pub seq: u16,
+    /// What the scan is within the window: a SAILS repeat is
+    /// [`FrameCut::Supplemental`] (`darxen_core::radar::classify_cuts`).
+    pub cut: FrameCut,
+    /// 1–3 for a supplemental cut (SAILS, MESO-SAILS 2 and 3), else 0.
+    pub sails_index: u8,
 }
 
 /// The window after a poll (the first one comes straight from the cache).
@@ -50,6 +60,9 @@ pub struct LiveUpdate {
     pub transport: String,
     /// Listed by FTP because HTTPS is unavailable.
     pub transport_fallback: bool,
+    /// The server has no files for this product and none are cached: an
+    /// empty directory (some tilts exist but are never filled).
+    pub no_frames: bool,
 }
 
 /// A watched `live://` source. Create it, then [`LiveWatch::subscribe`].
@@ -86,8 +99,9 @@ impl LiveWatch {
         let site = self.source.site().to_ascii_uppercase();
         let product = self.product_label.clone();
         let config = MonitorConfig { frame_count: *lock(&self.frame_count) as usize, ..MonitorConfig::default() };
+        let mut cuts = CutMemo::default();
         let monitor = RadarMonitor::start(Arc::clone(&self.cache), self.source.clone(), config, move |update| {
-            match sink.add(live_update(&site, &product, update)) {
+            match sink.add(live_update(&site, &product, update, &mut cuts)) {
                 Ok(()) => ControlFlow::Continue(()),
                 Err(_) => ControlFlow::Break(()), // the Dart stream is gone
             }
@@ -150,17 +164,25 @@ fn product_label(uri: &str, source: &SourceId) -> String {
         .to_ascii_uppercase()
 }
 
-fn live_update(site: &str, product: &str, update: MonitorUpdate) -> LiveUpdate {
+fn live_update(site: &str, product: &str, update: MonitorUpdate, cuts: &mut CutMemo) -> LiveUpdate {
+    let paths: Vec<&Path> = update.frames.iter().map(|f| f.path.as_path()).collect();
+    let kinds = cuts.classify(&paths);
     LiveUpdate {
         site: site.to_owned(),
         product: product.to_owned(),
         frames: update
             .frames
-            .into_iter()
-            .map(|f| LiveFrameInfo {
-                path: f.path.to_string_lossy().into_owned(),
-                scan_time_epoch: f.scan_time.timestamp(),
-                seq: f.seq,
+            .iter()
+            .zip(kinds)
+            .map(|(f, kind)| {
+                let (cut, sails_index) = frame_cut(kind);
+                LiveFrameInfo {
+                    path: f.path.to_string_lossy().into_owned(),
+                    scan_time_epoch: f.scan_time.timestamp(),
+                    seq: f.seq,
+                    cut,
+                    sails_index,
+                }
             })
             .collect(),
         new_frames: update.new_frames as u32,
@@ -170,6 +192,7 @@ fn live_update(site: &str, product: &str, update: MonitorUpdate) -> LiveUpdate {
         error: (!update.errors.is_empty()).then(|| update.errors.join("; ")),
         transport: update.via.map_or(String::new(), |via| via.transport.to_string()),
         transport_fallback: update.via.is_some_and(|via| via.fallback),
+        no_frames: update.no_frames,
     }
 }
 

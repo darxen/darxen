@@ -144,6 +144,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FamilyInfo dco_decode_family_info(dynamic raw);
 
   @protected
+  FrameCut dco_decode_frame_cut(dynamic raw);
+
+  @protected
   FrameInfo dco_decode_frame_info(dynamic raw);
 
   @protected
@@ -431,6 +434,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   FamilyInfo sse_decode_family_info(SseDeserializer deserializer);
+
+  @protected
+  FrameCut sse_decode_frame_cut(SseDeserializer deserializer);
 
   @protected
   FrameInfo sse_decode_frame_info(SseDeserializer deserializer);
@@ -767,6 +773,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_family_info(FamilyInfo self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_frame_cut(FrameCut self, SseSerializer serializer);
 
   @protected
   void sse_encode_frame_info(FrameInfo self, SseSerializer serializer);

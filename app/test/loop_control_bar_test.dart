@@ -194,6 +194,7 @@ void main() {
     addTearDown(controller.dispose);
     updates.add(
       LiveUpdate(
+        noFrames: false,
         site: 'KTBW',
         product: 'N0Q',
         frames: window(0, 3),
@@ -230,6 +231,7 @@ void main() {
     final controller = LiveRadarController(updates.stream);
     addTearDown(controller.dispose);
     LiveUpdate update({required bool fallback}) => LiveUpdate(
+      noFrames: false,
       site: 'KTBW',
       product: 'N0Q',
       frames: window(0, 3),
@@ -307,6 +309,56 @@ void main() {
     await mouse.moveTo(const Offset(5, 5));
     await tester.pump();
     expect(find.byKey(const Key('hoverTime')), findsNothing);
+  });
+
+  testWidgets('SAILS repeats get a dot under their slot and say so on hover', (
+    tester,
+  ) async {
+    // f0 base, f1 SAILS, f2 base, f3 SAILS 2.
+    final frames = [
+      for (final (i, f) in window(0, 3).indexed)
+        LiveFrameInfo(
+          path: f.path,
+          scanTimeEpoch: f.scanTimeEpoch,
+          seq: f.seq,
+          cut: i.isOdd ? FrameCut.supplemental : FrameCut.base,
+          sailsIndex: i == 1 ? 1 : (i == 3 ? 2 : 0),
+        ),
+    ];
+    final player = playerFor(StaticLoopSource(frames));
+    await pumpBar(tester, player);
+    final track = find.byKey(LoopTimeline.trackKey);
+    final slot = tester.getSize(track).width / 4;
+    const dotY = 37.0; // 6 below the track centre
+    expect(
+      track,
+      paints
+        ..circle(x: 1.5 * slot, y: dotY, radius: 1.5)
+        ..circle(x: 3.5 * slot, y: dotY, radius: 1.5),
+    );
+    // The two dots and the playhead knob: none under the base slots.
+    expect(track, paintsExactlyCountTimes(#drawCircle, 3));
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    String hover() => tester
+        .widget<Text>(
+          find.descendant(
+            of: find.byKey(const Key('hoverTime')),
+            matching: find.byType(Text),
+          ),
+        )
+        .data!;
+    await mouse.moveTo(slotCentre(tester, player, 1));
+    await tester.pump();
+    expect(hover(), 'SAILS cut · 16:05:00Z');
+    await mouse.moveTo(slotCentre(tester, player, 3));
+    await tester.pump();
+    expect(hover(), 'SAILS 2 cut · 16:15:00Z');
+    await mouse.moveTo(slotCentre(tester, player, 2));
+    await tester.pump();
+    expect(hover(), '16:10:00Z');
   });
 
   IconButton button(WidgetTester tester, String tooltip) =>

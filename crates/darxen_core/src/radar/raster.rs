@@ -81,6 +81,9 @@ pub struct RadarMetadata {
     pub generation_epoch: Option<i64>,
     /// Volume scan number (HW20, 1–80).
     pub volume_scan_number: u16,
+    /// Elevation number within the volume (HW29); a SAILS repeat has a
+    /// higher one than its tilt's first cut.
+    pub elevation_number: u16,
     /// Radar height above mean sea level (HW15).
     pub radar_height_ft: i16,
     /// Maximum value in the sweep, where the PDB carries one.
@@ -286,6 +289,7 @@ impl RadarRaster {
                 volume_scan_epoch: 0,
                 generation_epoch: Some(30),
                 volume_scan_number: 1,
+                elevation_number: 1,
                 radar_height_ft: 122,
                 max_value: Some(MaxValue::Reflectivity { dbz: 94.5 }),
                 value_scale: MOCK_SCALE,
@@ -414,6 +418,7 @@ fn metadata(pdb: &ProductDescription, info: &ProductInfo, awips_site: &str, valu
         volume_scan_epoch: pdb.volume_scan_timestamp().map_or(0, |t| t.timestamp()),
         generation_epoch: pdb.generation_timestamp().map(|t| t.timestamp()),
         volume_scan_number: pdb.volume_scan_number,
+        elevation_number: pdb.elevation_number,
         radar_height_ft: pdb.height_ft,
         max_value,
         value_scale,

@@ -19,7 +19,13 @@ import 'package:material_ui/material_ui.dart';
 /// Three distinct paths; every `mock://` path decodes to the mock sweep.
 final _frames = [
   for (var i = 0; i < 3; i++)
-    LiveFrameInfo(path: 'mock://loop$i', scanTimeEpoch: 300 * i, seq: 0),
+    LiveFrameInfo(
+      path: 'mock://loop$i',
+      scanTimeEpoch: 300 * i,
+      seq: 0,
+      cut: FrameCut.unknown,
+      sailsIndex: 0,
+    ),
 ];
 
 /// [child] in a 400 × 400 box inside a `MaterialApp` (the bar's buttons
@@ -214,6 +220,7 @@ void main() {
     // 2026-11-18 03:22:22Z: the previous day in EST.
     const epoch = 1794971542;
     final info = FrameInfo(
+      elevationNumber: 1,
       siteIcao: 'KTBW',
       productCode: 94,
       vcp: 215,
@@ -241,6 +248,8 @@ void main() {
           config: config,
           localOffsetSeconds: offset,
           localAbbrev: abbrev.isEmpty ? null : abbrev,
+          cut: FrameCut.unknown,
+          sailsIndex: 0,
         ).blocks.firstWhere((b) => b.corner == Corner.topRight).lines.first;
         expect(
           'VT ${formatScanTime(epoch, time, zoneAt: (_) => (offset, abbrev))}',

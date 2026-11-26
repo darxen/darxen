@@ -7,7 +7,8 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`
+// These functions are ignored because they are not marked as `pub`: `cut_kind`, `frame_cut`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`
 
 /// The defaults: both UTC and local times, knots, everything shown.
 AnnotationConfig defaultAnnotationConfig() =>
@@ -21,6 +22,8 @@ AnnotationConfig defaultAnnotationConfig() =>
 ///   known (live sources), which fixes non-CONUS sites.
 /// * `local_offset_seconds` / `local_abbrev`: the viewer's zone at the
 ///   frame's scan time; without an offset, local times fall back to UTC.
+/// * `cut` / `sails_index`: the frame's place in its loop (`LiveFrameInfo`);
+///   a SAILS repeat adds `· SAILS` to the product line.
 Annotations annotateFrame({
   required FrameInfo info,
   Uint8List? paletteRgba,
@@ -28,6 +31,8 @@ Annotations annotateFrame({
   String? siteIcao,
   int? localOffsetSeconds,
   String? localAbbrev,
+  required FrameCut cut,
+  required int sailsIndex,
 }) => RustLib.instance.api.crateApiAnnotationAnnotateFrame(
   info: info,
   paletteRgba: paletteRgba,
@@ -35,6 +40,8 @@ Annotations annotateFrame({
   siteIcao: siteIcao,
   localOffsetSeconds: localOffsetSeconds,
   localAbbrev: localAbbrev,
+  cut: cut,
+  sailsIndex: sailsIndex,
 );
 
 /// Lines of text for one corner, top to bottom.
@@ -117,6 +124,19 @@ class Annotations {
 
 enum Corner { topLeft, topRight, bottomLeft, bottomRight }
 
+/// What a frame is within its loop (`darxen_core::radar::CutKind`):
+/// a SAILS repeat of the lowest tilt carries its number in `sails_index`.
+enum FrameCut {
+  /// The tilt's first (or only) cut in its volume.
+  base,
+
+  /// A SAILS / MESO-SAILS repeat.
+  supplemental,
+
+  /// Nothing to compare against (a single frame, a file).
+  unknown,
+}
+
 /// A frame's [`RadarMetadata`], flattened for the bridge.
 class FrameInfo {
   /// Four-letter radar id, e.g. `KTBW`, derived from the AWIPS id (see
@@ -139,6 +159,9 @@ class FrameInfo {
   /// Product generation time, Unix seconds (UTC).
   final PlatformInt64? generationEpoch;
   final int volumeScanNumber;
+
+  /// Elevation number within the volume (PDB HW29).
+  final int elevationNumber;
   final int radarHeightFt;
 
   /// Maximum reflectivity (reflectivity products).
@@ -182,6 +205,7 @@ class FrameInfo {
     required this.volumeScanEpoch,
     this.generationEpoch,
     required this.volumeScanNumber,
+    required this.elevationNumber,
     required this.radarHeightFt,
     this.maxDbz,
     this.maxInboundKt,
@@ -208,6 +232,7 @@ class FrameInfo {
       volumeScanEpoch.hashCode ^
       generationEpoch.hashCode ^
       volumeScanNumber.hashCode ^
+      elevationNumber.hashCode ^
       radarHeightFt.hashCode ^
       maxDbz.hashCode ^
       maxInboundKt.hashCode ^
@@ -236,6 +261,7 @@ class FrameInfo {
           volumeScanEpoch == other.volumeScanEpoch &&
           generationEpoch == other.generationEpoch &&
           volumeScanNumber == other.volumeScanNumber &&
+          elevationNumber == other.elevationNumber &&
           radarHeightFt == other.radarHeightFt &&
           maxDbz == other.maxDbz &&
           maxInboundKt == other.maxInboundKt &&

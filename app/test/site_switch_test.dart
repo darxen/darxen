@@ -42,9 +42,11 @@ class FakeSources {
     String? error,
     bool offline = false,
     bool listed = true,
+    bool noFrames = false,
   }) async {
     streams[uri]!.add(
       LiveUpdate(
+        noFrames: noFrames,
         site: liveSourceLabel(uri).split(' ').first,
         product: liveSourceLabel(uri).split(' ').last,
         frames: frames,

@@ -99,6 +99,48 @@ void main() {
     expect(fakes.opened.last.$1, 'live://KTBW/N1Q');
   });
 
+  testWidgets('at KMAX the tilt below 0.5° comes first, is the default, and empty ones hide', (tester) async {
+    expect(uriForSite('KMAX', ''), 'live://KMAX/NXQ', reason: 'the default at the four sites');
+    await pumpBar(tester, uri: 'live://KMAX/NXQ');
+    expect(tiltText(tester), 'Tilt below 0.5° ▾');
+    List<String> entries() => tester
+        .widgetList<PopupMenuItem<String>>(find.byType(PopupMenuItem<String>))
+        .map((i) => ((i.child! as Text).data!))
+        .toList();
+    String? initial() => tester.widget<PopupMenuButton<String>>(find.byKey(const Key('tiltMenu'))).initialValue;
+
+    await tester.tap(find.byKey(const Key('tiltMenu')));
+    await tester.pumpAndSettle();
+    expect(entries().take(4), ['Below 0.5° (x)', 'Below 0.5° (y)', 'Below 0.5° (z)', '~0.5°']);
+    expect(initial(), 'x', reason: 'selected');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+
+    // A frame shows the real angle.
+    sources.noteFrame(frameInfo(elevation: -0.2));
+    await tester.pump();
+    expect(tiltText(tester), 'Tilt −0.2° ▾');
+    await tester.tap(find.byKey(const Key('tiltMenu')));
+    await tester.pumpAndSettle();
+    expect(entries().first, 'Lowest (−0.2°)');
+
+    // `y`'s directory is empty: it leaves the menu; `x` never does.
+    await tester.tap(find.text('Below 0.5° (y)'));
+    await tester.pumpAndSettle();
+    expect(fakes.opened.last.$1, 'live://KMAX/NYQ');
+    await fakes.send(tester, 'live://KMAX/NYQ', const [], noFrames: true);
+    await tester.tap(find.byKey(const Key('tiltMenu')));
+    await tester.pumpAndSettle();
+    expect(entries().take(3), ['Lowest (−0.2°)', 'Below 0.5° (z)', '~0.5°']);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+
+    // From x, a family without tilts below 0.5° goes to 0.5°.
+    sources.selectTilt('x');
+    sources.selectProduct(Family.stormRelativeVelocity);
+    expect(fakes.opened.last.$1, 'live://KMAX/N0S');
+  });
+
   testWidgets('a TDWR disables the families it lacks', (tester) async {
     await pumpBar(tester, uri: 'live://TTPA/TZL');
     expect(chipWidget(tester, Family.reflectivity).enabled, isTrue);

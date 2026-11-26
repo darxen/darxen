@@ -15,12 +15,13 @@
 //! ▉ 60  (legend)
 //! …
 //! BR 0.5° · max 63 dBZ                      (next update: app only)
+//! BR 0.5° · SAILS · max 63 dBZ              (a SAILS repeat)
 //! ```
 
 use chrono::{DateTime, FixedOffset, Utc};
 
 use crate::radar::{
-    MaxValue, RadarMetadata, ValueScale,
+    CutKind, MaxValue, RadarMetadata, ValueScale,
     palette::HCA_CLASSES,
     pdb::OperationalMode,
     product_info::{ProductFamily, product_info},
@@ -153,10 +154,14 @@ pub struct AnnotationBlock {
 
 /// The corner text blocks for one sweep: top left (site), top right (times)
 /// and bottom left (product), each left out when its `show_*` flag is off.
+///
+/// `cut` is what the frame is within its loop ([`crate::radar::classify_cuts`]):
+/// a SAILS repeat adds `· SAILS` (`· SAILS 2`, `· SAILS 3`) after the angle.
 pub fn annotate(
     meta: &RadarMetadata,
     config: &AnnotationConfig,
     local: Option<&LocalZone>,
+    cut: Option<CutKind>,
 ) -> Vec<AnnotationBlock> {
     let mut blocks = Vec::new();
     if config.show_site {
@@ -177,7 +182,7 @@ pub fn annotate(
     if config.show_product {
         blocks.push(AnnotationBlock {
             corner: Corner::BottomLeft,
-            lines: vec![product_line(meta, config)],
+            lines: vec![product_line(meta, config, cut)],
         });
     }
     blocks
@@ -247,11 +252,15 @@ fn time_lines(meta: &RadarMetadata, time: TimeDisplay, local: Option<&LocalZone>
 /// `BR 0.5° · max 63 dBZ`, `BV 0.5° · −64/+58 kt`, `SW 0.5° · max 19 kt`
 /// or `ZDR 0.5° · −7.9/+7.9 dB`: the maximum only where the PDB carries one
 /// (see [`crate::radar::product_info::MaxField`]).
-fn product_line(meta: &RadarMetadata, config: &AnnotationConfig) -> String {
+fn product_line(meta: &RadarMetadata, config: &AnnotationConfig, cut: Option<CutKind>) -> String {
     let mut line = product_info(meta.product_code)
         .map_or_else(|| format!("P{}", meta.product_code), |p| p.label.to_owned());
     if let Some(elevation) = meta.elevation_deg {
-        line += &format!(" {elevation:.1}°");
+        // A real minus sign below the horizon: `−0.2°` (KMAX's lowest tilt).
+        line += &format!(" {}°", decimal(elevation, 1, false));
+    }
+    if let Some(label) = cut.and_then(sails_label) {
+        line += &format!(" · {label}");
     }
     let units = config.velocity_units;
     let convert = |kt: f32| kt * KT_IN_MPS * units.per_mps();
@@ -277,6 +286,15 @@ fn product_line(meta: &RadarMetadata, config: &AnnotationConfig) -> String {
         None => {}
     }
     line
+}
+
+/// `SAILS`, `SAILS 2`, `SAILS 3` for a supplemental cut; `None` otherwise.
+pub fn sails_label(cut: CutKind) -> Option<String> {
+    match cut {
+        CutKind::Supplemental { index: 1 } => Some("SAILS".to_owned()),
+        CutKind::Supplemental { index } => Some(format!("SAILS {index}")),
+        CutKind::Base | CutKind::Unknown => None,
+    }
 }
 
 /// Rounded, with a real minus sign: `−5`, `0`, `12`.

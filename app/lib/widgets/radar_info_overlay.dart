@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../src/rust/api/annotation.dart';
+import '../src/rust/api/live.dart';
 import '../src/rust/api/radar.dart';
 import 'live_radar.dart';
 import 'radar_loop.dart';
@@ -58,6 +59,8 @@ typedef Annotator = Annotations Function({
   String? siteIcao,
   int? localOffsetSeconds,
   String? localAbbrev,
+  required FrameCut cut,
+  required int sailsIndex,
 });
 
 /// The viewer's zone at a scan time: UTC offset in seconds and abbreviation.
@@ -126,9 +129,15 @@ class AnnotatedRadarViewport extends StatefulWidget {
     this.localZone = systemZoneAt,
     this.onFrame,
     this.showSweep = true,
+    this.loop = const [],
   });
 
   final String filePath;
+
+  /// The loop [filePath] belongs to, for each frame's cut: a SAILS repeat
+  /// is labelled, and while any frame is one, every frame's product box
+  /// keeps the labelled size ([RadarInfoOverlay.reserveSailsIndex]).
+  final List<LiveFrameInfo> loop;
 
   /// `false` draws the map only, with the overlay cleared
   /// ([RadarInfoOverlay.cleared]).
@@ -156,12 +165,18 @@ class AnnotatedRadarViewport extends StatefulWidget {
 class _AnnotatedRadarViewportState extends State<AnnotatedRadarViewport> {
   RadarFrame? _frame;
 
+  /// The file [_frame] was decoded from.
+  String? _framePath;
+
   @override
   Widget build(BuildContext context) {
     // A preloaded loop frame is known now: label it in this same build,
     // rather than after `onFrame` triggers a second one.
-    final frame = _frame =
-        widget.sweeps?.ready(widget.filePath)?.frame ?? _frame;
+    final ready = widget.sweeps?.ready(widget.filePath)?.frame;
+    if (ready != null) _framePath = widget.filePath;
+    final frame = _frame = ready ?? _frame;
+    final shown = widget.loop.where((f) => f.path == _framePath).firstOrNull;
+    final reserve = widget.loop.fold(0, (most, f) => math.max(most, f.sailsIndex));
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -171,7 +186,10 @@ class _AnnotatedRadarViewportState extends State<AnnotatedRadarViewport> {
           showSweep: widget.showSweep,
           onFrame: (frame) {
             if (mounted && !identical(frame, _frame)) {
-              setState(() => _frame = frame);
+              setState(() {
+                _frame = frame;
+                _framePath = widget.filePath;
+              });
             }
             widget.onFrame?.call(frame);
           },
@@ -187,6 +205,9 @@ class _AnnotatedRadarViewportState extends State<AnnotatedRadarViewport> {
               annotate: widget.annotate,
               localZone: widget.localZone,
               cleared: !widget.showSweep,
+              cut: shown?.cut ?? FrameCut.unknown,
+              sailsIndex: shown?.sailsIndex ?? 0,
+              reserveSailsIndex: reserve,
             ),
           ),
       ],
@@ -211,9 +232,22 @@ class RadarInfoOverlay extends StatefulWidget {
     this.annotate = annotateFrame,
     this.localZone = systemZoneAt,
     this.cleared = false,
+    this.cut = FrameCut.unknown,
+    this.sailsIndex = 0,
+    this.reserveSailsIndex = 0,
   });
 
   final RadarFrame frame;
+
+  /// What [frame] is within its loop: a SAILS repeat adds `· SAILS`
+  /// (`· SAILS 2`…) to the product line.
+  final FrameCut cut;
+  final int sailsIndex;
+
+  /// The highest SAILS index in the loop, 0 for none. While the loop has a
+  /// repeat, the product box is sized for this frame's line with that label,
+  /// so the box (and any wrap) stays put as frames alternate.
+  final int reserveSailsIndex;
 
   /// The radar is cleared (a stale source held back): the site and time
   /// blocks show `—`, and the product line and legend are hidden.
@@ -232,14 +266,20 @@ class _RadarInfoOverlayState extends State<RadarInfoOverlay> {
   RadarFrame? _frame;
   AnnotationConfig? _config;
   String? _siteIcao;
+  (FrameCut, int, int)? _cut;
   Annotations? _annotations;
+
+  /// The product line as a SAILS repeat would show it, for sizing.
+  List<String>? _reserve;
 
   Annotations get _current {
     final cached = _annotations;
+    final cut = (widget.cut, widget.sailsIndex, widget.reserveSailsIndex);
     if (cached != null &&
         identical(_frame, widget.frame) &&
         _config == widget.config &&
-        _siteIcao == widget.siteIcao) {
+        _siteIcao == widget.siteIcao &&
+        _cut == cut) {
       return cached;
     }
     final config = widget.config;
@@ -248,14 +288,26 @@ class _RadarInfoOverlayState extends State<RadarInfoOverlay> {
     _frame = widget.frame;
     _config = config;
     _siteIcao = widget.siteIcao;
-    return _annotations = widget.annotate(
+    _cut = cut;
+    Annotations annotate(FrameCut cut, int sailsIndex, {required bool legend}) => widget.annotate(
       info: info,
-      paletteRgba: config.showLegend ? widget.frame.paletteRgba : null,
+      paletteRgba: legend && config.showLegend ? widget.frame.paletteRgba : null,
       config: config,
       siteIcao: widget.siteIcao,
       localOffsetSeconds: offset,
       localAbbrev: abbrev.isEmpty ? null : abbrev,
+      cut: cut,
+      sailsIndex: sailsIndex,
     );
+    final reserve = widget.reserveSailsIndex;
+    _reserve = reserve > 0 && config.showProduct
+        ? annotate(
+            FrameCut.supplemental,
+            reserve,
+            legend: false,
+          ).blocks.where((b) => b.corner == Corner.bottomLeft).firstOrNull?.lines
+        : null;
+    return _annotations = annotate(widget.cut, widget.sailsIndex, legend: true);
   }
 
   @override
@@ -267,6 +319,7 @@ class _RadarInfoOverlayState extends State<RadarInfoOverlay> {
     final topLeft = cleared ? const ['—'] : lines(Corner.topLeft);
     final topRight = cleared ? const ['—'] : lines(Corner.topRight);
     final bottomLeft = cleared ? null : lines(Corner.bottomLeft);
+    final reserve = cleared ? null : _reserve;
     final legend = cleared ? null : annotations.legend;
     final bottomRight = widget.bottomRight;
 
@@ -306,17 +359,40 @@ class _RadarInfoOverlayState extends State<RadarInfoOverlay> {
                   top: kInfoMargin,
                   child: InfoBlock(lines: topRight),
                 ),
-              if (bottomLeft != null)
+              // Side by side: a long product line wraps (after a `·`)
+              // rather than running under the bottom-right block.
+              if (bottomLeft != null || bottomRight != null)
                 Positioned(
                   left: kInfoMargin,
-                  bottom: kInfoMargin,
-                  child: InfoBlock(lines: bottomLeft),
-                ),
-              if (bottomRight != null)
-                Positioned(
                   right: kInfoMargin,
                   bottom: kInfoMargin,
-                  child: bottomRight,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.bottomLeft,
+                          child: bottomLeft == null
+                              ? null
+                              : InfoBlock(
+                                  key: const Key('productBlock'),
+                                  lines: bottomLeft,
+                                  reserve: reserve,
+                                  wrap: true,
+                                ),
+                        ),
+                      ),
+                      if (bottomRight != null) ...[
+                        const SizedBox(width: kInfoMargin),
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: math.max(0, constraints.maxWidth - 2 * kInfoMargin) * 0.6,
+                          ),
+                          child: bottomRight,
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
             ],
           );
@@ -332,20 +408,52 @@ class InfoBlock extends StatelessWidget {
     super.key,
     required this.lines,
     this.color = kInfoTextColor,
+    this.reserve,
+    this.wrap = false,
   });
 
   final List<String> lines;
   final Color color;
 
+  /// Other lines the box is also sized for (laid out, not drawn), so it
+  /// keeps one size while its text changes; the text sits at its top.
+  final List<String>? reserve;
+
+  /// Breaks a line that doesn't fit after a ` · `, never inside a part
+  /// (`max 53 dBZ` stays whole).
+  final bool wrap;
+
+  /// [line] with the spaces inside each ` · ` part made non-breaking.
+  static String breakOnlyAtSeparators(String line) =>
+      line.split(' · ').map((part) => part.replaceAll(' ', '\u00A0')).join('\u00A0· ');
+
+  Text _text(List<String> lines) => Text(
+    (wrap ? lines.map(breakOnlyAtSeparators) : lines).join('\n'),
+    textDirection: TextDirection.ltr,
+    softWrap: wrap,
+    // A wrapped block hugs its longest line rather than the space it had.
+    textWidthBasis: TextWidthBasis.longestLine,
+    style: infoTextStyle.copyWith(color: color),
+  );
+
   @override
   Widget build(BuildContext context) {
+    final reserve = this.reserve;
     return InfoBox(
-      child: Text(
-        lines.join('\n'),
-        textDirection: TextDirection.ltr,
-        softWrap: false,
-        style: infoTextStyle.copyWith(color: color),
-      ),
+      child: reserve == null
+          ? _text(lines)
+          : Stack(
+              children: [
+                Visibility(
+                  visible: false,
+                  maintainSize: true,
+                  maintainAnimation: true,
+                  maintainState: true,
+                  child: _text(reserve),
+                ),
+                _text(lines),
+              ],
+            ),
     );
   }
 }

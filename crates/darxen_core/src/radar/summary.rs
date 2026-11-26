@@ -7,7 +7,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use super::{ParseError, parse_headers, wmo};
+use super::{ParseError, parse_headers, product_info::product_info, wmo};
 
 /// Bytes read from each file by [`list_frames`]: enough for any preamble
 /// plus the Message Header and PDB.
@@ -24,7 +24,19 @@ pub struct FrameSummary {
     pub site_lon: f64,
     pub product_code: i16,
     /// Volume scan start, Unix seconds (UTC); 0 if the date is invalid.
+    /// For an elevation product this is the cut's own start: a SAILS
+    /// repeat carries a later time than its volume's base cut.
     pub volume_scan_epoch: i64,
+    /// Volume coverage pattern (HW18).
+    pub vcp: i16,
+    /// Volume scan number (HW20, 1–80, rolls over).
+    pub volume_scan_number: u16,
+    /// Elevation number within the volume (HW29): a SAILS repeat of the
+    /// lowest tilt has a higher number than the tilt's first cut.
+    pub elevation_number: u16,
+    /// Elevation angle (HW30 ÷ 10); `None` for products the table doesn't
+    /// list, which may not be elevation-based.
+    pub elevation_deg: Option<f32>,
 }
 
 /// Reads a file's preamble, Message Header and PDB, without decompressing or
@@ -39,6 +51,10 @@ pub fn parse_summary(bytes: &[u8]) -> Result<FrameSummary, ParseError> {
         site_lon: pdb.longitude_deg(),
         product_code: pdb.product_code,
         volume_scan_epoch: pdb.volume_scan_timestamp().map_or(0, |t| t.timestamp()),
+        vcp: pdb.vcp,
+        volume_scan_number: pdb.volume_scan_number,
+        elevation_number: pdb.elevation_number,
+        elevation_deg: product_info(pdb.product_code).map(|_| f32::from(pdb.p3 as i16) / 10.0),
     })
 }
 
@@ -49,6 +65,21 @@ pub(crate) fn awips_site_id(awips_id: Option<&str>) -> String {
         .filter(|id| !id.is_empty())
         .unwrap_or("UNKNOWN")
         .to_owned()
+}
+
+/// The summary of the file at `path`, reading only its first
+/// [`SUMMARY_READ_BYTES`]; `Ok(None)` when it isn't a Level III product.
+pub fn read_summary(path: &Path) -> io::Result<Option<FrameSummary>> {
+    let mut head = vec![0u8; SUMMARY_READ_BYTES];
+    let mut file = File::open(path)?;
+    let mut filled = 0;
+    while filled < head.len() {
+        match file.read(&mut head[filled..])? {
+            0 => break,
+            n => filled += n,
+        }
+    }
+    Ok(parse_summary(&head[..filled]).ok())
 }
 
 /// One file of a [`FrameListing`].
@@ -73,23 +104,12 @@ pub struct FrameListing {
 pub fn list_frames(dir: &Path) -> io::Result<FrameListing> {
     let mut listed = Vec::new();
     let mut skipped = 0;
-    let mut head = vec![0u8; SUMMARY_READ_BYTES];
     for entry in std::fs::read_dir(dir)? {
         let path = entry?.path();
         if !path.is_file() {
             continue;
         }
-        let summary = File::open(&path).and_then(|mut file| {
-            let mut filled = 0;
-            while filled < head.len() {
-                match file.read(&mut head[filled..])? {
-                    0 => break,
-                    n => filled += n,
-                }
-            }
-            Ok(parse_summary(&head[..filled]).ok())
-        });
-        match summary {
+        match read_summary(&path) {
             Ok(Some(summary)) => listed.push(ListedFrame { path, summary }),
             Ok(None) | Err(_) => skipped += 1,
         }

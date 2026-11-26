@@ -7,15 +7,16 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `products_on`
+// These functions are ignored because they are not marked as `pub`: `products_at`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `hash`
 
 /// Every family, in toolbar and key order.
 List<FamilyInfo> productFamilies() =>
     RustLib.instance.api.crateApiProductsProductFamilies();
 
-/// The families and tilts site `icao`'s network offers (see
-/// `catalog::available_choices`).
+/// The families and tilts site `icao` offers (see
+/// `catalog::available_choices`): its network's, plus tilts below 0.5° at
+/// the few sites that publish them.
 List<ProductChoiceInfo> availableProducts({required String icao}) =>
     RustLib.instance.api.crateApiProductsAvailableProducts(icao: icao);
 
@@ -128,20 +129,18 @@ class ProductRef {
 
 /// One tilt a site offers for a family.
 class TiltInfo {
-  /// `0`, `a`, `1`, `b`, `2`, `3`, or `lr` (TDWR long range).
+  /// `x`, `y`, `z` (below 0.5°, a few sites), `0`, `a`, `1`, `b`, `2`,
+  /// `3`, or `lr` (TDWR long range).
   final String id;
 
-  /// The usual elevation; frames carry the real one.
-  final double nominalDeg;
+  /// The usual elevation; frames carry the real one. `None` below 0.5°,
+  /// where each site has its own.
+  final double? nominalDeg;
 
   /// TDWR's long-range scan (225 nmi), labelled `Long range`.
   final bool longRange;
 
-  const TiltInfo({
-    required this.id,
-    required this.nominalDeg,
-    required this.longRange,
-  });
+  const TiltInfo({required this.id, this.nominalDeg, required this.longRange});
 
   @override
   int get hashCode => id.hashCode ^ nominalDeg.hashCode ^ longRange.hashCode;

@@ -84,7 +84,14 @@ void main() {
 
     // Every mock:// frame is KTBW.
     await fakes.send(tester, 'live://KTBW/N0Q', [
-      for (var i = 0; i < 2; i++) LiveFrameInfo(path: 'mock://t$i', scanTimeEpoch: 1794931200 + 300 * i, seq: i),
+      for (var i = 0; i < 2; i++)
+        LiveFrameInfo(
+          path: 'mock://t$i',
+          scanTimeEpoch: 1794931200 + 300 * i,
+          seq: i,
+          cut: FrameCut.unknown,
+          sailsIndex: 0,
+        ),
     ]);
     RadarPainter? radar() => painters().whereType<RadarPainter>().firstOrNull;
     await _waitUntil(tester, () => radar() != null);
@@ -151,7 +158,14 @@ void main() {
     expect(fakes.opened.last.$1, 'live://KTBW/N0Q');
 
     await fakes.send(tester, 'live://KTBW/N0Q', [
-      for (var i = 0; i < 2; i++) LiveFrameInfo(path: 'mock://t$i', scanTimeEpoch: 1794931200 + 300 * i, seq: i),
+      for (var i = 0; i < 2; i++)
+        LiveFrameInfo(
+          path: 'mock://t$i',
+          scanTimeEpoch: 1794931200 + 300 * i,
+          seq: i,
+          cut: FrameCut.unknown,
+          sailsIndex: 0,
+        ),
     ]);
     List<CustomPainter?> painters() =>
         tester.widgetList<CustomPaint>(find.byType(CustomPaint)).map((p) => p.painter).toList();

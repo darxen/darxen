@@ -67,12 +67,21 @@ class FfiProductCatalog implements ProductCatalog {
 /// `availableProducts` from the bridge (named apart from the interface's).
 List<ProductChoiceInfo> availableProductsFor(String icao) => availableProducts(icao: icao);
 
-/// A tilt's label: the real angle once a frame has shown it (`0.5°`), the
-/// nominal one with `~` before (`~0.9°`), or `long range`.
+/// A tilt's label: the real angle once a frame has shown it (`0.5°`,
+/// `−0.2°`), the nominal one with `~` before (`~0.9°`), `below 0.5°` for a
+/// tilt below 0.5° not seen yet, or `long range`.
 String tiltLabel(TiltInfo tilt, double? realDeg) {
   if (tilt.longRange) return 'long range';
-  return realDeg != null ? '${realDeg.toStringAsFixed(1)}°' : '~${tilt.nominalDeg.toStringAsFixed(1)}°';
+  if (realDeg != null) return angleLabel(realDeg);
+  final nominal = tilt.nominalDeg;
+  return nominal == null ? 'below 0.5°' : '~${nominal.toStringAsFixed(1)}°';
 }
+
+/// `0.5°`, `−0.2°` (a real minus sign).
+String angleLabel(double deg) => '${deg.toStringAsFixed(1).replaceFirst('-', '\u2212')}°';
+
+/// A tilt below 0.5°, which only a few sites have.
+bool isSubHalfDegree(TiltInfo tilt) => tilt.nominalDeg == null && !tilt.longRange;
 
 /// The scan cadence of [frames] (oldest first), in seconds: the median gap
 /// between the newest [window] scans, clamped to 1–12 min; 5 min with fewer
@@ -244,6 +253,11 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
   /// `SITE/family/tilt` keys found stale.
   final _stale = <String>{};
 
+  /// `SITE/family/tilt` keys whose directory the server had no files in
+  /// ([LiveUpdate.noFrames]), and those that have shown frames.
+  final _empty = <String>{};
+  final _yielded = <String>{};
+
   late final List<FamilyInfo> _families = catalog.families();
   final _available = <String, List<ProductChoiceInfo>>{};
 
@@ -324,9 +338,36 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
     return _available[site] ??= catalog.availableProducts(site);
   }
 
-  /// The tilts [family] has at [selectedSite], lowest first.
-  List<TiltInfo> tiltsOf(Family family) =>
-      availableProducts.where((p) => p.family == family).firstOrNull?.tilts ?? const [];
+  /// The tilts [family] has at [selectedSite], lowest first. A tilt below
+  /// 0.5° other than the lowest is left out once its directory turned out
+  /// empty, unless it has shown frames this session (`y`/`z` exist at four
+  /// sites but are rarely filled).
+  List<TiltInfo> tiltsOf(Family family) {
+    final tilts = availableProducts.where((p) => p.family == family).firstOrNull?.tilts ?? const <TiltInfo>[];
+    final site = selectedSite;
+    if (site == null || _empty.isEmpty) return tilts;
+    return [
+      for (final (i, t) in tilts.indexed)
+        if (i == 0 || !isSubHalfDegree(t) || !_isEmpty(_key(site, family, t.id))) t,
+    ];
+  }
+
+  bool _isEmpty(String key) => _empty.contains(key) && !_yielded.contains(key);
+
+  /// Records whether the source watching [uri] has shown frames or found its
+  /// directory empty; true if what [tiltsOf] hides changed.
+  bool _noteYield(String? uri, LiveRadarController? source) {
+    final product = uri == null ? null : catalog.productOf(uri);
+    if (product == null || source == null) return false;
+    final key = _key(product.site, product.family, product.tiltId);
+    final before = _isEmpty(key);
+    if (source.frames.isNotEmpty) {
+      _yielded.add(key);
+    } else if (source.lastUpdate?.noFrames ?? false) {
+      _empty.add(key);
+    }
+    return _isEmpty(key) != before;
+  }
 
   /// Whether [selectedSite] offers [family].
   bool offers(Family family) => tiltsOf(family).isNotEmpty;
@@ -381,9 +422,9 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
       if (from == null || from.longRange) return tilts.first.id;
       final candidates = tilts.where((t) => !t.longRange).toList();
       if (candidates.isEmpty) return tilts.first.id;
-      candidates.sort(
-        (a, b) => (a.nominalDeg - from.nominalDeg).abs().compareTo((b.nominalDeg - from.nominalDeg).abs()),
-      );
+      // Below 0.5° counts as 0.5° here.
+      double angle(TiltInfo t) => t.nominalDeg ?? 0.5;
+      candidates.sort((a, b) => (angle(a) - angle(from)).abs().compareTo((angle(b) - angle(from)).abs()));
       return candidates.first.id;
     }
 
@@ -535,6 +576,7 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
   void _onPending() {
     final pending = _pending;
     if (pending == null) return;
+    final emptyChanged = _noteYield(_pendingUri, pending);
     if (pending.frames.isNotEmpty) {
       final gate = _pendingGate!;
       if (!_passes(gate, pending)) {
@@ -562,7 +604,7 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
         pending.streamError ??
         update?.error ??
         (update != null && update.offline ? 'the server could not be reached' : null);
-    if (error != _switchError) {
+    if (error != _switchError || emptyChanged) {
       _switchError = error;
       notifyListeners();
     }
@@ -681,12 +723,13 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
     }
     final uri = _activeUri;
     final active = _active;
+    final emptyChanged = _noteYield(uri, active);
     final product = uri == null ? null : catalog.productOf(uri);
-    if (product == null || active == null || active.frames.isEmpty) return false;
+    if (product == null || active == null || active.frames.isEmpty) return emptyChanged;
     final key = _key(product.site, product.family, product.tiltId);
     final newest = active.frames.last.scanTimeEpoch.toInt();
     final stale = (_siteNewest[product.site] ?? newest) - newest > staleAfterSeconds;
-    return stale ? _stale.add(key) : _stale.remove(key);
+    return (stale ? _stale.add(key) : _stale.remove(key)) | emptyChanged;
   }
 
   void _cancelPending() {

@@ -1,4 +1,5 @@
 import 'package:clock/clock.dart';
+import 'package:darxen/src/rust/api/annotation.dart' show FrameCut;
 import 'package:darxen/src/rust/api/live.dart';
 import 'package:darxen/src/rust/api/products.dart';
 import 'package:darxen/widgets/radar_source_controller.dart';
@@ -14,7 +15,14 @@ int _now() => clock.now().millisecondsSinceEpoch ~/ 1000;
 
 /// [n] scans [gap] s apart, the newest at [newest], with paths [prefix]0….
 List<LiveFrameInfo> scans(String prefix, int newest, {int n = 4, int gap = 300}) => [
-  for (var i = 0; i < n; i++) LiveFrameInfo(path: '$prefix$i', scanTimeEpoch: newest - gap * (n - 1 - i), seq: i),
+  for (var i = 0; i < n; i++)
+    LiveFrameInfo(
+      path: '$prefix$i',
+      scanTimeEpoch: newest - gap * (n - 1 - i),
+      seq: i,
+      cut: FrameCut.unknown,
+      sailsIndex: 0,
+    ),
 ];
 
 void main() {
@@ -143,6 +151,7 @@ void main() {
     addTearDown(again.dispose);
     fakes.streams['live://KTBW/N0U']!.add(
       LiveUpdate(
+        noFrames: false,
         site: 'KTBW',
         product: 'N0U',
         frames: scans('u', _now() - 300),
