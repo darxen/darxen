@@ -530,4 +530,23 @@ void main() {
       expect(baseConfig.withNextTimeDisplay().time, TimeDisplay.utc);
     });
   });
+
+  test('zone names are shortened; unknown long ones fall back to the offset', () {
+    for (final (name, short) in [
+      ('Eastern Standard Time', 'EST'),
+      ('Central Daylight Time', 'CDT'),
+      ('Hawaii-Aleutian Standard Time', 'HST'),
+      ('Central European Summer Time', 'CEST'),
+      ('Coordinated Universal Time', 'UTC'),
+      ('EST', 'EST'),
+      ('AKDT', 'AKDT'),
+      ('UTC', 'UTC'),
+      ('GMT-5', ''),
+      ('GMT+05:30', ''),
+      ('Some Unlisted Standard Time', ''),
+      ('', ''),
+    ]) {
+      expect(shortZoneName(name), short, reason: name);
+    }
+  });
 }

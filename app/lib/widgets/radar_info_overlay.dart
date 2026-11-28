@@ -72,8 +72,65 @@ typedef LocalZoneAt = (int offsetSeconds, String abbrev) Function(
 /// every frame with its own offset.
 (int, String) systemZoneAt(int epochSeconds) {
   final t = DateTime.fromMillisecondsSinceEpoch(epochSeconds * 1000);
-  return (t.timeZoneOffset.inSeconds, t.timeZoneName);
+  return (t.timeZoneOffset.inSeconds, shortZoneName(t.timeZoneName));
 }
+
+/// [name] as an abbreviation: `EST`, `CEST`. Browsers (and Windows) name
+/// zones in full, `Eastern Standard Time`: known names are shortened, and
+/// other long or numeric ones (`GMT-5`) give `''`, which the annotations show
+/// as the offset (`UTC−5`). Already-short names (Linux, macOS, Android) pass.
+String shortZoneName(String name) {
+  final trimmed = name.trim();
+  if (RegExp(r'^[A-Za-z]{2,5}$').hasMatch(trimmed)) return trimmed;
+  return _zoneAbbreviations[trimmed] ?? '';
+}
+
+/// Full zone names as browsers and Windows give them.
+const _zoneAbbreviations = {
+  'Eastern Standard Time': 'EST',
+  'Eastern Daylight Time': 'EDT',
+  'Central Standard Time': 'CST',
+  'Central Daylight Time': 'CDT',
+  'Mountain Standard Time': 'MST',
+  'Mountain Daylight Time': 'MDT',
+  'US Mountain Standard Time': 'MST',
+  'Pacific Standard Time': 'PST',
+  'Pacific Daylight Time': 'PDT',
+  'Alaska Standard Time': 'AKST',
+  'Alaska Daylight Time': 'AKDT',
+  'Alaskan Standard Time': 'AKST',
+  'Alaskan Daylight Time': 'AKDT',
+  'Hawaii-Aleutian Standard Time': 'HST',
+  'Hawaii-Aleutian Daylight Time': 'HDT',
+  'Hawaiian Standard Time': 'HST',
+  'Atlantic Standard Time': 'AST',
+  'Atlantic Daylight Time': 'ADT',
+  'Newfoundland Standard Time': 'NST',
+  'Newfoundland Daylight Time': 'NDT',
+  'Chamorro Standard Time': 'ChST',
+  'Samoa Standard Time': 'SST',
+  'Coordinated Universal Time': 'UTC',
+  'Greenwich Mean Time': 'GMT',
+  'British Summer Time': 'BST',
+  'Irish Standard Time': 'IST',
+  'Western European Standard Time': 'WET',
+  'Western European Summer Time': 'WEST',
+  'Central European Standard Time': 'CET',
+  'Central European Summer Time': 'CEST',
+  'Eastern European Standard Time': 'EET',
+  'Eastern European Summer Time': 'EEST',
+  'India Standard Time': 'IST',
+  'Japan Standard Time': 'JST',
+  'Korean Standard Time': 'KST',
+  'China Standard Time': 'CST',
+  'Australian Eastern Standard Time': 'AEST',
+  'Australian Eastern Daylight Time': 'AEDT',
+  'Australian Central Standard Time': 'ACST',
+  'Australian Central Daylight Time': 'ACDT',
+  'Australian Western Standard Time': 'AWST',
+  'New Zealand Standard Time': 'NZST',
+  'New Zealand Daylight Time': 'NZDT',
+};
 
 extension AnnotationConfigEdits on AnnotationConfig {
   AnnotationConfig copyWith({
