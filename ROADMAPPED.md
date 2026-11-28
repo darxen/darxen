@@ -1448,3 +1448,62 @@
     - `tools/build-web.sh` builds `app/build/web` (67 MB): `pkg/darxen_bridge_bg.wasm` (1.0 MB), `main.dart.js`, `assets/shaders/radar.frag`, fonts and 18 MB of shapefiles.
     - **Smoke test**: served `build/web` locally with COOP/COEP headers and opened it in the browser pane. The wasm bridge loaded; the national map drew; ZIP search (`33602`) listed Tampa-area radars; picking a site sent the watcher to `/tgftp/…/SI.kmlb/` and showed `no frames available` (no proxy there). Live data in a browser waits for the `/tgftp` proxy (next section).
   - **Not done**: the Dart side is compiled with dart2js. FRB's own web code fails Flutter's `--wasm` dry run (`invalid_runtime_check_with_js_interop_types`), so a dart2wasm build waits on FRB. `CacheStorageFrameStore` has not been exercised in a browser with real frames (that needs the proxy).
+
+## `app.darxen.org` Cloudflare Pages deployment & `/tgftp/*` edge-caching proxy
+- **Goal**: Package the Flutter Web build and a zero-cost Cloudflare Pages Function (`/tgftp/*`) so `https://app.darxen.org` can be deployed to Cloudflare Pages' free tier with one command (or CI push), solving browser CORS, caching NWS directory listings and radar frames at Cloudflare's edge, and remaining drop-in compatible with a future `darxend` backend.
+- **Crate / File Targets**:
+  - `web/cloudflare/functions/tgftp/[[path]].js` (new): Cloudflare Pages Function proxying `/tgftp/SL.us008001/DF.of/DC.radar/*` to `https://tgftp.nws.noaa.gov/SL.us008001/DF.of/DC.radar/*` (or an `UPSTREAM_BASE_URL` environment variable so it can be pointed at a `darxend` server without redeploying the web app).
+  - `web/cloudflare/_headers` (new): static asset caching headers for Cloudflare Pages (`Cache-Control` for `.wasm`, `.shp`, `.shx`, `.dbf`, fonts, and `index.html`).
+  - `web/cloudflare/wrangler.toml` (new): Cloudflare Pages project config (`name = "darxen-app"`, `pages_build_output_dir = "../../app/build/web"`).
+  - `tools/build-web.sh`: copy `web/cloudflare/_headers` into `app/build/web/` and stage the Pages output so `npx wrangler pages deploy app/build/web` (or Cloudflare git integration) deploys both the static app and `functions/tgftp/[[path]].js`.
+  - `web/cloudflare/test_proxy.mjs` (new): Node.js unit test for the Pages Function request validation, upstream URL mapping, edge cache keys, and cache headers.
+  - Remove `darxen.org website build and publish (cloudflare free static hosting)` from `# Planning` once complete (or split marketing landing page vs `app.darxen.org` if desired).
+- **Technical Design**:
+  - **Path & method security in `functions/tgftp/[[path]].js`**:
+    - Only allow `GET`, `HEAD`, and `OPTIONS`.
+    - Validate that the path matches `/^SL\.us008001\/DF\.of\/DC\.radar\/DS\.[A-Za-z0-9_]+\/SI\.[a-z0-9]{4}\/(?:sn\.(?:[0-9]{4}|last))?$/`. Reject any other path or traversal (`..`) with `403 Forbidden`, so the proxy can never be abused as an open relay.
+  - **Edge caching (`caches.default`) & NWS server etiquette**:
+    - **Directory listings** (trailing `/`):
+      - Cache key: normalized upstream directory URL (ignoring query params).
+      - Check `caches.default.match(cacheKey)`. On miss, fetch upstream with `User-Agent: darxen-web/0.1 (+https://app.darxen.org)` and a 10 s timeout.
+      - Verify status 200 and that the body contains `Index of /` (so a captive error or auth page is never cached as a valid listing).
+      - Store in `caches.default` and return with `Cache-Control: public, max-age=20, s-maxage=30, stale-while-revalidate=30`. Regardless of how many browser users watch a site, Cloudflare hits `tgftp.nws.noaa.gov` at most once every 30 s per active directory.
+    - **Ring files (`sn.NNNN` / `sn.last`)**:
+      - When the client passes `?m=<mtime_epoch>` on `sn.NNNN`, include `?m=<mtime_epoch>` in the Cloudflare edge `cacheKey` (while stripping `?m=...` before requesting from `tgftp.nws.noaa.gov`), and return `Cache-Control: public, max-age=86400, s-maxage=86400, immutable`.
+      - Because `sn.NNNN` at a given `mtime` never changes, both the browser's disk HTTP cache and Cloudflare's edge cache serve it with **zero** upstream NWS traffic after the first download.
+      - Without `?m=` (or for `sn.last`), use `Cache-Control: public, max-age=30, s-maxage=30`.
+    - **CORS headers**: add `Access-Control-Allow-Origin: *` (or `https://app.darxen.org` + `http://localhost:*` for local `flutter run -d chrome` testing against the deployed proxy).
+  - **Static asset & cross-origin isolation headers (`_headers`)**:
+    - All HTML / app routes (`/*`): set
+      - `Cross-Origin-Opener-Policy: same-origin`
+      - `Cross-Origin-Embedder-Policy: require-corp`
+      because `flutter_rust_bridge_codegen build-web` compiles `darxen_bridge_bg.wasm` with WASM threads (`SharedArrayBuffer`), which browsers only enable in a cross-origin isolated context.
+    - `/assets/shapefiles/*` and `/pkg/*.wasm`: `Cache-Control: public, max-age=604800` (with ETag revalidation) so returning users don't re-download the ~18 MB (5 MB brotli) shapefiles or WASM binary.
+  - **Local dev & deployment workflow**:
+    - Document in `app/README.md` how to run locally (`flutter run -d chrome --dart-define=DARXEN_HTTPS_BASE=https://app.darxen.org/tgftp` or via `npx wrangler pages dev app/build/web`) and how to deploy to `app.darxen.org` (`tools/build-web.sh && npx wrangler pages deploy`).
+- **Verification / Done Criteria**:
+  - `node web/cloudflare/test_proxy.mjs` passes:
+    - allows valid directory and `sn.0042?m=1794281220` paths;
+    - rejects non-radar paths, `..`, and `POST` requests with 403/405;
+    - strips `?m=` from the upstream NWS URL while keeping it in the edge cache key and returning `immutable` `Cache-Control`;
+    - refuses to cache a 200 HTML response that lacks `Index of /`;
+    - sets 30 s `s-maxage` on directory listings and attaches CORS headers.
+  - `tools/build-web.sh` produces a self-contained deployment directory in `app/build/web` with `_headers`, `pkg/darxen_bridge_bg.wasm`, and `functions/tgftp/[[path]].js` wired for Wrangler.
+  - Boot the built bundle locally with a static server (or headless Chrome / integration test) and verify that `app/build/web/index.html` loads `darxen_bridge_bg.wasm`, renders the initial `NationalMapView` + `WelcomeCard`, and searches sites/ZIP codes in the browser.
+- **Completed 2026-11-28.** Implementation notes:
+  - **Proxy**: the logic is in `web/cloudflare/lib/tgftp_proxy.js` (`handle(request, {fetch, cache, upstream, waitUntil})`, with `parseRadarPath`, `upstreamUrl` and `cacheKey`), so Node can test it. `functions/tgftp/[[path]].js` is a thin `onRequest` passing in the global `fetch`, `caches.default`, `env.UPSTREAM_BASE_URL` and `waitUntil`.
+    - **Paths**: the spec's regex, plus a `..` check on both the raw and the decoded path; 403 otherwise. `OPTIONS` answers 204 with CORS; other methods get 405 with `Allow`. `HEAD` returns the GET's headers.
+    - **Listings**: cache key is the upstream URL without the query. 200 + `Index of /` is cached with the spec's `Cache-Control`. 200 without it, other statuses, and timeouts give 502 `no-store`, never cached. 403/404 pass through (the app reads them as an empty ring) with the 30 s header, uncached.
+    - **Ring files**: fetched with `redirect: 'manual'`, and tgftp's 301 for a missing slot becomes a 404, so the browser never follows it to an un-proxied directory. `?m=` counts only on `sn.NNNN` with digits.
+    - **Beyond the spec**: a file is cached immutable only when the upstream `Last-Modified` falls in the minute `?m=` names, or is absent. A slot rewritten between the client's listing and its download then gets the 30 s header, rather than a day under the old generation's key.
+    - CORS also sends `Cross-Origin-Resource-Policy: cross-origin`, so a cross-origin isolated page elsewhere (local `flutter run`) can load from the deployed proxy. Responses carry `X-Darxen-Cache: HIT|MISS`.
+  - **`_headers`**: COOP/COEP on `/*`. `no-cache` on the entry points (`/`, `index.html`, `flutter_bootstrap.js`, `flutter_service_worker.js`, `main.dart.js`, `pkg/darxen_bridge.js`). A week on `/pkg/*.wasm`, `/assets/assets/shapefiles/*` (where Flutter puts the `.shp`/`.shx`/`.dbf`), fonts and `canvaskit/`.
+  - **`wrangler.toml`**: `name = "darxen-app"`, `pages_build_output_dir = "../../app/build/web"`, `UPSTREAM_BASE_URL` under `[vars]`. `web/cloudflare/package.json` sets `"type": "module"` and test/dev/deploy scripts.
+  - **Deviation, deployment layout**: `tools/build-web.sh` copies `_headers` into `app/build/web` and checks it is there, but does not copy `functions/`. Wrangler compiles `functions/` from its working directory, and a copy inside the output directory would be published as static files. Deploy with `cd web/cloudflare && npx wrangler pages deploy`; with git integration, the project root is `web/cloudflare`. `app/README.md` documents both, plus the custom-domain requirement (the Cache API does nothing on `*.pages.dev`).
+  - **`web/cloudflare/dev_server.mjs`** (beyond the spec): a Node server for `app/build/web` that applies `_headers` and routes `/tgftp/*` through `handle()`, with real `fetch` and an in-memory cache. It gives a local Pages-like run without Wrangler.
+  - **Planning**: removed `darxen.org website build and publish`. A marketing landing page at `darxen.org` was not split out; add one back if wanted.
+  - **Verification**:
+    - `node web/cloudflare/test_proxy.mjs` passes 9 tests, with fake upstream and cache: allowed directory and `sn.0042?m=1794281220` paths; 403 for ten other paths (traversal and `%2e%2e` included) and 405 for POST/PUT/DELETE/PATCH, with no upstream request; listings fetched once with the User-Agent and a timeout, then served from the edge cache keyed without the query, 30 s `s-maxage` and CORS on both; a sign-in page refused and not cached; 404/503/unreachable; `?m=` dropped upstream but in the key, immutable, a new key per generation; the 30 s header without `?m=`, for `sn.last` and for a moved-on slot; 301 → 404; HEAD; `UPSTREAM_BASE_URL`.
+    - `tools/build-web.sh` builds `app/build/web` with `_headers`, `pkg/darxen_bridge_bg.wasm` and the rest.
+    - **Local boot, 2026-11-28 20:24Z**: `dev_server.mjs` served the build with COOP/COEP, and the page reported `crossOriginIsolated: true`. The wasm bridge loaded, the national map and welcome card drew, and searching `KTBW` and picking it showed a **live** 12-frame KTBW loop (VCP 215, max 41 dBZ) through the proxy: one listing and one `sn.NNNN?m=<mtime>` per frame. A reload restored KTBW from CacheStorage (13 entries) with **no** proxy requests (the listing was under 60 s old).
+  - **Not done**: no deployment to Cloudflare (no account access here, and Wrangler was not downloaded), so `caches.default` on the edge, the Pages `_headers` and the custom domain are unverified on Cloudflare itself.

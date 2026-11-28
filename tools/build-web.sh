@@ -10,24 +10,32 @@
 #    nightly toolchain with `rust-src`, and the wasm32-unknown-unknown target.
 # 2. `flutter build web --release` compiles the Dart and copies app/web/
 #    (pkg/ included) and the assets into app/build/web/.
+# 3. web/cloudflare/_headers (cross-origin isolation, asset caching) is
+#    copied in: app/build/web is the Cloudflare Pages output directory.
+#    The /tgftp/* proxy is a Pages Function, deployed from web/cloudflare
+#    (Wrangler reads functions/ from its working directory, and a copy in
+#    the output would be published as static files):
+#      cd web/cloudflare && npx wrangler pages deploy
+#    `node web/cloudflare/dev_server.mjs` serves the build the same way
+#    locally.
 #
 # The bridge's threads use SharedArrayBuffer, so the page must be served
-# cross-origin isolated:
-#   Cross-Origin-Opener-Policy: same-origin
-#   Cross-Origin-Embedder-Policy: require-corp
-# (`flutter run -d chrome` takes them as --web-header=…; see app/README.md).
+# cross-origin isolated (_headers does it on Pages; `flutter run -d chrome`
+# takes the headers as --web-header=…; see app/README.md).
 # Live data comes from `<origin>/tgftp/…` unless built with
 # --dart-define=DARXEN_HTTPS_BASE=<url>.
 set -euo pipefail
 
-app="$(cd "$(dirname "$0")/../app" && pwd)"
+root="$(cd "$(dirname "$0")/.." && pwd)"
+app="$root/app"
 cd "$app"
 
 flutter_rust_bridge_codegen build-web --release
 flutter build web --release "$@"
 
 out="$app/build/web"
-for f in pkg/darxen_bridge_bg.wasm pkg/darxen_bridge.js main.dart.js flutter_bootstrap.js \
+cp "$root/web/cloudflare/_headers" "$out/_headers"
+for f in _headers pkg/darxen_bridge_bg.wasm pkg/darxen_bridge.js main.dart.js flutter_bootstrap.js \
   assets/AssetManifest.bin assets/assets/shapefiles; do
   if [[ ! -e "$out/$f" ]]; then
     echo "build-web: missing $out/$f" >&2

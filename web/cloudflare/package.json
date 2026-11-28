@@ -1,0 +1,10 @@
+{
+  "name": "darxen-app-pages",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node test_proxy.mjs",
+    "dev": "node dev_server.mjs",
+    "deploy": "wrangler pages deploy"
+  }
+}

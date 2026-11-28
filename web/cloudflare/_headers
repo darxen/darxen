@@ -1,0 +1,34 @@
+# Cloudflare Pages response headers for app.darxen.org (copied into
+# app/build/web by tools/build-web.sh). /tgftp/* is answered by the Pages
+# Function, which sets its own.
+
+# The bridge's WASM threads need SharedArrayBuffer: cross-origin isolation.
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+
+# The entry points change with every deploy: always revalidate.
+/
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache
+/flutter_bootstrap.js
+  Cache-Control: no-cache
+/flutter_service_worker.js
+  Cache-Control: no-cache
+/main.dart.js
+  Cache-Control: no-cache
+/pkg/darxen_bridge.js
+  Cache-Control: no-cache
+
+# Large and rarely changed: a week, then ETag revalidation.
+/pkg/*.wasm
+  Cache-Control: public, max-age=604800
+/assets/assets/shapefiles/*
+  Cache-Control: public, max-age=604800
+/assets/fonts/*
+  Cache-Control: public, max-age=604800
+/assets/assets/fonts/*
+  Cache-Control: public, max-age=604800
+/canvaskit/*
+  Cache-Control: public, max-age=604800

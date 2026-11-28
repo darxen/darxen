@@ -1,0 +1,11 @@
+# Cloudflare Pages project for app.darxen.org: the Flutter web build
+# (tools/build-web.sh) plus the /tgftp/* proxy in functions/.
+# Deploy from this directory, where Wrangler finds functions/:
+#   cd web/cloudflare && npx wrangler pages deploy
+name = "darxen-app"
+pages_build_output_dir = "../../app/build/web"
+compatibility_date = "2026-11-01"
+
+[vars]
+# Where /tgftp/* goes; a darxend server can take over without a new build.
+UPSTREAM_BASE_URL = "https://tgftp.nws.noaa.gov"
