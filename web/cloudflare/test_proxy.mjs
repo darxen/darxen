@@ -9,6 +9,7 @@ import {
   SHORT_CACHE_CONTROL,
   USER_AGENT,
   cacheKey,
+  settled,
   handle,
   parseRadarPath,
   upstreamUrl,
@@ -45,7 +46,10 @@ function fakeUpstream(routes) {
   return { fetch, requests };
 }
 
-async function run(path, { method = 'GET', routes = {}, cache = new FakeCache(), upstream } = {}) {
+// After every Last-Modified below has settled.
+const LATER = Date.parse('2026-11-12T07:00:00Z');
+
+async function run(path, { method = 'GET', routes = {}, cache = new FakeCache(), upstream, now = () => LATER } = {}) {
   const pending = [];
   const { fetch, requests } = fakeUpstream(routes);
   const response = await handle(new Request(`${ORIGIN}/tgftp/${path}`, { method }), {
@@ -53,6 +57,7 @@ async function run(path, { method = 'GET', routes = {}, cache = new FakeCache(),
     cache,
     upstream,
     waitUntil: (p) => pending.push(p),
+    now,
   });
   await Promise.all(pending);
   return { response, requests, cache };
@@ -193,6 +198,22 @@ test('without ?m=, for sn.last, or when the slot moved on, files are cached 30 s
     const { response } = await run(path, { routes });
     assert.equal(response.headers.get('Cache-Control'), SHORT_CACHE_CONTROL, path);
   }
+});
+
+test('a file written in the last minute may be partial: cached 30 s, not immutable', async () => {
+  const file = `${DIR}sn.0042`;
+  const written = Date.parse('2026-11-12T06:07:40Z');
+  const m = Date.parse('2026-11-12T06:07:00Z') / 1000;
+  const routes = {
+    [`${NWS}/${file}`]: () => new Response('part', { headers: { 'Last-Modified': new Date(written).toUTCString() } }),
+  };
+  const writing = await run(`${file}?m=${m}`, { routes, now: () => written + 5_000 });
+  assert.equal(writing.response.headers.get('Cache-Control'), SHORT_CACHE_CONTROL);
+  const done = await run(`${file}?m=${m}`, { routes, now: () => written + 60_000 });
+  assert.equal(done.response.headers.get('Cache-Control'), IMMUTABLE_CACHE_CONTROL);
+
+  assert.equal(settled(undefined, LATER), false, 'no Last-Modified: no telling');
+  assert.equal(settled('garbage', LATER), false);
 });
 
 test('a missing ring file (tgftp redirects) is a 404, not a redirect', async () => {

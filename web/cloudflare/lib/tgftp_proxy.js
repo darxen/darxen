@@ -8,7 +8,9 @@
 //   directory. A 200 that is not an `Index of /` page is never cached.
 // * `sn.NNNN?m=<mtime>` names one generation of a ring slot: cached at the
 //   edge and in browsers for a day as immutable. `?m=` is part of the edge
-//   cache key and dropped upstream.
+//   cache key and dropped upstream. A file modified in the last minute may
+//   still be being written (tgftp serves it partial), so it is cached
+//   briefly instead.
 //
 // Pure apart from `fetch` and the cache, both passed in, so
 // `test_proxy.mjs` runs it under Node.
@@ -16,6 +18,8 @@
 export const DEFAULT_UPSTREAM = 'https://tgftp.nws.noaa.gov';
 export const USER_AGENT = 'darxen-web/0.1 (+https://app.darxen.org)';
 export const UPSTREAM_TIMEOUT_MS = 10_000;
+/** How long after its last write a ring file is taken as complete. */
+export const SETTLE_MS = 60_000;
 
 export const LISTING_CACHE_CONTROL = 'public, max-age=20, s-maxage=30, stale-while-revalidate=30';
 export const IMMUTABLE_CACHE_CONTROL = 'public, max-age=86400, s-maxage=86400, immutable';
@@ -92,12 +96,21 @@ export function sameGeneration(lastModified, mtime) {
 }
 
 /**
+ * Whether a file last modified at `lastModified` has stopped changing by
+ * `now` (ms). Without the header there is no telling.
+ */
+export function settled(lastModified, now) {
+  const ms = Date.parse(lastModified ?? '');
+  return !Number.isNaN(ms) && now - ms >= SETTLE_MS;
+}
+
+/**
  * Handles one request.
  *
  * @param {Request} request
- * @param {{fetch: typeof fetch, cache: Cache, upstream?: string, waitUntil?: (p: Promise<unknown>) => void}} deps
+ * @param {{fetch: typeof fetch, cache: Cache, upstream?: string, waitUntil?: (p: Promise<unknown>) => void, now?: () => number}} deps
  */
-export async function handle(request, { fetch, cache, upstream, waitUntil = () => {} }) {
+export async function handle(request, { fetch, cache, upstream, waitUntil = () => {}, now = Date.now }) {
   if (request.method === 'OPTIONS') return respond(204, null);
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return respond(405, 'method not allowed', { Allow: 'GET, HEAD, OPTIONS' });
@@ -105,7 +118,7 @@ export async function handle(request, { fetch, cache, upstream, waitUntil = () =
   const target = parseRadarPath(request.url);
   if (target == null) return respond(403, 'forbidden: not a radar path');
 
-  const response = await (target.kind === 'dir' ? listing : ringFile)(target, { fetch, cache, upstream, waitUntil });
+  const response = await (target.kind === 'dir' ? listing : ringFile)(target, { fetch, cache, upstream, waitUntil, now });
   return request.method === 'HEAD' ? new Response(null, { status: response.status, headers: response.headers }) : response;
 }
 
@@ -146,7 +159,7 @@ async function listing(target, { fetch, cache, upstream, waitUntil }) {
   return withCors(fresh, { 'X-Darxen-Cache': 'MISS' });
 }
 
-async function ringFile(target, { fetch, cache, upstream, waitUntil }) {
+async function ringFile(target, { fetch, cache, upstream, waitUntil, now }) {
   const key = cacheKey(upstream, target);
   const hit = await cache.match(key);
   if (hit) return withCors(hit, { 'X-Darxen-Cache': 'HIT' });
@@ -162,15 +175,17 @@ async function ringFile(target, { fetch, cache, upstream, waitUntil }) {
   if (response.status !== 200) return respond(502, `upstream: HTTP ${response.status}`);
 
   const bytes = await response.arrayBuffer();
-  // Immutable only when the slot still holds the generation asked for: a
+  const lastModified = response.headers.get('Last-Modified');
+  // Immutable only when the slot still holds the generation asked for (a
   // slot rewritten since the client's listing must not be cached forever
-  // under the old mtime.
-  const immutable = target.mtime != null && sameGeneration(response.headers.get('Last-Modified'), target.mtime);
+  // under the old mtime) and has finished being written (nor may a partial
+  // file).
+  const immutable =
+    target.mtime != null && sameGeneration(lastModified, target.mtime) && settled(lastModified, now());
   const headers = {
     'Content-Type': 'application/octet-stream',
     'Cache-Control': immutable ? IMMUTABLE_CACHE_CONTROL : SHORT_CACHE_CONTROL,
   };
-  const lastModified = response.headers.get('Last-Modified');
   if (lastModified) headers['Last-Modified'] = lastModified;
   const fresh = new Response(bytes, { status: 200, headers });
   waitUntil(cache.put(key, fresh.clone()));

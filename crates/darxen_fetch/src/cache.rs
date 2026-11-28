@@ -217,7 +217,12 @@ impl DiskCache {
 /// source's); otherwise why not.
 pub fn validate_frame_bytes(source: &SourceId, bytes: &[u8]) -> Result<DateTime<Utc>, String> {
     let framed = wmo::frame(bytes).map_err(|e| e.to_string())?;
-    let (_, description) = parse_headers(framed.message).map_err(|e| e.to_string())?;
+    let (header, description) = parse_headers(framed.message).map_err(|e| e.to_string())?;
+    // A file fetched while tgftp was still writing it has whole headers but
+    // is cut short: the message header gives the full (compressed) length.
+    if (framed.message.len() as u64) < u64::from(header.length) {
+        return Err(format!("truncated: {} of {} bytes", framed.message.len(), header.length));
+    }
     if let Some(code) = source.product().product_code()
         && description.product_code != code
     {
@@ -263,6 +268,22 @@ mod tests {
         assert_eq!(parse_cache_file_name(&name), Some((scan, mtime, 87)));
         for junk in [".last_check", "x.sn", "1_2.sn", "1_2_3_4.sn", "1_2_3.sn.tmp", ".1_2_3.sn.9.0.tmp"] {
             assert_eq!(parse_cache_file_name(junk), None, "{junk}");
+        }
+    }
+
+    #[test]
+    fn truncated_frames_are_rejected() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../darxen_core/tests");
+        let source = SourceId::new("KTBW", "N0Q").unwrap();
+        for name in ["fixtures/p94r0-sample.sn", "samples/sails-krtx-base.sn", "samples/sails-krtx-supp.sn"] {
+            let bytes = fs::read(dir.join(name)).unwrap();
+            assert!(validate_frame_bytes(&source, &bytes).is_ok(), "{name}");
+            // Cut anywhere past the headers, as by a download of a file
+            // tgftp is still writing.
+            for keep in [bytes.len() - 1, bytes.len() / 2, 200] {
+                let err = validate_frame_bytes(&source, &bytes[..keep]).unwrap_err();
+                assert!(err.starts_with("truncated:"), "{name} at {keep}: {err}");
+            }
         }
     }
 

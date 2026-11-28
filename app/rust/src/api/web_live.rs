@@ -230,8 +230,12 @@ mod tests {
         let velocity = inspect_frame_bytes("live://KRTX/N0U".into(), 42, 1_795_000_020, bytes.clone());
         assert!(velocity.unwrap_err().contains("product code 94"), "wrong product");
         assert!(inspect_frame_bytes("live://KRTX/N0Q".into(), 42, 0, b"not a radar file".to_vec()).is_err());
-        // A damaged header. (Headers only, as the native cache checks: the
-        // radials are decoded when the frame is shown.)
+        // A file cut short, as when fetched while tgftp was writing it. (The
+        // length is checked, as the native cache does; the radials are
+        // decoded when the frame is shown.)
+        let partial = inspect_frame_bytes("live://KRTX/N0Q".into(), 42, 0, bytes[..bytes.len() - 100].to_vec());
+        assert!(partial.unwrap_err().contains("truncated"));
+        // A damaged header.
         let mut damaged = bytes;
         damaged[..40].fill(b'?');
         assert!(inspect_frame_bytes("live://KRTX/N0Q".into(), 42, 0, damaged).is_err());
