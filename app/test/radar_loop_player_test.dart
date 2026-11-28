@@ -27,21 +27,27 @@ List<Duration> testDurations(List<int> scanTimes) => [
     Duration(milliseconds: i == scanTimes.length - 1 ? 1500 : 250),
 ];
 
-/// Everything is ready unless listed in [loading]; a preload of a loading
-/// frame completes when the test calls [finish], as a real load would.
+/// Everything is ready unless listed in [loading] or [broken]; a preload of
+/// a loading frame completes when the test calls [finish], as a real load
+/// would, and one of a broken frame fails.
 class FakePreloader implements FramePreloader {
   final loading = <String>{};
+  final broken = <String>{};
   final preloads = <String>[];
   final windows = <List<String>>[];
   final _pending = <String, Completer<void>>{};
   String? focused;
 
   @override
-  bool isReady(String path) => !loading.contains(path);
+  bool isReady(String path) =>
+      !loading.contains(path) && !broken.contains(path);
 
   @override
   Future<void> preload(String path) {
     preloads.add(path);
+    if (broken.contains(path)) {
+      return Future.error(StateError('$path: bzip2 decompression failed'));
+    }
     if (isReady(path)) return Future.value();
     return (_pending[path] ??= Completer<void>()).future;
   }
@@ -194,6 +200,56 @@ void main() {
     expect(player.index, 0, reason: 'the held time did not carry over');
     await wait(tester, 1);
     expect(player.index, 1);
+    player.pause();
+  });
+
+  testWidgets('skips a frame that fails to load', (tester) async {
+    preloader.broken.add('f2');
+    final player = playerFor(StaticLoopSource(window(0, 4)));
+    addTearDown(player.dispose);
+    await tester.pump(); // the preloads settle; f2's fails
+    expect(player.frameState(2), FrameLoadState.failed);
+    player.seek(0);
+    await start(tester, player);
+    await wait(tester, 250);
+    expect(player.index, 1);
+    await wait(tester, 250);
+    expect(player.index, 3, reason: 'past the broken frame, on schedule');
+    expect(player.buffering, isFalse);
+    player.pause();
+  });
+
+  testWidgets('a frame that fails while the player holds for it is skipped', (
+    tester,
+  ) async {
+    final player = playerFor(StaticLoopSource(window(0, 3)));
+    addTearDown(player.dispose);
+    preloader.loading.add('f2');
+    player.seek(1);
+    await start(tester, player);
+    await wait(tester, 250);
+    expect(player.buffering, isTrue);
+    // The load fails: the next preload of it errors too.
+    preloader.loading.remove('f2');
+    preloader.broken.add('f2');
+    preloader._pending.remove('f2')?.completeError(StateError('truncated'));
+    await tester.pump();
+    expect(player.index, 3);
+    expect(player.buffering, isFalse);
+    player.pause();
+  });
+
+  testWidgets('with every other frame broken, playback stays put', (
+    tester,
+  ) async {
+    preloader.broken.addAll(['f0', 'f1']);
+    final player = playerFor(StaticLoopSource(window(0, 2)));
+    addTearDown(player.dispose);
+    await tester.pump();
+    await start(tester, player);
+    await wait(tester, 5000);
+    expect(player.index, 2);
+    expect(player.buffering, isFalse);
     player.pause();
   });
 

@@ -299,6 +299,11 @@ class RadarLoopPlayer extends ChangeNotifier {
             onError: (Object _) {
               if (_disposed) return;
               _failed.add(path);
+              // Holding for this frame: it will not come, go on past it.
+              if (_playing && _buffering) {
+                _buffering = false;
+                _advance();
+              }
               notifyListeners();
             },
           ),
@@ -379,14 +384,15 @@ class RadarLoopPlayer extends ChangeNotifier {
     _timer = Timer(remaining.isNegative ? Duration.zero : remaining, _advance);
   }
 
-  /// The current frame's time is up: show the next one in the range, or hold
-  /// until it has loaded (its preload's completion calls back here).
+  /// The current frame's time is up: show the next one in the range that has
+  /// not failed to load, or hold until it has loaded (its preload's
+  /// completion or failure calls back here).
   void _advance() {
     _timer = null;
     if (!_playing || length < 2) return;
-    final start = rangeStartIndex;
-    final end = rangeEndIndex;
-    final next = index < start || index >= end ? start : index + 1;
+    final next = _nextPlayable();
+    // Every other frame in the range failed: stay on this one.
+    if (next == null) return;
     final path = frames[next].path;
     if (!preloader.isReady(path)) {
       if (!_buffering) {
@@ -400,6 +406,20 @@ class RadarLoopPlayer extends ChangeNotifier {
     _select(next);
     _frameStart = clock.now();
     _schedule();
+  }
+
+  /// The frame after the current one in the range (wrapping), skipping
+  /// frames that failed to load; `null` when every other one has.
+  int? _nextPlayable() {
+    final start = rangeStartIndex;
+    final end = rangeEndIndex;
+    var i = index;
+    for (var n = start; n <= end; n++) {
+      i = i < start || i >= end ? start : i + 1;
+      if (i == index) return null;
+      if (!_failed.contains(frames[i].path)) return i;
+    }
+    return null;
   }
 
   /// Asks for [count] frames (2–60): a live source backfills older scans, a
