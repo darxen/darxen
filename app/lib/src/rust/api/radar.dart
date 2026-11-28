@@ -8,19 +8,39 @@ import 'annotation.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `levels_to_rgba`, `live_cache`, `load_live`
+// These functions are ignored because they are not marked as `pub`: `levels_to_rgba`, `live_cache`, `load_live`, `web_frames`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`
+
+/// Holds `bytes` in memory as `path` (a [`WEB_CACHE_PREFIX`] path), for
+/// [`parse_radar_file`]. Replaces any earlier bytes at that path.
+void putCachedFrameBytes({required String path, required List<int> bytes}) =>
+    RustLib.instance.api.crateApiRadarPutCachedFrameBytes(
+      path: path,
+      bytes: bytes,
+    );
+
+/// Frees the in-memory frames under `prefix` that are not in `keep_paths`
+/// (a watch's window moved on). Returns how many were freed.
+int retainCachedFrames({
+  required String prefix,
+  required List<String> keepPaths,
+}) => RustLib.instance.api.crateApiRadarRetainCachedFrames(
+  prefix: prefix,
+  keepPaths: keepPaths,
+);
 
 /// Where live frames are cached (`<dir>/level3/<site>/<product>/`). Call
 /// before the first `live://` load on platforms without a usable default
 /// (mobile: pass the app's cache directory). Frames already loaded stay valid;
-/// later loads use the new directory.
+/// later loads use the new directory. Not used on the web (no files).
 void setRadarCacheDir({required String path}) =>
     RustLib.instance.api.crateApiRadarSetRadarCacheDir(path: path);
 
 /// Decodes a Level III file into a [`RadarFrame`].
 ///
 /// * Paths starting with [`MOCK_PATH_PREFIX`] return [`mock_radar_frame`].
+/// * [`WEB_CACHE_PREFIX`] paths decode the bytes [`put_cached_frame_bytes`]
+///   stored.
 /// * `live://<site>[/<product>]` (e.g. `live://KTBW/P94R0`, `live://KTBW`)
 ///   loads the newest scan from the NWS server through the on-disk cache:
 ///   cached scans are never downloaded twice, the server is listed at most

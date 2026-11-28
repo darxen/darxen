@@ -21,8 +21,12 @@ pub struct RadarDirectory {
 
 /// Lists the Level III files directly in `dir`, oldest scan first, keeping
 /// the most common site and product, each with its cut (SAILS repeats).
-/// Only each file's first 4 KiB is read.
+/// Only each file's first 4 KiB is read. Not available on the web (no
+/// directories).
 pub fn list_radar_frames(dir: String) -> Result<RadarDirectory, String> {
+    if cfg!(target_arch = "wasm32") {
+        return Err(format!("{dir}: directories are not used on the web"));
+    }
     let listing = list_frames(Path::new(&dir)).map_err(|e| format!("{dir}: {e}"))?;
     let keys: Vec<CutKey> = listing.frames.iter().map(|f| CutKey::from(&f.summary)).collect();
     Ok(RadarDirectory {

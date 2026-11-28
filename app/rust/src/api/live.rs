@@ -4,19 +4,19 @@
 //! Updates carry cache paths, not decoded data: Dart loads the frame it shows
 //! with `parse_radar_file(path)`.
 
-use std::{
-    ops::ControlFlow,
-    path::Path,
-    sync::{Arc, Mutex, PoisonError},
-};
+use std::sync::{Mutex, PoisonError};
+#[cfg(not(target_arch = "wasm32"))]
+use std::{ops::ControlFlow, path::Path, sync::Arc};
 
-use darxen_fetch::{MonitorConfig, MonitorUpdate, RadarCache, RadarMonitor, SourceId, LIVE_URI_SCHEME};
+use darxen_fetch::{SourceId, LIVE_URI_SCHEME};
+#[cfg(not(target_arch = "wasm32"))]
+use darxen_fetch::{MonitorConfig, MonitorUpdate, RadarCache, RadarMonitor};
 use flutter_rust_bridge::frb;
 
-use super::{
-    annotation::{frame_cut, FrameCut},
-    radar::live_cache,
-};
+use super::annotation::FrameCut;
+#[cfg(not(target_arch = "wasm32"))]
+use super::{annotation::frame_cut, radar::live_cache};
+#[cfg(not(target_arch = "wasm32"))]
 use crate::cut_memo::CutMemo;
 use crate::frb_generated::StreamSink;
 
@@ -66,14 +66,22 @@ pub struct LiveUpdate {
 }
 
 /// A watched `live://` source. Create it, then [`LiveWatch::subscribe`].
+///
+/// Native only: on the web [`LiveWatch::new`] fails, and the app watches
+/// with `WebLiveWatch` (Dart, over `api::web_live`) instead. The API is the
+/// same on every target, so the generated bindings are too.
 #[frb(opaque)]
 pub struct LiveWatch {
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     source: SourceId,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     product_label: String,
     frame_count: Mutex<u32>,
     /// The cache at creation: a later `set_radar_cache_dir` does not move a
     /// running watch.
+    #[cfg(not(target_arch = "wasm32"))]
     cache: Arc<RadarCache>,
+    #[cfg(not(target_arch = "wasm32"))]
     monitor: Mutex<Option<RadarMonitor>>,
 }
 
@@ -83,11 +91,16 @@ impl LiveWatch {
     #[frb(sync)]
     pub fn new(uri: String, frame_count: u32) -> Result<LiveWatch, String> {
         let source = SourceId::parse_live_uri(&uri).map_err(|e| e.to_string())?;
+        if cfg!(target_arch = "wasm32") {
+            return Err(format!("{uri}: on the web, live sources are watched by WebLiveWatch"));
+        }
         Ok(LiveWatch {
             product_label: product_label(&uri, &source),
             source,
             frame_count: Mutex::new(frame_count.max(1)),
+            #[cfg(not(target_arch = "wasm32"))]
             cache: live_cache(),
+            #[cfg(not(target_arch = "wasm32"))]
             monitor: Mutex::new(None),
         })
     }
@@ -96,24 +109,30 @@ impl LiveWatch {
     /// (no network), then one per poll. Subscribing again replaces the
     /// previous stream; closing the stream stops the watch.
     pub fn subscribe(&self, sink: StreamSink<LiveUpdate>) {
-        let site = self.source.site().to_ascii_uppercase();
-        let product = self.product_label.clone();
-        let config = MonitorConfig { frame_count: *lock(&self.frame_count) as usize, ..MonitorConfig::default() };
-        let mut cuts = CutMemo::default();
-        let monitor = RadarMonitor::start(Arc::clone(&self.cache), self.source.clone(), config, move |update| {
-            match sink.add(live_update(&site, &product, update, &mut cuts)) {
-                Ok(()) => ControlFlow::Continue(()),
-                Err(_) => ControlFlow::Break(()), // the Dart stream is gone
+        #[cfg(target_arch = "wasm32")]
+        drop(sink); // never constructed on the web
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let site = self.source.site().to_ascii_uppercase();
+            let product = self.product_label.clone();
+            let config = MonitorConfig { frame_count: *lock(&self.frame_count) as usize, ..MonitorConfig::default() };
+            let mut cuts = CutMemo::default();
+            let monitor = RadarMonitor::start(Arc::clone(&self.cache), self.source.clone(), config, move |update| {
+                match sink.add(live_update(&site, &product, update, &mut cuts)) {
+                    Ok(()) => ControlFlow::Continue(()),
+                    Err(_) => ControlFlow::Break(()), // the Dart stream is gone
+                }
+            });
+            if let Some(previous) = lock(&self.monitor).replace(monitor) {
+                stop_in_background(previous);
             }
-        });
-        if let Some(previous) = lock(&self.monitor).replace(monitor) {
-            stop_in_background(previous);
         }
     }
 
     /// Polls now instead of waiting for the next expected scan.
     #[frb(sync)]
     pub fn poll_now(&self) {
+        #[cfg(not(target_arch = "wasm32"))]
         if let Some(monitor) = lock(&self.monitor).as_ref() {
             monitor.poll_now();
         }
@@ -124,6 +143,7 @@ impl LiveWatch {
     #[frb(sync)]
     pub fn set_frame_count(&self, n: u32) {
         *lock(&self.frame_count) = n.max(1);
+        #[cfg(not(target_arch = "wasm32"))]
         if let Some(monitor) = lock(&self.monitor).as_ref() {
             monitor.set_frame_count(n as usize);
         }
@@ -133,6 +153,7 @@ impl LiveWatch {
     /// background and the server connection is closed.
     #[frb(sync)]
     pub fn stop(&self) {
+        #[cfg(not(target_arch = "wasm32"))]
         if let Some(monitor) = lock(&self.monitor).take() {
             stop_in_background(monitor);
         }
@@ -149,6 +170,7 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 /// Joining waits for a poll in progress (up to the FTP timeouts), which must
 /// not block the Dart thread that called.
 fn stop_in_background(monitor: RadarMonitor) {
@@ -156,7 +178,7 @@ fn stop_in_background(monitor: RadarMonitor) {
 }
 
 /// The product as the URI spelled it (`live://KTBW/N0Q` → `N0Q`).
-fn product_label(uri: &str, source: &SourceId) -> String {
+pub(crate) fn product_label(uri: &str, source: &SourceId) -> String {
     uri.get(LIVE_URI_SCHEME.len()..)
         .and_then(|rest| rest.split('/').nth(1))
         .filter(|p| !p.is_empty())
@@ -164,6 +186,7 @@ fn product_label(uri: &str, source: &SourceId) -> String {
         .to_ascii_uppercase()
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn live_update(site: &str, product: &str, update: MonitorUpdate, cuts: &mut CutMemo) -> LiveUpdate {
     let paths: Vec<&Path> = update.frames.iter().map(|f| f.path.as_path()).collect();
     let kinds = cuts.classify(&paths);

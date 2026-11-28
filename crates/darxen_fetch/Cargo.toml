@@ -7,9 +7,18 @@ description = "Live NEXRAD Level III fetching from the NWS tgftp server (HTTPS, 
 [dependencies]
 chrono = { version = "0.4.45", default-features = false, features = ["std", "clock"] }
 darxen_core = { version = "0.1.0", path = "../darxen_core" }
-suppaftp = { version = "12.2.1", default-features = false }
 thiserror = "2.0.21"
+
+# The transports: native only. On the web the browser fetches
+# (app/lib/src/web_live_watch.dart) and this crate supplies the parsing,
+# validation and scheduling.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+suppaftp = { version = "12.2.1", default-features = false }
 ureq = { version = "3.5.2", default-features = false, features = ["rustls", "gzip"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+# `Utc::now()` from the browser clock.
+chrono = { version = "0.4.45", default-features = false, features = ["std", "clock", "wasmbind"] }
 
 [dev-dependencies]
 tempfile = "3.27.0"

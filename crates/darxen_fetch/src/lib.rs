@@ -17,6 +17,11 @@
 //! * [`RadarMonitor`]: a background thread keeping the newest scans of a
 //!   source synced, polling about once per volume scan ([`PollSchedule`]).
 //!
+//! On `wasm32` only the pure parts build: sources and the catalogue,
+//! listings, frame validation and cache file names, and [`PollSchedule`].
+//! The transports, [`DiskCache`], [`RadarCache`] and [`RadarMonitor`] need
+//! sockets, files and threads, so the browser app does that part itself.
+//!
 //! ```no_run
 //! use darxen_fetch::{CacheConfig, RadarCache, SourceId};
 //!
@@ -29,19 +34,27 @@
 mod cache;
 pub mod listing;
 mod monitor;
+#[cfg(not(target_arch = "wasm32"))]
 mod radar_cache;
 pub mod remote;
 pub mod catalog;
 mod source;
 
-use std::{io, path::Path, path::PathBuf};
+#[cfg(not(target_arch = "wasm32"))]
+use std::path::Path;
+use std::{io, path::PathBuf};
 
 use thiserror::Error;
 
 /// The date-time crate used in this API (`DateTime<Utc>`).
 pub use chrono;
-pub use cache::{default_cache_dir, CachedFrame, DiskCache};
-pub use monitor::{MonitorConfig, MonitorUpdate, PollSchedule, PollState, RadarMonitor};
+pub use cache::{cache_file_name, parse_cache_file_name, validate_frame_bytes, CachedFrame};
+#[cfg(not(target_arch = "wasm32"))]
+pub use cache::{default_cache_dir, DiskCache};
+#[cfg(not(target_arch = "wasm32"))]
+pub use monitor::RadarMonitor;
+pub use monitor::{MonitorConfig, MonitorUpdate, PollSchedule, PollState};
+#[cfg(not(target_arch = "wasm32"))]
 pub use radar_cache::{CacheConfig, Clock, RadarCache, SyncReport};
 pub use catalog::{ProductChoice, Tilt};
 pub use source::{ProductSpec, SourceId, LIVE_URI_SCHEME, RADAR_ROOT};
@@ -72,6 +85,7 @@ pub enum FetchError {
     Io { path: PathBuf, source: io::Error },
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl FetchError {
     pub(crate) fn io(path: &Path, source: io::Error) -> Self {
         FetchError::Io { path: path.to_owned(), source }

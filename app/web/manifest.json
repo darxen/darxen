@@ -1,12 +1,12 @@
 {
-    "name": "darxen",
-    "short_name": "darxen",
+    "name": "Darxen Radar",
+    "short_name": "Darxen",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#101418",
+    "theme_color": "#101418",
+    "description": "Live NEXRAD weather radar.",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

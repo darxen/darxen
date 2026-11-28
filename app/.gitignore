@@ -46,3 +46,6 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# The wasm bridge, built by tools/build-web.sh.
+/web/pkg/

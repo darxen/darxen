@@ -18,7 +18,8 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="description" content="Darxen: live NEXRAD weather radar.">
+  <meta name="theme-color" content="#101418">
 
   <!--
     Uncomment the tag below to lay the app out underneath the parts of the
@@ -30,19 +31,23 @@
     screen, and it is up to the app to keep its own content out of the way,
     which is what `SafeArea` is for.
   -->
-  <!-- <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"> -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="darxen">
+  <meta name="apple-mobile-web-app-title" content="Darxen Radar">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>darxen</title>
+  <title>Darxen Radar</title>
   <link rel="manifest" href="manifest.json">
+  <!-- The app's background while the WebAssembly loads: no white flash. -->
+  <style>
+    html, body { margin: 0; height: 100%; background: #101418; }
+  </style>
 </head>
 <body>
   <!--

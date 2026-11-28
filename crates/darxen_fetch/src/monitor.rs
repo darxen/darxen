@@ -7,19 +7,20 @@
 //! faster while backfilling the window, slower after errors or when the
 //! radar has gone quiet.
 
+use std::time::Duration;
+#[cfg(not(target_arch = "wasm32"))]
 use std::{
     ops::ControlFlow,
     sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError},
     thread::{self, JoinHandle},
-    time::{Duration, Instant},
+    time::Instant,
 };
 
 use chrono::{DateTime, Utc};
 
-use crate::{
-    remote::{RadarRemote, Via},
-    CachedFrame, FetchError, RadarCache, SourceId,
-};
+use crate::{remote::Via, CachedFrame};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::{remote::RadarRemote, FetchError, RadarCache, SourceId};
 
 /// When to poll next. Pure: no clock, no I/O.
 ///
@@ -207,6 +208,7 @@ pub struct MonitorUpdate {
     pub no_frames: bool,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 /// A background thread keeping a source's newest scans synced.
 ///
 /// Stops when [`RadarMonitor::stop`]ped or dropped, or when the update
@@ -217,12 +219,14 @@ pub struct RadarMonitor {
     thread: Option<JoinHandle<()>>,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 struct Shared {
     control: Mutex<Control>,
     wake: Condvar,
     max_frames: usize,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 struct Control {
     stop: bool,
     /// Something changed (poll requested, window resized): poll now.
@@ -230,6 +234,7 @@ struct Control {
     frame_count: usize,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl Shared {
     fn control(&self) -> MutexGuard<'_, Control> {
         self.control.lock().unwrap_or_else(PoisonError::into_inner)
@@ -241,6 +246,7 @@ impl Shared {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl RadarMonitor {
     /// Starts watching `source`. `on_update` runs on the monitor thread:
     /// first with the cached window (no network), then after every poll.
@@ -303,12 +309,14 @@ impl RadarMonitor {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl Drop for RadarMonitor {
     fn drop(&mut self) {
         self.shutdown();
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 struct Worker<R: RadarRemote, F> {
     cache: Arc<RadarCache<R>>,
     source: SourceId,
@@ -318,6 +326,7 @@ struct Worker<R: RadarRemote, F> {
     via: Option<Via>,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl<R, F> Worker<R, F>
 where
     R: RadarRemote,
@@ -469,16 +478,18 @@ where
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn newest(mut frames: Vec<CachedFrame>, count: usize) -> Vec<CachedFrame> {
     frames.drain(..frames.len().saturating_sub(count));
     frames
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn is_remote_error(e: &FetchError) -> bool {
     matches!(e, FetchError::Remote { .. } | FetchError::Missing { .. })
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use std::path::PathBuf;
 

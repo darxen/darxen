@@ -2,8 +2,11 @@
 //! [`HttpsRemote`] and [`FtpRemote`] for the NWS server, [`NwsRemote`] (HTTPS
 //! falling back to FTP), and an in-memory [`FakeRemote`] for tests.
 
+#[cfg(not(target_arch = "wasm32"))]
 mod fallback;
+#[cfg(not(target_arch = "wasm32"))]
 mod ftp;
+#[cfg(not(target_arch = "wasm32"))]
 mod https;
 
 use std::{
@@ -13,8 +16,11 @@ use std::{
 
 use chrono::{DateTime, Utc};
 
+#[cfg(not(target_arch = "wasm32"))]
 pub use fallback::{Backend, FallbackConfig, FallbackRemote, NwsRemote, TransportMode};
+#[cfg(not(target_arch = "wasm32"))]
 pub use ftp::{FtpConfig, FtpRemote};
+#[cfg(not(target_arch = "wasm32"))]
 pub use https::{HttpsConfig, HttpsRemote};
 
 /// A wire protocol.

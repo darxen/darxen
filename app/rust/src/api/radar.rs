@@ -5,23 +5,65 @@
 //! the GPU texture expects. Dart only wraps the bytes in a `ui.Image`.
 
 use std::{
-    path::PathBuf,
+    collections::HashMap,
     sync::{Arc, Mutex, PoisonError},
 };
+#[cfg(not(target_arch = "wasm32"))]
+use std::path::PathBuf;
 
 use darxen_core::radar::{self, RadarRaster};
 
 use super::annotation::FrameInfo;
-use darxen_fetch::{default_cache_dir, CacheConfig, RadarCache, SourceId, LIVE_URI_SCHEME};
+use darxen_fetch::LIVE_URI_SCHEME;
+#[cfg(not(target_arch = "wasm32"))]
+use darxen_fetch::{default_cache_dir, CacheConfig, RadarCache, SourceId};
 
 /// Path prefix that makes [`parse_radar_file`] return a synthetic frame
 /// instead of reading a file (scaffolding and render tests).
 pub const MOCK_PATH_PREFIX: &str = "mock://";
 
+/// Path prefix of frames held in memory ([`put_cached_frame_bytes`]):
+/// `webcache://<site>/<product>/<scan>_<mtime>_<seq>.sn`. The web app has no
+/// file system, so its live watcher stores each frame here and hands the
+/// path around like a cache file's.
+pub const WEB_CACHE_PREFIX: &str = "webcache://";
+
+/// Frames by `webcache://` path. Shared bytes: a decode clones the `Arc`,
+/// not the file.
+static WEB_FRAMES: Mutex<Option<HashMap<String, Arc<[u8]>>>> = Mutex::new(None);
+
+fn web_frames<T>(f: impl FnOnce(&mut HashMap<String, Arc<[u8]>>) -> T) -> T {
+    f(WEB_FRAMES.lock().unwrap_or_else(PoisonError::into_inner).get_or_insert_with(HashMap::new))
+}
+
+/// Holds `bytes` in memory as `path` (a [`WEB_CACHE_PREFIX`] path), for
+/// [`parse_radar_file`]. Replaces any earlier bytes at that path.
+#[flutter_rust_bridge::frb(sync)]
+pub fn put_cached_frame_bytes(path: String, bytes: Vec<u8>) -> Result<(), String> {
+    if !path.starts_with(WEB_CACHE_PREFIX) {
+        return Err(format!("not a {WEB_CACHE_PREFIX} path: {path}"));
+    }
+    web_frames(|frames| frames.insert(path, bytes.into()));
+    Ok(())
+}
+
+/// Frees the in-memory frames under `prefix` that are not in `keep_paths`
+/// (a watch's window moved on). Returns how many were freed.
+#[flutter_rust_bridge::frb(sync)]
+pub fn retain_cached_frames(prefix: String, keep_paths: Vec<String>) -> u32 {
+    web_frames(|frames| {
+        let before = frames.len();
+        frames.retain(|path, _| !path.starts_with(&prefix) || keep_paths.contains(path));
+        (before - frames.len()) as u32
+    })
+}
+
 /// The process-wide live-data cache, created on first use at
 /// [`default_cache_dir`] unless [`set_radar_cache_dir`] chose another root.
+#[cfg(not(target_arch = "wasm32"))]
 static LIVE_CACHE: Mutex<Option<Arc<RadarCache>>> = Mutex::new(None);
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn live_cache() -> Arc<RadarCache> {
     let mut cache = LIVE_CACHE.lock().unwrap_or_else(PoisonError::into_inner);
     Arc::clone(cache.get_or_insert_with(|| Arc::new(RadarCache::nws(CacheConfig::new(default_cache_dir())))))
@@ -71,24 +113,33 @@ pub fn init_app() {
 /// Where live frames are cached (`<dir>/level3/<site>/<product>/`). Call
 /// before the first `live://` load on platforms without a usable default
 /// (mobile: pass the app's cache directory). Frames already loaded stay valid;
-/// later loads use the new directory.
+/// later loads use the new directory. Not used on the web (no files).
 #[flutter_rust_bridge::frb(sync)]
 pub fn set_radar_cache_dir(path: String) -> Result<(), String> {
-    let root = PathBuf::from(&path);
-    if !root.is_absolute() {
-        return Err(format!("cache directory must be absolute: {path}"));
+    #[cfg(target_arch = "wasm32")]
+    {
+        Err(format!("no cache directory on the web: {path}"))
     }
-    let mut cache = LIVE_CACHE.lock().unwrap_or_else(PoisonError::into_inner);
-    if cache.as_ref().is_none_or(|c| c.config().root != root) {
-        // Shares the one tgftp connection with any previous cache.
-        *cache = Some(Arc::new(RadarCache::nws(CacheConfig::new(root))));
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let root = PathBuf::from(&path);
+        if !root.is_absolute() {
+            return Err(format!("cache directory must be absolute: {path}"));
+        }
+        let mut cache = LIVE_CACHE.lock().unwrap_or_else(PoisonError::into_inner);
+        if cache.as_ref().is_none_or(|c| c.config().root != root) {
+            // Shares the one tgftp connection with any previous cache.
+            *cache = Some(Arc::new(RadarCache::nws(CacheConfig::new(root))));
+        }
+        Ok(())
     }
-    Ok(())
 }
 
 /// Decodes a Level III file into a [`RadarFrame`].
 ///
 /// * Paths starting with [`MOCK_PATH_PREFIX`] return [`mock_radar_frame`].
+/// * [`WEB_CACHE_PREFIX`] paths decode the bytes [`put_cached_frame_bytes`]
+///   stored.
 /// * `live://<site>[/<product>]` (e.g. `live://KTBW/P94R0`, `live://KTBW`)
 ///   loads the newest scan from the NWS server through the on-disk cache:
 ///   cached scans are never downloaded twice, the server is listed at most
@@ -97,6 +148,11 @@ pub fn set_radar_cache_dir(path: String) -> Result<(), String> {
 pub fn parse_radar_file(path: String) -> Result<RadarFrame, String> {
     if path.starts_with(MOCK_PATH_PREFIX) {
         return Ok(mock_radar_frame());
+    }
+    if path.starts_with(WEB_CACHE_PREFIX) {
+        let bytes = web_frames(|frames| frames.get(&path).cloned())
+            .ok_or_else(|| format!("{path}: not in the web cache (evicted?)"))?;
+        return parse_radar_bytes(bytes.to_vec()).map_err(|e| format!("{path}: {e}"));
     }
     if path.get(..LIVE_URI_SCHEME.len()).is_some_and(|s| s.eq_ignore_ascii_case(LIVE_URI_SCHEME)) {
         return load_live(&path).map_err(|e| format!("{path}: {e}"));
@@ -115,6 +171,12 @@ pub fn parse_radar_bytes(bytes: Vec<u8>) -> Result<RadarFrame, String> {
     Ok(RadarFrame::from(raster))
 }
 
+#[cfg(target_arch = "wasm32")]
+fn load_live(_uri: &str) -> Result<RadarFrame, String> {
+    Err("live:// is loaded by the web live watcher, not here".to_owned())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 fn load_live(uri: &str) -> Result<RadarFrame, String> {
     let source = SourceId::parse_live_uri(uri).map_err(|e| e.to_string())?;
     let frame = live_cache().fetch_latest(&source).map_err(|e| e.to_string())?;

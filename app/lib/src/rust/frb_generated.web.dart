@@ -13,6 +13,7 @@ import 'api/overlay.dart';
 import 'api/products.dart';
 import 'api/radar.dart';
 import 'api/sites.dart';
+import 'api/web_live.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -108,6 +109,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   GeoPoint dco_decode_box_autoadd_geo_point(dynamic raw);
+
+  @protected
+  int dco_decode_box_autoadd_i_16(dynamic raw);
 
   @protected
   int dco_decode_box_autoadd_i_32(dynamic raw);
@@ -230,13 +234,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<RadarSiteInfo> dco_decode_list_radar_site_info(dynamic raw);
 
   @protected
+  List<RingSlotDto> dco_decode_list_ring_slot_dto(dynamic raw);
+
+  @protected
   List<SiteMatchInfo> dco_decode_list_site_match_info(dynamic raw);
 
   @protected
   List<TiltInfo> dco_decode_list_tilt_info(dynamic raw);
 
   @protected
+  List<WebFrameMeta> dco_decode_list_web_frame_meta(dynamic raw);
+
+  @protected
   LiveFrameInfo dco_decode_live_frame_info(dynamic raw);
+
+  @protected
+  LiveSourceSpec dco_decode_live_source_spec(dynamic raw);
 
   @protected
   LiveUpdate dco_decode_live_update(dynamic raw);
@@ -252,6 +265,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   GeoPoint? dco_decode_opt_box_autoadd_geo_point(dynamic raw);
+
+  @protected
+  int? dco_decode_opt_box_autoadd_i_16(dynamic raw);
 
   @protected
   int? dco_decode_opt_box_autoadd_i_32(dynamic raw);
@@ -290,6 +306,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   (double, double) dco_decode_record_f_64_f_64(dynamic raw);
 
   @protected
+  RingSlotDto dco_decode_ring_slot_dto(dynamic raw);
+
+  @protected
   ScaleKind dco_decode_scale_kind(dynamic raw);
 
   @protected
@@ -324,6 +343,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   VelocityUnits dco_decode_velocity_units(dynamic raw);
+
+  @protected
+  WebFrameMeta dco_decode_web_frame_meta(dynamic raw);
 
   @protected
   AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer);
@@ -400,6 +422,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   GeoPoint sse_decode_box_autoadd_geo_point(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_box_autoadd_i_16(SseDeserializer deserializer);
 
   @protected
   int sse_decode_box_autoadd_i_32(SseDeserializer deserializer);
@@ -534,6 +559,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<RingSlotDto> sse_decode_list_ring_slot_dto(SseDeserializer deserializer);
+
+  @protected
   List<SiteMatchInfo> sse_decode_list_site_match_info(
     SseDeserializer deserializer,
   );
@@ -542,7 +570,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<TiltInfo> sse_decode_list_tilt_info(SseDeserializer deserializer);
 
   @protected
+  List<WebFrameMeta> sse_decode_list_web_frame_meta(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   LiveFrameInfo sse_decode_live_frame_info(SseDeserializer deserializer);
+
+  @protected
+  LiveSourceSpec sse_decode_live_source_spec(SseDeserializer deserializer);
 
   @protected
   LiveUpdate sse_decode_live_update(SseDeserializer deserializer);
@@ -558,6 +594,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   GeoPoint? sse_decode_opt_box_autoadd_geo_point(SseDeserializer deserializer);
+
+  @protected
+  int? sse_decode_opt_box_autoadd_i_16(SseDeserializer deserializer);
 
   @protected
   int? sse_decode_opt_box_autoadd_i_32(SseDeserializer deserializer);
@@ -600,6 +639,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   (double, double) sse_decode_record_f_64_f_64(SseDeserializer deserializer);
 
   @protected
+  RingSlotDto sse_decode_ring_slot_dto(SseDeserializer deserializer);
+
+  @protected
   ScaleKind sse_decode_scale_kind(SseDeserializer deserializer);
 
   @protected
@@ -634,6 +676,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   VelocityUnits sse_decode_velocity_units(SseDeserializer deserializer);
+
+  @protected
+  WebFrameMeta sse_decode_web_frame_meta(SseDeserializer deserializer);
 
   @protected
   void sse_encode_AnyhowException(
@@ -733,6 +778,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     GeoPoint self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_box_autoadd_i_16(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_i_32(int self, SseSerializer serializer);
@@ -915,6 +963,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_ring_slot_dto(
+    List<RingSlotDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_site_match_info(
     List<SiteMatchInfo> self,
     SseSerializer serializer,
@@ -924,7 +978,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_tilt_info(List<TiltInfo> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_web_frame_meta(
+    List<WebFrameMeta> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_live_frame_info(LiveFrameInfo self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_live_source_spec(
+    LiveSourceSpec self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_live_update(LiveUpdate self, SseSerializer serializer);
@@ -943,6 +1009,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     GeoPoint? self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_opt_box_autoadd_i_16(int? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_i_32(int? self, SseSerializer serializer);
@@ -1002,6 +1071,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_ring_slot_dto(RingSlotDto self, SseSerializer serializer);
+
+  @protected
   void sse_encode_scale_kind(ScaleKind self, SseSerializer serializer);
 
   @protected
@@ -1039,6 +1111,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_velocity_units(VelocityUnits self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_web_frame_meta(WebFrameMeta self, SseSerializer serializer);
 }
 
 // Section: wire_class

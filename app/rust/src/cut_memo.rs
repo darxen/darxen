@@ -1,16 +1,21 @@
 //! The SAILS cut of each frame in a live window, memoized by file.
 
+#[cfg(not(target_arch = "wasm32"))]
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
 };
 
-use darxen_core::radar::{classify_cuts, read_summary, CutKey, CutKind};
+use darxen_core::radar::{classify_cuts, CutKey, CutKind};
+#[cfg(not(target_arch = "wasm32"))]
+use darxen_core::radar::read_summary;
 
 /// Each cached file's cut fields, read once (its first 4 KiB).
+#[cfg(not(target_arch = "wasm32"))]
 #[derive(Default)]
 pub(crate) struct CutMemo(HashMap<PathBuf, Option<CutKey>>);
 
+#[cfg(not(target_arch = "wasm32"))]
 impl CutMemo {
     /// The cut of each file in `paths` within that window, forgetting files
     /// that have left it.
@@ -30,8 +35,9 @@ impl CutMemo {
 }
 
 /// [`classify_cuts`] over the frames whose headers could be read; the rest
-/// are [`CutKind::Unknown`].
-fn classify_window(keys: &[Option<CutKey>]) -> Vec<CutKind> {
+/// are [`CutKind::Unknown`]. Also the web watcher's classifier
+/// (`api::web_live::classify_web_window`).
+pub(crate) fn classify_window(keys: &[Option<CutKey>]) -> Vec<CutKind> {
     let known: Vec<CutKey> = keys.iter().flatten().copied().collect();
     let mut kinds = classify_cuts(&known).into_iter();
     keys.iter().map(|k| k.and_then(|_| kinds.next()).unwrap_or(CutKind::Unknown)).collect()

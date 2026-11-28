@@ -13,7 +13,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 /// Lists the Level III files directly in `dir`, oldest scan first, keeping
 /// the most common site and product, each with its cut (SAILS repeats).
-/// Only each file's first 4 KiB is read.
+/// Only each file's first 4 KiB is read. Not available on the web (no
+/// directories).
 Future<RadarDirectory> listRadarFrames({required String dir}) =>
     RustLib.instance.api.crateApiAnimationListRadarFrames(dir: dir);
 

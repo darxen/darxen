@@ -1380,3 +1380,71 @@
   - `AnnotationConfig::show_sails` (core and bridge), **off by default**, gates the label, the reserved product-box size, the timeline dots and the `SAILS cut` hover text. The new tilts are unaffected.
   - This is the first display setting; there is no settings UI yet. Turn it on with `--dart-define=SHOW_SAILS=true` in the app or `--sails` in `darxen-render`.
   - Verified: `cargo test --workspace` 254, bridge 24, `flutter test` 157, `flutter test integration_test -d linux` 36; clippy and analyze clean. CLI: the KRTX fixtures' GIF reads `BR 0.5° · max 40 dBZ` on both frames by default, and `… · SAILS` on the repeat with `--sails`.
+
+## WebAssembly & Flutter Web build: WASM bridge, browser live fetcher, and persistent cache
+- **Goal**: Build and run the full Darxen Flutter app in web browsers (`wasm32-unknown-unknown` + Flutter Web). All NEXRAD decoding, projection, LOD, palettes, annotations, SAILS classification, and site/ZIP/city search continue to run in Rust (compiled to WebAssembly), while live polling and caching use browser HTTP `fetch` and persistent browser storage (`CacheStorage` / memory) against a configurable base URL (`/tgftp` by default on web, ready for both the Cloudflare Pages edge proxy and a future `darxend` server).
+- **Crate / File Targets**:
+  - `crates/darxen_fetch/Cargo.toml`: make `ureq` and `suppaftp` target-specific (`[target.'cfg(not(target_arch = "wasm32"))'.dependencies]`), and add `getrandom` / `chrono` wasm support (`wasmbind` feature on `chrono` for `wasm32`) if needed so `darxen_fetch` compiles cleanly on `wasm32-unknown-unknown`.
+  - `crates/darxen_fetch/src/lib.rs`, `cache.rs`, `monitor.rs`, `radar_cache.rs`, `remote.rs`:
+    - Keep `SourceId`, `ProductSpec`, `catalog`, `listing` (`parse_index_html`, `RingListing`, `RingEntry`, `seq_file_name`), `PollSchedule`, `PollState`, `CachedFrame` (and its validation / filename helpers `validate_frame_bytes`, `cache_file_name`, `parse_cache_file_name`) compiled on **all** targets including `wasm32`.
+    - Gate `remote::{ftp, https, fallback}`, `DiskCache` filesystem methods, `RadarCache`, and `RadarMonitor` (which use `std::fs`, `std::net`, and `std::thread`) behind `#[cfg(not(target_arch = "wasm32"))]`.
+  - `app/rust/Cargo.toml` & `app/rust/src/api/`:
+    - Ensure `darxen_bridge` compiles for `wasm32-unknown-unknown` (`flutter_rust_bridge_codegen build-web`).
+    - Add a pure, cross-platform helper module `app/rust/src/api/web_live.rs` (compiled on all targets so native `cargo test` tests it too!) exposing the building blocks needed by a non-threaded live poller:
+      - `#[frb(sync)] parse_live_source(uri) -> Result<LiveSourceSpec { site, product_label, remote_dir, product_code }, String>`
+      - `#[frb(sync)] parse_ring_index_html(html) -> Result<Vec<RingSlotDto { seq, mtime_epoch }>, String>` (returns `Err` when the HTML is not an `Index of /` page, matching `HttpsRemote`).
+      - `#[frb(sync)] inspect_frame_bytes(source_uri, seq, mtime_epoch, bytes) -> Result<WebFrameMeta { key, scan_time_epoch, mtime_epoch, seq, cut_key_fields }, String>`: validates the WMO/PDB header and product code (`darxen_fetch`'s `validate`) and extracts the `FrameSummary` fields in one pass without decompressing the radials.
+      - `#[frb(sync)] classify_web_window(frames: Vec<WebFrameMeta>) -> Vec<LiveFrameInfo>`
+      - `#[frb(sync)] next_poll_delay_secs(now_epoch, frames: Vec<WebFrameMeta>, consecutive_errors, backfill) -> u32`: calls `PollSchedule::default().next_delay(...)` so web and native use the exact same cadence and backoff math.
+    - In `app/rust/src/api/radar.rs`: add an in-memory frame store (`WEB_FRAMES: Mutex<HashMap<String, Vec<u8>>>`) used for virtual `webcache://<site>/<product>/<scan>_<mtime>_<seq>.sn` paths (`put_cached_frame_bytes(path, bytes)`, `retain_cached_frames(prefix, keep_paths)`). When `parse_radar_file(path)` sees a `webcache://` path (or when running on `wasm32`), it looks up the bytes from `WEB_FRAMES` and calls `parse_radar_bytes`, so `SweepCache`, `RadarView`, `RadarLoopPlayer`, and `LiveRadarController` work **unchanged** using `path` strings!
+    - On `wasm32`, stub `LiveWatch` and `list_radar_frames` to return a clear `"not used on web"` error (so the FRB API surface stays identical across targets without `#![cfg]` divergence in generated Dart bindings).
+  - `app/pubspec.yaml`: add `http: ^1.2.2` (or `web: ^1.1.0` for browser `window.caches` Cache API persistence).
+  - `app/lib/src/web_live_watch.dart` (new):
+    - Pure Dart/Web live monitor that drives the exact same state machine as `RadarMonitor` using the Rust WASM `web_live.rs` functions, an injectable HTTP client (`http.Client`), and a persistent frame store (`BrowserFrameStore`: backed by the browser's `window.caches.open('darxen-level3-v1')` CacheStorage API on web so cached frames survive page reloads and work offline, with an in-memory fallback for tests).
+    - Base URL resolution: `--dart-define=DARXEN_HTTPS_BASE=...`, defaulting on web (`kIsWeb`) to `/tgftp` (same-origin path served by the Cloudflare Pages proxy or `darxend`, avoiding CORS).
+    - Appends `?m=<mtime_epoch>` when fetching `sn.NNNN` so browser HTTP cache and Cloudflare edge cache treat each ring slot generation as an immutable URL while a new scan in the same slot gets a new cache key.
+    - Populates `putCachedFrameBytes(path, bytes)` in Rust memory for the active window (pruning dropped frames to `max_frames_per_product = 60`) and emits `LiveUpdate`s (including the cache-only first update on startup, interim first-frame update before backfill finishes, and `offline: true` fallback when a fetch fails).
+  - `app/lib/widgets/live_radar.dart`: in `LiveRadarController.live`, use `WebLiveWatch` when `kIsWeb` is true (or when overridden in tests), and `LiveWatch` on native platforms.
+  - `app/web/index.html` & `app/web/manifest.json`: set title to `Darxen Radar`, dark background `#101418` (no white flash while WASM loads), and viewport meta tag.
+  - `tools/build-web.sh` (new): runs `flutter_rust_bridge_codegen build-web --release` (building `darxen_bridge` for `wasm32-unknown-unknown` into `app/web/pkg/`) followed by `flutter build web --release`.
+- **Verification / Done Criteria**:
+  - `cargo check --workspace` and `cargo check -p darxen_bridge --target wasm32-unknown-unknown` both succeed cleanly.
+  - `cargo test --workspace` and `cargo test --manifest-path app/rust/Cargo.toml` pass, including unit tests for `web_live.rs`:
+    - `parse_ring_index_html` on `index_ktbw_p99v0.html` matches `parse_index_html` and rejects a non-index page;
+    - `inspect_frame_bytes` validates product codes, extracts scan time and cut fields, and rejects corrupt bytes;
+    - `put_cached_frame_bytes` + `parse_radar_file("webcache://...")` decodes a fixture identically to a disk path, and `retain_cached_frames` frees evicted entries;
+    - `next_poll_delay_secs` matches `PollSchedule::next_delay`.
+  - `flutter test` passes, with a new `app/test/web_live_watch_test.dart` (using a fake `http.Client` and in-memory `BrowserFrameStore`, running with real or mocked `web_live` callbacks) covering:
+    - instant cache-only first `LiveUpdate` on reload;
+    - listing `/tgftp/SL.us008001/DF.of/DC.radar/DS.p94r0/SI.ktbw/` and fetching `sn.NNNN?m=<mtime>`, emitting the newest frame immediately as an interim update before backfill completes;
+    - never re-downloading a frame already in `BrowserFrameStore` whose `(seq, mtime)` matches;
+    - `setFrameCount` triggering backfill and pruning beyond 60 frames;
+    - network failure falling back to cached frames with `offline: true`.
+  - `tools/build-web.sh` builds `app/build/web/` cleanly (`darxen_bridge_bg.wasm`, `main.dart.js`, shaders, font, and shapefile assets present).
+- **Completed 2026-11-28.** Implementation notes:
+  - **`darxen_fetch` on wasm32**: `ureq` and `suppaftp` are native-only dependencies; on wasm32 `chrono` gains `wasmbind`. The transports (`remote::{ftp, https, fallback}`), `DiskCache`, `default_cache_dir`, `RadarCache`, `RadarMonitor` and `CachedFrame::read` are `cfg(not(target_arch = "wasm32"))`. Everything else builds on both: sources, catalogue, listings, `PollSchedule`/`PollState`/`MonitorUpdate`, `CachedFrame`, and the cache's pure helpers, now public as `validate_frame_bytes`, `cache_file_name` and `parse_cache_file_name`.
+  - **Bridge**:
+    - `api::web_live` (all targets): `parse_live_source` (also returns `cache_prefix`, `webcache://ktbw/DS.p94r0/`), `parse_ring_index_html`, `inspect_frame_bytes`, `classify_web_window` (the live watch's `classify_window`), `next_poll_delay_secs` (rounded up to whole seconds).
+    - **Deviation**: `WebFrameMeta` carries `path` (the `webcache://…/<scan>_<mtime>_<seq>.sn` key, named like a native cache file) rather than `key`, plus `size_bytes` and the cut fields.
+    - `inspect_frame_bytes` checks headers only, as the native cache does: a truncated body passes and fails later at decode. The test uses a damaged header.
+    - `api::radar`: `WEB_FRAMES` (`Arc<[u8]>` by path), `put_cached_frame_bytes`, `retain_cached_frames(prefix, keep) -> u32`; `parse_radar_file` decodes `webcache://` paths from it on every target.
+    - On wasm32, `LiveWatch::new` fails ("watched by WebLiveWatch"), `list_radar_frames` and `set_radar_cache_dir` return errors, and `live://` loads fail. The cfg is inside function bodies and fields, so one API and one set of generated bindings serve every target.
+  - **Dart**:
+    - `lib/src/web_live_watch.dart`: `WebLiveWatch` reimplements `RadarMonitor`'s worker and `RadarCache::sync_with_progress` (60 s recheck, 15 downloads per poll, 60 kept, interim newest-first update, offline fallback, backfill, `no_frames` on a 403/404 directory) over `package:http`. The Rust calls go through an injectable `WebLiveApi`, so unit tests need no FFI. Rust memory holds only the current window's bytes; `stop()` frees them.
+    - The "last checked" marker is stored as `<prefix>.last_check` in the frame store.
+    - `lib/src/browser_frame_store.dart`: `BrowserFrameStore` (`keys`/`read`/`write`/`delete`) and `MemoryFrameStore`. `browser_frame_store_web.dart` (conditional import) stores frames in CacheStorage `darxen-level3-v1` at `<origin>/darxen-cache/<key>`, falling back to memory where CacheStorage is missing or a write fails.
+    - `LiveRadarController.live` uses `WebLiveWatch` on `kIsWeb`, or when the `@visibleForTesting` `useWebLiveWatch` override is set.
+    - `http` and `web` were already locked as transitive dependencies; they are now direct ones (no new download).
+    - Base URL: `DARXEN_HTTPS_BASE`, default `/tgftp` on web and `https://tgftp.nws.noaa.gov` natively. Downloads carry `?m=<mtime>`.
+  - **Web shell**: `web/index.html` (title `Darxen Radar`, viewport meta, `#101418` background via inline style and `theme-color`) and `manifest.json` (names, colours, any orientation). `app/README.md` gains a Web section; `/web/pkg/` is gitignored.
+  - **`tools/build-web.sh`**: `flutter_rust_bridge_codegen build-web --release`, then `flutter build web --release`, then a check that the wasm, JS, bootstrap and assets are present.
+    - FRB's `build-web` runs `wasm-pack` with nightly `-Z build-std` and **threaded** WASM (shared memory). The page therefore must be served cross-origin isolated (`Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: require-corp`). The Cloudflare `_headers` in the next section need these.
+    - Installed for the build (with permission): `wasm-pack` 0.15.1 and `wasm-bindgen-cli` 0.2.130 (matching the lockfile).
+  - **Verification**:
+    - `cargo check --workspace`, `cargo check -p darxen_bridge --target wasm32-unknown-unknown` and `cargo clippy -p darxen_fetch --target wasm32-unknown-unknown -D warnings` are clean.
+    - `cargo test --workspace` passes 260, and the bridge passes 30, including six `web_live` tests: the index against `parse_index_html` and a non-index page, frame inspection (product code, cut fields, damaged header), `webcache://` decoding matching a disk path plus `retain_cached_frames`, SAILS classification, and delays matching `PollSchedule::next_delay`. Native clippy is clean.
+    - `flutter test` passes 165. The new `test/web_live_watch_test.dart` (8 tests: fake `http.Client`, `MemoryFrameStore`, fake Rust) covers the cache-only first update before any request, the listing URL and `sn.NNNN?m=` with an interim newest frame, no re-download of a stored `(seq, mtime)`, skipping a recent listing, backfill to 60 at 15 per poll with pruning to 60, offline fallback, `no_frames`, and an invalid download that is skipped and never stored.
+    - `flutter test integration_test -d linux` passes 37. The new `web_live_watch_test.dart` uses the real Rust side with the KRTX SAILS fixtures behind a fake server: base/SAILS classification, `parseRadarFile(webcache://…)`, reload from the store, and bytes freed on stop. `flutter analyze` is clean.
+    - `tools/build-web.sh` builds `app/build/web` (67 MB): `pkg/darxen_bridge_bg.wasm` (1.0 MB), `main.dart.js`, `assets/shaders/radar.frag`, fonts and 18 MB of shapefiles.
+    - **Smoke test**: served `build/web` locally with COOP/COEP headers and opened it in the browser pane. The wasm bridge loaded; the national map drew; ZIP search (`33602`) listed Tampa-area radars; picking a site sent the watcher to `/tgftp/…/SI.kmlb/` and showed `no frames available` (no proxy there). Live data in a browser waits for the `/tgftp` proxy (next section).
+  - **Not done**: the Dart side is compiled with dart2js. FRB's own web code fails Flutter's `--wasm` dry run (`invalid_runtime_check_with_js_interop_types`), so a dart2wasm build waits on FRB. `CacheStorageFrameStore` has not been exercised in a browser with real frames (that needs the proxy).

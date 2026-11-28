@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../src/rust/api/annotation.dart';
 import '../src/rust/api/live.dart';
+import '../src/web_live_watch.dart';
 import 'radar_info_overlay.dart';
 import 'radar_loop.dart';
 import 'radar_source_controller.dart';
@@ -28,9 +30,21 @@ class LiveRadarController extends ChangeNotifier implements LoopSource {
     _subscription = updates.listen(_onUpdate, onError: _onError);
   }
 
-  /// Watches [uri] (`live://<site>[/<product>]`) through the Rust monitor,
-  /// keeping the newest [frameCount] scans. Throws for an invalid URI.
+  /// Watches [uri] (`live://<site>[/<product>]`), keeping the newest
+  /// [frameCount] scans: through the Rust monitor natively, through
+  /// [WebLiveWatch] on the web (or when [useWebLiveWatch] says so). Throws
+  /// for an invalid URI.
   factory LiveRadarController.live(String uri, {int frameCount = 12}) {
+    if (useWebLiveWatch ?? kIsWeb) {
+      final watch = WebLiveWatch(uri, frameCount: frameCount);
+      return LiveRadarController(
+        watch.subscribe(),
+        label: liveSourceLabel(uri),
+        frameCount: frameCount,
+        onFrameCount: watch.setFrameCount,
+        onDispose: watch.stop,
+      );
+    }
     final watch = LiveWatch(uri: uri, frameCount: frameCount);
     return LiveRadarController(
       watch.subscribe(),
@@ -43,6 +57,11 @@ class LiveRadarController extends ChangeNotifier implements LoopSource {
       },
     );
   }
+
+  /// Overrides the platform's choice of watcher (`true`: [WebLiveWatch]
+  /// natively too, as the web build's tests do).
+  @visibleForTesting
+  static bool? useWebLiveWatch;
 
   /// `KTBW N0Q`, shown until the first update names the source.
   final String label;

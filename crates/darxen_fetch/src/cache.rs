@@ -14,10 +14,12 @@
 //! Files are validated before they are stored and written atomically
 //! (temporary file + rename), so the cache never holds a partial download.
 
+use std::path::PathBuf;
+#[cfg(not(target_arch = "wasm32"))]
 use std::{
     fs,
     io::{self, Write},
-    path::{Path, PathBuf},
+    path::Path,
     sync::atomic::{AtomicU64, Ordering},
     time::{Duration, SystemTime},
 };
@@ -25,11 +27,15 @@ use std::{
 use chrono::{DateTime, Utc};
 use darxen_core::radar::{parse_headers, wmo};
 
-use crate::{listing::RingEntry, FetchError, SourceId};
+use crate::{listing::RingEntry, SourceId};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::FetchError;
 
 /// Name of the file recording when a directory was last checked remotely.
+#[cfg(not(target_arch = "wasm32"))]
 const CHECKED_FILE: &str = ".last_check";
 /// Temporary files older than this are leftovers of an interrupted write.
+#[cfg(not(target_arch = "wasm32"))]
 const STALE_TMP_AGE: Duration = Duration::from_secs(10 * 60);
 
 /// A frame on disk.
@@ -53,17 +59,20 @@ impl CachedFrame {
     }
 
     /// Reads the file.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn read(&self) -> Result<Vec<u8>, FetchError> {
         fs::read(&self.path).map_err(|e| FetchError::io(&self.path, e))
     }
 }
 
-/// `<scan>_<mtime>_<seq>.sn`.
-fn file_name(scan: DateTime<Utc>, mtime: DateTime<Utc>, seq: u16) -> String {
+/// `<scan>_<mtime>_<seq>.sn`: a cached frame's file name, from which
+/// [`parse_cache_file_name`] recovers all three.
+pub fn cache_file_name(scan: DateTime<Utc>, mtime: DateTime<Utc>, seq: u16) -> String {
     format!("{}_{}_{seq:04}.sn", scan.timestamp(), mtime.timestamp())
 }
 
-fn parse_file_name(name: &str) -> Option<(DateTime<Utc>, DateTime<Utc>, u16)> {
+/// `(scan, mtime, seq)` from a [`cache_file_name`]; `None` for anything else.
+pub fn parse_cache_file_name(name: &str) -> Option<(DateTime<Utc>, DateTime<Utc>, u16)> {
     let mut parts = name.strip_suffix(".sn")?.split('_');
     let scan = DateTime::from_timestamp(parts.next()?.parse().ok()?, 0)?;
     let mtime = DateTime::from_timestamp(parts.next()?.parse().ok()?, 0)?;
@@ -71,6 +80,7 @@ fn parse_file_name(name: &str) -> Option<(DateTime<Utc>, DateTime<Utc>, u16)> {
     parts.next().is_none().then_some((scan, mtime, seq))
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 /// The default cache root: `$XDG_CACHE_HOME/darxen`, else
 /// `$HOME/.cache/darxen` (`%LOCALAPPDATA%\darxen` on Windows), else
 /// `<temp dir>/darxen`.
@@ -91,11 +101,13 @@ pub fn default_cache_dir() -> PathBuf {
 }
 
 /// Level III frames under one cache root.
+#[cfg(not(target_arch = "wasm32"))]
 #[derive(Debug, Clone)]
 pub struct DiskCache {
     root: PathBuf,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl DiskCache {
     pub fn new(root: impl Into<PathBuf>) -> Self {
         DiskCache { root: root.into() }
@@ -122,7 +134,7 @@ impl DiskCache {
         let mut frames = Vec::new();
         for entry in entries {
             let entry = entry.map_err(|e| FetchError::io(&dir, e))?;
-            let Some((scan_time, ftp_mtime, seq)) = entry.file_name().to_str().and_then(parse_file_name) else {
+            let Some((scan_time, ftp_mtime, seq)) = entry.file_name().to_str().and_then(parse_cache_file_name) else {
                 continue;
             };
             let Ok(meta) = entry.metadata() else { continue }; // removed meanwhile
@@ -143,14 +155,14 @@ impl DiskCache {
     /// Checks `bytes` is a Level III product of `source`'s kind and stores it
     /// as the download of ring slot `entry`.
     pub fn store(&self, source: &SourceId, entry: &RingEntry, bytes: &[u8]) -> Result<CachedFrame, FetchError> {
-        let scan_time = validate(source, bytes).map_err(|reason| FetchError::InvalidFrame {
+        let scan_time = validate_frame_bytes(source, bytes).map_err(|reason| FetchError::InvalidFrame {
             source_id: source.to_string(),
             file: entry.file_name(),
             reason,
         })?;
         let dir = self.dir(source);
         fs::create_dir_all(&dir).map_err(|e| FetchError::io(&dir, e))?;
-        let path = dir.join(file_name(scan_time, entry.mtime, entry.seq));
+        let path = dir.join(cache_file_name(scan_time, entry.mtime, entry.seq));
         write_atomically(&path, bytes)?;
         Ok(CachedFrame { path, scan_time, ftp_mtime: entry.mtime, seq: entry.seq, size_bytes: bytes.len() as u64 })
     }
@@ -200,8 +212,10 @@ impl DiskCache {
     }
 }
 
-/// The volume scan time, if `bytes` is a Level III product for `source`.
-fn validate(source: &SourceId, bytes: &[u8]) -> Result<DateTime<Utc>, String> {
+/// The volume scan time, if `bytes` is a Level III product for `source`
+/// (its WMO and product headers parse, and its product code is the
+/// source's); otherwise why not.
+pub fn validate_frame_bytes(source: &SourceId, bytes: &[u8]) -> Result<DateTime<Utc>, String> {
     let framed = wmo::frame(bytes).map_err(|e| e.to_string())?;
     let (_, description) = parse_headers(framed.message).map_err(|e| e.to_string())?;
     if let Some(code) = source.product().product_code()
@@ -212,6 +226,7 @@ fn validate(source: &SourceId, bytes: &[u8]) -> Result<DateTime<Utc>, String> {
     description.volume_scan_timestamp().ok_or_else(|| "no volume scan time".to_owned())
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 /// Writes `bytes` to a temporary file next to `path`, flushes it to disk and
 /// renames it into place.
 fn write_atomically(path: &Path, bytes: &[u8]) -> Result<(), FetchError> {
@@ -243,11 +258,11 @@ mod tests {
     fn file_names_round_trip() {
         let scan = DateTime::from_timestamp(1_794_281_220, 0).unwrap();
         let mtime = DateTime::from_timestamp(1_794_281_280, 0).unwrap();
-        let name = file_name(scan, mtime, 87);
+        let name = cache_file_name(scan, mtime, 87);
         assert_eq!(name, "1794281220_1794281280_0087.sn");
-        assert_eq!(parse_file_name(&name), Some((scan, mtime, 87)));
+        assert_eq!(parse_cache_file_name(&name), Some((scan, mtime, 87)));
         for junk in [".last_check", "x.sn", "1_2.sn", "1_2_3_4.sn", "1_2_3.sn.tmp", ".1_2_3.sn.9.0.tmp"] {
-            assert_eq!(parse_file_name(junk), None, "{junk}");
+            assert_eq!(parse_cache_file_name(junk), None, "{junk}");
         }
     }
 
