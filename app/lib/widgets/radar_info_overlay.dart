@@ -83,6 +83,7 @@ extension AnnotationConfigEdits on AnnotationConfig {
     bool? showTimes,
     bool? showProduct,
     bool? showLegend,
+    bool? showSails,
   }) => AnnotationConfig(
     time: time ?? this.time,
     velocityUnits: velocityUnits ?? this.velocityUnits,
@@ -90,6 +91,7 @@ extension AnnotationConfigEdits on AnnotationConfig {
     showTimes: showTimes ?? this.showTimes,
     showProduct: showProduct ?? this.showProduct,
     showLegend: showLegend ?? this.showLegend,
+    showSails: showSails ?? this.showSails,
   );
 
   /// Both → UTC → local → both.
@@ -134,9 +136,10 @@ class AnnotatedRadarViewport extends StatefulWidget {
 
   final String filePath;
 
-  /// The loop [filePath] belongs to, for each frame's cut: a SAILS repeat
-  /// is labelled, and while any frame is one, every frame's product box
-  /// keeps the labelled size ([RadarInfoOverlay.reserveSailsIndex]).
+  /// The loop [filePath] belongs to, for each frame's cut: with
+  /// [AnnotationConfig.showSails], a SAILS repeat is labelled, and while any
+  /// frame is one, every frame's product box keeps the labelled size
+  /// ([RadarInfoOverlay.reserveSailsIndex]).
   final List<LiveFrameInfo> loop;
 
   /// `false` draws the map only, with the overlay cleared
@@ -239,8 +242,8 @@ class RadarInfoOverlay extends StatefulWidget {
 
   final RadarFrame frame;
 
-  /// What [frame] is within its loop: a SAILS repeat adds `· SAILS`
-  /// (`· SAILS 2`…) to the product line.
+  /// What [frame] is within its loop: with [AnnotationConfig.showSails], a
+  /// SAILS repeat ends the product line with `· SAILS` (`· SAILS 2`…).
   final FrameCut cut;
   final int sailsIndex;
 
@@ -300,7 +303,7 @@ class _RadarInfoOverlayState extends State<RadarInfoOverlay> {
       sailsIndex: sailsIndex,
     );
     final reserve = widget.reserveSailsIndex;
-    _reserve = reserve > 0 && config.showProduct
+    _reserve = reserve > 0 && config.showProduct && config.showSails
         ? annotate(
             FrameCut.supplemental,
             reserve,

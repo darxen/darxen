@@ -10,7 +10,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 // These functions are ignored because they are not marked as `pub`: `cut_kind`, `frame_cut`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`
 
-/// The defaults: both UTC and local times, knots, everything shown.
+/// The defaults: both UTC and local times, knots, everything shown but
+/// SAILS cuts.
 AnnotationConfig defaultAnnotationConfig() =>
     RustLib.instance.api.crateApiAnnotationDefaultAnnotationConfig();
 
@@ -72,6 +73,10 @@ class AnnotationConfig {
   final bool showProduct;
   final bool showLegend;
 
+  /// `· SAILS` at the end of a SAILS repeat's product line, and the
+  /// timeline's dots under SAILS slots. Off by default.
+  final bool showSails;
+
   const AnnotationConfig({
     required this.time,
     required this.velocityUnits,
@@ -79,6 +84,7 @@ class AnnotationConfig {
     required this.showTimes,
     required this.showProduct,
     required this.showLegend,
+    required this.showSails,
   });
 
   @override
@@ -88,7 +94,8 @@ class AnnotationConfig {
       showSite.hashCode ^
       showTimes.hashCode ^
       showProduct.hashCode ^
-      showLegend.hashCode;
+      showLegend.hashCode ^
+      showSails.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -100,7 +107,8 @@ class AnnotationConfig {
           showSite == other.showSite &&
           showTimes == other.showTimes &&
           showProduct == other.showProduct &&
-          showLegend == other.showLegend;
+          showLegend == other.showLegend &&
+          showSails == other.showSails;
 }
 
 /// Everything the overlay draws for one frame.

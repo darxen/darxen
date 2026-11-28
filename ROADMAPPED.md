@@ -1375,3 +1375,8 @@
     - CLI: the two KRTX fixtures render to a GIF whose second frame reads `BR 0.5° · SAILS · max 40 dBZ`.
     - **Live, 2026-11-26 16:40Z**: SAILS was active at KRTX. A 6-frame `darxen-render --live KRTX` loop labelled every other frame `· SAILS`, and `--live KMAX --product NXQ` fetched `DS.p94rx` (−0.2°), also with SAILS repeats.
   - **Not done**: the GUI checks in `flutter run` (KRTX's alternating labels and timeline dots, and KMAX's tilt menu) were not run by hand; the same code paths are covered by the widget tests and the live CLI run.
+- **Follow-up 2026-11-28** (from using it on a phone): the label and dots distracted more than they helped, and the max value shifted sideways when `· SAILS` came and went.
+  - `· SAILS` now ends the product line (`BR 0.5° · max 63 dBZ · SAILS`), so the rest of the line stays put.
+  - `AnnotationConfig::show_sails` (core and bridge), **off by default**, gates the label, the reserved product-box size, the timeline dots and the `SAILS cut` hover text. The new tilts are unaffected.
+  - This is the first display setting; there is no settings UI yet. Turn it on with `--dart-define=SHOW_SAILS=true` in the app or `--sails` in `darxen-render`.
+  - Verified: `cargo test --workspace` 254, bridge 24, `flutter test` 157, `flutter test integration_test -d linux` 36; clippy and analyze clean. CLI: the KRTX fixtures' GIF reads `BR 0.5° · max 40 dBZ` on both frames by default, and `… · SAILS` on the repeat with `--sails`.

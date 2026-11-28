@@ -1325,8 +1325,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   AnnotationConfig dco_decode_annotation_config(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 6)
-      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
     return AnnotationConfig(
       time: dco_decode_time_display(arr[0]),
       velocityUnits: dco_decode_velocity_units(arr[1]),
@@ -1334,6 +1334,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       showTimes: dco_decode_bool(arr[3]),
       showProduct: dco_decode_bool(arr[4]),
       showLegend: dco_decode_bool(arr[5]),
+      showSails: dco_decode_bool(arr[6]),
     );
   }
 
@@ -2097,6 +2098,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_showTimes = sse_decode_bool(deserializer);
     var var_showProduct = sse_decode_bool(deserializer);
     var var_showLegend = sse_decode_bool(deserializer);
+    var var_showSails = sse_decode_bool(deserializer);
     return AnnotationConfig(
       time: var_time,
       velocityUnits: var_velocityUnits,
@@ -2104,6 +2106,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       showTimes: var_showTimes,
       showProduct: var_showProduct,
       showLegend: var_showLegend,
+      showSails: var_showSails,
     );
   }
 
@@ -3071,6 +3074,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self.showTimes, serializer);
     sse_encode_bool(self.showProduct, serializer);
     sse_encode_bool(self.showLegend, serializer);
+    sse_encode_bool(self.showSails, serializer);
   }
 
   @protected

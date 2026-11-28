@@ -212,4 +212,5 @@ const defaultAnnotationConfigForTest = AnnotationConfig(
   showTimes: true,
   showProduct: true,
   showLegend: true,
+  showSails: false,
 );

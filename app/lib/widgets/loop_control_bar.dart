@@ -558,7 +558,7 @@ class _LoopTimelineState extends State<LoopTimeline>
                 ),
                 child: LayoutBuilder(
                   builder: (context, constraints) =>
-                      _track(constraints.maxWidth, display, clock),
+                      _track(constraints.maxWidth, config, clock),
                 ),
               ),
             ),
@@ -574,7 +574,8 @@ class _LoopTimelineState extends State<LoopTimeline>
   /// the ends stay inside the track's hit area.
   static const _inset = LoopTimeline.handleHitWidth / 2;
 
-  Widget _track(double outer, TimeDisplay display, String Function(int) clock) {
+  Widget _track(double outer, AnnotationConfig config, String Function(int) clock) {
+    final display = config.time;
     final n = player.length;
     final width = outer - 2 * _inset;
     final slot = width / n;
@@ -613,7 +614,11 @@ class _LoopTimelineState extends State<LoopTimeline>
                 onDecrease: () => player.step(-1),
                 child: CustomPaint(
                   key: LoopTimeline.trackKey,
-                  painter: _TimelinePainter(player: player, pulse: _pulse),
+                  painter: _TimelinePainter(
+                    player: player,
+                    pulse: _pulse,
+                    showSails: config.showSails,
+                  ),
                 ),
               ),
             ),
@@ -650,7 +655,7 @@ class _LoopTimelineState extends State<LoopTimeline>
                 lines: [
                   [
                     [
-                      ?sailsCutLabel(player.frames[hovered]),
+                      if (config.showSails) ?sailsCutLabel(player.frames[hovered]),
                       formatScanTime(
                         player.frames[hovered].scanTimeEpoch.toInt(),
                         display,
@@ -706,11 +711,17 @@ String? sailsCutLabel(LiveFrameInfo frame) =>
     };
 
 class _TimelinePainter extends CustomPainter {
-  _TimelinePainter({required this.player, required this.pulse})
-    : super(repaint: Listenable.merge([player, pulse]));
+  _TimelinePainter({
+    required this.player,
+    required this.pulse,
+    required this.showSails,
+  }) : super(repaint: Listenable.merge([player, pulse]));
 
   final RadarLoopPlayer player;
   final Animation<double> pulse;
+
+  /// Dots under SAILS slots ([AnnotationConfig.showSails]).
+  final bool showSails;
 
   static const ready = Color(0xFF8A9199);
   static const loading = Color(0xFF3A4048);
@@ -753,7 +764,7 @@ class _TimelinePainter extends CustomPainter {
         ),
         paint,
       );
-      if (player.frames[i].cut == FrameCut.supplemental) {
+      if (showSails && player.frames[i].cut == FrameCut.supplemental) {
         canvas.drawCircle(
           Offset((i + 0.5) * slot, sailsDotY),
           sailsDot / 2,

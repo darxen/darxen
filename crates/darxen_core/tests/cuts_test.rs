@@ -143,22 +143,31 @@ fn annotate_marks_supplemental_cuts_only() {
     let meta = RadarRaster::from_product(&radar::parse(&sample("sails-krtx-supp.sn")).unwrap())
         .unwrap()
         .metadata;
-    let config = AnnotationConfig::default();
-    let product = |cut| {
-        annotate(&meta, &config, None, cut)
+    let shown = AnnotationConfig { show_sails: true, ..Default::default() };
+    let product = |config: &AnnotationConfig, cut| {
+        annotate(&meta, config, None, cut)
             .into_iter()
             .find(|b| b.corner == Corner::BottomLeft)
             .unwrap()
             .lines[0]
             .clone()
     };
-    let plain = product(None);
+    let plain = product(&shown, None);
     assert!(plain.starts_with("BR 0.5° · max "), "{plain}");
-    assert_eq!(product(Some(CutKind::Base)), plain);
-    assert_eq!(product(Some(CutKind::Unknown)), plain);
-    assert_eq!(product(Some(SAILS)), plain.replacen("0.5°", "0.5° · SAILS", 1));
-    assert_eq!(
-        product(Some(CutKind::Supplemental { index: 2 })),
-        plain.replacen("0.5°", "0.5° · SAILS 2", 1)
-    );
+    assert_eq!(product(&shown, Some(CutKind::Base)), plain);
+    assert_eq!(product(&shown, Some(CutKind::Unknown)), plain);
+    // At the end, so the rest of the line stays put.
+    assert_eq!(product(&shown, Some(SAILS)), format!("{plain} · SAILS"));
+    assert_eq!(product(&shown, Some(CutKind::Supplemental { index: 2 })), format!("{plain} · SAILS 2"));
+}
+
+#[test]
+fn sails_labels_are_off_by_default() {
+    let meta = RadarRaster::from_product(&radar::parse(&sample("sails-krtx-supp.sn")).unwrap())
+        .unwrap()
+        .metadata;
+    let config = AnnotationConfig::default();
+    assert!(!config.show_sails);
+    let lines = |cut| annotate(&meta, &config, None, cut);
+    assert_eq!(lines(Some(SAILS)), lines(None));
 }

@@ -48,11 +48,18 @@ const radarFile = String.fromEnvironment('RADAR_FILE');
 /// colour legend.
 const timeDisplay = String.fromEnvironment('TIME_DISPLAY', defaultValue: 'both');
 
+/// SAILS repeats labelled in the overlay and dotted on the timeline:
+/// `--dart-define=SHOW_SAILS=true` (default off).
+const showSails = bool.fromEnvironment('SHOW_SAILS');
+
 Future<void> main() async {
   await RustLib.init();
   // Until a settings screen exists, the overlay config lives here.
   final config = ValueNotifier(
-    defaultAnnotationConfig().copyWith(time: parseTimeDisplay(timeDisplay)),
+    defaultAnnotationConfig().copyWith(
+      time: parseTimeDisplay(timeDisplay),
+      showSails: showSails,
+    ),
   );
   runApp(DarxenApp(config: config));
 }

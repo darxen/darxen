@@ -4,6 +4,7 @@ import 'package:darxen/src/rust/api/annotation.dart';
 import 'package:darxen/src/rust/api/live.dart';
 import 'package:darxen/widgets/live_radar.dart';
 import 'package:darxen/widgets/loop_control_bar.dart';
+import 'package:darxen/widgets/radar_info_overlay.dart';
 import 'package:darxen/widgets/radar_loop.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +22,7 @@ AnnotationConfig configFor(TimeDisplay time) => AnnotationConfig(
   showTimes: true,
   showProduct: true,
   showLegend: true,
+  showSails: false,
 );
 
 void main() {
@@ -311,9 +313,10 @@ void main() {
     expect(find.byKey(const Key('hoverTime')), findsNothing);
   });
 
-  testWidgets('SAILS repeats get a dot under their slot and say so on hover', (
+  testWidgets('with showSails, SAILS repeats get a dot under their slot and say so on hover', (
     tester,
   ) async {
+    config.value = config.value.copyWith(showSails: true);
     // f0 base, f1 SAILS, f2 base, f3 SAILS 2.
     final frames = [
       for (final (i, f) in window(0, 3).indexed)
@@ -359,6 +362,14 @@ void main() {
     await mouse.moveTo(slotCentre(tester, player, 2));
     await tester.pump();
     expect(hover(), '16:10:00Z');
+
+    // Off (the default): no dots, and the hover gives the time alone.
+    config.value = config.value.copyWith(showSails: false);
+    await tester.pump();
+    expect(track, paintsExactlyCountTimes(#drawCircle, 1), reason: 'the knob');
+    await mouse.moveTo(slotCentre(tester, player, 1));
+    await tester.pump();
+    expect(hover(), '16:05:00Z');
   });
 
   IconButton button(WidgetTester tester, String tooltip) =>

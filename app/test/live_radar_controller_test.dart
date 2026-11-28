@@ -39,6 +39,7 @@ const testAnnotationConfig = AnnotationConfig(
   showTimes: true,
   showProduct: true,
   showLegend: true,
+  showSails: false,
 );
 
 void main() {

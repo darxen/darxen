@@ -1331,6 +1331,7 @@ impl SseDecode for crate::api::annotation::AnnotationConfig {
         let mut var_showTimes = <bool>::sse_decode(deserializer);
         let mut var_showProduct = <bool>::sse_decode(deserializer);
         let mut var_showLegend = <bool>::sse_decode(deserializer);
+        let mut var_showSails = <bool>::sse_decode(deserializer);
         return crate::api::annotation::AnnotationConfig {
             time: var_time,
             velocity_units: var_velocityUnits,
@@ -1338,6 +1339,7 @@ impl SseDecode for crate::api::annotation::AnnotationConfig {
             show_times: var_showTimes,
             show_product: var_showProduct,
             show_legend: var_showLegend,
+            show_sails: var_showSails,
         };
     }
 }
@@ -2369,6 +2371,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::annotation::AnnotationConfig 
             self.show_times.into_into_dart().into_dart(),
             self.show_product.into_into_dart().into_dart(),
             self.show_legend.into_into_dart().into_dart(),
+            self.show_sails.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -3073,6 +3076,7 @@ impl SseEncode for crate::api::annotation::AnnotationConfig {
         <bool>::sse_encode(self.show_times, serializer);
         <bool>::sse_encode(self.show_product, serializer);
         <bool>::sse_encode(self.show_legend, serializer);
+        <bool>::sse_encode(self.show_sails, serializer);
     }
 }
 

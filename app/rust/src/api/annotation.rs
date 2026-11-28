@@ -108,6 +108,9 @@ pub struct AnnotationConfig {
     pub show_times: bool,
     pub show_product: bool,
     pub show_legend: bool,
+    /// `· SAILS` at the end of a SAILS repeat's product line, and the
+    /// timeline's dots under SAILS slots. Off by default.
+    pub show_sails: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -174,7 +177,8 @@ pub struct Annotations {
     pub legend: Option<Legend>,
 }
 
-/// The defaults: both UTC and local times, knots, everything shown.
+/// The defaults: both UTC and local times, knots, everything shown but
+/// SAILS cuts.
 #[flutter_rust_bridge::frb(sync)]
 pub fn default_annotation_config() -> AnnotationConfig {
     AnnotationConfig::from(shared::AnnotationConfig::default())
@@ -345,6 +349,7 @@ impl From<AnnotationConfig> for shared::AnnotationConfig {
             show_times: c.show_times,
             show_product: c.show_product,
             show_legend: c.show_legend,
+            show_sails: c.show_sails,
         }
     }
 }
@@ -366,6 +371,7 @@ impl From<shared::AnnotationConfig> for AnnotationConfig {
             show_times: c.show_times,
             show_product: c.show_product,
             show_legend: c.show_legend,
+            show_sails: c.show_sails,
         }
     }
 }
@@ -497,10 +503,14 @@ mod tests {
         assert_eq!(live.blocks[0].lines[0], "TJUA");
         assert_eq!(live.legend, None, "no palette, no legend");
 
-        let product = |cut, index| annotate_frame(info.clone(), None, config.clone(), None, None, None, cut, index).blocks[2].lines[0].clone();
-        assert_eq!(product(FrameCut::Supplemental, 1), "BR 0.5° · SAILS · max 95 dBZ");
-        assert_eq!(product(FrameCut::Supplemental, 3), "BR 0.5° · SAILS 3 · max 95 dBZ");
-        assert_eq!(product(FrameCut::Unknown, 0), "BR 0.5° · max 95 dBZ");
+        let product = |show_sails, cut, index| {
+            let config = AnnotationConfig { show_sails, ..config.clone() };
+            annotate_frame(info.clone(), None, config, None, None, None, cut, index).blocks[2].lines[0].clone()
+        };
+        assert_eq!(product(true, FrameCut::Supplemental, 1), "BR 0.5° · max 95 dBZ · SAILS");
+        assert_eq!(product(true, FrameCut::Supplemental, 3), "BR 0.5° · max 95 dBZ · SAILS 3");
+        assert_eq!(product(true, FrameCut::Unknown, 0), "BR 0.5° · max 95 dBZ");
+        assert_eq!(product(false, FrameCut::Supplemental, 1), "BR 0.5° · max 95 dBZ");
 
         let local = annotate_frame(
             info,

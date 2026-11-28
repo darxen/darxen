@@ -7,7 +7,7 @@
 //! darxen-render --live SITE [--product PRODUCT] [--frames N] [--cache-dir DIR] [options]
 //!
 //! options: [--size WxH] [--zoom Z] [--center-km EAST,NORTH] [--overlays-dir DIR]
-//!          [--no-annotations] [--no-legend] [--time utc|local|both]
+//!          [--no-annotations] [--no-legend] [--sails] [--time utc|local|both]
 //!          [--velocity-units kt|mps|mph]
 //!          [--frame-index I] [--delay MS] [--last-delay MS] [--speed X]
 //! ```
@@ -30,7 +30,8 @@
 //! **Annotations.** The site, times, product and a colour legend are drawn
 //! over each frame as in the app, plus a `7/12` frame label in loops;
 //! `--no-annotations` leaves the bare render. `--time local` (and the default
-//! `both`) uses this machine's UTC offset at each scan's time.
+//! `both`) uses this machine's UTC offset at each scan's time. `--sails`
+//! ends a loop's SAILS repeats' product lines with `· SAILS`.
 //!
 //! `--overlays-dir` takes a directory laid out like `app/assets/shapefiles`
 //! (rivers, highways, counties, states); whichever layers exist are drawn in
@@ -64,7 +65,7 @@ use darxen_render::{
 
 const USAGE: &str = "usage: darxen-render (<level3-file>... | <directory> | --live SITE [--product PRODUCT] \
 [--frames N] [--cache-dir DIR]) [-o out.png|out.gif] [--size WxH] [--zoom Z] [--center-km EAST,NORTH] \
-[--overlays-dir DIR] [--no-annotations] [--no-legend] [--time utc|local|both] [--velocity-units kt|mps|mph] \
+[--overlays-dir DIR] [--no-annotations] [--no-legend] [--sails] [--time utc|local|both] [--velocity-units kt|mps|mph] \
 [--frame-index I] [--delay MS] [--last-delay MS] [--speed X]";
 
 #[derive(Debug, PartialEq)]
@@ -176,6 +177,7 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
             }
             "--no-annotations" => annotations = None,
             "--no-legend" => config.show_legend = false,
+            "--sails" => config.show_sails = true,
             "--time" => {
                 config.time = match value(&arg)?.as_str() {
                     "utc" => TimeDisplay::Utc,
@@ -451,7 +453,7 @@ fn run(args: Args) -> Result<(), String> {
     let options = FrameOptions::new(args.width, args.height).with_view(args.view);
 
     let count = frames.len();
-    // A loop labels its SAILS repeats; a single PNG has nothing to compare.
+    // A loop can label its SAILS repeats; a single PNG has nothing to compare.
     let cuts: Vec<Option<CutKind>> = if animate { frame_cuts(frames) } else { vec![None; count] };
     let mut site_icao = String::new();
     let mut decorate = |i: usize, raster: &RadarRaster, rgba: &mut [u8]| {
@@ -726,12 +728,14 @@ mod tests {
             "local",
             "--velocity-units",
             "mph",
+            "--sails",
         ])
         .unwrap();
         let expected = AnnotationConfig {
             time: TimeDisplay::Local,
             velocity_units: VelocityUnits::Mph,
             show_legend: false,
+            show_sails: true,
             ..Default::default()
         };
         assert_eq!(a.annotations, Some(expected));

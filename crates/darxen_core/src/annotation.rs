@@ -15,7 +15,7 @@
 //! ▉ 60  (legend)
 //! …
 //! BR 0.5° · max 63 dBZ                      (next update: app only)
-//! BR 0.5° · SAILS · max 63 dBZ              (a SAILS repeat)
+//! BR 0.5° · max 63 dBZ · SAILS              (a SAILS repeat, when shown)
 //! ```
 
 use chrono::{DateTime, FixedOffset, Utc};
@@ -39,6 +39,9 @@ pub struct AnnotationConfig {
     /// Product, elevation and maximum value (bottom left).
     pub show_product: bool,
     pub show_legend: bool,
+    /// `· SAILS` after the product line of a SAILS repeat. Off by default:
+    /// the repeats look like any other frame, and the label distracts.
+    pub show_sails: bool,
 }
 
 impl Default for AnnotationConfig {
@@ -50,6 +53,7 @@ impl Default for AnnotationConfig {
             show_times: true,
             show_product: true,
             show_legend: true,
+            show_sails: false,
         }
     }
 }
@@ -156,7 +160,9 @@ pub struct AnnotationBlock {
 /// and bottom left (product), each left out when its `show_*` flag is off.
 ///
 /// `cut` is what the frame is within its loop ([`crate::radar::classify_cuts`]):
-/// a SAILS repeat adds `· SAILS` (`· SAILS 2`, `· SAILS 3`) after the angle.
+/// with [`AnnotationConfig::show_sails`], a SAILS repeat ends its product
+/// line with `· SAILS` (`· SAILS 2`, `· SAILS 3`), so the label comes and
+/// goes without moving the rest of the line.
 pub fn annotate(
     meta: &RadarMetadata,
     config: &AnnotationConfig,
@@ -259,9 +265,6 @@ fn product_line(meta: &RadarMetadata, config: &AnnotationConfig, cut: Option<Cut
         // A real minus sign below the horizon: `−0.2°` (KMAX's lowest tilt).
         line += &format!(" {}°", decimal(elevation, 1, false));
     }
-    if let Some(label) = cut.and_then(sails_label) {
-        line += &format!(" · {label}");
-    }
     let units = config.velocity_units;
     let convert = |kt: f32| kt * KT_IN_MPS * units.per_mps();
     match meta.max_value {
@@ -284,6 +287,9 @@ fn product_line(meta: &RadarMetadata, config: &AnnotationConfig, cut: Option<Cut
             line += &format!(" · {}/{} dB", decimal(min_db, 1, true), decimal(max_db, 1, true));
         }
         None => {}
+    }
+    if let Some(label) = cut.filter(|_| config.show_sails).and_then(sails_label) {
+        line += &format!(" · {label}");
     }
     line
 }

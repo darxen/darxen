@@ -54,6 +54,7 @@ const baseConfig = AnnotationConfig(
   showTimes: true,
   showProduct: true,
   showLegend: true,
+  showSails: false,
 );
 
 /// One recorded [Annotator] call.
@@ -93,9 +94,9 @@ class FakeAnnotator {
       cut: cut,
       sailsIndex: sailsIndex,
     ));
-    final sails = switch ((cut, sailsIndex)) {
-      (FrameCut.supplemental, 1) => ' · SAILS',
-      (FrameCut.supplemental, final i) => ' · SAILS $i',
+    final sails = switch ((config.showSails, cut, sailsIndex)) {
+      (true, FrameCut.supplemental, 1) => ' · SAILS',
+      (true, FrameCut.supplemental, final i) => ' · SAILS $i',
       _ => '',
     };
     return Annotations(
@@ -113,7 +114,7 @@ class FakeAnnotator {
         if (config.showProduct)
           AnnotationBlock(
             corner: Corner.bottomLeft,
-            lines: ['BR 0.5°$sails · max 95 dBZ'],
+            lines: ['BR 0.5° · max 95 dBZ$sails'],
           ),
       ],
       legend: paletteRgba == null
@@ -212,6 +213,7 @@ void main() {
       required FrameCut cut,
       int sailsIndex = 0,
       int reserve = 0,
+      bool show = true,
     }) => Directionality(
       textDirection: TextDirection.ltr,
       child: Align(
@@ -221,7 +223,7 @@ void main() {
           height: 400,
           child: RadarInfoOverlay(
             frame: mockFrame(),
-            config: baseConfig,
+            config: baseConfig.copyWith(showSails: show),
             annotate: annotator.call,
             localZone: est,
             cut: cut,
@@ -244,20 +246,20 @@ void main() {
         .last
         .data!;
 
-    testWidgets('a repeat is labelled; others are not', (tester) async {
+    testWidgets('a repeat is labelled at the end; others are not', (tester) async {
       await tester.pumpWidget(
         sails(800, cut: FrameCut.supplemental, sailsIndex: 1, reserve: 1),
       );
       expect(
         text(tester),
-        InfoBlock.breakOnlyAtSeparators('BR 0.5° · SAILS · max 95 dBZ'),
+        InfoBlock.breakOnlyAtSeparators('BR 0.5° · max 95 dBZ · SAILS'),
       );
       await tester.pumpWidget(
         sails(800, cut: FrameCut.supplemental, sailsIndex: 2, reserve: 2),
       );
       expect(
         text(tester),
-        InfoBlock.breakOnlyAtSeparators('BR 0.5° · SAILS 2 · max 95 dBZ'),
+        InfoBlock.breakOnlyAtSeparators('BR 0.5° · max 95 dBZ · SAILS 2'),
       );
       for (final cut in [FrameCut.base, FrameCut.unknown]) {
         await tester.pumpWidget(sails(800, cut: cut, reserve: 1));
@@ -266,6 +268,25 @@ void main() {
           InfoBlock.breakOnlyAtSeparators('BR 0.5° · max 95 dBZ'),
         );
       }
+    });
+
+    testWidgets('off (the default): no label, nothing reserved', (tester) async {
+      await tester.pumpWidget(sails(800, cut: FrameCut.base, show: false));
+      final plain = tester.getRect(product);
+      await tester.pumpWidget(
+        sails(800, cut: FrameCut.supplemental, sailsIndex: 1, reserve: 1, show: false),
+      );
+      expect(
+        text(tester),
+        InfoBlock.breakOnlyAtSeparators('BR 0.5° · max 95 dBZ'),
+      );
+      expect(tester.getRect(product), plain);
+      expect(annotator.calls.last.config.showSails, isFalse);
+      expect(
+        annotator.calls.where((c) => c.config.showSails).length,
+        0,
+        reason: 'no reserve line annotated',
+      );
     });
 
     for (final width in [800.0, 330.0]) {
