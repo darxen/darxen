@@ -30,6 +30,22 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 app="$root/app"
 cd "$app"
 
+# Use the Flutter SDK's own dart: flutter_rust_bridge's build-web runs
+# `dart`, and a system Dart (/usr/bin/dart) can be older than the app's SDK
+# constraint. The SDK is $FLUTTER_ROOT, else the `flutter` on PATH, else
+# ~/flutter.
+if [[ -n "${FLUTTER_ROOT:-}" ]]; then
+  flutter_bin="$FLUTTER_ROOT/bin"
+elif command -v flutter >/dev/null; then
+  flutter_bin="$(dirname "$(readlink -f "$(command -v flutter)")")"
+elif [[ -x "$HOME/flutter/bin/flutter" ]]; then
+  flutter_bin="$HOME/flutter/bin"
+else
+  echo "build-web: no Flutter SDK found (set FLUTTER_ROOT or put flutter on PATH)" >&2
+  exit 1
+fi
+export PATH="$flutter_bin:$PATH"
+
 flutter_rust_bridge_codegen build-web --release
 flutter build web --release "$@"
 
