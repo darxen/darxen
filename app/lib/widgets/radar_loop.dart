@@ -657,9 +657,14 @@ class RadarLoopView extends StatefulWidget {
     this.warm,
     this.onFrame,
     this.showSweep = true,
+    this.showControls = true,
   });
 
   final LoopSource source;
+
+  /// `false` leaves out the [LoopControlBar] (the car display, which has
+  /// its own controls); the map fills the space.
+  final bool showControls;
   final ValueNotifier<AnnotationConfig> config;
 
   /// A source that may come back (the previous product): its frames stay
@@ -770,7 +775,7 @@ class RadarLoopViewState extends State<RadarLoopView> {
                 },
               ),
             ),
-            LoopControlBar(player: player, config: widget.config, enabled: widget.showSweep),
+            if (widget.showControls) LoopControlBar(player: player, config: widget.config, enabled: widget.showSweep),
           ],
         ),
       ),

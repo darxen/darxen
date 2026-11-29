@@ -257,22 +257,41 @@ class _AnnotatedRadarViewportState extends State<AnnotatedRadarViewport> {
         if (frame != null)
           ValueListenableBuilder(
             valueListenable: widget.config,
-            builder: (context, config, _) => RadarInfoOverlay(
-              frame: frame,
-              config: config,
-              siteIcao: widget.siteIcao,
-              bottomRight: widget.bottomRight,
-              annotate: widget.annotate,
-              localZone: widget.localZone,
-              cleared: !widget.showSweep,
-              cut: shown?.cut ?? FrameCut.unknown,
-              sailsIndex: shown?.sailsIndex ?? 0,
-              reserveSailsIndex: reserve,
+            builder: (context, config, _) => Padding(
+              padding: InfoInsets.of(context),
+              child: RadarInfoOverlay(
+                frame: frame,
+                config: config,
+                siteIcao: widget.siteIcao,
+                bottomRight: widget.bottomRight,
+                annotate: widget.annotate,
+                localZone: widget.localZone,
+                cleared: !widget.showSweep,
+                cut: shown?.cut ?? FrameCut.unknown,
+                sailsIndex: shown?.sailsIndex ?? 0,
+                reserveSailsIndex: reserve,
+              ),
             ),
           ),
       ],
     );
   }
+}
+
+/// Keeps the overlay's corner blocks and legend inside part of the map: the
+/// car display's visible area, clear of the host's status bar and controls,
+/// while the map itself still fills the screen.
+class InfoInsets extends InheritedWidget {
+  const InfoInsets({super.key, required this.insets, required super.child});
+
+  final EdgeInsets insets;
+
+  /// The insets above [context]; none by default.
+  static EdgeInsets of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<InfoInsets>()?.insets ?? EdgeInsets.zero;
+
+  @override
+  bool updateShouldNotify(InfoInsets oldWidget) => insets != oldWidget.insets;
 }
 
 /// GRLevel3-style annotations over a radar view: site and VCP (top left),

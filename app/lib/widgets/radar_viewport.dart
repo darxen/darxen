@@ -240,13 +240,45 @@ class MapViewHandoffScope extends InheritedWidget {
   bool updateShouldNotify(MapViewHandoffScope oldWidget) => handoff != oldWidget.handoff;
 }
 
+/// Pans and zooms a [RadarViewport] from outside its own gestures: the car
+/// display's touchpad, rotary knob and zoom buttons. Offsets and focal
+/// points are logical pixels in the viewport.
+class MapCommands {
+  _MapCommandTarget? _target;
+
+  /// Moves the map by [delta] (the content follows the finger).
+  void panBy(Offset delta) => _target?.panBy(delta);
+
+  /// Multiplies the zoom by [factor] about [focalPoint] (the viewport's
+  /// centre when `null`).
+  void zoomBy(double factor, {Offset? focalPoint}) => _target?.zoomBy(factor, focalPoint);
+
+  /// Whether a viewport is listening.
+  bool get attached => _target != null;
+}
+
+abstract interface class _MapCommandTarget {
+  void panBy(Offset delta);
+  void zoomBy(double factor, Offset? focalPoint);
+}
+
+/// Hands [commands] to the [RadarViewport] below it.
+class MapCommandScope extends InheritedWidget {
+  const MapCommandScope({super.key, required this.commands, required super.child});
+
+  final MapCommands commands;
+
+  @override
+  bool updateShouldNotify(MapCommandScope oldWidget) => commands != oldWidget.commands;
+}
+
 /// Friction coefficient for pan flings, the same one `InteractiveViewer` uses.
 const double _kFlingDrag = 0.0000135;
 
 /// Mouse-wheel scroll delta that zooms by a factor of e (as `InteractiveViewer`).
 const double _kWheelScaleFactor = 200.0;
 
-class RadarViewportState extends State<RadarViewport> with TickerProviderStateMixin {
+class RadarViewportState extends State<RadarViewport> with TickerProviderStateMixin implements _MapCommandTarget {
   /// The range zoom 1 fits to the shorter side: the first frame's, then
   /// fixed. Every layer maps km to pixels with it, so a product or site
   /// with another range (velocity's 300 km after reflectivity's 460, a
@@ -435,6 +467,12 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
         _fitHandoff = handoff.fit;
       }
     }
+    final commands = context.getInheritedWidgetOfExactType<MapCommandScope>()?.commands;
+    if (!identical(commands, _commands)) {
+      if (_commands?._target == this) _commands!._target = null;
+      _commands = commands;
+      commands?._target = this;
+    }
     final location = LocationScope.maybeOf(context);
     if (!identical(location, _location)) {
       _location?.location.removeListener(_onLocation);
@@ -446,6 +484,20 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
   }
 
   void _onLocation() => setState(() {});
+
+  MapCommands? _commands;
+
+  @override
+  void panBy(Offset delta) {
+    _stopMotion();
+    _setView(_scale, _translation + delta);
+  }
+
+  @override
+  void zoomBy(double factor, Offset? focalPoint) {
+    final size = context.size;
+    _zoomBy(factor, focalPoint ?? (size == null ? Offset.zero : size.center(Offset.zero)));
+  }
 
   /// The view a map without a file opens at: [RadarViewport.initialKmAcross]
   /// across the width, centred.
@@ -524,6 +576,7 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
 
   @override
   void dispose() {
+    if (_commands?._target == this) _commands!._target = null;
     _location?.location.removeListener(_onLocation);
     _location?.recenter.removeListener(_centreLocation);
     _flingTicker.dispose();

@@ -1,0 +1,298 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart' show mapEquals;
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../widgets/live_radar.dart';
+import '../widgets/location_layer.dart';
+import '../widgets/radar_info_overlay.dart';
+import '../widgets/radar_loop.dart';
+import '../widgets/radar_viewport.dart' show MapCommands, MapCommandScope;
+import 'rust/api/annotation.dart';
+import 'rust/api/products.dart';
+import 'location_service.dart';
+import 'startup_controller.dart';
+
+/// The channel between the Android Auto screen (`DarxenCarScreen.kt`) and
+/// [CarController].
+///
+/// Kotlin → Dart, sizes and positions in the car surface's physical pixels:
+/// * `onVisibleAreaChanged {left, top, right, bottom}`: the part of the
+///   surface the host's controls leave clear;
+/// * `onScroll {dx, dy}`: a touchpad or touchscreen drag, as Android's
+///   `GestureDetector` gives it (the distance moved since the last one,
+///   reversed: a drag to the left is positive `dx`);
+/// * `onScale {focusX, focusY, scaleFactor}`: a pinch (focus −1 when the
+///   host has none, as for rotary zoom);
+/// * `onClick {x, y}`: a tap on a touchscreen (a radar pip switches site);
+/// * `zoomBy {factor}`, `cycleProduct`, `toggleLoop`, `followLocation`: the
+///   action strip's buttons.
+///
+/// Dart → Kotlin: `state {site, product, playing, message}` after every
+/// change, so the screen relabels its buttons (each call above answers with
+/// the same map).
+const carChannel = MethodChannel('org.darxen.darxen/car');
+
+/// The products the car's product button cycles through, and their labels.
+const carFamilies = {
+  Family.reflectivity: 'Reflectivity',
+  Family.velocity: 'Velocity',
+  Family.stormRelativeVelocity: 'SRV',
+  Family.correlationCoefficient: 'CC',
+};
+
+/// Shown on the car display when there is no radar to show yet.
+const carNoRadarMessage = 'Open Darxen on your phone to grant location or pick a radar';
+
+/// Zoom factor of the car's `+` button (`−` is its inverse).
+const carZoomStep = 1.4;
+
+/// The car display's state and its commands: one [StartupController]
+/// (shared preferences with the phone app) drives the radar, and the host's
+/// controls arrive over [channel].
+///
+/// In the car the radar follows the driver: with no radar remembered it
+/// opens the one nearest the location (if the phone app has been granted
+/// it), and a nearer radar along the way is switched to, whoever chose the
+/// one shown.
+class CarController extends ChangeNotifier {
+  CarController({required this.startup, MethodChannel? channel}) : channel = channel ?? carChannel;
+
+  final StartupController startup;
+  final MethodChannel channel;
+
+  /// Pans and zooms the map.
+  final map = MapCommands();
+
+  /// The loop view, for its player.
+  final loopKey = GlobalKey<RadarLoopViewState>();
+
+  /// The unobscured part of the surface, physical pixels (`null`: all).
+  Rect? get visibleArea => _visibleArea;
+  Rect? _visibleArea;
+
+  Map<String, Object?>? _sent;
+  bool _disposed = false;
+
+  /// Why nothing is shown, once there is nothing to wait for.
+  String? get message => _message;
+  String? _message;
+
+  /// Listens to the host and opens a radar.
+  Future<void> start() async {
+    channel.setMethodCallHandler(_handle);
+    startup.addListener(_onStartup);
+    await startup.start();
+    if (_disposed) return;
+    if (startup.phase == StartupPhase.national) {
+      // First run in the car: only a permission the phone already has can
+      // help (the car shows no permission prompt).
+      if (await startup.location.status() == LocationStatus.granted) {
+        await startup.useMyLocation();
+      }
+      if (_disposed) return;
+      if (startup.sources?.active == null && startup.sources?.switchingTo == null) _message = carNoRadarMessage;
+    }
+    _changed();
+  }
+
+  void _onStartup() {
+    // Along the way, a nearer radar is switched to (not just suggested).
+    if (startup.suggestion != null) startup.acceptSuggestion();
+    if (startup.sources?.switchingTo != null || startup.sources?.active != null) _message = null;
+    _changed();
+  }
+
+  double get _dpr => WidgetsBinding.instance.platformDispatcher.implicitView?.devicePixelRatio ?? 1.0;
+
+  /// The playing loop's player, once the radar is shown.
+  RadarLoopPlayer? get player => loopKey.currentState?.player;
+
+  /// What the car's buttons show.
+  Map<String, Object?> get state {
+    final sources = startup.sources;
+    final family = sources?.selectedProduct?.family;
+    return {
+      'site': sources?.selectedSite,
+      'product': family == null ? null : carFamilies[family] ?? sources!.familyName(family),
+      'playing': player?.playing ?? false,
+      'message': _message,
+    };
+  }
+
+  void _changed() {
+    if (_disposed) return;
+    notifyListeners();
+    final state = this.state;
+    if (_sent != null && mapEquals(_sent, state)) return;
+    _sent = state;
+    unawaited(channel.invokeMethod<void>('state', state).catchError((Object _) {}));
+  }
+
+  Future<Object?> _handle(MethodCall call) async {
+    final args = (call.arguments as Map?)?.cast<String, Object?>() ?? const {};
+    double arg(String name, [double fallback = 0]) => (args[name] as num?)?.toDouble() ?? fallback;
+    final dpr = _dpr;
+    switch (call.method) {
+      case 'onVisibleAreaChanged':
+        _visibleArea = Rect.fromLTRB(arg('left'), arg('top'), arg('right'), arg('bottom'));
+      case 'onScroll':
+        map.panBy(Offset(-arg('dx'), -arg('dy')) / dpr);
+      case 'onScale':
+        final x = arg('focusX', -1);
+        final y = arg('focusY', -1);
+        map.zoomBy(arg('scaleFactor', 1), focalPoint: x < 0 || y < 0 ? _visibleCentre() : Offset(x, y) / dpr);
+      case 'onClick':
+        _tap(Offset(arg('x'), arg('y')) / dpr);
+      case 'zoomBy':
+        map.zoomBy(arg('factor', 1), focalPoint: _visibleCentre());
+      case 'cycleProduct':
+        cycleProduct();
+      case 'toggleLoop':
+        toggleLoop();
+      case 'followLocation':
+        await followLocation();
+      default:
+        throw MissingPluginException('car: no method ${call.method}');
+    }
+    _changed();
+    return state;
+  }
+
+  /// The visible area's centre in logical pixels (`null`: the map's).
+  Offset? _visibleCentre() {
+    final area = _visibleArea;
+    return area == null || area.isEmpty ? null : area.center / _dpr;
+  }
+
+  /// A tap where the driver touched: the map's own tap handling decides
+  /// (a radar pip switches site).
+  void _tap(Offset position) {
+    const pointer = 0x0a17;
+    final binding = GestureBinding.instance;
+    binding.handlePointerEvent(PointerDownEvent(pointer: pointer, position: position));
+    binding.handlePointerEvent(PointerUpEvent(pointer: pointer, position: position));
+  }
+
+  /// The next of [carFamilies] the radar offers.
+  void cycleProduct() {
+    final sources = startup.sources;
+    final current = sources?.selectedProduct?.family;
+    if (sources == null || current == null) return;
+    final order = carFamilies.keys.toList();
+    final at = order.indexOf(current);
+    for (var i = 1; i <= order.length; i++) {
+      final next = order[(at + i) % order.length];
+      if (next == current) return;
+      if (sources.offers(next)) return sources.selectProduct(next);
+    }
+  }
+
+  /// Plays the loop, or stops it and follows the newest scan again.
+  void toggleLoop() {
+    final player = this.player;
+    if (player == null) return;
+    player.playing ? player.goLive() : player.play();
+  }
+
+  /// Centres the location (fetching a fresh one), or finds it and opens the
+  /// nearest radar.
+  Future<void> followLocation() async {
+    if (startup.fix.value == null) {
+      await startup.useMyLocation();
+      if (startup.sources?.active == null && startup.sources?.switchingTo == null) _message = carNoRadarMessage;
+    } else {
+      await startup.refreshFix();
+    }
+    startup.recenterOnLocation();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    channel.setMethodCallHandler(null);
+    startup.removeListener(_onStartup);
+    startup.dispose();
+    super.dispose();
+  }
+}
+
+/// The car display: the live radar, its map and overlay, and the location
+/// dot, filling the surface. The phone's product toolbar and loop bar are
+/// left out (the host draws its own controls over the map), and the
+/// overlay's corners keep inside [CarController.visibleArea].
+class CarRadarApp extends StatelessWidget {
+  const CarRadarApp({super.key, required this.controller, required this.config});
+
+  final CarController controller;
+  final ValueNotifier<AnnotationConfig> config;
+
+  static const background = Color(0xFF101418);
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Darxen',
+      debugShowCheckedModeBanner: false,
+      home: ColoredBox(
+        color: background,
+        child: ListenableBuilder(listenable: controller, builder: (context, _) => _body(context)),
+      ),
+    );
+  }
+
+  Widget _body(BuildContext context) {
+    final startup = controller.startup;
+    final sources = startup.sources;
+    final active = sources?.active;
+    final insets = _insets(context);
+    if (sources == null || active == null) {
+      final text = controller.message ?? startup.welcomeMessage ?? (startup.locating ? 'Finding your location…' : '');
+      return Padding(
+        padding: insets,
+        child: Center(
+          child: Text(
+            text,
+            key: const Key('carMessage'),
+            textAlign: TextAlign.center,
+            style: infoTextStyle.copyWith(fontSize: 20),
+          ),
+        ),
+      );
+    }
+    return LocationScope(
+      location: startup.fix,
+      recenter: startup.recenterRequests,
+      child: MapCommandScope(
+        commands: controller.map,
+        child: InfoInsets(
+          insets: insets,
+          child: LiveRadarViewport(
+            key: const ValueKey('car-live'),
+            controller: active,
+            config: config,
+            sourceController: sources,
+            showControls: false,
+            loopKey: controller.loopKey,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// [CarController.visibleArea] as insets in logical pixels.
+  EdgeInsets _insets(BuildContext context) {
+    final area = controller.visibleArea;
+    if (area == null) return EdgeInsets.zero;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final size = MediaQuery.sizeOf(context) * dpr;
+    return EdgeInsets.fromLTRB(
+      area.left.clamp(0, size.width) / dpr,
+      area.top.clamp(0, size.height) / dpr,
+      (size.width - area.right).clamp(0, size.width) / dpr,
+      (size.height - area.bottom).clamp(0, size.height) / dpr,
+    );
+  }
+}

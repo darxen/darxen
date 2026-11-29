@@ -69,3 +69,44 @@ custom domain: the proxy's edge cache (`caches.default`) only takes effect on
 a custom domain, not on `*.pages.dev`. `UPSTREAM_BASE_URL` (in
 `wrangler.toml` or the dashboard) points `/tgftp/*` at another server with
 tgftp's layout, such as `darxend`.
+
+## Android Auto
+
+On Android Auto, Darxen is a weather app (`androidx.car.app.category.WEATHER`,
+`MapWithContentTemplate`). `android/.../car/DarxenCarAppService.kt` starts a
+second Flutter engine on the `carMain` entry point (`lib/src/car_app.dart`)
+and renders it straight onto the car's surface: the phone's radar, map and
+overlay, without its toolbar and loop bar. The host draws the controls (an
+action strip with product and loop buttons; location, zoom and pan on the
+map) and forwards its touchpad, rotary and touch input over the
+`org.darxen.darxen/car` channel. The radar follows the driver: with location
+granted on the phone, a radar more than 50 km nearer is switched to.
+
+Testing with Google's Desktop Head Unit (DHU) and a phone on USB:
+
+```bash
+# Once: the DHU (SDK package extras;google;auto). It needs libc++: the
+# system's (`pacman -S libc++` on Arch), or the NDK's on LD_LIBRARY_PATH.
+sdkmanager "extras;google;auto"
+
+# Build and install (arm64 phones)
+flutter build apk --debug --target-platform android-arm64
+adb install -r build/app/outputs/flutter-apk/app-debug.apk
+```
+
+On the phone, once: open Android Auto's settings (Settings → Connected
+devices → Connection preferences → Android Auto), tap **Version** ten times
+to enable developer mode, then in the ⋮ menu → **Developer settings** turn
+on **Unknown sources** (sideloaded apps are hidden otherwise) and choose
+**Start head unit server**. Then:
+
+```bash
+adb forward tcp:5277 tcp:5277
+LD_LIBRARY_PATH=$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/lib \
+  $ANDROID_HOME/extras/google/auto/desktop-head-unit
+```
+
+Darxen is in the DHU's app launcher. `-c $ANDROID_HOME/extras/google/auto/config/rotary.ini`
+(or `touchpad.ini`) tries the other input modes. The weather category is in
+beta: Play distributes such apps on testing tracks only, and a sideloaded
+build needs **Unknown sources** in a real car too.

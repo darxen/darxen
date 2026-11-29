@@ -47,3 +47,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // Android Auto: the weather radar on the car display.
+    implementation("androidx.car.app:app:1.7.0")
+}

@@ -182,9 +182,17 @@ class LiveRadarViewport extends StatelessWidget {
     required this.controller,
     required this.config,
     this.sourceController,
+    this.showControls = true,
+    this.loopKey,
   });
 
   final LiveRadarController controller;
+
+  /// See [RadarLoopView.showControls].
+  final bool showControls;
+
+  /// The loop view's key, to reach its [RadarLoopViewState.player].
+  final GlobalKey<RadarLoopViewState>? loopKey;
   final ValueNotifier<AnnotationConfig> config;
   final RadarSourceController? sourceController;
 
@@ -194,7 +202,9 @@ class LiveRadarViewport extends StatelessWidget {
     // the map's size never changes; before the first frame the message is
     // drawn over the empty map.
     final view = RadarLoopView(
+        key: loopKey,
         source: controller,
+        showControls: showControls,
         config: config,
         warm: sourceController?.warm,
         showSweep: !(sourceController?.radarCleared ?? false),

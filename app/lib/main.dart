@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'src/app_prefs.dart';
+import 'src/car_app.dart';
 import 'src/location_service.dart';
 import 'src/site_directory.dart';
 import 'src/startup_controller.dart';
@@ -62,6 +63,27 @@ Future<void> main() async {
     ),
   );
   runApp(DarxenApp(config: config));
+}
+
+/// The Android Auto display's entry point, run by the car session's own
+/// Flutter engine (`DarxenCarAppService.kt`), which renders it to the
+/// car's surface. The radar follows the driver: see [CarController].
+@pragma('vm:entry-point')
+Future<void> carMain() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await RustLib.init();
+  final config = ValueNotifier(defaultAnnotationConfig().copyWith(time: parseTimeDisplay(timeDisplay)));
+  final car = CarController(
+    startup: StartupController(
+      prefs: AppPrefs(SharedPreferencesStore()),
+      location: const GeolocatorLocationService(),
+      directory: const FfiSiteDirectory(),
+      // Highway speeds: the nearest radar changes faster than at home.
+      refreshEvery: const Duration(minutes: 5),
+    ),
+  );
+  runApp(CarRadarApp(controller: car, config: config));
+  await car.start();
 }
 
 class DarxenApp extends StatelessWidget {
