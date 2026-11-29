@@ -33,7 +33,11 @@ typedef AutoSwitch = ({String to, String from});
 ///    runs.
 /// 2. With a remembered site, opens it at once with its product. Only if
 ///    the user opted in and permission is already granted (never prompting
-///    here) does a background fix run, applying the moved rule.
+///    here) does a background fix run, applying the moved rule. With
+///    [askEachLoad] (the web), an opted-in user whose permission was only
+///    granted for a page load (Firefox unless "Remember", Chrome's "Allow
+///    this time") is asked again, once per load, until they make it
+///    permanent or refuse.
 /// 3. Otherwise ([StartupPhase.national]) the national map and welcome card:
 ///    [useMyLocation] (the only place the OS prompt appears), the chooser,
 ///    or a click on the map.
@@ -58,6 +62,7 @@ class StartupController extends ChangeNotifier {
     this.resumeAfter = const Duration(minutes: 15),
     this.movedKm = 50,
     this.dismissMovedKm = 100,
+    this.askEachLoad = kIsWeb,
   });
 
   final AppPrefs prefs;
@@ -78,6 +83,12 @@ class StartupController extends ChangeNotifier {
   final double movedKm;
   final double dismissMovedKm;
 
+  /// Whether an opted-in user without a lasting grant is asked again at
+  /// launch. Browsers grant location per page load unless told to remember
+  /// it, and their permission query then answers "prompt" ([LocationStatus.denied])
+  /// although the user said yes before.
+  final bool askEachLoad;
+
   /// The default product for a remembered site without one.
   static const defaultProduct = 'N0Q';
 
@@ -91,6 +102,10 @@ class StartupController extends ChangeNotifier {
   Timer? _refresh;
   DateTime? _lastFixAt;
   bool _disposed = false;
+
+  /// Granted for this load only ([askEachLoad]): the permission query still
+  /// answers "prompt", but fixes come without asking.
+  bool _grantedThisLoad = false;
 
   /// Who chose the next site to be shown, and where the user was.
   SiteChosenBy? _nextChosenBy;
@@ -147,10 +162,7 @@ class StartupController extends ChangeNotifier {
       _phase = StartupPhase.radar;
       _onSources();
       notifyListeners();
-      if (prefs.locationOptIn == LocationOptIn.yes && _status == LocationStatus.granted) {
-        unawaited(_locate());
-        _startRefresh();
-      }
+      if (prefs.locationOptIn == LocationOptIn.yes) unawaited(_locateAtLaunch());
     } else {
       _sources = _makeSources('');
       _phase = StartupPhase.national;
@@ -235,6 +247,28 @@ class StartupController extends ChangeNotifier {
     _lastFixAt = clock.now();
   }
 
+  /// Opted in: a background fix if permission is granted, or (with
+  /// [askEachLoad]) once it is granted again for this load. A lasting
+  /// refusal opts out; one for this load only (or a failed fix, which the
+  /// web request also reports as a refusal) asks again next load.
+  Future<void> _locateAtLaunch() async {
+    if (_status == LocationStatus.denied && askEachLoad) {
+      final status = _status = await location.request();
+      if (_disposed) return;
+      if (status == LocationStatus.deniedForever) {
+        if (await location.status() == LocationStatus.deniedForever) {
+          await prefs.setLocationOptIn(LocationOptIn.no);
+        }
+        return;
+      }
+      _grantedThisLoad = status == LocationStatus.granted;
+      notifyListeners();
+    }
+    if (_status != LocationStatus.granted) return;
+    _startRefresh();
+    await _locate();
+  }
+
   /// A background fix: the cached one for an instant dot, then a fresh one,
   /// with the moved rule applied to the best available.
   Future<void> _locate() async {
@@ -252,8 +286,10 @@ class StartupController extends ChangeNotifier {
   /// A refresh: only while opted in and granted, never prompting.
   Future<void> refreshFix() async {
     if (prefs.locationOptIn != LocationOptIn.yes) return;
-    _status = await location.status();
-    if (_disposed || _status != LocationStatus.granted) return;
+    var status = await location.status();
+    if (status == LocationStatus.denied && _grantedThisLoad) status = LocationStatus.granted;
+    _status = status;
+    if (_disposed || status != LocationStatus.granted) return;
     final f = await location.current();
     if (_disposed || f == null) return;
     _setFix(f);

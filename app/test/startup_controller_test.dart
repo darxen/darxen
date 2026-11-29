@@ -29,6 +29,7 @@ void main() {
     FakeLocationService? loc,
     String sourceOverride = '',
     Duration refreshEvery = const Duration(minutes: 15),
+    bool askEachLoad = false,
   }) async {
     fakes = FakeSources();
     store = MemoryStore({...?saved});
@@ -42,6 +43,7 @@ void main() {
       uriForSite: FakeSources.uriFor,
       catalog: FakeCatalog(),
       refreshEvery: refreshEvery,
+      askEachLoad: askEachLoad,
     );
     addTearDown(startup.dispose);
     await startup.start();
@@ -133,6 +135,59 @@ void main() {
     expect(startup.fix.value?.lat, 28.05);
   });
 
+  testWidgets('web: an opted-in user granted for one load only is asked once per load', (tester) async {
+    const optedIn = {'v1.site': 'KTBW', 'v1.product': 'N0Q', 'v1.locationOptIn': 'yes'};
+    // The permission query answers "prompt"; the browser's prompt (or its
+    // per-session grant) gives a fix.
+    await boot(
+      tester,
+      saved: optedIn,
+      loc: FakeLocationService(statusValue: LocationStatus.denied, fix: tampa),
+      refreshEvery: const Duration(minutes: 1),
+      askEachLoad: true,
+    );
+    expect(location.requests, 1, reason: 'asked once at launch');
+    expect(startup.fix.value?.lat, 28.05, reason: 'the dot');
+    expect(fakes.opened.map((o) => o.$1), ['live://KTBW/N0Q']);
+
+    // Refreshes come without asking, though the query still says "prompt".
+    location.statusValue = LocationStatus.denied;
+    location.fix = jacksonville;
+    await tester.pump(const Duration(minutes: 1));
+    await settle(tester);
+    expect(location.requests, 1);
+    expect(startup.fix.value?.lat, 30.33);
+
+    // Refused for this load only (the query still says "prompt"), or no fix:
+    // still opted in, asked again next load.
+    await boot(tester, saved: optedIn, loc: _RefusingLocation(lasting: false), askEachLoad: true);
+    expect(location.requests, 1);
+    expect(startup.fix.value, isNull);
+    expect(store.values['v1.locationOptIn'], 'yes');
+
+    // Refused for good: opted out, and the next load does not ask.
+    await boot(tester, saved: optedIn, loc: _RefusingLocation(lasting: true), askEachLoad: true);
+    expect(location.requests, 1);
+    expect(startup.fix.value, isNull);
+    expect(store.values['v1.locationOptIn'], 'no');
+    await boot(
+      tester,
+      saved: {...optedIn, 'v1.locationOptIn': 'no'},
+      loc: FakeLocationService(statusValue: LocationStatus.denied, fix: tampa),
+      askEachLoad: true,
+    );
+    expect((location.requests, location.currents), (0, 0));
+
+    // Not opted in (never said yes): never asked.
+    await boot(
+      tester,
+      saved: {'v1.site': 'KTBW'},
+      loc: FakeLocationService(statusValue: LocationStatus.denied, fix: tampa),
+      askEachLoad: true,
+    );
+    expect((location.requests, location.currents), (0, 0));
+  });
+
   testWidgets('300 km away, a location-chosen radar switches, with Undo', (tester) async {
     await relaunch(tester, SiteChosenBy.location, jacksonville);
     expect(startup.autoSwitched, (to: 'KJAX', from: 'KTBW'));
@@ -219,4 +274,21 @@ void main() {
     expect((prefs.site, prefs.product, prefs.siteChosenBy), ('KJAX', 'N0Q', SiteChosenBy.manual));
     expect(prefs.recentSites, ['KJAX', 'KTLX']);
   });
+}
+
+/// The web's refusal: [request] reports `deniedForever` (geolocator_web's
+/// answer to any error); the permission query says whether it lasts.
+class _RefusingLocation extends FakeLocationService {
+  _RefusingLocation({required bool lasting})
+    : _after = lasting ? LocationStatus.deniedForever : LocationStatus.denied,
+      super(statusValue: LocationStatus.denied, fix: tampa);
+
+  final LocationStatus _after;
+
+  @override
+  Future<LocationStatus> request() async {
+    requests++;
+    statusValue = _after;
+    return LocationStatus.deniedForever;
+  }
 }
