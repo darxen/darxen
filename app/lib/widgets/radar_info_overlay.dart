@@ -43,13 +43,22 @@ const kLegendTickLength = 3.0;
 const kLegendLabelGap = 5.0;
 
 /// The bundled font (`assets/fonts/NotoSansMono-Regular.ttf`), the one
-/// `darxen-render` draws with too.
+/// `darxen-render` draws with too. No decoration: without a `Material`
+/// above (the car display), Flutter's default text style underlines in
+/// yellow.
 const infoTextStyle = TextStyle(
   fontFamily: 'NotoSansMono',
   fontSize: kInfoFontSize,
   height: kInfoLineHeight,
   color: kInfoTextColor,
+  decoration: TextDecoration.none,
 );
+
+/// The compact HUD's legend bar: at most this tall, and at least
+/// [kCompactLegendTopClearance] below the top of the view.
+const kCompactLegendBarMaxHeight = 160.0;
+const kCompactLegendTopClearance = 170.0;
+const kCompactLegendBarMinHeight = 48.0;
 
 /// [annotateFrame]'s signature, so tests can run without the Rust library.
 typedef Annotator = Annotations Function({
@@ -151,6 +160,13 @@ extension AnnotationConfigEdits on AnnotationConfig {
     showSails: showSails ?? this.showSails,
   );
 
+  /// The compact HUD: with neither the site nor the product block, the
+  /// legend moves to the bottom-left corner (clear of anything in the top
+  /// left), and [NextUpdateLine] shrinks to the scan clock and loop
+  /// position (`2:18 PM`, `▶ 7/12 · 2:18 PM`). Any profile can choose it;
+  /// the car display does by default.
+  bool get compactHud => !showSite && !showProduct;
+
   /// Both → UTC → local → both.
   AnnotationConfig withNextTimeDisplay() => copyWith(
     time: switch (time) {
@@ -170,6 +186,20 @@ TimeDisplay parseTimeDisplay(
         .where((t) => t.name == value.toLowerCase())
         .firstOrNull ??
     fallback;
+
+/// A scan's clock time: `2:18 PM` (local), `18:18Z` (UTC), or with both
+/// `2:18 PM · 18:18Z`.
+String scanClock(int epochSeconds, TimeDisplay time, {LocalZoneAt localZone = systemZoneAt}) {
+  String two(int n) => n.toString().padLeft(2, '0');
+  final utc = DateTime.fromMillisecondsSinceEpoch(epochSeconds * 1000, isUtc: true);
+  final z = '${two(utc.hour)}:${two(utc.minute)}Z';
+  if (time == TimeDisplay.utc) return z;
+  final (offset, _) = localZone(epochSeconds);
+  final local = utc.add(Duration(seconds: offset));
+  final hour = local.hour % 12 == 0 ? 12 : local.hour % 12;
+  final clock = '$hour:${two(local.minute)} ${local.hour < 12 ? 'AM' : 'PM'}';
+  return time == TimeDisplay.local ? clock : '$clock · $z';
+}
 
 /// A [RadarViewport] with a [RadarInfoOverlay] for whichever frame it shows.
 ///
@@ -257,20 +287,18 @@ class _AnnotatedRadarViewportState extends State<AnnotatedRadarViewport> {
         if (frame != null)
           ValueListenableBuilder(
             valueListenable: widget.config,
-            builder: (context, config, _) => Padding(
-              padding: InfoInsets.of(context),
-              child: RadarInfoOverlay(
-                frame: frame,
-                config: config,
-                siteIcao: widget.siteIcao,
-                bottomRight: widget.bottomRight,
-                annotate: widget.annotate,
-                localZone: widget.localZone,
-                cleared: !widget.showSweep,
-                cut: shown?.cut ?? FrameCut.unknown,
-                sailsIndex: shown?.sailsIndex ?? 0,
-                reserveSailsIndex: reserve,
-              ),
+            builder: (context, config, _) => RadarInfoOverlay(
+              frame: frame,
+              config: config,
+              insets: InfoInsets.of(context),
+              siteIcao: widget.siteIcao,
+              bottomRight: widget.bottomRight,
+              annotate: widget.annotate,
+              localZone: widget.localZone,
+              cleared: !widget.showSweep,
+              cut: shown?.cut ?? FrameCut.unknown,
+              sailsIndex: shown?.sailsIndex ?? 0,
+              reserveSailsIndex: reserve,
             ),
           ),
       ],
@@ -281,6 +309,11 @@ class _AnnotatedRadarViewportState extends State<AnnotatedRadarViewport> {
 /// Keeps the overlay's corner blocks and legend inside part of the map: the
 /// car display's visible area, clear of the host's status bar and controls,
 /// while the map itself still fills the screen.
+///
+/// The host reports one rectangle, so a card in its top-left corner insets
+/// the whole left edge although the map below the card is clear: the
+/// compact HUD's legend ([AnnotationConfigEdits.compactHud]) keeps to the
+/// view's left edge, and only its bottom follows the insets.
 class InfoInsets extends InheritedWidget {
   const InfoInsets({super.key, required this.insets, required super.child});
 
@@ -306,6 +339,7 @@ class RadarInfoOverlay extends StatefulWidget {
     super.key,
     required this.frame,
     required this.config,
+    this.insets = EdgeInsets.zero,
     this.siteIcao,
     this.bottomRight,
     this.annotate = annotateFrame,
@@ -332,6 +366,9 @@ class RadarInfoOverlay extends StatefulWidget {
   /// blocks show `—`, and the product line and legend are hidden.
   final bool cleared;
   final AnnotationConfig config;
+
+  /// The part of the view to keep the blocks in ([InfoInsets]).
+  final EdgeInsets insets;
   final String? siteIcao;
   final Widget? bottomRight;
   final Annotator annotate;
@@ -402,49 +439,61 @@ class _RadarInfoOverlayState extends State<RadarInfoOverlay> {
     final legend = cleared ? null : annotations.legend;
     final bottomRight = widget.bottomRight;
 
+    final insets = widget.insets;
+    final compact = widget.config.compactHud;
+
     return IgnorePointer(
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final barHeight = math.min(
-            kLegendBarMaxHeight,
-            constraints.maxHeight * kLegendBarHeightFraction,
-          );
+          final height = math.max(0.0, constraints.maxHeight - insets.vertical);
+          final width = math.max(0.0, constraints.maxWidth - insets.horizontal);
+          final barHeight = compact
+              ? math.max(
+                  kCompactLegendBarMinHeight,
+                  math.min(kCompactLegendBarMaxHeight, constraints.maxHeight - kCompactLegendTopClearance),
+                )
+              : math.min(kLegendBarMaxHeight, height * kLegendBarHeightFraction);
+          final legendBox = legend == null
+              ? null
+              : RadarLegend(legend: legend, paletteRgba: widget.frame.paletteRgba, barHeight: barHeight);
+          final left = insets.left + kInfoMargin;
+          final right = insets.right + kInfoMargin;
+          final top = insets.top + kInfoMargin;
+          final bottom = insets.bottom + kInfoMargin;
           return Stack(
             fit: StackFit.expand,
             children: [
-              if (topLeft != null || legend != null)
+              if (topLeft != null || (legendBox != null && !compact))
                 Positioned(
-                  left: kInfoMargin,
-                  top: kInfoMargin,
+                  left: left,
+                  top: top,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       if (topLeft != null) InfoBlock(lines: topLeft),
-                      if (topLeft != null && legend != null)
-                        const SizedBox(height: kInfoMargin),
-                      if (legend != null)
-                        RadarLegend(
-                          legend: legend,
-                          paletteRgba: widget.frame.paletteRgba,
-                          barHeight: barHeight,
-                        ),
+                      if (!compact && topLeft != null && legendBox != null) const SizedBox(height: kInfoMargin),
+                      if (!compact && legendBox != null) legendBox,
                     ],
                   ),
                 ),
               if (topRight != null)
                 Positioned(
-                  right: kInfoMargin,
-                  top: kInfoMargin,
+                  right: right,
+                  top: top,
                   child: InfoBlock(lines: topRight),
                 ),
+              // The compact legend: the view's own left edge (see
+              // [InfoInsets]).
+              if (compact && legendBox != null)
+                Positioned(key: const Key('compactLegend'), left: kInfoMargin, bottom: bottom, child: legendBox),
               // Side by side: a long product line wraps (after a `·`)
               // rather than running under the bottom-right block.
               if (bottomLeft != null || bottomRight != null)
                 Positioned(
-                  left: kInfoMargin,
-                  right: kInfoMargin,
-                  bottom: kInfoMargin,
+                  left: left,
+                  right: right,
+                  bottom: bottom,
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
@@ -465,7 +514,7 @@ class _RadarInfoOverlayState extends State<RadarInfoOverlay> {
                         const SizedBox(width: kInfoMargin),
                         ConstrainedBox(
                           constraints: BoxConstraints(
-                            maxWidth: math.max(0, constraints.maxWidth - 2 * kInfoMargin) * 0.6,
+                            maxWidth: math.max(0, width - 2 * kInfoMargin) * 0.6,
                           ),
                           child: bottomRight,
                         ),
@@ -788,11 +837,26 @@ class _LegendPainter extends CustomPainter {
 /// ([loopLabel], e.g. `▶ 7/12 · 1×`) goes on the first line.
 ///
 /// Ticks with its own one-second timer, so only this line rebuilds.
+///
+/// With the compact HUD ([config]'s [AnnotationConfigEdits.compactHud]), one
+/// line without the countdown: the shown scan's clock time ([scanClock]),
+/// after the loop position while looping and with `offline` when the server
+/// is unreachable: `2:18 PM`, `▶ 7/12 · 2:18 PM`, `2:18 PM · offline`.
 class NextUpdateLine extends StatefulWidget {
-  const NextUpdateLine({super.key, required this.controller, this.player});
+  const NextUpdateLine({
+    super.key,
+    required this.controller,
+    this.player,
+    this.config,
+    this.localZone = systemZoneAt,
+  });
 
   final LiveRadarController controller;
   final RadarLoopPlayer? player;
+
+  /// The overlay's settings: the compact layout and its time display.
+  final ValueListenable<AnnotationConfig>? config;
+  final LocalZoneAt localZone;
 
   @override
   State<NextUpdateLine> createState() => _NextUpdateLineState();
@@ -804,7 +868,10 @@ class _NextUpdateLineState extends State<NextUpdateLine> {
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
+    // Compact, there is no countdown to tick.
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!(widget.config?.value.compactHud ?? false)) setState(() {});
+    });
   }
 
   @override
@@ -816,11 +883,11 @@ class _NextUpdateLineState extends State<NextUpdateLine> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([widget.controller, ?widget.player]),
+      listenable: Listenable.merge([widget.controller, ?widget.player, ?widget.config]),
       builder: (context, _) {
         final controller = widget.controller;
         final player = widget.player;
-        final label = player == null ? null : loopLabel(player);
+        final config = widget.config?.value;
         final update = controller.lastUpdate;
         final error = controller.streamError ?? update?.error;
         if (update == null) {
@@ -829,6 +896,20 @@ class _NextUpdateLineState extends State<NextUpdateLine> {
         if (controller.frames.isEmpty && error != null) {
           return InfoBlock(lines: ['$error'], color: kInfoErrorColor);
         }
+        if (config != null && config.compactHud) {
+          final shown = controller.selectedFrame;
+          return InfoBlock(
+            key: const Key('compactStatus'),
+            lines: [
+              [
+                if (player != null) ?compactLoopLabel(player),
+                if (shown != null) scanClock(shown.scanTimeEpoch.toInt(), config.time, localZone: widget.localZone),
+                if (update.offline) 'offline',
+              ].join(' · '),
+            ],
+          );
+        }
+        final label = player == null ? null : loopLabel(player);
         final now = clock.now().millisecondsSinceEpoch ~/ 1000;
         final remaining = update.nextCheckEpoch.toInt() - now;
         return InfoBlock(
@@ -841,6 +922,18 @@ class _NextUpdateLineState extends State<NextUpdateLine> {
       },
     );
   }
+}
+
+/// The compact HUD's loop position: `▶ 7/12`, `❚❚ 7/12`, `buffering 5/12`;
+/// `null` when following the newest scan (stopped on the last frame) or for
+/// a single frame.
+String? compactLoopLabel(RadarLoopPlayer player) {
+  final n = player.length;
+  if (n < 2) return null;
+  final position = '${player.index + 1}/$n';
+  if (player.buffering) return 'buffering $position';
+  if (player.playing) return '▶ $position';
+  return player.index == n - 1 ? null : '❚❚ $position';
 }
 
 /// Seconds → `mm:ss` (`02:23`).

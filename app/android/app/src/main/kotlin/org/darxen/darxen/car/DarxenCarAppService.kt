@@ -16,7 +16,10 @@ import androidx.car.app.SurfaceContainer
 import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
 import androidx.car.app.model.CarIcon
-import androidx.car.app.model.MessageTemplate
+import androidx.car.app.model.Header
+import androidx.car.app.model.ItemList
+import androidx.car.app.model.ListTemplate
+import androidx.car.app.model.Row
 import androidx.car.app.model.Template
 import androidx.car.app.navigation.model.MapController
 import androidx.car.app.navigation.model.MapWithContentTemplate
@@ -76,7 +79,7 @@ class DarxenCarScreen(carContext: CarContext, private val engine: FlutterEngine)
 
     private val channel = MethodChannel(engine.dartExecutor.binaryMessenger, CHANNEL)
 
-    /** What Dart last reported: `{site, product, playing, message}`. */
+    /** What Dart last reported: `{site, product, playing, message, summary, detail}`. */
     private var state: Map<*, *> = emptyMap<String, Any?>()
 
     init {
@@ -196,17 +199,26 @@ class DarxenCarScreen(carContext: CarContext, private val engine: FlutterEngine)
             .addAction(iconButton(R.drawable.ic_car_zoom_out) { send("zoomBy", mapOf("factor" to 1 / ZOOM_STEP)) })
             .addAction(Action.PAN)
             .build()
-        val site = state["site"] as? String
-        val message = state["message"] as? String
-            ?: if (site == null) "Finding a radar…" else "$site · $product"
         return MapWithContentTemplate.Builder()
-            .setContentTemplate(
-                MessageTemplate.Builder(message)
-                    .setTitle("Darxen")
-                    .build(),
-            )
+            .setContentTemplate(card())
             .setMapController(MapController.Builder().setMapActionStrip(mapActions).build())
             .setActionStrip(actions)
+            .build()
+    }
+
+    /**
+     * The card in the top-left corner: the radar and tilt as its header, the
+     * newest scan's time and maximum as its one row (or why nothing shows).
+     * On the DHU a `MessageTemplate` or `PaneTemplate` card is the same size;
+     * a list keeps its text left-aligned.
+     */
+    private fun card(): Template {
+        val message = state["message"] as? String
+        val summary = message ?: state["summary"] as? String ?: "Finding a radar…"
+        val detail = if (message == null) state["detail"] as? String else null
+        return ListTemplate.Builder()
+            .setHeader(Header.Builder().setTitle(summary).build())
+            .setSingleList(ItemList.Builder().addItem(Row.Builder().setTitle(detail ?: " ").build()).build())
             .build()
     }
 

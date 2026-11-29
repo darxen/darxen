@@ -24,11 +24,15 @@ const _labelStyle = TextStyle(
   fontFamily: 'NotoSansMono',
   fontSize: 10.5,
   color: Color(0xFFB0B6BC),
+  // Also readable outside a `Material` (the car display).
+  decoration: TextDecoration.none,
 );
 const _menuLabelStyle = TextStyle(
   fontFamily: 'NotoSansMono',
   fontSize: 12,
   color: _iconColor,
+  // Also readable outside a `Material` (the car display).
+  decoration: TextDecoration.none,
 );
 
 /// Frame counts the menu offers.

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'src/app_prefs.dart';
 import 'src/car_app.dart';
+import 'src/error_handling.dart';
 import 'src/location_service.dart';
 import 'src/site_directory.dart';
 import 'src/startup_controller.dart';
@@ -54,6 +55,7 @@ const timeDisplay = String.fromEnvironment('TIME_DISPLAY', defaultValue: 'both')
 const showSails = bool.fromEnvironment('SHOW_SAILS');
 
 Future<void> main() async {
+  installErrorHandling();
   await RustLib.init();
   // Until a settings screen exists, the overlay config lives here.
   final config = ValueNotifier(
@@ -70,9 +72,10 @@ Future<void> main() async {
 /// car's surface. The radar follows the driver: see [CarController].
 @pragma('vm:entry-point')
 Future<void> carMain() async {
+  installErrorHandling();
   WidgetsFlutterBinding.ensureInitialized();
   await RustLib.init();
-  final config = ValueNotifier(defaultAnnotationConfig().copyWith(time: parseTimeDisplay(timeDisplay)));
+  final config = ValueNotifier(carAnnotationConfig(defaultAnnotationConfig()));
   final car = CarController(
     startup: StartupController(
       prefs: AppPrefs(SharedPreferencesStore()),

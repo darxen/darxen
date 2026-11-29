@@ -11,10 +11,11 @@ import '../widgets/radar_info_overlay.dart';
 import '../widgets/radar_loop.dart';
 import '../widgets/radar_source_controller.dart' show RadarSourceController;
 import '../widgets/radar_viewport.dart' show MapCommands, MapCommandScope;
-import '../widgets/site_layer.dart' show SitePickerScope;
+import '../widgets/site_layer.dart' show SitePicker, SitePickerScope;
 import 'rust/api/annotation.dart';
 import 'rust/api/products.dart';
 import 'location_service.dart';
+import 'site_directory.dart' show distanceKm;
 import 'startup_controller.dart';
 
 /// The channel between the Android Auto screen (`DarxenCarScreen.kt`) and
@@ -32,9 +33,12 @@ import 'startup_controller.dart';
 /// * `zoomBy {factor}`, `cycleProduct`, `toggleLoop`, `followLocation`: the
 ///   action strip's buttons.
 ///
-/// Dart → Kotlin: `state {site, product, playing, message}` after every
-/// change, so the screen relabels its buttons (each call above answers with
-/// the same map).
+/// Dart → Kotlin: `state {site, product, playing, message, summary,
+/// detail}` after every change, so the screen relabels its buttons and
+/// fills its card (each call above answers with the same map): `product`
+/// is the product button's label, `summary` the radar and tilt
+/// (`KTBW · Reflectivity 0.5°`), `detail` the newest scan
+/// (`2:18 PM · max 40 dBZ`).
 const carChannel = MethodChannel('org.darxen.darxen/car');
 
 /// The products the car's product button cycles through, and their labels.
@@ -51,6 +55,22 @@ const carNoRadarMessage = 'Open Darxen on your phone to grant location or pick a
 /// Zoom factor of the car's `+` button (`−` is its inverse).
 const carZoomStep = 1.4;
 
+/// How far the car moves from where the driver picked a radar by hand
+/// before following the nearest radar again.
+const carManualPickHoldKm = 75.0;
+
+/// The car display's overlay profile: the compact HUD
+/// ([AnnotationConfigEdits.compactHud]: the legend in the bottom-left
+/// corner, the scan clock in the bottom-right one) in local time. The site,
+/// product and scan go on the host's card instead ([CarController.state]).
+AnnotationConfig carAnnotationConfig(AnnotationConfig base) => base.copyWith(
+  time: TimeDisplay.local,
+  showSite: false,
+  showTimes: false,
+  showProduct: false,
+  showLegend: true,
+);
+
 /// The car display's state and its commands: one [StartupController]
 /// (shared preferences with the phone app) drives the radar, and the host's
 /// controls arrive over [channel].
@@ -58,12 +78,33 @@ const carZoomStep = 1.4;
 /// In the car the radar follows the driver: with no radar remembered it
 /// opens the one nearest the location (if the phone app has been granted
 /// it), and a nearer radar along the way is switched to, whoever chose the
-/// one shown.
+/// one shown on the phone. A radar the driver picks on the car screen holds
+/// until the car has moved [carManualPickHoldKm] from where it was picked,
+/// or the location button is pressed.
 class CarController extends ChangeNotifier {
-  CarController({required this.startup, MethodChannel? channel}) : channel = channel ?? carChannel;
+  CarController({required this.startup, MethodChannel? channel, this.localZone = systemZoneAt})
+    : channel = channel ?? carChannel;
 
   final StartupController startup;
   final MethodChannel channel;
+
+  /// The viewer's zone, for the card's scan time.
+  final LocalZoneAt localZone;
+
+  /// The map's marker taps: a radar picked by hand ([pickedByHand]).
+  late final SitePicker picker = _CarSitePicker(this);
+
+  /// Whether a radar picked on the car screen holds off following the
+  /// nearest one.
+  bool get pickedByHand => _pickedByHand;
+  bool _pickedByHand = false;
+
+  /// Where it was picked: the fix then, or the first one after.
+  ({double lat, double lon})? _pickedAt;
+
+  /// The newest scan drawn, for the card: the source it came from and its
+  /// header.
+  (String, FrameInfo)? _newest;
 
   /// Pans and zooms the map.
   final map = MapCommands();
@@ -116,9 +157,44 @@ class CarController extends ChangeNotifier {
   void _onStartup() {
     _watchSources();
     // Along the way, a nearer radar is switched to (not just suggested).
-    if (startup.suggestion != null) startup.acceptSuggestion();
+    if (startup.suggestion != null && !_holdsPick()) startup.acceptSuggestion();
     if (startup.sources?.switchingTo != null || startup.sources?.active != null) _message = null;
     _changed();
+  }
+
+  /// The driver picked [icao] on the car screen.
+  void _pick(String icao) {
+    final f = startup.fix.value;
+    _pickedByHand = true;
+    _pickedAt = f == null ? null : (lat: f.lat, lon: f.lon);
+    startup.sources?.selectSite(icao);
+  }
+
+  /// Whether a radar picked by hand still holds: until the car has moved
+  /// [carManualPickHoldKm] from where it was picked.
+  bool _holdsPick() {
+    if (!_pickedByHand) return false;
+    final f = startup.fix.value;
+    final at = _pickedAt;
+    if (f == null) return true;
+    if (at == null) {
+      _pickedAt = (lat: f.lat, lon: f.lon);
+      return true;
+    }
+    if (distanceKm(f.lat, f.lon, at.lat, at.lon) < carManualPickHoldKm) return true;
+    _pickedByHand = false;
+    _pickedAt = null;
+    return false;
+  }
+
+  /// A frame drawn: the newest scan's header fills the card.
+  void noteFrame(FrameInfo info) {
+    final uri = startup.sources?.activeUri;
+    if (uri == null) return;
+    final newest = _newest;
+    if (newest != null && newest.$1 == uri && newest.$2.volumeScanEpoch.toInt() > info.volumeScanEpoch.toInt()) return;
+    _newest = (uri, info);
+    _send();
   }
 
   double get _dpr => WidgetsBinding.instance.platformDispatcher.implicitView?.devicePixelRatio ?? 1.0;
@@ -126,21 +202,52 @@ class CarController extends ChangeNotifier {
   /// The playing loop's player, once the radar is shown.
   RadarLoopPlayer? get player => loopKey.currentState?.player;
 
-  /// What the car's buttons show.
+  /// What the car's buttons and card show.
   Map<String, Object?> get state {
     final sources = startup.sources;
     final family = sources?.selectedProduct?.family;
+    final site = sources?.selectedSite;
+    final name = family == null ? null : carFamilies[family] ?? sources!.familyName(family);
+    // The header of the scan shown, once it is the active source's.
+    final newest = _newest;
+    final info = newest != null && newest.$1 == sources?.activeUri && sources?.switchingTo == null ? newest.$2 : null;
+    final tilt = info?.elevationDeg;
+    final latest = sources?.active?.frames.lastOrNull?.scanTimeEpoch.toInt() ?? info?.volumeScanEpoch.toInt();
     return {
-      'site': sources?.selectedSite,
-      'product': family == null ? null : carFamilies[family] ?? sources!.familyName(family),
+      'site': site,
+      'product': name,
       'playing': player?.playing ?? false,
       'message': _message,
+      'summary': site == null
+          ? null
+          : [site, if (name != null) tilt == null ? name : '$name ${tilt.toStringAsFixed(1)}°'].join(' · '),
+      'detail': latest == null
+          ? null
+          : [scanClock(latest, TimeDisplay.local, localZone: localZone), ?_maxLabel(info)].join(' · '),
     };
+  }
+
+  /// `max 40 dBZ`, `max 52 kt` (inbound or outbound, whichever is
+  /// stronger); `null` for products without one.
+  static String? _maxLabel(FrameInfo? info) {
+    final dbz = info?.maxDbz;
+    if (dbz != null) return 'max ${dbz.round()} dBZ';
+    final inbound = info?.maxInboundKt;
+    final outbound = info?.maxOutboundKt;
+    if (inbound == null && outbound == null) return null;
+    final kt = [?inbound?.abs(), ?outbound].reduce((a, b) => a > b ? a : b);
+    return 'max ${kt.round()} kt';
   }
 
   void _changed() {
     if (_disposed) return;
     notifyListeners();
+    _send();
+  }
+
+  /// Tells the car screen, when anything it shows changed.
+  void _send() {
+    if (_disposed) return;
     final state = this.state;
     if (_sent != null && mapEquals(_sent, state)) return;
     _sent = state;
@@ -215,7 +322,12 @@ class CarController extends ChangeNotifier {
 
   /// Centres the location (fetching a fresh one), or finds it and opens the
   /// nearest radar.
+  ///
+  /// It also ends a radar picked by hand: the nearest radar is followed
+  /// again.
   Future<void> followLocation() async {
+    _pickedByHand = false;
+    _pickedAt = null;
     if (startup.fix.value == null) {
       await startup.useMyLocation();
       if (startup.sources?.active == null && startup.sources?.switchingTo == null) _message = carNoRadarMessage;
@@ -284,7 +396,7 @@ class CarRadarApp extends StatelessWidget {
       recenter: startup.recenterRequests,
       // A tap on a radar's marker switches to it.
       child: SitePickerScope(
-        picker: sources,
+        picker: controller.picker,
         child: MapCommandScope(
           commands: controller.map,
           child: InfoInsets(
@@ -296,6 +408,7 @@ class CarRadarApp extends StatelessWidget {
               sourceController: sources,
               showControls: false,
               loopKey: controller.loopKey,
+              onFrame: (frame) => controller.noteFrame(frame.info),
             ),
           ),
         ),
@@ -316,4 +429,32 @@ class CarRadarApp extends StatelessWidget {
       (size.height - area.bottom).clamp(0, size.height) / dpr,
     );
   }
+}
+
+/// The car's marker taps: the radar source controller's, noting that the
+/// driver picked a radar by hand.
+class _CarSitePicker implements SitePicker {
+  _CarSitePicker(this.car);
+
+  final CarController car;
+  SitePicker? get _sources => car.startup.sources;
+
+  @override
+  bool get sitesVisible => _sources?.sitesVisible ?? true;
+
+  @override
+  void toggleSites() => _sources?.toggleSites();
+
+  @override
+  String? get selectedSite => _sources?.selectedSite;
+
+  @override
+  void selectSite(String icao) => car._pick(icao);
+
+  // Listens to the controller, which follows the sources.
+  @override
+  void addListener(VoidCallback listener) => car.addListener(listener);
+
+  @override
+  void removeListener(VoidCallback listener) => car.removeListener(listener);
 }

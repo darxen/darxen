@@ -1,6 +1,10 @@
 import 'package:darxen/src/app_prefs.dart';
 import 'package:darxen/src/car_app.dart';
+
+import 'dart:typed_data';
+
 import 'package:darxen/src/location_service.dart';
+import 'package:darxen/src/rust/api/annotation.dart';
 import 'package:darxen/src/rust/api/products.dart';
 import 'package:darxen/src/startup_controller.dart';
 import 'package:darxen/widgets/live_radar.dart';
@@ -18,9 +22,32 @@ import 'fake_startup.dart';
 import 'site_switch_test.dart' show FakeSources;
 import 'startup_controller_test.dart' show jacksonville, tampa;
 import 'live_radar_controller_test.dart' show testAnnotationConfig;
+import 'radar_info_overlay_test.dart' show est;
+import 'radar_loop_player_test.dart' show window;
 
 /// A remembered KTBW, chosen by location, opted in and granted.
 const ktbw = {'v1.site': 'KTBW', 'v1.product': 'N0Q', 'v1.siteChosenBy': 'location', 'v1.locationOptIn': 'yes'};
+
+/// A drawn scan's header: reflectivity at [elevationDeg].
+FrameInfo scanHeader(int epoch, {double? maxDbz, double elevationDeg = 0.5}) => FrameInfo(
+  siteIcao: 'KTBW',
+  productCode: 94,
+  vcp: 215,
+  operationalMode: 2,
+  elevationDeg: elevationDeg,
+  volumeScanEpoch: epoch,
+  volumeScanNumber: 1,
+  elevationNumber: 1,
+  radarHeightFt: 122,
+  maxDbz: maxDbz,
+  scaleKind: ScaleKind.linear,
+  scaleA: -32,
+  scaleB: 0.5,
+  scaleFlag: false,
+  scaleFirstLevel: 0,
+  scaleLastLevel: 0,
+  scaleCodes: Uint16List(0),
+);
 
 void main() {
   late FakeSources fakes;
@@ -58,6 +85,7 @@ void main() {
         uriForSite: FakeSources.uriFor,
         catalog: FakeCatalog(),
       ),
+      localZone: est,
     );
     addTearDown(car.dispose);
     await tester.pumpWidget(CarRadarApp(controller: car, config: ValueNotifier(testAnnotationConfig)));
@@ -84,9 +112,77 @@ void main() {
     expect(find.text('Loading KTBW N0Q…'), findsOneWidget);
     // The host's taps reach the map: a radar's marker switches to it.
     final picker = tester.widget<SitePickerScope>(find.byType(SitePickerScope));
-    expect(picker.notifier, same(car.startup.sources));
-    expect(states.last, {'site': 'KTBW', 'product': 'Reflectivity', 'playing': false, 'message': null});
+    expect(picker.notifier, same(car.picker));
+    expect(states.last, {
+      'site': 'KTBW',
+      'product': 'Reflectivity',
+      'playing': false,
+      'message': null,
+      'summary': 'KTBW · Reflectivity',
+      'detail': null,
+    });
     expect(location.currents, 1, reason: 'the dot: a background fix');
+  });
+
+  test('the car profile: the compact HUD in local time', () {
+    final config = carAnnotationConfig(testAnnotationConfig.copyWith(time: TimeDisplay.utc));
+    expect(config.compactHud, isTrue);
+    expect((config.showSite, config.showTimes, config.showProduct, config.showLegend), (false, false, false, true));
+    expect(config.time, TimeDisplay.local);
+  });
+
+  testWidgets("the card: the radar, its tilt and the newest scan", (tester) async {
+    await boot(tester);
+    // Frames without the display (its loop needs Rust).
+    await tester.pumpWidget(const SizedBox());
+    final frames = window(0, 3);
+    await fakes.send(tester, 'live://KTBW/N0Q', frames);
+    await settle(tester);
+    // The newest scan's time before any is drawn: 16:15 UTC, 11:15 AM EST.
+    expect(car.state['detail'], '11:15 AM');
+    car.noteFrame(scanHeader(frames.last.scanTimeEpoch, maxDbz: 40.4));
+    expect(states.last['summary'], 'KTBW · Reflectivity 0.5°');
+    expect(states.last['detail'], '11:15 AM · max 40 dBZ');
+    // An older loop frame drawn afterwards leaves the card alone.
+    final sent = states.length;
+    car.noteFrame(scanHeader(frames.first.scanTimeEpoch, maxDbz: 20));
+    expect(states.length, sent);
+  });
+
+  testWidgets('a radar picked on the car screen holds until the car moves on', (tester) async {
+    await boot(tester);
+    await tester.pumpWidget(const SizedBox()); // frames need Rust on the display
+    final sources = car.startup.sources!;
+    car.picker.selectSite('KJAX');
+    await fakes.send(tester, 'live://KJAX/N0Q', window(0, 3));
+    await settle(tester);
+    expect(sources.activeSite, 'KJAX');
+    expect(car.pickedByHand, isTrue);
+
+    // 10 km on, KTBW is far nearer: held.
+    location.fix = const Fix(lat: 28.14, lon: -82.45);
+    await car.startup.refreshFix();
+    await settle(tester);
+    expect(sources.selectedSite, 'KJAX');
+
+    // 85 km from the pick: the nearest radar again.
+    location.fix = const Fix(lat: 28.05, lon: -81.6);
+    await car.startup.refreshFix();
+    await settle(tester);
+    expect(sources.selectedSite, 'KTBW');
+    expect(car.pickedByHand, isFalse);
+  });
+
+  testWidgets('the location button ends a radar picked by hand', (tester) async {
+    await boot(tester);
+    await tester.pumpWidget(const SizedBox()); // frames need Rust on the display
+    final sources = car.startup.sources!;
+    car.picker.selectSite('KJAX');
+    await fakes.send(tester, 'live://KJAX/N0Q', window(0, 3));
+    await settle(tester);
+    await host(tester, 'followLocation');
+    expect(car.pickedByHand, isFalse);
+    expect(sources.selectedSite, 'KTBW');
   });
 
   testWidgets("the overlay keeps inside the host's visible area", (tester) async {

@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../src/rust/api/annotation.dart';
 import '../src/rust/api/live.dart';
+import '../src/rust/api/radar.dart' show RadarFrame;
 import '../src/web_live_watch.dart';
 import 'radar_info_overlay.dart';
 import 'radar_loop.dart';
@@ -184,9 +185,13 @@ class LiveRadarViewport extends StatelessWidget {
     this.sourceController,
     this.showControls = true,
     this.loopKey,
+    this.onFrame,
   });
 
   final LiveRadarController controller;
+
+  /// Each frame as it is drawn, after the [sourceController] has noted it.
+  final ValueChanged<RadarFrame>? onFrame;
 
   /// See [RadarLoopView.showControls].
   final bool showControls;
@@ -208,9 +213,14 @@ class LiveRadarViewport extends StatelessWidget {
         config: config,
         warm: sourceController?.warm,
         showSweep: !(sourceController?.radarCleared ?? false),
-        onFrame: sourceController == null ? null : (frame) => sourceController!.noteFrame(frame.info),
+        onFrame: sourceController == null && onFrame == null
+            ? null
+            : (frame) {
+                sourceController?.noteFrame(frame.info);
+                onFrame?.call(frame);
+              },
         bottomRight: (player) {
-          final line = NextUpdateLine(controller: controller, player: player);
+          final line = NextUpdateLine(controller: controller, player: player, config: config);
           final switching = sourceController;
           return switching == null ? line : SwitchStatusLine(controller: switching, child: line);
         },

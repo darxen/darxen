@@ -145,6 +145,7 @@ void main() {
     AnnotationConfig config, {
     String? siteIcao,
     Widget? bottomRight,
+    EdgeInsets insets = EdgeInsets.zero,
   }) => Directionality(
     textDirection: TextDirection.ltr,
     child: SizedBox(
@@ -155,6 +156,7 @@ void main() {
         config: config,
         siteIcao: siteIcao,
         bottomRight: bottomRight,
+        insets: insets,
         annotate: annotator.call,
         localZone: est,
       ),
@@ -367,6 +369,83 @@ void main() {
     );
   });
 
+  test('text is never underlined (no Material above on the car display)', () {
+    expect(infoTextStyle.decoration, TextDecoration.none);
+  });
+
+  testWidgets('insets move every block inside the visible area', (tester) async {
+    await tester.pumpWidget(
+      overlay(mockFrame(), baseConfig, insets: const EdgeInsets.fromLTRB(100, 30, 40, 10)),
+    );
+    final topLeft = boxOf(tester, 'MOCK\nVCP 215 · Precip');
+    final topRight = boxOf(tester, 'VT both\ndate');
+    final bottomLeft = boxOf(tester, InfoBlock.breakOnlyAtSeparators('BR 0.5° · max 95 dBZ'));
+    expect(topLeft.topLeft, const Offset(100 + kInfoMargin, 30 + kInfoMargin));
+    expect(topRight.topRight, const Offset(800 - 40 - kInfoMargin, 30 + kInfoMargin));
+    expect(bottomLeft.bottomLeft, const Offset(100 + kInfoMargin, 600 - 10 - kInfoMargin));
+    expect(tester.getRect(find.byType(RadarLegend)).left, 100 + kInfoMargin);
+  });
+
+  group('compact HUD', () {
+    final compact = baseConfig.copyWith(showSite: false, showTimes: false, showProduct: false);
+
+    test('is chosen by hiding the site and product blocks', () {
+      expect(compact.compactHud, isTrue);
+      expect(baseConfig.compactHud, isFalse);
+      expect(baseConfig.copyWith(showSite: false).compactHud, isFalse);
+    });
+
+    testWidgets('the legend at the left edge, the status at the bottom right', (tester) async {
+      // A card in the top-left corner insets the whole left edge.
+      await tester.pumpWidget(
+        overlay(
+          mockFrame(),
+          compact,
+          insets: const EdgeInsets.fromLTRB(400, 30, 60, 10),
+          bottomRight: const SizedBox(key: Key('status'), width: 50, height: 20),
+        ),
+      );
+      expect(find.byType(InfoBlock), findsNothing, reason: 'no corner text blocks');
+      final legend = tester.getRect(find.byType(RadarLegend));
+      expect(legend.left, kInfoMargin, reason: 'not the inset left edge');
+      expect(legend.bottom, 600 - 10 - kInfoMargin);
+      // 600 − 170 is over the 160 px maximum.
+      const line = kInfoFontSize * kInfoLineHeight;
+      final bar = tester.getSize(find.descendant(of: find.byType(RadarLegend), matching: find.byType(CustomPaint)));
+      expect(bar.height, kCompactLegendBarMaxHeight + line / 2);
+      final status = tester.getRect(find.byKey(const Key('status')));
+      expect(status.bottomRight, const Offset(800 - 60 - kInfoMargin, 600 - 10 - kInfoMargin));
+    });
+
+    testWidgets('a short view: the bar keeps clear of the top', (tester) async {
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Center(
+            child: SizedBox(
+              width: 800,
+              height: 300,
+              child: RadarInfoOverlay(frame: mockFrame(), config: compact, annotate: annotator.call, localZone: est),
+            ),
+          ),
+        ),
+      );
+      const line = kInfoFontSize * kInfoLineHeight;
+      final bar = tester.getSize(find.descendant(of: find.byType(RadarLegend), matching: find.byType(CustomPaint)));
+      expect(bar.height, 300 - kCompactLegendTopClearance + line / 2);
+    });
+  });
+
+  test('scanClock', () {
+    // 2026-11-17 19:18 UTC; EST is UTC−5.
+    const epoch = 1794946680 - 3600;
+    expect(scanClock(epoch, TimeDisplay.local, localZone: est), '2:18 PM');
+    expect(scanClock(epoch, TimeDisplay.utc, localZone: est), '19:18Z');
+    expect(scanClock(epoch, TimeDisplay.both, localZone: est), '2:18 PM · 19:18Z');
+    expect(scanClock(epoch - 14 * 3600, TimeDisplay.local, localZone: est), '12:18 AM');
+    expect(scanClock(epoch - 2 * 3600, TimeDisplay.local, localZone: est), '12:18 PM');
+  });
+
   group('NextUpdateLine', () {
     late StreamController<LiveUpdate> updates;
     late LiveRadarController controller;
@@ -447,6 +526,27 @@ void main() {
         expect(text.style?.color, kInfoErrorColor);
       },
     );
+
+    testWidgets('compact: the scan clock on one line, no countdown', (tester) async {
+      final config = ValueNotifier(
+        baseConfig.copyWith(showSite: false, showTimes: false, showProduct: false, time: TimeDisplay.local),
+      );
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Center(child: NextUpdateLine(controller: controller, config: config, localZone: est)),
+        ),
+      );
+      final now = clock.now().millisecondsSinceEpoch ~/ 1000;
+      // Scan time 0: 00:00 UTC, 7:00 PM EST.
+      await send(tester, update(nextCheck: now + 60));
+      expect(find.text('7:00 PM'), findsOneWidget);
+      await send(tester, update(nextCheck: now + 60, offline: true));
+      expect(find.text('7:00 PM · offline'), findsOneWidget);
+      config.value = config.value.copyWith(showSite: true);
+      await tester.pump();
+      expect(find.text('Next update 01:00\noffline (cached)'), findsOneWidget);
+    });
 
     test('countdown format', () {
       expect(countdown(143), '02:23');

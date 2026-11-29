@@ -86,8 +86,32 @@ void main() {
     expect(tester.getRect(overlay), const Rect.fromLTWH(0, 0, 800, 400));
     await host('onVisibleAreaChanged', {'left': 200, 'top': 60, 'right': 1600, 'bottom': 800});
     await tester.pump();
-    expect(tester.getRect(overlay), const Rect.fromLTRB(100, 30, 800, 400));
+    expect(tester.widget<RadarInfoOverlay>(overlay).insets, const EdgeInsets.fromLTRB(100, 30, 0, 0));
+    // The site block (the first), and the legend under it.
+    expect(tester.getRect(find.byType(InfoBlock).first).topLeft, const Offset(100 + kInfoMargin, 30 + kInfoMargin));
+    expect(tester.getRect(find.byType(RadarLegend)).left, 100 + kInfoMargin);
     expect(tester.getRect(find.byType(CustomPaint).first).width, 800, reason: 'the map is not inset');
+
+    // The car's profile, the compact HUD: a card in the top-left corner
+    // (left 816 px) leaves the legend at the left edge, and the status
+    // pill sits left of the map buttons (right 1440 px).
+    config.value = carAnnotationConfig(config.value);
+    await host('onVisibleAreaChanged', {'left': 816, 'top': 0, 'right': 1440, 'bottom': 800});
+    await tester.pump();
+    expect(find.byType(InfoBlock), findsOneWidget, reason: 'only the status pill');
+    final legend = tester.getRect(find.byType(RadarLegend));
+    expect(legend.left, kInfoMargin);
+    expect(legend.bottom, 400 - kInfoMargin);
+    final pill = tester.getRect(find.byKey(const Key('compactStatus')));
+    expect(pill.right, 720 - kInfoMargin);
+    expect(pill.bottom, 400 - kInfoMargin);
+    expect(
+      tester
+          .widget<Text>(find.descendant(of: find.byKey(const Key('compactStatus')), matching: find.byType(Text)))
+          .data,
+      isNot(contains('Next update')),
+    );
+    await host('onVisibleAreaChanged', {'left': 200, 'top': 60, 'right': 1600, 'bottom': 800});
 
     // The loop button plays, then goes back to the newest scan.
     await host('toggleLoop');
