@@ -10,6 +10,7 @@ crate-type = ["cdylib", "staticlib"]
 darxen_core = { path = "../../crates/darxen_core" }
 darxen_fetch = { version = "0.1.0", path = "../../crates/darxen_fetch" }
 flutter_rust_bridge = "=2.13.0"
+log = "0.4"
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }

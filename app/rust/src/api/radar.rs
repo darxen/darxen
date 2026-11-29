@@ -104,10 +104,14 @@ pub struct RadarFrame {
     pub palette_rgba: Vec<u8>,
 }
 
-/// Called once by `RustLib.init()`: installs FRB's default panic/backtrace handling.
+/// Called once by `RustLib.init()`: installs FRB's default panic/backtrace
+/// handling and logger, capped at info: FRB's Android logger passes
+/// everything, and `ureq` traces each response as a hex dump (thousands of
+/// logcat lines a fetch, pushing everything else out of the buffer).
 #[flutter_rust_bridge::frb(init)]
 pub fn init_app() {
     flutter_rust_bridge::setup_default_user_utils();
+    log::set_max_level(log::LevelFilter::Info);
 }
 
 /// Where live frames are cached (`<dir>/level3/<site>/<product>/`). Call

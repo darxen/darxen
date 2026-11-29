@@ -8,6 +8,7 @@ import 'package:darxen/widgets/loop_control_bar.dart';
 import 'package:darxen/widgets/product_toolbar.dart';
 import 'package:darxen/widgets/radar_info_overlay.dart';
 import 'package:darxen/widgets/radar_viewport.dart';
+import 'package:darxen/widgets/site_layer.dart' show SitePickerScope;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -81,6 +82,9 @@ void main() {
     expect(find.byType(ProductToolbar), findsNothing);
     expect(find.byType(LoopControlBar), findsNothing);
     expect(find.text('Loading KTBW N0Q…'), findsOneWidget);
+    // The host's taps reach the map: a radar's marker switches to it.
+    final picker = tester.widget<SitePickerScope>(find.byType(SitePickerScope));
+    expect(picker.notifier, same(car.startup.sources));
     expect(states.last, {'site': 'KTBW', 'product': 'Reflectivity', 'playing': false, 'message': null});
     expect(location.currents, 1, reason: 'the dot: a background fix');
   });

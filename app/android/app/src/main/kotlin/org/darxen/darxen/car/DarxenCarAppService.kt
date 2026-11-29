@@ -1,8 +1,11 @@
 package org.darxen.darxen.car
 
+import android.app.Presentation
 import android.content.Intent
 import android.graphics.Rect
-import android.view.ViewConfiguration
+import android.hardware.display.DisplayManager
+import android.hardware.display.VirtualDisplay
+import android.util.Log
 import androidx.car.app.AppManager
 import androidx.car.app.CarAppService
 import androidx.car.app.CarContext
@@ -22,9 +25,9 @@ import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import io.flutter.FlutterInjector
+import io.flutter.embedding.android.FlutterView
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.dart.DartExecutor
-import io.flutter.embedding.engine.renderer.FlutterRenderer
 import io.flutter.plugin.common.MethodChannel
 import org.darxen.darxen.R
 
@@ -90,34 +93,62 @@ class DarxenCarScreen(carContext: CarContext, private val engine: FlutterEngine)
     }
 
     private fun send(method: String, args: Map<String, Any> = emptyMap()) {
+        // Drags arrive many times a second: left out.
+        if (method != "onScroll") Log.d(TAG, "$method $args")
         channel.invokeMethod(method, args)
     }
 
     // -- The surface ------------------------------------------------------------
 
+    /**
+     * The host's surface, as a private display: a [Presentation] on it holds
+     * an ordinary [FlutterView] attached to the car engine. (Rendering the
+     * engine straight to the host's surface fails: its EGL/Vulkan window
+     * surface can't be created on it.)
+     */
+    private var display: VirtualDisplay? = null
+    private var presentation: Presentation? = null
+    private var view: FlutterView? = null
+
     override fun onSurfaceAvailable(container: SurfaceContainer) {
-        val surface = container.surface ?: return
-        if (container.width <= 0 || container.height <= 0) return
-        val renderer = engine.renderer
-        renderer.startRenderingToSurface(surface, false)
-        renderer.surfaceChanged(container.width, container.height)
-        renderer.setViewportMetrics(
-            FlutterRenderer.ViewportMetrics().apply {
-                width = container.width
-                height = container.height
-                devicePixelRatio = container.dpi / 160f
-                physicalTouchSlop = ViewConfiguration.get(carContext).scaledTouchSlop
-            },
-        )
+        val surface = container.surface
+        Log.i(TAG, "surface available: ${container.width}x${container.height} @${container.dpi}dpi")
+        if (surface == null || container.width <= 0 || container.height <= 0) return
+        release()
+        val displays = carContext.getSystemService(DisplayManager::class.java)
+        val display = displays.createVirtualDisplay(
+            "Darxen car",
+            container.width,
+            container.height,
+            container.dpi,
+            surface,
+            DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY,
+        ).also { display = it }
+        val presentation = Presentation(carContext, display.display).also { presentation = it }
+        val view = FlutterView(presentation.context).also { view = it }
+        presentation.setContentView(view)
+        view.attachToFlutterEngine(engine)
+        presentation.show()
         engine.lifecycleChannel.appIsResumed()
     }
 
     override fun onSurfaceDestroyed(container: SurfaceContainer) {
+        Log.i(TAG, "surface destroyed")
         engine.lifecycleChannel.appIsPaused()
-        engine.renderer.stopRenderingToSurface()
+        release()
+    }
+
+    private fun release() {
+        view?.detachFromFlutterEngine()
+        view = null
+        presentation?.dismiss()
+        presentation = null
+        display?.release()
+        display = null
     }
 
     override fun onVisibleAreaChanged(visibleArea: Rect) {
+        Log.i(TAG, "visible area $visibleArea")
         send(
             "onVisibleAreaChanged",
             mapOf(
@@ -190,6 +221,7 @@ class DarxenCarScreen(carContext: CarContext, private val engine: FlutterEngine)
 
     companion object {
         const val CHANNEL = "org.darxen.darxen/car"
+        private const val TAG = "DarxenCar"
 
         /** The `+` button's zoom factor (`carZoomStep` in Dart). */
         const val ZOOM_STEP = 1.4

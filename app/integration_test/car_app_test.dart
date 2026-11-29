@@ -5,6 +5,7 @@ import 'package:darxen/src/rust/api/annotation.dart';
 import 'package:darxen/src/rust/api/live.dart';
 import 'package:darxen/src/rust/frb_generated.dart';
 import 'package:darxen/src/startup_controller.dart';
+import 'package:darxen/widgets/live_radar.dart';
 import 'package:darxen/widgets/loop_control_bar.dart';
 import 'package:darxen/widgets/radar_info_overlay.dart';
 import 'package:flutter/services.dart';
@@ -97,5 +98,22 @@ void main() {
     expect(car.player!.playing, isFalse);
     expect(car.player!.index, _frames.length - 1);
     expect(states.last['playing'], isFalse);
+
+    // A radar's marker: once the new radar has frames the display follows
+    // it at once (the old radar's controller is disposed), and the host's
+    // next visible area rebuilds the overlay without an error.
+    final sources = car.startup.sources!;
+    sources.selectSite('KJAX');
+    await tester.pump();
+    expect(states.last['site'], 'KJAX', reason: 'the buttons relabel straight away');
+    await fakes.send(tester, 'live://KJAX/N0Q', _frames);
+    await _waitUntil(tester, () => sources.switchingTo == null);
+    await tester.pump();
+    LiveRadarViewport viewport() => tester.widget<LiveRadarViewport>(find.byType(LiveRadarViewport));
+    expect(viewport().controller, same(sources.active));
+    expect(fakes.disposed, contains('live://KTBW/N0Q'));
+    await host('onVisibleAreaChanged', {'left': 200, 'top': 120, 'right': 1400, 'bottom': 800});
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(ErrorWidget), findsNothing);
   });
 }

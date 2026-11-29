@@ -9,7 +9,9 @@ import '../widgets/live_radar.dart';
 import '../widgets/location_layer.dart';
 import '../widgets/radar_info_overlay.dart';
 import '../widgets/radar_loop.dart';
+import '../widgets/radar_source_controller.dart' show RadarSourceController;
 import '../widgets/radar_viewport.dart' show MapCommands, MapCommandScope;
+import '../widgets/site_layer.dart' show SitePickerScope;
 import 'rust/api/annotation.dart';
 import 'rust/api/products.dart';
 import 'location_service.dart';
@@ -76,6 +78,11 @@ class CarController extends ChangeNotifier {
   Map<String, Object?>? _sent;
   bool _disposed = false;
 
+  /// The radar source controller listened to: a finished site switch
+  /// changes its active radar, which the display must follow at once (the
+  /// one it showed is disposed).
+  RadarSourceController? _sources;
+
   /// Why nothing is shown, once there is nothing to wait for.
   String? get message => _message;
   String? _message;
@@ -86,6 +93,7 @@ class CarController extends ChangeNotifier {
     startup.addListener(_onStartup);
     await startup.start();
     if (_disposed) return;
+    _watchSources();
     if (startup.phase == StartupPhase.national) {
       // First run in the car: only a permission the phone already has can
       // help (the car shows no permission prompt).
@@ -98,7 +106,15 @@ class CarController extends ChangeNotifier {
     _changed();
   }
 
+  void _watchSources() {
+    final sources = startup.sources;
+    if (identical(sources, _sources)) return;
+    _sources?.removeListener(_changed);
+    _sources = sources?..addListener(_changed);
+  }
+
   void _onStartup() {
+    _watchSources();
     // Along the way, a nearer radar is switched to (not just suggested).
     if (startup.suggestion != null) startup.acceptSuggestion();
     if (startup.sources?.switchingTo != null || startup.sources?.active != null) _message = null;
@@ -214,6 +230,7 @@ class CarController extends ChangeNotifier {
     _disposed = true;
     channel.setMethodCallHandler(null);
     startup.removeListener(_onStartup);
+    _sources?.removeListener(_changed);
     startup.dispose();
     super.dispose();
   }
@@ -265,17 +282,21 @@ class CarRadarApp extends StatelessWidget {
     return LocationScope(
       location: startup.fix,
       recenter: startup.recenterRequests,
-      child: MapCommandScope(
-        commands: controller.map,
-        child: InfoInsets(
-          insets: insets,
-          child: LiveRadarViewport(
-            key: const ValueKey('car-live'),
-            controller: active,
-            config: config,
-            sourceController: sources,
-            showControls: false,
-            loopKey: controller.loopKey,
+      // A tap on a radar's marker switches to it.
+      child: SitePickerScope(
+        picker: sources,
+        child: MapCommandScope(
+          commands: controller.map,
+          child: InfoInsets(
+            insets: insets,
+            child: LiveRadarViewport(
+              key: const ValueKey('car-live'),
+              controller: active,
+              config: config,
+              sourceController: sources,
+              showControls: false,
+              loopKey: controller.loopKey,
+            ),
           ),
         ),
       ),

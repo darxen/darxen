@@ -410,6 +410,7 @@ dependencies = [
  "darxen_core",
  "darxen_fetch",
  "flutter_rust_bridge",
+ "log",
  "tempfile",
 ]
 
