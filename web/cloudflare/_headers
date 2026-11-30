@@ -20,10 +20,13 @@
   Cache-Control: no-cache
 /pkg/darxen_bridge.js
   Cache-Control: no-cache
+# The bridge's wasm has to match darxen_bridge.js and main.dart.js: a stale
+# one misreads the bridge's messages ("Invalid typed array length"). Its
+# name has no content hash, so revalidate it too (a 304 when unchanged).
+/pkg/darxen_bridge_bg.wasm
+  Cache-Control: no-cache
 
 # Large and rarely changed: a week, then ETag revalidation.
-/pkg/*.wasm
-  Cache-Control: public, max-age=604800
 /assets/assets/shapefiles/*
   Cache-Control: public, max-age=604800
 /assets/fonts/*
