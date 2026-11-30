@@ -23,7 +23,10 @@ jobs:
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
-      # GPU render tests skip themselves when no wgpu adapter is available.
+      # The runners have no GPU: Mesa's lavapipe (a software Vulkan driver)
+      # gives wgpu an adapter, so the darxen_render tests run for real.
+      - name: Install a software Vulkan driver
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers
       - run: cargo test --workspace
       - run: cargo clippy --workspace --all-targets
 
