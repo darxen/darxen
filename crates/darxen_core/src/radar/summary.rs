@@ -34,8 +34,9 @@ pub struct FrameSummary {
     /// Elevation number within the volume (HW29): a SAILS repeat of the
     /// lowest tilt has a higher number than the tilt's first cut.
     pub elevation_number: u16,
-    /// Elevation angle (HW30 ÷ 10); `None` for products the table doesn't
-    /// list, which may not be elevation-based.
+    /// Elevation angle (HW30 ÷ 10); `None` for the whole-volume grids and
+    /// for products the table doesn't list, which may not be
+    /// elevation-based.
     pub elevation_deg: Option<f32>,
 }
 
@@ -54,7 +55,9 @@ pub fn parse_summary(bytes: &[u8]) -> Result<FrameSummary, ParseError> {
         vcp: pdb.vcp,
         volume_scan_number: pdb.volume_scan_number,
         elevation_number: pdb.elevation_number,
-        elevation_deg: product_info(pdb.product_code).map(|_| f32::from(pdb.p3 as i16) / 10.0),
+        elevation_deg: product_info(pdb.product_code)
+            .filter(|p| !p.is_grid())
+            .map(|_| f32::from(pdb.p3 as i16) / 10.0),
     })
 }
 

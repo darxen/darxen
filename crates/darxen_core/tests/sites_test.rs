@@ -77,6 +77,6 @@ fn tdwr_long_range_reaches_225_nmi() {
     assert_eq!(raster.metadata.product_code, 186);
     // 1390 bins of 0.3 km: 417 km = 225 nmi, the TDWR long-range scan's
     // reach (WSR-88D base reflectivity reaches 248 nmi, 460 km).
-    assert_eq!(raster.num_bins, 1390);
+    assert_eq!(raster.geometry.texture_size().0, 1390);
     assert!((raster.max_range_km - 225.0 * 1.852).abs() < 1.0, "{} km", raster.max_range_km);
 }

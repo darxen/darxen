@@ -1,5 +1,5 @@
-//! What each supported radial product is: its family, label, units,
-//! range-bin size, network and which PDB fields it fills.
+//! What each supported product is: its family, label, units, shape (range
+//! bins or grid cells), network and which PDB fields it fills.
 //!
 //! This table is the one place that lists supported products: rasterising,
 //! labelling and the legend all look products up here, so supporting a new
@@ -23,6 +23,14 @@ pub enum ProductFamily {
     SpecificDifferentialPhase,
     /// HCA classes.
     HydrometeorClass,
+    /// The highest dBZ in any tilt above each spot (37, 38).
+    CompositeReflectivity,
+    /// The highest dBZ in a layer: low, mid or high (66, 67, 90).
+    LayerReflectivity,
+    /// Echo tops, kft (41).
+    EchoTops,
+    /// Vertically integrated liquid, kg/m² (57).
+    Vil,
 }
 
 impl ProductFamily {
@@ -38,6 +46,17 @@ impl ProductFamily {
         Self::HydrometeorClass,
     ];
 
+    /// The whole-volume families, in "More" menu order. They have no digit
+    /// keys, and their products are grids, not tilts.
+    pub const WHOLE_VOLUME: [ProductFamily; 4] =
+        [Self::CompositeReflectivity, Self::LayerReflectivity, Self::EchoTops, Self::Vil];
+
+    /// Whether the family's products cover the whole volume on a grid
+    /// (see [`Self::WHOLE_VOLUME`]).
+    pub fn is_whole_volume(self) -> bool {
+        Self::WHOLE_VOLUME.contains(&self)
+    }
+
     /// Plain-English name for menus: `Storm-relative velocity`.
     pub fn display_name(self) -> &'static str {
         match self {
@@ -49,10 +68,15 @@ impl ProductFamily {
             Self::CorrelationCoefficient => "Correlation coefficient",
             Self::SpecificDifferentialPhase => "Specific differential phase",
             Self::HydrometeorClass => "Hydrometeor classification",
+            Self::CompositeReflectivity => "Composite reflectivity",
+            Self::LayerReflectivity => "Layer reflectivity",
+            Self::EchoTops => "Echo tops",
+            Self::Vil => "Vertically integrated liquid",
         }
     }
 
-    /// Compact code: `BR`, `BV`, `SRV`, `SW`, `ZDR`, `CC`, `KDP`, `HCA`.
+    /// Compact code: `BR`, `BV`, `SRV`, `SW`, `ZDR`, `CC`, `KDP`, `HCA`, `CR`,
+    /// `LRM`, `ET`, `VIL`.
     pub fn short(self) -> &'static str {
         match self {
             Self::Reflectivity => "BR",
@@ -63,6 +87,10 @@ impl ProductFamily {
             Self::CorrelationCoefficient => "CC",
             Self::SpecificDifferentialPhase => "KDP",
             Self::HydrometeorClass => "HCA",
+            Self::CompositeReflectivity => "CR",
+            Self::LayerReflectivity => "LRM",
+            Self::EchoTops => "ET",
+            Self::Vil => "VIL",
         }
     }
 
@@ -87,6 +115,10 @@ pub enum Units {
     DegreesPerKm,
     /// HCA: levels are class codes, not values.
     Category,
+    /// Echo tops: thousands of feet.
+    Kft,
+    /// VIL.
+    KgPerM2,
 }
 
 /// The radar network a product comes from.
@@ -112,6 +144,19 @@ pub enum MaxField {
     SpectrumWidth,
     /// HW47 / HW48: min / max ZDR, dB × 10.
     DifferentialReflectivity,
+    /// HW47: max echo top, kft.
+    EchoTops,
+    /// HW47: max VIL, kg/m².
+    Vil,
+}
+
+/// How a product lays out its data.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Shape {
+    /// Radials of range bins, `bin_size_km` each.
+    Radial { bin_size_km: f32 },
+    /// A square grid of `cell_km` cells centred on the radar.
+    Grid { cell_km: f32 },
 }
 
 /// One row of the product table.
@@ -125,8 +170,10 @@ pub struct ProductInfo {
     pub name: &'static str,
     pub family: ProductFamily,
     pub units: Units,
-    /// Range covered by one bin.
-    pub bin_size_km: f32,
+    /// Range bins or grid cells, and their size.
+    pub shape: Shape,
+    /// The network whose site table names the radar. The whole-volume
+    /// products come from TDWRs too; their radar is looked up on either.
     pub network: Network,
     pub max_field: MaxField,
 }
@@ -134,7 +181,7 @@ pub struct ProductInfo {
 use MaxField as M;
 use ProductFamily as F;
 
-/// Every supported radial product, by code. Bin sizes from ICD 2620001
+/// Every supported product, by code. Bin and cell sizes from ICD 2620001
 /// Table III, checked against the fixtures.
 pub const PRODUCTS: &[ProductInfo] = &[
     row(19, "BR", "Base Reflectivity (124 nmi)", F::Reflectivity, 1.0, Network::Wsr88d, M::Reflectivity),
@@ -153,7 +200,28 @@ pub const PRODUCTS: &[ProductInfo] = &[
     row(180, "TBR", "TDWR Digital Base Reflectivity", F::Reflectivity, 0.15, Network::Tdwr, M::None),
     row(182, "TBV", "TDWR Digital Base Velocity", F::Velocity, 0.15, Network::Tdwr, M::None),
     row(186, "TBR LR", "TDWR Long Range Digital Base Reflectivity", F::Reflectivity, 0.3, Network::Tdwr, M::None),
+    grid(37, "CR", "Composite Reflectivity (124 nmi)", F::CompositeReflectivity, 1.0, M::Reflectivity),
+    grid(38, "CR", "Composite Reflectivity (248 nmi)", F::CompositeReflectivity, 4.0, M::Reflectivity),
+    grid(41, "ET", "Echo Tops", F::EchoTops, 4.0, M::EchoTops),
+    grid(57, "VIL", "Vertically Integrated Liquid", F::Vil, 4.0, M::Vil),
+    grid(66, "LRM", "Layer Composite Reflectivity, Layer 2 Max", F::LayerReflectivity, 4.0, M::Reflectivity),
+    grid(67, "LRM", "Layer Composite Reflectivity, AP Removed (Layer 1)", F::LayerReflectivity, 4.0, M::Reflectivity),
+    grid(90, "LRM", "Layer Composite Reflectivity, Layer 3 Max", F::LayerReflectivity, 4.0, M::Reflectivity),
 ];
+
+/// The units a family's values are in.
+const fn units_of(family: ProductFamily) -> Units {
+    match family {
+        F::Reflectivity | F::CompositeReflectivity | F::LayerReflectivity => Units::Dbz,
+        F::Velocity | F::StormRelativeVelocity | F::SpectrumWidth => Units::MetersPerSecond,
+        F::DifferentialReflectivity => Units::Db,
+        F::CorrelationCoefficient => Units::Unitless,
+        F::SpecificDifferentialPhase => Units::DegreesPerKm,
+        F::HydrometeorClass => Units::Category,
+        F::EchoTops => Units::Kft,
+        F::Vil => Units::KgPerM2,
+    }
+}
 
 const fn row(
     code: i16,
@@ -164,15 +232,28 @@ const fn row(
     network: Network,
     max_field: MaxField,
 ) -> ProductInfo {
-    let units = match family {
-        F::Reflectivity => Units::Dbz,
-        F::Velocity | F::StormRelativeVelocity | F::SpectrumWidth => Units::MetersPerSecond,
-        F::DifferentialReflectivity => Units::Db,
-        F::CorrelationCoefficient => Units::Unitless,
-        F::SpecificDifferentialPhase => Units::DegreesPerKm,
-        F::HydrometeorClass => Units::Category,
-    };
-    ProductInfo { code, label, name, family, units, bin_size_km, network, max_field }
+    let units = units_of(family);
+    ProductInfo { code, label, name, family, units, shape: Shape::Radial { bin_size_km }, network, max_field }
+}
+
+/// A whole-volume grid product, `cell_km` cells.
+const fn grid(
+    code: i16,
+    label: &'static str,
+    name: &'static str,
+    family: ProductFamily,
+    cell_km: f32,
+    max_field: MaxField,
+) -> ProductInfo {
+    let units = units_of(family);
+    ProductInfo { code, label, name, family, units, shape: Shape::Grid { cell_km }, network: Network::Wsr88d, max_field }
+}
+
+impl ProductInfo {
+    /// Whether the product is a grid ([`Shape::Grid`]).
+    pub fn is_grid(&self) -> bool {
+        matches!(self.shape, Shape::Grid { .. })
+    }
 }
 
 /// The table row for product `code`, if it is supported.
@@ -213,11 +294,29 @@ mod tests {
             (182, F::Velocity, 0.15),
             (186, F::Reflectivity, 0.3),
         ];
-        assert_eq!(PRODUCTS.len(), expected.len());
-        for (code, family, bin) in expected {
+        let grids = [
+            (37, F::CompositeReflectivity, 1.0),
+            (38, F::CompositeReflectivity, 4.0),
+            (41, F::EchoTops, 4.0),
+            (57, F::Vil, 4.0),
+            (66, F::LayerReflectivity, 4.0),
+            (67, F::LayerReflectivity, 4.0),
+            (90, F::LayerReflectivity, 4.0),
+        ];
+        assert_eq!(PRODUCTS.len(), expected.len() + grids.len());
+        for (code, family, bin_size_km) in expected {
             let p = product_info(code).unwrap();
-            assert_eq!((p.family, p.bin_size_km), (family, bin), "product {code}");
+            assert_eq!((p.family, p.shape), (family, Shape::Radial { bin_size_km }), "product {code}");
         }
+        for (code, family, cell_km) in grids {
+            let p = product_info(code).unwrap();
+            assert_eq!((p.family, p.shape), (family, Shape::Grid { cell_km }), "product {code}");
+            assert!(p.family.is_whole_volume() && p.is_grid());
+        }
+        assert_eq!(product_info(41).unwrap().units, Units::Kft);
+        assert_eq!(product_info(57).unwrap().units, Units::KgPerM2);
+        assert_eq!(product_info(66).unwrap().units, Units::Dbz);
+        assert_eq!(product_info(65), None, "layer 1 max: stale on tgftp");
         assert_eq!(product_info(186).unwrap().network, Network::Tdwr);
         assert_eq!(product_info(161).unwrap().units, Units::Unitless);
         assert_eq!(product_info(30).unwrap().units, Units::MetersPerSecond, "knots decode to m/s");
@@ -230,5 +329,8 @@ mod tests {
         assert_eq!(names[7], ("HCA", "Hydrometeor classification"));
         assert!(ProductFamily::SpectrumWidth.is_velocity());
         assert!(!ProductFamily::CorrelationCoefficient.is_velocity());
+        assert!(ProductFamily::ALL.iter().all(|f| !f.is_whole_volume()), "no digit keys for grids");
+        let more: Vec<_> = ProductFamily::WHOLE_VOLUME.iter().map(|f| f.short()).collect();
+        assert_eq!(more, ["CR", "LRM", "ET", "VIL"]);
     }
 }

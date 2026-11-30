@@ -73,6 +73,13 @@ pub struct FrameInfo {
     /// Lowest and highest differential reflectivity, dB.
     pub min_zdr_db: Option<f32>,
     pub max_zdr_db: Option<f32>,
+    /// Highest echo top, kft (echo tops).
+    pub max_echo_top_kft: Option<f32>,
+    /// Highest VIL, kg/m².
+    pub max_vil_kg_per_m2: Option<f32>,
+    /// A layer reflectivity product's layer: bottom and top, kft.
+    pub layer_bottom_kft: Option<u16>,
+    pub layer_top_kft: Option<u16>,
     /// How levels map to values (`ValueScale`, flattened):
     /// * `Linear`: `scale_a` min, `scale_b` step, `scale_flag` level 1 is
     ///   range folded;
@@ -250,6 +257,10 @@ impl From<&RadarMetadata> for FrameInfo {
             max_width_kt: None,
             min_zdr_db: None,
             max_zdr_db: None,
+            max_echo_top_kft: None,
+            max_vil_kg_per_m2: None,
+            layer_bottom_kft: m.layer_kft.map(|(bottom, _)| bottom),
+            layer_top_kft: m.layer_kft.map(|(_, top)| top),
             scale_kind: ScaleKind::Categorical,
             scale_a: 0.0,
             scale_b: 0.0,
@@ -267,6 +278,8 @@ impl From<&RadarMetadata> for FrameInfo {
             Some(MaxValue::DifferentialReflectivity { min_db, max_db }) => {
                 (info.min_zdr_db, info.max_zdr_db) = (Some(min_db), Some(max_db));
             }
+            Some(MaxValue::EchoTops { kft }) => info.max_echo_top_kft = Some(kft),
+            Some(MaxValue::Vil { kg_per_m2 }) => info.max_vil_kg_per_m2 = Some(kg_per_m2),
             None => {}
         }
         match m.value_scale {
@@ -293,8 +306,10 @@ impl From<FrameInfo> for RadarMetadata {
             (Some(dbz), ..) => Some(MaxValue::Reflectivity { dbz }),
             (_, Some(inbound_kt), Some(outbound_kt), _) => Some(MaxValue::Velocity { inbound_kt, outbound_kt }),
             (.., Some(kt)) => Some(MaxValue::SpectrumWidth { kt }),
-            _ => match (i.min_zdr_db, i.max_zdr_db) {
-                (Some(min_db), Some(max_db)) => Some(MaxValue::DifferentialReflectivity { min_db, max_db }),
+            _ => match (i.min_zdr_db, i.max_zdr_db, i.max_echo_top_kft, i.max_vil_kg_per_m2) {
+                (Some(min_db), Some(max_db), ..) => Some(MaxValue::DifferentialReflectivity { min_db, max_db }),
+                (_, _, Some(kft), _) => Some(MaxValue::EchoTops { kft }),
+                (.., Some(kg_per_m2)) => Some(MaxValue::Vil { kg_per_m2 }),
                 _ => None,
             },
         };
@@ -321,6 +336,7 @@ impl From<FrameInfo> for RadarMetadata {
             vcp: i.vcp,
             mode: OperationalMode::from(i.operational_mode),
             elevation_deg: i.elevation_deg,
+            layer_kft: i.layer_bottom_kft.zip(i.layer_top_kft),
             volume_scan_epoch: i.volume_scan_epoch,
             generation_epoch: i.generation_epoch,
             volume_scan_number: i.volume_scan_number,

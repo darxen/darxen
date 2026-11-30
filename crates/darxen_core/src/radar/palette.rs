@@ -35,7 +35,9 @@ pub fn palette(family: ProductFamily, scale: &ValueScale) -> Vec<u8> {
 /// [`super::product_info::Units`]).
 pub fn value_color(family: ProductFamily, v: f32) -> [u8; 4] {
     match family {
-        ProductFamily::Reflectivity => reflectivity(v),
+        ProductFamily::Reflectivity | ProductFamily::CompositeReflectivity | ProductFamily::LayerReflectivity => {
+            reflectivity(v)
+        }
         ProductFamily::Velocity | ProductFamily::StormRelativeVelocity => velocity(v),
         ProductFamily::SpectrumWidth => ramp(&SPECTRUM_WIDTH, v),
         ProductFamily::DifferentialReflectivity => ramp(&ZDR, v),
@@ -43,8 +45,60 @@ pub fn value_color(family: ProductFamily, v: f32) -> [u8; 4] {
         ProductFamily::SpecificDifferentialPhase => ramp(&KDP, v),
         // HCA levels are classes, not values.
         ProductFamily::HydrometeorClass => TRANSPARENT,
+        ProductFamily::EchoTops => steps(&ECHO_TOPS, v),
+        ProductFamily::Vil => steps(&VIL, v),
     }
 }
+
+/// The colour of the highest stop at or below `v`; transparent below the
+/// first.
+fn steps(stops: &[(f32, [u8; 3])], v: f32) -> [u8; 4] {
+    stops
+        .iter()
+        .rev()
+        .find(|(threshold, _)| v >= *threshold)
+        .map_or(TRANSPARENT, |&(_, [r, g, b])| [r, g, b, 0xFF])
+}
+
+/// Echo tops, kft, after the NWS ET colours: grey for shallow echoes,
+/// blues and greens up to 20 kft, yellow and orange through the 30s, reds
+/// in the 40s, then magenta, purple and white for the tallest storms.
+const ECHO_TOPS: [(f32, [u8; 3]); 13] = [
+    (0.0, [0x76, 0x76, 0x76]),
+    (5.0, [0x00, 0xA0, 0xF0]),
+    (10.0, [0x00, 0x60, 0xE0]),
+    (15.0, [0x00, 0xC8, 0x00]),
+    (20.0, [0x00, 0x90, 0x00]),
+    (25.0, [0xF0, 0xF0, 0x00]),
+    (30.0, [0xE0, 0xB0, 0x00]),
+    (35.0, [0xFF, 0x80, 0x00]),
+    (40.0, [0xFF, 0x00, 0x00]),
+    (45.0, [0xC0, 0x00, 0x00]),
+    (50.0, [0xFF, 0x00, 0xFF]),
+    (55.0, [0x98, 0x54, 0xC6]),
+    (60.0, [0xFD, 0xFD, 0xFD]),
+];
+
+/// VIL, kg/m², after the NWS VIL colours: the reflectivity steps, from
+/// grey for a trace through greens, yellows and reds to magenta and white
+/// (large hail territory).
+const VIL: [(f32, [u8; 3]); 15] = [
+    (1.0, [0x9C, 0x9C, 0x9C]),
+    (5.0, [0x04, 0xE9, 0xE7]),
+    (10.0, [0x01, 0x9F, 0xF4]),
+    (15.0, [0x02, 0xFD, 0x02]),
+    (20.0, [0x01, 0xC5, 0x01]),
+    (25.0, [0x00, 0x8E, 0x00]),
+    (30.0, [0xFD, 0xF8, 0x02]),
+    (35.0, [0xE5, 0xBC, 0x00]),
+    (40.0, [0xFD, 0x95, 0x00]),
+    (45.0, [0xFD, 0x00, 0x00]),
+    (50.0, [0xD4, 0x00, 0x00]),
+    (55.0, [0xBC, 0x00, 0x00]),
+    (60.0, [0xF8, 0x00, 0xFD]),
+    (65.0, [0x98, 0x54, 0xC6]),
+    (70.0, [0xFD, 0xFD, 0xFD]),
+];
 
 /// NWS-style reflectivity steps; below 5 dBZ is transparent.
 fn reflectivity(dbz: f32) -> [u8; 4] {
@@ -65,11 +119,7 @@ fn reflectivity(dbz: f32) -> [u8; 4] {
         (70.0, [0x98, 0x54, 0xC6]),
         (75.0, [0xFD, 0xFD, 0xFD]),
     ];
-    STOPS
-        .iter()
-        .rev()
-        .find(|(threshold, _)| dbz >= *threshold)
-        .map_or(TRANSPARENT, |&(_, [r, g, b])| [r, g, b, 0xFF])
+    steps(&STOPS, dbz)
 }
 
 /// Diverging, m/s: green inbound (negative), red outbound (positive), grey
@@ -214,6 +264,21 @@ mod tests {
         assert_eq!(inside, [0xF0, 0xF0, 0x30, 0xFF]);
         assert_ne!(top, rain);
         assert_eq!(rain, [0xD0, 0x00, 0x00, 0xFF]);
+    }
+
+    #[test]
+    fn echo_tops_and_vil_step() {
+        assert_eq!(value_color(ProductFamily::EchoTops, 0.0), [0x76, 0x76, 0x76, 0xFF], "0 kft is drawn");
+        assert_eq!(value_color(ProductFamily::EchoTops, 34.0), [0xE0, 0xB0, 0x00, 0xFF]);
+        assert_eq!(value_color(ProductFamily::EchoTops, 70.0), [0xFD, 0xFD, 0xFD, 0xFF]);
+        assert_eq!(value_color(ProductFamily::Vil, 0.5), TRANSPARENT);
+        assert_eq!(value_color(ProductFamily::Vil, 1.0), [0x9C, 0x9C, 0x9C, 0xFF]);
+        assert_eq!(value_color(ProductFamily::Vil, 45.0), [0xFD, 0x00, 0x00, 0xFF]);
+        assert_eq!(
+            value_color(ProductFamily::CompositeReflectivity, 30.0),
+            value_color(ProductFamily::Reflectivity, 30.0),
+            "the composites use the reflectivity colours"
+        );
     }
 
     #[test]

@@ -25,6 +25,7 @@ const moreProductGroups = <(String, List<Family>)>[
     ],
   ),
   ('Doppler', [Family.spectrumWidth]),
+  ('Whole volume', [Family.compositeReflectivity, Family.layerReflectivity, Family.echoTops, Family.vil]),
 ];
 
 /// Chip labels where the display name is too long.
@@ -37,6 +38,10 @@ const productDescriptions = {
   Family.specificDifferentialPhase: 'KDP: liquid water along the beam; high in heavy rain',
   Family.hydrometeorClass: "HCA: the radar's best guess at what it sees: rain, hail, snow, birds…",
   Family.spectrumWidth: 'SW: how varied the motion is in each bin; high in turbulence and shear',
+  Family.compositeReflectivity: 'CR: the strongest echo in any tilt: shows storms the lowest tilt overshoots',
+  Family.layerReflectivity: 'LRM: the strongest echo in a low, mid or high layer of the atmosphere',
+  Family.echoTops: 'ET: how high the echoes reach: tall tops mean strong updrafts',
+  Family.vil: 'VIL: the water and ice in the column: high values mean heavy rain or hail',
 };
 
 const _textColor = Color(0xFFD0D4D8);
@@ -235,8 +240,8 @@ class ProductChip extends StatelessWidget {
   }
 }
 
-/// `More ▾`: the dual-pol products and spectrum width, grouped, each with a
-/// one-line description.
+/// `More ▾`: the dual-pol products, spectrum width and the whole-volume
+/// grids, grouped, each with a one-line description.
 class MoreProductsMenu extends StatelessWidget {
   const MoreProductsMenu({super.key, required this.controller});
 
@@ -286,7 +291,9 @@ class MoreProductsMenu extends StatelessWidget {
 /// `Tilt 0.5° ▾`: the current family's tilts, lowest first, labelled by
 /// their real angle once seen (`~` before), the lowest marked as such, and
 /// stale ones marked. A tilt below 0.5° reads `Below 0.5° (x)` until a
-/// frame shows its angle, then `Lowest (−0.2°)`.
+/// frame shows its angle, then `Lowest (−0.2°)`. A grid's variants are named
+/// by their label (`124 nmi ▾`, `Mid 24–33 kft ▾`), and ET and VIL, which
+/// have one product each, show no menu.
 class TiltMenu extends StatelessWidget {
   const TiltMenu({super.key, required this.controller});
 
@@ -297,7 +304,9 @@ class TiltMenu extends StatelessWidget {
     final selected = controller.selectedProduct;
     if (selected == null) return const SizedBox.shrink();
     final tilts = controller.tiltsOf(selected.family);
+    if (tilts.length == 1 && tilts.single.id == 'v') return const SizedBox.shrink();
     final current = tilts.where((t) => t.id == selected.tiltId).firstOrNull;
+    final grid = current != null && isWholeVolume(current);
     final label = current == null ? selected.tiltId : controller.labelOfTilt(selected.family, current);
     String entry(int i, TiltInfo t) {
       final stale = controller.isStale(selected.family, t.id);
@@ -310,11 +319,11 @@ class TiltMenu extends StatelessWidget {
         ];
         return parts.first + (parts.length > 1 ? ' (${parts.skip(1).join(', ')})' : '');
       }
-      final lowest = i == 0 && !t.longRange;
+      final lowest = i == 0 && !isLongRange(t) && !isWholeVolume(t);
       final parts = [
         controller.labelOfTilt(selected.family, t),
         if (lowest) 'lowest',
-        if (t.longRange) '225 nmi',
+        if (isLongRange(t)) ?t.label,
         if (stale) 'no recent scans',
       ];
       return parts.first + (parts.length > 1 ? ' (${parts.skip(1).join(', ')})' : '');
@@ -322,7 +331,7 @@ class TiltMenu extends StatelessWidget {
 
     return PopupMenuButton<String>(
       key: const Key('tiltMenu'),
-      tooltip: 'Tilt (PageUp / PageDown)',
+      tooltip: grid ? 'Range or layer (PageUp / PageDown)' : 'Tilt (PageUp / PageDown)',
       enabled: tilts.length > 1,
       initialValue: selected.tiltId,
       onSelected: controller.selectTilt,
@@ -339,7 +348,7 @@ class TiltMenu extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
         child: Text(
-          tilts.length > 1 ? 'Tilt $label ▾' : 'Tilt $label',
+          '${grid ? label : 'Tilt $label'}${tilts.length > 1 ? ' ▾' : ''}',
           key: const Key('tiltLabel'),
           style: _labelStyle,
         ),

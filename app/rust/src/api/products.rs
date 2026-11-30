@@ -11,8 +11,8 @@ use darxen_fetch::{
 };
 use flutter_rust_bridge::frb;
 
-/// A product family (mirrors `darxen_core::radar::ProductFamily`), in
-/// toolbar and key order.
+/// A product family (mirrors `darxen_core::radar::ProductFamily`): the
+/// digit-key families in key order (`1`–`8`), then the whole-volume grids.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Family {
     Reflectivity,
@@ -23,6 +23,15 @@ pub enum Family {
     CorrelationCoefficient,
     SpecificDifferentialPhase,
     HydrometeorClass,
+    CompositeReflectivity,
+    LayerReflectivity,
+    EchoTops,
+    Vil,
+}
+
+/// Every core family, in [`Family`] order.
+fn core_families() -> impl Iterator<Item = ProductFamily> {
+    ProductFamily::ALL.into_iter().chain(ProductFamily::WHOLE_VOLUME)
 }
 
 impl From<ProductFamily> for Family {
@@ -36,13 +45,17 @@ impl From<ProductFamily> for Family {
             ProductFamily::CorrelationCoefficient => Family::CorrelationCoefficient,
             ProductFamily::SpecificDifferentialPhase => Family::SpecificDifferentialPhase,
             ProductFamily::HydrometeorClass => Family::HydrometeorClass,
+            ProductFamily::CompositeReflectivity => Family::CompositeReflectivity,
+            ProductFamily::LayerReflectivity => Family::LayerReflectivity,
+            ProductFamily::EchoTops => Family::EchoTops,
+            ProductFamily::Vil => Family::Vil,
         }
     }
 }
 
 impl From<Family> for ProductFamily {
     fn from(f: Family) -> Self {
-        ProductFamily::ALL[f as usize]
+        core_families().nth(f as usize).expect("Family mirrors the core families")
     }
 }
 
@@ -56,17 +69,36 @@ pub struct FamilyInfo {
     pub short: String,
 }
 
-/// One tilt a site offers for a family.
+/// One tilt a site offers for a family: an elevation, or a pseudo-tilt
+/// (TDWR's long-range scan, a grid's range or layer).
 #[derive(Debug, Clone, PartialEq)]
 pub struct TiltInfo {
     /// `x`, `y`, `z` (below 0.5°, a few sites), `0`, `a`, `1`, `b`, `2`,
-    /// `3`, or `lr` (TDWR long range).
+    /// `3`, `lr` (TDWR long range), or for the grids `124`, `248` (CR),
+    /// `ll`, `lm`, `lh` (layers) and `v` (ET, VIL).
     pub id: String,
     /// The usual elevation; frames carry the real one. `None` below 0.5°,
-    /// where each site has its own.
+    /// where each site has its own, and for the grids.
     pub nominal_deg: Option<f32>,
-    /// TDWR's long-range scan (225 nmi), labelled `Long range`.
-    pub long_range: bool,
+    /// What a pseudo-tilt is called: `225 nmi` (TDWR long range),
+    /// `124 nmi`, `Low 0–24 kft`… `None` for elevations and `v`.
+    pub label: Option<String>,
+}
+
+// Rust-side helpers only: the Dart side has its own (`radar_source_controller.dart`),
+// which work on test fakes without the bridge.
+impl TiltInfo {
+    /// TDWR's long-range scan, which reads as a tilt with a range label.
+    #[frb(ignore)]
+    pub fn long_range(&self) -> bool {
+        self.id == Tilt::LongRange.id()
+    }
+
+    /// A grid's variant, not an elevation.
+    #[frb(ignore)]
+    pub fn whole_volume(&self) -> bool {
+        Tilt::from_id(&self.id).is_some_and(Tilt::is_whole_volume)
+    }
 }
 
 /// A family a site offers, with its tilts lowest first.
@@ -86,12 +118,12 @@ pub struct ProductRef {
     pub tdwr: bool,
 }
 
-/// Every family, in toolbar and key order.
+/// Every family, in [`Family`] order: the digit-key families, then the
+/// whole-volume grids.
 #[frb(sync)]
 pub fn product_families() -> Vec<FamilyInfo> {
-    ProductFamily::ALL
-        .iter()
-        .map(|&f| FamilyInfo { family: f.into(), display_name: f.display_name().to_owned(), short: f.short().to_owned() })
+    core_families()
+        .map(|f| FamilyInfo { family: f.into(), display_name: f.display_name().to_owned(), short: f.short().to_owned() })
         .collect()
 }
 
@@ -110,7 +142,7 @@ fn products_at(network: Network, icao: &str) -> Vec<ProductChoiceInfo> {
         let tilt = TiltInfo {
             id: choice.tilt.id().to_owned(),
             nominal_deg: catalog::nominal_deg(network, choice.tilt),
-            long_range: choice.tilt == Tilt::LongRange,
+            label: choice.tilt.label(network).map(str::to_owned),
         };
         let family = Family::from(choice.family);
         match out.last_mut() {
@@ -145,11 +177,13 @@ pub fn live_uri_for(icao: String, family: Family, tilt_id: String) -> Result<Str
 pub fn product_of_uri(uri: String) -> Option<ProductRef> {
     let id = SourceId::parse_live_uri(&uri).ok()?;
     let choice = id.product().choice()?;
+    // The site's own network: TDWRs share the grids' directories.
+    let network = sites::by_icao(id.site()).map_or_else(|| id.product().network(), |s| s.network);
     Some(ProductRef {
         site: id.site().to_ascii_uppercase(),
         family: choice.family.into(),
         tilt_id: choice.tilt.id().to_owned(),
-        tdwr: id.product().network() == Network::Tdwr,
+        tdwr: network == Network::Tdwr,
     })
 }
 
@@ -159,21 +193,36 @@ mod tests {
 
     #[test]
     fn families_mirror_the_core_order() {
-        for (i, f) in ProductFamily::ALL.iter().enumerate() {
-            assert_eq!(Family::from(*f) as usize, i);
-            assert_eq!(ProductFamily::from(Family::from(*f)), *f);
+        for (i, f) in core_families().enumerate() {
+            assert_eq!(Family::from(f) as usize, i);
+            assert_eq!(ProductFamily::from(Family::from(f)), f);
         }
         assert_eq!(product_families()[2].display_name, "Storm-relative velocity");
+        assert_eq!(product_families().len(), 12);
+        assert_eq!(product_families()[11].short, "VIL");
     }
 
     #[test]
-    fn tdwr_sites_offer_reflectivity_and_velocity() {
+    fn tdwr_sites_offer_reflectivity_velocity_and_three_grids() {
         let p = available_products("TTPA".into()).unwrap();
         let families: Vec<_> = p.iter().map(|c| (c.family, c.tilts.len())).collect();
-        assert_eq!(families, [(Family::Reflectivity, 4), (Family::Velocity, 3)]);
-        assert!(p[0].tilts[3].long_range);
+        assert_eq!(
+            families,
+            [(Family::Reflectivity, 4), (Family::Velocity, 3), (Family::CompositeReflectivity, 1), (Family::EchoTops, 1), (Family::Vil, 1)]
+        );
+        assert!(p[0].tilts[3].long_range());
+        assert_eq!(p[0].tilts[3].label.as_deref(), Some("225 nmi"));
+        assert_eq!(p[0].tilts[0].label, None);
         let ktbw = available_products("ktbw".into()).unwrap();
-        assert_eq!(ktbw.len(), 8);
+        assert_eq!(ktbw.len(), 12);
+        let labels = |f| {
+            ktbw.iter().find(|c| c.family == f).unwrap().tilts.iter().map(|t| (t.id.clone(), t.label.clone())).collect::<Vec<_>>()
+        };
+        let some = |id: &str, l: &str| (id.to_owned(), Some(l.to_owned()));
+        assert_eq!(labels(Family::CompositeReflectivity), [some("124", "124 nmi"), some("248", "248 nmi")]);
+        assert_eq!(labels(Family::LayerReflectivity)[1], some("lm", "Mid 24–33 kft"));
+        assert_eq!(labels(Family::EchoTops), [("v".to_owned(), None)]);
+        assert!(ktbw[8].tilts[0].whole_volume() && !ktbw[0].tilts[0].whole_volume());
         assert_eq!(ktbw[0].tilts.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(), ["0", "a", "1", "b", "2", "3"]);
         assert_eq!(ktbw[0].tilts[2].nominal_deg, Some(1.3));
         let kmax = available_products("KMAX".into()).unwrap();
@@ -204,5 +253,12 @@ mod tests {
         assert_eq!(product_of_uri("live://KTBW/P94R0".into()).unwrap().tilt_id, "0");
         assert_eq!(product_of_uri("live://KTBW/DHR".into()), None);
         assert_eq!(product_of_uri("/some/file".into()), None);
+        assert_eq!(uri("TTPA", Family::CompositeReflectivity, "124").unwrap(), "live://TTPA/NCR");
+        assert_eq!(uri("KTBW", Family::LayerReflectivity, "lh").unwrap(), "live://KTBW/NHL");
+        assert!(uri("TTPA", Family::CompositeReflectivity, "248").is_err());
+        let r = product_of_uri("live://TTPA/NCR".into()).unwrap();
+        assert_eq!((r.family, r.tilt_id.as_str(), r.tdwr), (Family::CompositeReflectivity, "124", true));
+        let r = product_of_uri("live://KTBW/NVL".into()).unwrap();
+        assert_eq!((r.family, r.tilt_id.as_str(), r.tdwr), (Family::Vil, "v", false));
     }
 }

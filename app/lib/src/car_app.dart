@@ -228,10 +228,15 @@ class CarController extends ChangeNotifier {
   }
 
   /// `max 40 dBZ`, `max 52 kt` (inbound or outbound, whichever is
-  /// stronger); `null` for products without one.
+  /// stronger), `max 33 kft`, `max 26 kg/m²`; `null` for products without
+  /// one.
   static String? _maxLabel(FrameInfo? info) {
     final dbz = info?.maxDbz;
     if (dbz != null) return 'max ${dbz.round()} dBZ';
+    final tops = info?.maxEchoTopKft;
+    if (tops != null) return 'max ${tops.round()} kft';
+    final vil = info?.maxVilKgPerM2;
+    if (vil != null) return 'max ${vil.round()} kg/m²';
     final inbound = info?.maxInboundKt;
     final outbound = info?.maxOutboundKt;
     if (inbound == null && outbound == null) return null;

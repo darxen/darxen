@@ -11,7 +11,7 @@ use std::{
 #[cfg(not(target_arch = "wasm32"))]
 use std::path::PathBuf;
 
-use darxen_core::radar::{self, RadarRaster};
+use darxen_core::radar::{self, RadarRaster, SweepGeometry};
 
 use super::annotation::FrameInfo;
 use darxen_fetch::LIVE_URI_SCHEME;
@@ -69,16 +69,21 @@ pub(crate) fn live_cache() -> Arc<RadarCache> {
     Arc::clone(cache.get_or_insert_with(|| Arc::new(RadarCache::nws(CacheConfig::new(default_cache_dir())))))
 }
 
-/// One renderable radar sweep.
+/// One renderable radar frame: a polar sweep or a whole-volume grid.
 ///
-/// `radial_bytes` is a ready-to-upload RGBA8 texture, `num_bins` texels wide
-/// and `num_radials` texels tall:
+/// `radial_bytes` is a ready-to-upload RGBA8 texture, `texture_width` ×
+/// `texture_height` texels. For a polar sweep (`grid` false) that is
+/// `num_bins` × `num_radials`:
 /// * **row `i`** covers azimuths `[i, i + 1) × 360° / num_radials`, clockwise
 ///   from north. Rows are in azimuth order, not scan order.
 /// * **column `j`** covers ranges `[j, j + 1) × bin_size_km` from the radar.
-/// * The level (0–255) is stored in **R**; G = B = 0 and A = 255. `dart:ui`
-///   has no single-channel pixel format, and keeping A opaque means
-///   premultiplication can never alter the level.
+///
+/// For a grid (`grid` true) it is `cols` × `rows` square cells of `cell_km`,
+/// centred on the radar, row 0 the northernmost and column 0 the westernmost.
+///
+/// The level (0–255) is stored in **R**; G = B = 0 and A = 255. `dart:ui`
+/// has no single-channel pixel format, and keeping A opaque means
+/// premultiplication can never alter the level.
 pub struct RadarFrame {
     /// Radar identifier from the AWIPS ID (e.g. `TBW`), or `"UNKNOWN"`.
     pub site_id: String,
@@ -88,17 +93,31 @@ pub struct RadarFrame {
     pub site_lon: f64,
     /// Product, scan and value-scale details, for `annotate_frame`.
     pub info: FrameInfo,
-    /// Texture height: azimuth rows (360 or 720).
+    /// A whole-volume grid, not a polar sweep.
+    pub grid: bool,
+    /// Texture width: range bins, or grid columns.
+    pub texture_width: u32,
+    /// Texture height: azimuth rows, or grid rows.
+    pub texture_height: u32,
+    /// Polar: azimuth rows (360 or 720); 0 for a grid.
     pub num_radials: u32,
-    /// Texture width: range bins counted from the radar (0 km).
+    /// Polar: range bins counted from the radar (0 km); 0 for a grid.
     pub num_bins: u32,
-    /// Range of the first bin that carries data (bins before it are level 0).
+    /// Polar: range of the first bin that carries data (bins before it are
+    /// level 0).
     pub first_bin_km: f32,
-    /// Range covered by one bin.
+    /// Polar: range covered by one bin.
     pub bin_size_km: f32,
-    /// `num_bins × bin_size_km`.
+    /// Grid: columns and rows; 0 for a polar sweep.
+    pub cols: u32,
+    pub rows: u32,
+    /// Grid: the side of one cell, km.
+    pub cell_km: f32,
+    /// How far the data reaches: `num_bins × bin_size_km`, or half the
+    /// grid's width.
     pub max_range_km: f32,
-    /// RGBA8 texture, `num_radials × num_bins × 4` bytes (see type docs).
+    /// RGBA8 texture, `texture_width × texture_height × 4` bytes (see type
+    /// docs).
     pub radial_bytes: Vec<u8>,
     /// 256 straight-alpha RGBA entries, indexed by level.
     pub palette_rgba: Vec<u8>,
@@ -195,19 +214,36 @@ pub fn mock_radar_frame() -> RadarFrame {
 
 impl From<RadarRaster> for RadarFrame {
     fn from(r: RadarRaster) -> Self {
-        RadarFrame {
+        let (texture_width, texture_height) = r.geometry.texture_size();
+        let mut frame = RadarFrame {
             radial_bytes: levels_to_rgba(&r.levels),
             info: FrameInfo::from(&r.metadata),
             site_id: r.site_id,
             site_lat: r.site_lat,
             site_lon: r.site_lon,
-            num_radials: r.num_radials,
-            num_bins: r.num_bins,
-            first_bin_km: r.first_bin_km,
-            bin_size_km: r.bin_size_km,
+            grid: false,
+            texture_width,
+            texture_height,
+            num_radials: 0,
+            num_bins: 0,
+            first_bin_km: 0.0,
+            bin_size_km: 0.0,
+            cols: 0,
+            rows: 0,
+            cell_km: 0.0,
             max_range_km: r.max_range_km,
             palette_rgba: r.palette_rgba,
+        };
+        match r.geometry {
+            SweepGeometry::Polar { num_radials, num_bins, first_bin_km, bin_size_km } => {
+                (frame.num_radials, frame.num_bins) = (num_radials, num_bins);
+                (frame.first_bin_km, frame.bin_size_km) = (first_bin_km, bin_size_km);
+            }
+            SweepGeometry::Grid { cols, rows, cell_km } => {
+                (frame.grid, frame.cols, frame.rows, frame.cell_km) = (true, cols, rows, cell_km);
+            }
         }
+        frame
     }
 }
 

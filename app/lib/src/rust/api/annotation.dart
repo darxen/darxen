@@ -8,7 +8,7 @@ import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `cut_kind`, `frame_cut`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`
 
 /// The defaults: both UTC and local times, knots, everything shown but
 /// SAILS cuts.
@@ -188,6 +188,16 @@ class FrameInfo {
   final double? minZdrDb;
   final double? maxZdrDb;
 
+  /// Highest echo top, kft (echo tops).
+  final double? maxEchoTopKft;
+
+  /// Highest VIL, kg/m².
+  final double? maxVilKgPerM2;
+
+  /// A layer reflectivity product's layer: bottom and top, kft.
+  final int? layerBottomKft;
+  final int? layerTopKft;
+
   /// How levels map to values (`ValueScale`, flattened):
   /// * `Linear`: `scale_a` min, `scale_b` step, `scale_flag` level 1 is
   ///   range folded;
@@ -221,6 +231,10 @@ class FrameInfo {
     this.maxWidthKt,
     this.minZdrDb,
     this.maxZdrDb,
+    this.maxEchoTopKft,
+    this.maxVilKgPerM2,
+    this.layerBottomKft,
+    this.layerTopKft,
     required this.scaleKind,
     required this.scaleA,
     required this.scaleB,
@@ -248,6 +262,10 @@ class FrameInfo {
       maxWidthKt.hashCode ^
       minZdrDb.hashCode ^
       maxZdrDb.hashCode ^
+      maxEchoTopKft.hashCode ^
+      maxVilKgPerM2.hashCode ^
+      layerBottomKft.hashCode ^
+      layerTopKft.hashCode ^
       scaleKind.hashCode ^
       scaleA.hashCode ^
       scaleB.hashCode ^
@@ -277,6 +295,10 @@ class FrameInfo {
           maxWidthKt == other.maxWidthKt &&
           minZdrDb == other.minZdrDb &&
           maxZdrDb == other.maxZdrDb &&
+          maxEchoTopKft == other.maxEchoTopKft &&
+          maxVilKgPerM2 == other.maxVilKgPerM2 &&
+          layerBottomKft == other.layerBottomKft &&
+          layerTopKft == other.layerTopKft &&
           scaleKind == other.scaleKind &&
           scaleA == other.scaleA &&
           scaleB == other.scaleB &&

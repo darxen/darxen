@@ -1,17 +1,22 @@
 //! Product Symbology Block and radial display-data packets.
 //!
-//! Two radial packet formats are decoded:
+//! Two radial packet formats and the raster packet are decoded:
 //!
 //! * **Packet code `0xAF1F`**: Radial Data Packet, 16 data levels (ICD Figure 3-10).
 //!   Each radial is run-length encoded: every byte is `run << 4 | level`.
 //! * **Packet code `16` (`0x0010`)**: Digital Radial Data Array Packet, 256 data
 //!   levels (ICD Figure 3-11c). One byte per range bin, radials halfword-padded.
 //!   Used by digital products such as 94/99 and super-resolution 153/154.
+//! * **Packet codes `0xBA0F` / `0xBA07`**: Raster Data Packet, 16 data levels
+//!   on a square grid of cells (ICD Figure 3-11). Each row is run-length
+//!   encoded like `0xAF1F`. Used by composite reflectivity (37, 38), echo tops
+//!   (41), VIL (57) and layer reflectivity (66, 67, 90).
 //!
 //! Any other packet code ends decoding of its *layer*: several packet types
-//! (`0xAF1F`, raster `0xBA0F`/`0xBA07`) carry no length field, so the enclosing
-//! layer is the only boundary that can be skipped safely. Skipped codes are
-//! reported in [`Symbology::skipped_packets`] instead of failing the parse.
+//! (`0xAF1F`, the raster packets) carry no length field, so an unknown
+//! packet's end can't be found and the enclosing layer is the only boundary
+//! that can be skipped safely. Skipped codes are reported in
+//! [`Symbology::skipped_packets`] instead of failing the parse.
 
 use byteorder::{BigEndian, ByteOrder};
 use smallvec::SmallVec;
@@ -22,6 +27,9 @@ use super::ParseError;
 pub const PACKET_RADIAL_RLE: u16 = 0xAF1F;
 /// Packet code of the 256-level digital radial data array packet.
 pub const PACKET_DIGITAL_RADIAL: u16 = 0x0010;
+/// Packet codes of the 16-level raster data packet (the ICD gives both the
+/// same layout; only `0xBA07` has been seen on tgftp).
+pub const PACKET_RASTER: [u16; 2] = [0xBA0F, 0xBA07];
 
 const SYMBOLOGY_BLOCK_ID: u16 = 1;
 const DIVIDER: u16 = 0xFFFF;
@@ -117,6 +125,28 @@ impl RadialData {
     }
 }
 
+/// One decoded raster packet: a grid of 4-bit levels.
+///
+/// `levels` is row-major, `cols × rows` bytes: row 0 is the northernmost,
+/// column 0 the westernmost. The grid is centred on the radar; its cell
+/// size comes from the product (the packet's X/Y scale is PUP display
+/// scaling, not the cell size).
+#[derive(Debug, Clone, PartialEq)]
+pub struct RasterGrid {
+    /// Cells per row: the sum of every row's runs.
+    pub cols: u32,
+    pub rows: u32,
+    /// Levels 0–15, `cols` bytes per row.
+    pub levels: Vec<u8>,
+}
+
+impl RasterGrid {
+    /// Level of the cell at `row`, `col`.
+    pub fn level(&self, row: u32, col: u32) -> u8 {
+        self.levels[(row * self.cols + col) as usize]
+    }
+}
+
 /// Decoded contents of the Product Symbology Block.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Symbology {
@@ -124,6 +154,8 @@ pub struct Symbology {
     pub layer_count: u16,
     /// Radial packets, in file order.
     pub radials: Vec<RadialData>,
+    /// Raster packets, in file order.
+    pub rasters: Vec<RasterGrid>,
     /// Packet codes that were not decoded; each one ended decoding of its layer.
     pub skipped_packets: SmallVec<[u16; 4]>,
 }
@@ -160,6 +192,7 @@ pub fn decode(message: &[u8], offset_halfwords: u32) -> Result<Symbology, ParseE
                 PACKET_DIGITAL_RADIAL => symbology
                     .radials
                     .push(decode_radial_packet(&mut layer, RadialEncoding::Digital256Level)?),
+                code if PACKET_RASTER.contains(&code) => symbology.rasters.push(decode_raster_packet(&mut layer)?),
                 unsupported => {
                     symbology.skipped_packets.push(unsupported);
                     break;
@@ -216,6 +249,39 @@ fn decode_radial_packet(
         delta_angles_deg,
         levels,
     })
+}
+
+/// Decodes one raster packet (ICD Figure 3-11). `r` is positioned just after
+/// the packet code.
+///
+/// Header halfwords after the code: `0x8000`, `0x00C0`, I and J start,
+/// X scale (integer, fraction), Y scale (integer, fraction), the number of
+/// rows and the packing descriptor. Then each row: its byte count (not
+/// counting itself), then `run << 4 | level` bytes. There is no column
+/// count: the width is the sum of the first row's runs, and every other row
+/// must add up to it.
+fn decode_raster_packet(r: &mut Reader<'_>) -> Result<RasterGrid, ParseError> {
+    // Op flags (2), I / J start (2), X / Y scale integer and fraction (4).
+    r.bytes(8 * 2)?;
+    let rows = usize::from(r.u16()?);
+    let _packing = r.u16()?;
+    let mut levels = Vec::new();
+    let mut cols = 0;
+    for row in 0..rows {
+        let count = usize::from(r.u16()?);
+        let runs = r.bytes(count)?;
+        let width: usize = runs.iter().map(|&b| usize::from(b >> 4)).sum();
+        if row == 0 {
+            cols = width;
+            levels.reserve(cols * rows);
+        } else if width != cols {
+            return Err(ParseError::RasterRowWidth { row, expected: cols, found: width });
+        }
+        for &byte in runs {
+            levels.extend(std::iter::repeat_n(byte & 0x0F, usize::from(byte >> 4)));
+        }
+    }
+    Ok(RasterGrid { cols: cols as u32, rows: rows as u32, levels })
 }
 
 /// Expands `run << 4 | level` bytes into `out`. Runs past the end of `out` are

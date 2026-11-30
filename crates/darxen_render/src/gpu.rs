@@ -19,7 +19,10 @@ use std::{
 };
 
 use bytemuck::{Pod, Zeroable};
-use darxen_core::{overlay::RadarProjection, radar::RadarRaster};
+use darxen_core::{
+    overlay::RadarProjection,
+    radar::{RadarRaster, SweepGeometry},
+};
 use wgpu::util::DeviceExt;
 
 use crate::{base_px_per_km, map::dash_segments, FrameOptions, Geometry, MapDetail, Overlay, RenderError};
@@ -62,6 +65,37 @@ struct ViewUniform {
     max_range_km: f32,
     num_radials: f32,
     num_bins: f32,
+    /// 1 for a grid, 0 for a polar sweep.
+    grid: f32,
+    cols: f32,
+    rows: f32,
+    cell_km: f32,
+}
+
+impl ViewUniform {
+    /// The uniform for `sweep` drawn with `geometry`.
+    fn new(geometry: &Geometry, width: u32, height: u32, sweep: &PreparedSweep) -> Self {
+        let mut view = ViewUniform {
+            origin: geometry.origin,
+            viewport: [width as f32, height as f32],
+            px_per_km: geometry.px_per_km,
+            max_range_km: sweep.max_range_km,
+            ..Zeroable::zeroed()
+        };
+        match sweep.geometry {
+            SweepGeometry::Polar { num_radials, num_bins, .. } => {
+                view.num_radials = num_radials as f32;
+                view.num_bins = num_bins as f32;
+            }
+            SweepGeometry::Grid { cols, rows, cell_km } => {
+                view.grid = 1.0;
+                view.cols = cols as f32;
+                view.rows = rows as f32;
+                view.cell_km = cell_km;
+            }
+        }
+        view
+    }
 }
 
 /// `LineStyle` in `lines.wgsl`.
@@ -275,11 +309,12 @@ impl Renderer {
         &self.adapter_info
     }
 
-    /// Uploads `raster`'s radial and palette textures for rendering any
+    /// Uploads `raster`'s level and palette textures for rendering any
     /// number of frames with [`Renderer::render_prepared_rgba`].
     pub fn prepare_sweep(&self, raster: &RadarRaster) -> PreparedSweep {
+        let (width, height) = raster.geometry.texture_size();
         let radials = self
-            .texture("radials", raster.num_bins, raster.num_radials, wgpu::TextureFormat::R8Unorm, &raster.levels)
+            .texture("radials", width, height, wgpu::TextureFormat::R8Unorm, &raster.levels)
             .create_view(&Default::default());
         let palette = self
             .texture("palette", 256, 1, wgpu::TextureFormat::Rgba8Unorm, &raster.palette_rgba)
@@ -298,8 +333,7 @@ impl Renderer {
             site_lat: raster.site_lat,
             site_lon: raster.site_lon,
             max_range_km: raster.max_range_km,
-            num_radials: raster.num_radials,
-            num_bins: raster.num_bins,
+            geometry: raster.geometry,
             radials,
             palette,
             bind_group,
@@ -408,14 +442,7 @@ impl Renderer {
         self.queue.write_buffer(
             &self.view_buffer,
             0,
-            bytemuck::bytes_of(&ViewUniform {
-                origin: geometry.origin,
-                viewport: [width as f32, height as f32],
-                px_per_km: geometry.px_per_km,
-                max_range_km: sweep.max_range_km,
-                num_radials: sweep.num_radials as f32,
-                num_bins: sweep.num_bins as f32,
-            }),
+            bytemuck::bytes_of(&ViewUniform::new(&geometry, width, height, sweep)),
         );
         // Held for the frame: the pass draws from the cached dashed buffers.
         let mut dash_cache = site.filter(|s| s.has_dashed()).map(|s| s.lock_dashed());
@@ -672,16 +699,15 @@ impl Renderer {
     }
 }
 
-/// A sweep's radial (`R8Unorm`, `num_bins × num_radials`) and palette
-/// (`256 × 1` `Rgba8Unorm`) textures, uploaded by
+/// A frame's level (`R8Unorm`, [`SweepGeometry::texture_size`]) and
+/// palette (`256 × 1` `Rgba8Unorm`) textures, uploaded by
 /// [`Renderer::prepare_sweep`]. Only usable with that renderer.
 pub struct PreparedSweep {
     renderer_id: u64,
     site_lat: f64,
     site_lon: f64,
     max_range_km: f32,
-    num_radials: u32,
-    num_bins: u32,
+    geometry: SweepGeometry,
     radials: wgpu::TextureView,
     palette: wgpu::TextureView,
     /// View uniform + both textures, for the radar pipeline.
@@ -699,19 +725,14 @@ impl PreparedSweep {
         self.site_lon
     }
 
-    /// Outer edge of the last range bin, km.
+    /// Outer edge of the last range bin (half a grid's width), km.
     pub fn max_range_km(&self) -> f32 {
         self.max_range_km
     }
 
-    /// Rows of the radial texture.
-    pub fn num_radials(&self) -> u32 {
-        self.num_radials
-    }
-
-    /// Columns of the radial texture.
-    pub fn num_bins(&self) -> u32 {
-        self.num_bins
+    /// How the level texture lies on the ground.
+    pub fn geometry(&self) -> SweepGeometry {
+        self.geometry
     }
 
     /// The `R8Unorm` level texture.

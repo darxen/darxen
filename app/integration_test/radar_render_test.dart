@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:darxen/src/rust/api/radar.dart';
 import 'package:darxen/src/rust/frb_generated.dart';
 import 'package:darxen/widgets/overlay_painter.dart';
 import 'package:darxen/widgets/radar_geometry.dart';
@@ -13,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
 const _p94Fixture = '../crates/darxen_core/tests/fixtures/p94r0-sample.sn';
+const _cr37Sample = '../crates/darxen_core/tests/samples/cr-37-sample.sn';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -48,6 +50,32 @@ void main() {
     expectColor(139, 200, [0x04, 0xE9, 0xE7, 0xFF], 'west, bin 139 = 6 dBZ');
     expectColor(79, 200, [0xE5, 0xBC, 0x00, 0xFF], 'west, bin 277 = 44 dBZ');
     expectColor(9, 200, [0xFD, 0xFD, 0xFD, 0xFF], 'west, bin 438 = 88.5 dBZ');
+  });
+
+  // CR 124 nmi: 464 × 464 one-kilometre cells, 232 km each way. A 464 px
+  // canvas is 1 px per km, so pixel (x, y) is cell (column x, row y).
+  testWidgets('shader draws a whole-volume grid cell for cell', (tester) async {
+    final path = File(_cr37Sample).absolute.path;
+    final frame = await tester.runAsync(() => parseRadarFile(path: path));
+    expect((frame!.grid, frame.cols, frame.rows, frame.cellKm, frame.maxRangeKm), (true, 464, 464, 1.0, 232.0));
+
+    final key = GlobalKey();
+    await _pumpRadar(tester, key, path, 464);
+    final px = await _capture(tester, key, ui.ImageByteFormat.rawStraightRgba);
+    var (checked, echoes, mismatched) = (0, 0, 0);
+    for (var y = 0; y < 464; y += 2) {
+      for (var x = 0; x < 464; x += 2) {
+        final level = frame.radialBytes[(y * 464 + x) * 4];
+        final p = frame.paletteRgba.sublist(level * 4, level * 4 + 4);
+        final want = p[3] == 0 ? const [0, 0, 0, 0] : p;
+        final got = px.buffer.asUint8List((y * 464 + x) * 4, 4);
+        checked++;
+        if (want[3] != 0) echoes++;
+        if (List.generate(4, (c) => (got[c] - want[c]).abs()).any((d) => d > 2)) mismatched++;
+      }
+    }
+    expect(echoes, greaterThan(1000), reason: 'the sample has weather');
+    expect(mismatched * 1000, lessThanOrEqualTo(checked), reason: '$mismatched of $checked pixels differ');
   });
 
   testWidgets('renders the real KTBW P94 product', (tester) async {

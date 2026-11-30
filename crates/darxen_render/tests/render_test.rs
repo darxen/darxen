@@ -8,7 +8,7 @@ use std::path::Path;
 
 use darxen_core::{
     overlay::{ParsedLayer, RadarProjection},
-    radar::{self, Level3Product, RadarRaster},
+    radar::{self, Level3Product, RadarRaster, SweepGeometry},
 };
 use darxen_render::{
     render_frame_png, FrameOptions, Geometry, LineStyle, MapDetail, Overlay, Renderer, View, DEFAULT_BACKGROUND,
@@ -45,8 +45,8 @@ fn expected_radar_pixel(raster: &RadarRaster, g: &Geometry, x: u32, y: u32) -> [
         return DEFAULT_BACKGROUND;
     }
     let theta = dx.atan2(-dy).rem_euclid(std::f64::consts::TAU);
-    let rows = raster.num_radials as usize;
-    let bins = raster.num_bins as usize;
+    let SweepGeometry::Polar { num_radials, num_bins, .. } = raster.geometry else { panic!("a polar sweep") };
+    let (rows, bins) = (num_radials as usize, num_bins as usize);
     let row = ((theta / std::f64::consts::TAU * rows as f64) as usize).min(rows - 1);
     let bin = ((range_km / max * bins as f64) as usize).min(bins - 1);
     let color = raster.color(raster.level(row, bin));
@@ -93,6 +93,47 @@ fn radar_pixels_match_the_raster_at_several_views() {
         );
         assert!(echoes > 500, "{view:?}: only {echoes} echo pixels; view misses the storms?");
     }
+}
+
+#[test]
+fn a_grid_draws_its_cells_where_they_lie() {
+    // A 4 × 4 grid of 50 km cells: only the north-east corner cell (row 0,
+    // column 3) has data, the mock's purple ring level.
+    let mut raster = RadarRaster::mock();
+    raster.geometry = SweepGeometry::Grid { cols: 4, rows: 4, cell_km: 50.0 };
+    raster.max_range_km = 100.0;
+    raster.levels = vec![0; 16];
+    raster.levels[3] = RadarRaster::MOCK_RING_LEVEL;
+    let purple = raster.color(RadarRaster::MOCK_RING_LEVEL);
+    let renderer = Renderer::new().expect("a GPU adapter is required for this test");
+
+    // 3 px per km: the radar at (300, 300), the cell 450–600 × 0–150.
+    let rgba = renderer.render_rgba(&raster, &[], &FrameOptions::new(SIZE, SIZE)).unwrap();
+    for y in (0..SIZE).step_by(5) {
+        for x in (0..SIZE).step_by(5) {
+            let inside = (452..598).contains(&x) && (2..148).contains(&y);
+            let outside = !(448..=600).contains(&x) || y > 152;
+            let p = pixel(&rgba, SIZE, x, y);
+            if inside {
+                assert_eq!(p, purple, "({x}, {y}) is in the north-east cell");
+            } else if outside {
+                assert_eq!(p, DEFAULT_BACKGROUND, "({x}, {y})");
+            }
+        }
+    }
+
+    // Zoomed out, nothing is drawn beyond the grid: the cell's corner is at
+    // (+100, +100) km, so the frame's north-east corner stays empty.
+    let view = View { zoom: 0.5, center_km: [0.0, 0.0] };
+    let rgba = renderer.render_rgba(&raster, &[], &FrameOptions::new(SIZE, SIZE).with_view(view)).unwrap();
+    let g = view.geometry(SIZE, SIZE, raster.max_range_km);
+    let [cx, cy] = g.km_to_px(75.0, 75.0);
+    assert_eq!(pixel(&rgba, SIZE, cx as u32, cy as u32), purple);
+    let [ex, ey] = g.km_to_px(110.0, 110.0);
+    assert_eq!(pixel(&rgba, SIZE, ex as u32, ey as u32), DEFAULT_BACKGROUND, "past the grid");
+    let purple_pixels = rgba.chunks(4).filter(|p| *p == purple).count();
+    let side = 50.0 * g.px_per_km;
+    assert!((purple_pixels as f32 - side * side).abs() < 4.0 * side, "{purple_pixels} px");
 }
 
 #[test]

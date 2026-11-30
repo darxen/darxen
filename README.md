@@ -33,7 +33,8 @@
 - **Live radar for every NEXRAD (WSR-88D) and TDWR site.** Darxen follows the newest scans in the background and polls about once per volume scan. The view updates itself, and a status chip counts down to the next scan.
 - **Products:**
   - reflectivity, velocity, storm-relative velocity and spectrum width;
-  - the dual-pol products: differential reflectivity, correlation coefficient, specific differential phase and hydrometeor classification.
+  - the dual-pol products: differential reflectivity, correlation coefficient, specific differential phase and hydrometeor classification;
+  - the whole-volume products: composite reflectivity, low / mid / high layer reflectivity, echo tops and vertically integrated liquid.
   - Every tilt is shown with its real angle, and SAILS / MESO-SAILS supplemental cuts and sub-0.5° tilts are labelled. The everyday products are one click or one key away.
 - **Smooth loops:**
   - Every frame is preloaded on the GPU.

@@ -1670,6 +1670,10 @@ impl SseDecode for crate::api::products::Family {
             5 => crate::api::products::Family::CorrelationCoefficient,
             6 => crate::api::products::Family::SpecificDifferentialPhase,
             7 => crate::api::products::Family::HydrometeorClass,
+            8 => crate::api::products::Family::CompositeReflectivity,
+            9 => crate::api::products::Family::LayerReflectivity,
+            10 => crate::api::products::Family::EchoTops,
+            11 => crate::api::products::Family::Vil,
             _ => unreachable!("Invalid variant for Family: {}", inner),
         };
     }
@@ -1721,6 +1725,10 @@ impl SseDecode for crate::api::annotation::FrameInfo {
         let mut var_maxWidthKt = <Option<f32>>::sse_decode(deserializer);
         let mut var_minZdrDb = <Option<f32>>::sse_decode(deserializer);
         let mut var_maxZdrDb = <Option<f32>>::sse_decode(deserializer);
+        let mut var_maxEchoTopKft = <Option<f32>>::sse_decode(deserializer);
+        let mut var_maxVilKgPerM2 = <Option<f32>>::sse_decode(deserializer);
+        let mut var_layerBottomKft = <Option<u16>>::sse_decode(deserializer);
+        let mut var_layerTopKft = <Option<u16>>::sse_decode(deserializer);
         let mut var_scaleKind = <crate::api::annotation::ScaleKind>::sse_decode(deserializer);
         let mut var_scaleA = <f32>::sse_decode(deserializer);
         let mut var_scaleB = <f32>::sse_decode(deserializer);
@@ -1745,6 +1753,10 @@ impl SseDecode for crate::api::annotation::FrameInfo {
             max_width_kt: var_maxWidthKt,
             min_zdr_db: var_minZdrDb,
             max_zdr_db: var_maxZdrDb,
+            max_echo_top_kft: var_maxEchoTopKft,
+            max_vil_kg_per_m2: var_maxVilKgPerM2,
+            layer_bottom_kft: var_layerBottomKft,
+            layer_top_kft: var_layerTopKft,
             scale_kind: var_scaleKind,
             scale_a: var_scaleA,
             scale_b: var_scaleB,
@@ -2263,6 +2275,17 @@ impl SseDecode for Option<crate::api::products::ProductRef> {
     }
 }
 
+impl SseDecode for Option<u16> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<u16>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<u32> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2332,10 +2355,16 @@ impl SseDecode for crate::api::radar::RadarFrame {
         let mut var_siteLat = <f64>::sse_decode(deserializer);
         let mut var_siteLon = <f64>::sse_decode(deserializer);
         let mut var_info = <crate::api::annotation::FrameInfo>::sse_decode(deserializer);
+        let mut var_grid = <bool>::sse_decode(deserializer);
+        let mut var_textureWidth = <u32>::sse_decode(deserializer);
+        let mut var_textureHeight = <u32>::sse_decode(deserializer);
         let mut var_numRadials = <u32>::sse_decode(deserializer);
         let mut var_numBins = <u32>::sse_decode(deserializer);
         let mut var_firstBinKm = <f32>::sse_decode(deserializer);
         let mut var_binSizeKm = <f32>::sse_decode(deserializer);
+        let mut var_cols = <u32>::sse_decode(deserializer);
+        let mut var_rows = <u32>::sse_decode(deserializer);
+        let mut var_cellKm = <f32>::sse_decode(deserializer);
         let mut var_maxRangeKm = <f32>::sse_decode(deserializer);
         let mut var_radialBytes = <Vec<u8>>::sse_decode(deserializer);
         let mut var_paletteRgba = <Vec<u8>>::sse_decode(deserializer);
@@ -2344,10 +2373,16 @@ impl SseDecode for crate::api::radar::RadarFrame {
             site_lat: var_siteLat,
             site_lon: var_siteLon,
             info: var_info,
+            grid: var_grid,
+            texture_width: var_textureWidth,
+            texture_height: var_textureHeight,
             num_radials: var_numRadials,
             num_bins: var_numBins,
             first_bin_km: var_firstBinKm,
             bin_size_km: var_binSizeKm,
+            cols: var_cols,
+            rows: var_rows,
+            cell_km: var_cellKm,
             max_range_km: var_maxRangeKm,
             radial_bytes: var_radialBytes,
             palette_rgba: var_paletteRgba,
@@ -2461,11 +2496,11 @@ impl SseDecode for crate::api::products::TiltInfo {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_id = <String>::sse_decode(deserializer);
         let mut var_nominalDeg = <Option<f32>>::sse_decode(deserializer);
-        let mut var_longRange = <bool>::sse_decode(deserializer);
+        let mut var_label = <Option<String>>::sse_decode(deserializer);
         return crate::api::products::TiltInfo {
             id: var_id,
             nominal_deg: var_nominalDeg,
-            long_range: var_longRange,
+            label: var_label,
         };
     }
 }
@@ -2824,6 +2859,10 @@ impl flutter_rust_bridge::IntoDart for crate::api::products::Family {
             Self::CorrelationCoefficient => 5.into_dart(),
             Self::SpecificDifferentialPhase => 6.into_dart(),
             Self::HydrometeorClass => 7.into_dart(),
+            Self::CompositeReflectivity => 8.into_dart(),
+            Self::LayerReflectivity => 9.into_dart(),
+            Self::EchoTops => 10.into_dart(),
+            Self::Vil => 11.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -2900,6 +2939,10 @@ impl flutter_rust_bridge::IntoDart for crate::api::annotation::FrameInfo {
             self.max_width_kt.into_into_dart().into_dart(),
             self.min_zdr_db.into_into_dart().into_dart(),
             self.max_zdr_db.into_into_dart().into_dart(),
+            self.max_echo_top_kft.into_into_dart().into_dart(),
+            self.max_vil_kg_per_m2.into_into_dart().into_dart(),
+            self.layer_bottom_kft.into_into_dart().into_dart(),
+            self.layer_top_kft.into_into_dart().into_dart(),
             self.scale_kind.into_into_dart().into_dart(),
             self.scale_a.into_into_dart().into_dart(),
             self.scale_b.into_into_dart().into_dart(),
@@ -3155,10 +3198,16 @@ impl flutter_rust_bridge::IntoDart for crate::api::radar::RadarFrame {
             self.site_lat.into_into_dart().into_dart(),
             self.site_lon.into_into_dart().into_dart(),
             self.info.into_into_dart().into_dart(),
+            self.grid.into_into_dart().into_dart(),
+            self.texture_width.into_into_dart().into_dart(),
+            self.texture_height.into_into_dart().into_dart(),
             self.num_radials.into_into_dart().into_dart(),
             self.num_bins.into_into_dart().into_dart(),
             self.first_bin_km.into_into_dart().into_dart(),
             self.bin_size_km.into_into_dart().into_dart(),
+            self.cols.into_into_dart().into_dart(),
+            self.rows.into_into_dart().into_dart(),
+            self.cell_km.into_into_dart().into_dart(),
             self.max_range_km.into_into_dart().into_dart(),
             self.radial_bytes.into_into_dart().into_dart(),
             self.palette_rgba.into_into_dart().into_dart(),
@@ -3319,7 +3368,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::products::TiltInfo {
         [
             self.id.into_into_dart().into_dart(),
             self.nominal_deg.into_into_dart().into_dart(),
-            self.long_range.into_into_dart().into_dart(),
+            self.label.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -3568,6 +3617,10 @@ impl SseEncode for crate::api::products::Family {
                 crate::api::products::Family::CorrelationCoefficient => 5,
                 crate::api::products::Family::SpecificDifferentialPhase => 6,
                 crate::api::products::Family::HydrometeorClass => 7,
+                crate::api::products::Family::CompositeReflectivity => 8,
+                crate::api::products::Family::LayerReflectivity => 9,
+                crate::api::products::Family::EchoTops => 10,
+                crate::api::products::Family::Vil => 11,
                 _ => {
                     unimplemented!("");
                 }
@@ -3622,6 +3675,10 @@ impl SseEncode for crate::api::annotation::FrameInfo {
         <Option<f32>>::sse_encode(self.max_width_kt, serializer);
         <Option<f32>>::sse_encode(self.min_zdr_db, serializer);
         <Option<f32>>::sse_encode(self.max_zdr_db, serializer);
+        <Option<f32>>::sse_encode(self.max_echo_top_kft, serializer);
+        <Option<f32>>::sse_encode(self.max_vil_kg_per_m2, serializer);
+        <Option<u16>>::sse_encode(self.layer_bottom_kft, serializer);
+        <Option<u16>>::sse_encode(self.layer_top_kft, serializer);
         <crate::api::annotation::ScaleKind>::sse_encode(self.scale_kind, serializer);
         <f32>::sse_encode(self.scale_a, serializer);
         <f32>::sse_encode(self.scale_b, serializer);
@@ -4028,6 +4085,16 @@ impl SseEncode for Option<crate::api::products::ProductRef> {
     }
 }
 
+impl SseEncode for Option<u16> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <u16>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<u32> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -4081,10 +4148,16 @@ impl SseEncode for crate::api::radar::RadarFrame {
         <f64>::sse_encode(self.site_lat, serializer);
         <f64>::sse_encode(self.site_lon, serializer);
         <crate::api::annotation::FrameInfo>::sse_encode(self.info, serializer);
+        <bool>::sse_encode(self.grid, serializer);
+        <u32>::sse_encode(self.texture_width, serializer);
+        <u32>::sse_encode(self.texture_height, serializer);
         <u32>::sse_encode(self.num_radials, serializer);
         <u32>::sse_encode(self.num_bins, serializer);
         <f32>::sse_encode(self.first_bin_km, serializer);
         <f32>::sse_encode(self.bin_size_km, serializer);
+        <u32>::sse_encode(self.cols, serializer);
+        <u32>::sse_encode(self.rows, serializer);
+        <f32>::sse_encode(self.cell_km, serializer);
         <f32>::sse_encode(self.max_range_km, serializer);
         <Vec<u8>>::sse_encode(self.radial_bytes, serializer);
         <Vec<u8>>::sse_encode(self.palette_rgba, serializer);
@@ -4189,7 +4262,7 @@ impl SseEncode for crate::api::products::TiltInfo {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.id, serializer);
         <Option<f32>>::sse_encode(self.nominal_deg, serializer);
-        <bool>::sse_encode(self.long_range, serializer);
+        <Option<String>>::sse_encode(self.label, serializer);
     }
 }
 

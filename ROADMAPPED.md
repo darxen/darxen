@@ -1663,3 +1663,132 @@ Completed 2026-11-30. Implementation notes:
   - **`RadarLoopPlayer.play`** (`app/lib/widgets/radar_loop.dart`): when playback starts on the range's last frame (the newest scan, or the end of a trimmed range), `_frameStart` is backdated by that frame's extra dwell over the frame before it (`_resumeCredit`, scaled by speed), so the loop moves on after an ordinary frame's time. `currentDuration` is unchanged, so later passes dwell in full and a speed change mid-frame keeps its share. Played from anywhere else, nothing changes.
   - **Tests**: `radar_loop_player_test` gains "playing from the newest frame skips its dwell the first time" (250 ms then the oldest; 1.5 s on the next pass; a trimmed range's end at 2×; a frame elsewhere keeps its full time). Tests that played from the newest frame and relied on the first dwell now start from the oldest (`first()`) or expect 250 ms: the steady-state schedule, the per-step wake-ups, the speed-change share, 2×, the keyboard shortcuts, the live source and both trim tests.
   - **Verification**: `flutter analyze` clean; `flutter test` 194 pass.
+
+## Raster products: composite reflectivity, layer reflectivity, echo tops and VIL
+- **Goal**: Show the whole-volume raster products that tgftp still publishes. Each is a grid of cells centred on the radar, not a tilt.
+  - **Composite reflectivity**: the highest dBZ in any tilt above each spot.
+  - **Layer maximum reflectivity**: low, mid and high layers.
+  - **Echo tops**.
+  - **Vertically integrated liquid**.
+
+  They appear in the toolbar's "More" menu as a new "Whole volume" group, with their variants (range, layer) in the tilt menu. They play in loops, carry annotations and legends, and render in `darxen-render`, the same as radial products.
+- **Measurements** (2026-11-30, newest file per directory at KTBW and TTPA, decoded with a throwaway script):
+
+  | Dir | Code | Product | Packet | Grid | Cell | Levels (HW31–46) | HW47–49 | Sites (TDWR) |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | `p37cr` | 37 | Composite Reflectivity, 124 nmi | `0xBA07` | 464×464 | 1 km (0.54 nmi) | ND, 5…75 dBZ (16) | max dBZ | 210 (49) |
+  | `p38cr` | 38 | Composite Reflectivity, 248 nmi | `0xBA07` | 232×232 | 4 km (2.2 nmi) | ND, 5…75 dBZ (16) | max dBZ | 166 (5) |
+  | `p41et` | 41 | Echo Tops | `0xBA07` | 116×116 | 4 km | ND, 0, 5…70 kft (16) | max kft | 211 (49) |
+  | `57vil` | 57 | Vertically Integrated Liquid | `0xBA07` | 116×116 | 4 km | ND, 1, 5…70 kg/m² (16) | max kg/m² | 210 (49) |
+  | `66lrm` | 66 | Layer Composite Reflectivity, layer 2 max | `0xBA07` | 116×116 | 4 km | ND, 5, 18, 30, 41, 46, 50, 57 dBZ (8), then 8 × `0x8000` blank | max dBZ, bottom kft, top kft (24–33) | 164 (3) |
+  | `90lrm` | 90 | Layer Composite Reflectivity, layer 3 max | `0xBA07` | 116×116 | 4 km | as 66 | as 66 (33–60) | 164 (3) |
+  | `67apr` | 67 | Layer Composite Reflectivity, AP removed (layer 1) | `0xBA07` | 116×116 | 4 km | as 66 | max dBZ, 0, top kft (0–24) | 162 (1) |
+
+  - **Rows and columns**: the grids are square and centred on the radar, with 1 km cells out to 232 km for 37, and 4 km cells out to 464 km for 38 and to 232 km for the rest. Every row decodes to exactly the grid width.
+  - **Product 65** (`00nll`, layer 1 max) exists at 23 sites, but the newest files are from 2022–23. Leave it out of the catalogue.
+  - **No `0xBA0F` files** were seen. Decode both codes anyway: the ICD gives them the same layout.
+  - **37 and 38** also carry a Graphic Alphanumeric Block (storm attribute pages). Ignore it here; the storm-cell item in Planning uses it.
+  - **Legacy vs. digital**: ET (41) and VIL (57) are the legacy 16-level versions of EET (135) and DVL (134), which are digital radial products in the precipitation/derived Planning item. Ship the raster ones now. When EET/DVL land, the toolbar shows one "Echo tops" and one "VIL" entry and prefers the digital product, as the catalogue already does with `high_res`.
+- **Raster Data Packet** (`0xBA0F`/`0xBA07`, ICD 2620001Y Figure 3-11), in halfwords:
+  - packet code, `0x8000`, `0x00C0`;
+  - I start and J start (km/4, display offsets; ignore them);
+  - X scale integer, X scale fraction, Y scale integer, Y scale fraction (PUP display scaling, 1/2/4 in the samples; **not** the cell size);
+  - number of rows, packing descriptor (2);
+  - then each row: a byte count (not including itself), then bytes holding a 4-bit run (high nibble) and a 4-bit level (low nibble).
+  - There is no column count. The width is the sum of the runs in a row. A row whose runs don't add up to the first row's width is a decode error.
+  - The packet has no length field, which is why `symbology.rs` currently stops a layer at it.
+- **Crate / File Targets**:
+  - **`crates/darxen_core/src/radar/symbology.rs`**: decode `0xBA0F`/`0xBA07` into a new `RasterGrid { cols, rows, levels: Vec<u8> }` (row-major, row 0 north, column 0 west). Add `Symbology::rasters` alongside `radials`. Keep the existing "an unknown packet ends its layer" behaviour.
+  - **`crates/darxen_core/src/radar/product_info.rs`**:
+    - Families: `CompositeReflectivity`, `LayerReflectivity`, `EchoTops`, `Vil`.
+    - Units: `Kft`, `KgPerM2`.
+    - Rows for 37, 38, 41, 57, 66, 67 and 90, with `cell_km` in place of `bin_size_km`. Make it an enum or a `Shape::{Radial { bin_size_km }, Grid { cell_km }}` field, whichever reads better.
+    - `MaxField::EchoTops` and `MaxField::Vil`.
+    - The layer products' HW48/HW49 as the layer bottom and top, in kft.
+    - `ProductFamily::ALL` keeps its digit-key order 1–8. Add the new families after it, in a separate list for the "More" menu, with no digit keys.
+  - **`crates/darxen_core/src/radar/raster.rs`**: `RadarRaster` gains a geometry enum:
+    ```rust
+    pub enum SweepGeometry {
+        Polar { num_radials: u32, num_bins: u32, first_bin_km: f32, bin_size_km: f32 },
+        Grid { cols: u32, rows: u32, cell_km: f32 },
+    }
+    ```
+    - It replaces the four polar fields. Keep `max_range_km`; for a grid it is half the grid width, `cols × cell_km / 2`, which framing and map LOD use.
+    - `level(row, bin)` becomes `level_at_km(east_km, north_km)`, shared by both geometries, for the cursor readout item. Keep a polar-only accessor if tests want it.
+    - `RadarMetadata` gains `layer_kft: Option<(u16, u16)>`, and `elevation_deg` is `None` for grids.
+    - Value scale: `ValueScale::Thresholds { codes, factor: 1.0 }` as is. `Threshold::decode` already handles `0x8002` (ND) and `0x8000` (blank), so the 8-level products come out with 7 values plus ND.
+  - **`crates/darxen_core/src/radar/palette.rs`**:
+    - Composite and layer reflectivity use the reflectivity colours.
+    - New NWS-style ramps for echo tops (kft) and VIL (kg/m²).
+  - **`crates/darxen_core/src/annotation.rs`**:
+    - Product line: `CR 124 nmi`, `CR 248 nmi`, `LRM low 0–24 kft (AP removed)`, `LRM mid 24–33 kft`, `LRM high 33–60 kft`, `ET`, `VIL`.
+    - No elevation or SAILS label for these.
+    - Max value in the product's units.
+    - Legend in kft and kg/m², with the 8-level layer legends showing 7 swatches.
+  - **`crates/darxen_fetch/src/catalog.rs`**: add pseudo-tilts next to `Tilt::LongRange`, with ids for URIs and the bridge:
+    - `Range124` (`124`) and `Range248` (`248`) for CR;
+    - `LayerLow` (`ll`), `LayerMid` (`lm`) and `LayerHigh` (`lh`) for the layer products;
+    - `Volume` (`v`) for ET and VIL.
+
+    Entries, for WSR-88D and TDWR wherever the directory exists:
+    - CR: `p37cr` / `p38cr`, aliases `NCR` / `NCZ`;
+    - layers: `67apr` / `66lrm` / `90lrm`, aliases `NLA` / `NML` / `NHL`;
+    - ET: `p41et`, alias `NET`;
+    - VIL: `57vil`, alias `NVL`.
+    - `available_choices` offers TDWR sites CR 124, ET and VIL. The layer products and CR 248 are WSR-88D only (only 1–5 TDWR sites carry them).
+  - **`crates/darxen_render/src/radar.wgsl`, `gpu.rs`** and **`app/shaders/radar.frag`**: a grid mode.
+    - New uniforms: `u_grid` (0/1), `u_cols`, `u_rows`, `u_cell_km`.
+    - In grid mode the shader computes `col = floor(east_km / cell_km + cols / 2)` and `row = floor(-north_km / cell_km + rows / 2)`, with `east_km = d.x / px_per_km` and `north_km = -d.y / px_per_km`.
+    - It samples the `cols × rows` texture at the texel centre, with alpha 0 outside the grid.
+    - Keep the single exit point in `radar.frag` (flutter/flutter#190809).
+    - Grid cells are squares in the radar's azimuthal-equidistant plane. That's the RPG's Cartesian grid to well within a cell at these ranges, so no reprojection is needed.
+  - **`app/rust/src/api/radar.rs`**: the frame carries the geometry, as `grid: bool` plus `cols`/`rows`/`cell_km`. Its texture is `cols × rows` for grids.
+  - **`app/rust/src/api/products.rs`**:
+    - `Family` gains the four families.
+    - `TiltInfo` gains a `label: Option<String>`: `124 nmi`, `248 nmi`, `Low 0–24 kft`, `Mid 24–33 kft`, `High 33–60 kft`, or none for `Volume`. It replaces the `long_range` special case, with `225 nmi` for TDWR long range.
+  - **`app/lib/widgets/product_toolbar.dart`**:
+    - A "Whole volume" group in `moreProductGroups`, with one-line `productDescriptions`. For example:
+      - CR: "the strongest echo in any tilt: shows storms the lowest tilt overshoots";
+      - ET: "how high the echoes reach: tall tops mean strong updrafts";
+      - VIL: "the water and ice in the column: high values mean heavy rain or hail".
+    - The tilt menu shows `label` when present, and hides itself when a family has a single `Volume` entry.
+  - **`app/lib/widgets/radar_source_controller.dart`**:
+    - Switching between a radial family and a grid family picks the grid family's first variant.
+    - Switching back to a radial family restores the last radial tilt, the way `longRange` is handled today (`radar_source_controller.dart:422`).
+    - The freshness gate is unchanged: raster products update once per volume.
+  - **`crates/darxen_render/src/bin/darxen-render.rs`**: grid products work from files and `--live`, e.g. `--product NCR`.
+  - **Fixtures**: fetch new `sn.last` samples into `crates/darxen_core/tests/samples/` (`cr-37`, `cr-38`, `et-41`, `vil-57`, `lrm-66`, `lrm-90`, `apr-67`).
+    - Pick a site with active weather so the grids aren't empty.
+    - Also take a `p94r0` file from the **same volume** as the 37 sample, for the orientation test.
+- **Verification / Done Criteria**:
+  - `cargo test --workspace`:
+    - **Packet decode**: each fixture decodes to the grid in the table above, with the width equal to the height, every row's runs adding up to the width, and `skipped_packets` empty.
+    - **Orientation**: for every 37 cell ≥ 30 dBZ within 100 km, the 0.5° BR (94, same volume) has a non-empty bin within 2 km of that point at least 70 % of the time. A grid flipped north–south or east–west fails this badly.
+    - **Values**:
+      - 66 classifies levels 1–7 to 5, 18, 30, 41, 46, 50 and 57 dBZ, and levels 8–15 as `Empty`;
+      - ET level 1 is 0 kft;
+      - `layer_kft` is `(24, 33)` for 66.
+    - **Annotations**: product lines and legends for each product.
+    - **Catalogue**: KTBW offers CR 124/248, the three layers, ET and VIL; TTPA offers CR 124, ET and VIL; 65 isn't listed.
+    - **GPU render** (`darxen_render`): a synthetic 4×4 grid with one coloured cell renders that cell in the right quadrant, and nothing outside the grid; the polar render tests still pass.
+  - `flutter test`: the "More" menu shows the "Whole volume" group; the tilt menu labels the variants and is hidden for ET and VIL; switching BR 1.3° → CR → BR returns to 1.3°.
+  - **CLI**: `darxen-render --live KTBW --product NCR --overlays-dir app/assets/shapefiles -o cr.png` lines up with the coastline and with a BR render of the same volume. A 12-frame `--product NET` GIF plays.
+  - **GUI** (`flutter run -d linux`):
+    - CR, the layers, ET and VIL loop with legends and overlay text;
+    - 37's 1 km grid stays crisp when zoomed in;
+    - pan and zoom performance matches BR.
+
+Completed 2026-11-30. Implementation notes:
+  - **Fixtures**: KBYX (Key West), the volume of 2026-11-30 19:38:56Z, with showers over the Keys and Cuba up to 54 dBZ, tops to 33 kft and VIL 26 (`cr-37`, `cr-38`, `et-41`, `vil-57`, `lrm-66`, `lrm-90`, `apr-67` `-sample.sn`, and `br-94-cr-volume.sn`, the 0.5° BR of the same volume). Convection was scarce nationally: KHGX's apparent storms were anomalous propagation (its AP-removed layer and VIL were near empty), so it was passed over.
+  - **Decode** (`symbology.rs`): `0xBA0F` / `0xBA07` → `RasterGrid { cols, rows, levels }` in `Symbology::rasters`; the width is the first row's run sum, and a row that differs is `ParseError::RasterRowWidth`. Every sample decodes square (464, 232, 116) with no skipped packets.
+  - **Products** (`product_info.rs`): `Shape::{Radial { bin_size_km }, Grid { cell_km }}` replaces `bin_size_km`; `ProductFamily::WHOLE_VOLUME` (CR, LRM, ET, VIL) sits beside `ALL`, which keeps the digit keys; units `Kft` and `KgPerM2`; `MaxField::EchoTops` / `Vil`. The grids come from TDWRs too, so their radar is looked up on either network.
+  - **Raster** (`raster.rs`): `SweepGeometry::{Polar, Grid}` replaces the four polar fields; `texture_size()`, `texel_at_km()` and `RadarRaster::level_at_km()` serve both; `level(row, col)` stays as the texel accessor. Grids use `ValueScale::Thresholds { factor: 1 }`, have no elevation, and carry `layer_kft` (HW48/49). `FrameSummary::elevation_deg` is `None` for grids too.
+  - **Palettes and annotations**: CR and LRM use the reflectivity steps; new NWS-style steps for ET (grey at 0 kft through white at 60+) and VIL (grey at 1 through white at 70). Product lines `CR 124 nmi`, `LRM low 0–24 kft (AP removed)`, `ET · max 33 kft`, `VIL · max 26 kg/m²`; legends `DBZ`, `KFT`, `KG/M²`, with 7 swatches for the layers.
+  - **Catalogue**: pseudo-tilts `Range124`, `Range248`, `LayerLow`, `LayerMid`, `LayerHigh`, `Volume` after `LongRange`, with `Tilt::label()` (`225 nmi` for TDWR long range); entries and aliases `NCR`, `NCZ`, `NLA`, `NML`, `NHL`, `NET`, `NVL`. TDWRs share `p37cr`, `p41et` and `57vil`: `ProductSpec::for_site` keeps a shared directory at either network, and `closest_choice` keeps a grid's variant across networks (CR 248 → CR 124 at a TDWR).
+  - **Rendering**: `radar.wgsl` and `radar.frag` gain a grid mode (`grid`, `cols`, `rows`, `cell_km` uniforms; `radar.frag` keeps its single exit point by selecting the texel and inside test). `PreparedSweep` keeps the `SweepGeometry`. The bridge's `RadarFrame` adds `grid`, `texture_width/height`, `cols`, `rows`, `cell_km`; `FrameInfo` adds the ET/VIL maxima and the layer heights; `TiltInfo.long_range` became `label`. The car card's detail shows `max 33 kft` / `max 26 kg/m²`.
+  - **App**: a "Whole volume" group in More with one-line descriptions; the tilt menu shows a grid's variant label (`124 nmi ▾`) and hides for ET and VIL; a grid family starts at its first variant, and coming back to a tilted family restores the last elevation shown (`_lastRadialTiltId`). `generate` ran without `rustfmt` on stable, so `frb_generated.rs` was formatted with nightly's `rustfmt` alone.
+  - **Deviation**: the orientation test counts every ≥ 30 dBZ cell of the 232 km grid, not just within 100 km: the sample's storms are 150–230 km out (10 such cells within 100 km). Agreement 99.97 %, against 6 % and 12 % with the grid mirrored north–south and east–west.
+  - **Tests**: `grid_products_test` (decode, a short row rejected, orientation vs. BR, level values and `layer_kft`, `level_at_km`, product lines, legends); palette steps; product table; catalogue (KTBW and TTPA offers, no 65, shared directories, variants across networks); bridge products (families, labels, URIs at TTPA); `render_test` (a 4 × 4 grid's one cell lands in its quadrant, nothing beyond the grid); Flutter toolbar tests (the group, labels, no menu for ET, BR 1.3° → CR → BR at 1.3°, TDWR grids) and an integration test drawing the CR grid through `radar.frag` cell for cell.
+  - **Verification**: `cargo test --workspace`, `cargo clippy --workspace --all-targets` and the bridge's tests and clippy clean; the bridge typechecks for wasm32; `flutter analyze` clean, `flutter test` 196 and `flutter test integration_test -d linux` 39 pass.
+    - CLI: the fixtures and `--live KTBW --product NCR` line up with the coast and with BR; a 12-frame `--live KBYX --product NET` GIF plays.
+    - GUI (`RADAR_FILE=live://KBYX/NCR`): CR loops with legend and overlay text and the `124 nmi ▾` menu; zoomed in, the 1 km cells stay hard-edged squares; More → Echo tops shows the KFT legend, no tilt menu, and plays. Pan and zoom felt the same as BR (the grid path does less per pixel than the polar one); not measured.

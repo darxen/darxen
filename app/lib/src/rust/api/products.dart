@@ -7,10 +7,12 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `products_at`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `hash`
+// These functions are ignored because they are not marked as `pub`: `core_families`, `products_at`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `hash`
+// These functions are ignored (category: IgnoreBecauseExplicitAttribute): `long_range`, `whole_volume`
 
-/// Every family, in toolbar and key order.
+/// Every family, in [`Family`] order: the digit-key families, then the
+/// whole-volume grids.
 List<FamilyInfo> productFamilies() =>
     RustLib.instance.api.crateApiProductsProductFamilies();
 
@@ -36,8 +38,8 @@ String liveUriFor({
 ProductRef? productOfUri({required String uri}) =>
     RustLib.instance.api.crateApiProductsProductOfUri(uri: uri);
 
-/// A product family (mirrors `darxen_core::radar::ProductFamily`), in
-/// toolbar and key order.
+/// A product family (mirrors `darxen_core::radar::ProductFamily`): the
+/// digit-key families in key order (`1`–`8`), then the whole-volume grids.
 enum Family {
   reflectivity,
   velocity,
@@ -47,6 +49,10 @@ enum Family {
   correlationCoefficient,
   specificDifferentialPhase,
   hydrometeorClass,
+  compositeReflectivity,
+  layerReflectivity,
+  echoTops,
+  vil,
 }
 
 /// A family's names.
@@ -127,23 +133,26 @@ class ProductRef {
           tdwr == other.tdwr;
 }
 
-/// One tilt a site offers for a family.
+/// One tilt a site offers for a family: an elevation, or a pseudo-tilt
+/// (TDWR's long-range scan, a grid's range or layer).
 class TiltInfo {
   /// `x`, `y`, `z` (below 0.5°, a few sites), `0`, `a`, `1`, `b`, `2`,
-  /// `3`, or `lr` (TDWR long range).
+  /// `3`, `lr` (TDWR long range), or for the grids `124`, `248` (CR),
+  /// `ll`, `lm`, `lh` (layers) and `v` (ET, VIL).
   final String id;
 
   /// The usual elevation; frames carry the real one. `None` below 0.5°,
-  /// where each site has its own.
+  /// where each site has its own, and for the grids.
   final double? nominalDeg;
 
-  /// TDWR's long-range scan (225 nmi), labelled `Long range`.
-  final bool longRange;
+  /// What a pseudo-tilt is called: `225 nmi` (TDWR long range),
+  /// `124 nmi`, `Low 0–24 kft`… `None` for elevations and `v`.
+  final String? label;
 
-  const TiltInfo({required this.id, this.nominalDeg, required this.longRange});
+  const TiltInfo({required this.id, this.nominalDeg, this.label});
 
   @override
-  int get hashCode => id.hashCode ^ nominalDeg.hashCode ^ longRange.hashCode;
+  int get hashCode => id.hashCode ^ nominalDeg.hashCode ^ label.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -152,5 +161,5 @@ class TiltInfo {
           runtimeType == other.runtimeType &&
           id == other.id &&
           nominalDeg == other.nominalDeg &&
-          longRange == other.longRange;
+          label == other.label;
 }

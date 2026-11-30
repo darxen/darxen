@@ -37,7 +37,7 @@ use binrw::BinRead;
 pub use cuts::{classify_cuts, CutKey, CutKind};
 pub use error::ParseError;
 pub use product_info::{ProductFamily, Units};
-pub use raster::{Level, MaxValue, RadarMetadata, RadarRaster, RasterError, Threshold, ValueScale};
+pub use raster::{Level, MaxValue, RadarMetadata, RadarRaster, RasterError, SweepGeometry, Threshold, ValueScale};
 pub use summary::{
     list_frames, parse_summary, read_summary, FrameListing, FrameSummary, ListedFrame, SUMMARY_READ_BYTES,
 };

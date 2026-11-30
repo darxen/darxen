@@ -16,6 +16,7 @@
 //! …
 //! BR 0.5° · max 63 dBZ                      (next update: app only)
 //! BR 0.5° · max 63 dBZ · SAILS              (a SAILS repeat, when shown)
+//! LRM mid 24–33 kft · max 50 dBZ            (a whole-volume grid)
 //! ```
 
 use chrono::{DateTime, FixedOffset, Utc};
@@ -257,10 +258,16 @@ fn time_lines(meta: &RadarMetadata, time: TimeDisplay, local: Option<&LocalZone>
 
 /// `BR 0.5° · max 63 dBZ`, `BV 0.5° · −64/+58 kt`, `SW 0.5° · max 19 kt`
 /// or `ZDR 0.5° · −7.9/+7.9 dB`: the maximum only where the PDB carries one
-/// (see [`crate::radar::product_info::MaxField`]).
+/// (see [`crate::radar::product_info::MaxField`]). The whole-volume grids
+/// have no elevation, and name their range or layer instead:
+/// `CR 124 nmi · max 54 dBZ`, `LRM low 0–24 kft (AP removed) · max 54 dBZ`,
+/// `ET · max 33 kft`, `VIL · max 26 kg/m²`.
 fn product_line(meta: &RadarMetadata, config: &AnnotationConfig, cut: Option<CutKind>) -> String {
     let mut line = product_info(meta.product_code)
         .map_or_else(|| format!("P{}", meta.product_code), |p| p.label.to_owned());
+    if let Some(variant) = grid_variant(meta) {
+        line += &format!(" {variant}");
+    }
     if let Some(elevation) = meta.elevation_deg {
         // A real minus sign below the horizon: `−0.2°` (KMAX's lowest tilt).
         line += &format!(" {}°", decimal(elevation, 1, false));
@@ -286,12 +293,29 @@ fn product_line(meta: &RadarMetadata, config: &AnnotationConfig, cut: Option<Cut
         Some(MaxValue::DifferentialReflectivity { min_db, max_db }) => {
             line += &format!(" · {}/{} dB", decimal(min_db, 1, true), decimal(max_db, 1, true));
         }
+        Some(MaxValue::EchoTops { kft }) => line += &format!(" · max {} kft", plain(kft)),
+        Some(MaxValue::Vil { kg_per_m2 }) => line += &format!(" · max {} kg/m²", plain(kg_per_m2)),
         None => {}
     }
     if let Some(label) = cut.filter(|_| config.show_sails).and_then(sails_label) {
         line += &format!(" · {label}");
     }
     line
+}
+
+/// What sets a whole-volume grid apart from its family's other products:
+/// the composite's range (`124 nmi`) or the layer (`mid 24–33 kft`, the
+/// heights from the PDB); `None` for the rest.
+fn grid_variant(meta: &RadarMetadata) -> Option<String> {
+    let layer = |name: &str| meta.layer_kft.map(|(bottom, top)| format!("{name} {bottom}–{top} kft"));
+    match meta.product_code {
+        37 => Some("124 nmi".to_owned()),
+        38 => Some("248 nmi".to_owned()),
+        67 => layer("low").map(|l| l + " (AP removed)"),
+        66 => layer("mid"),
+        90 => layer("high"),
+        _ => None,
+    }
 }
 
 /// `SAILS`, `SAILS 2`, `SAILS 3` for a supplemental cut; `None` otherwise.
@@ -355,7 +379,8 @@ impl Legend {
 /// (top), with labelled ticks.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TickLegend {
-    /// Heading above the bar: `DBZ`, `KT`, `M/S`, `MPH`, `DB`, `CC`, `°/KM`.
+    /// Heading above the bar: `DBZ`, `KT`, `M/S`, `MPH`, `DB`, `CC`, `°/KM`,
+    /// `KFT`, `KG/M²`.
     pub units: String,
     pub first_level: u8,
     pub last_level: u8,
@@ -398,7 +423,12 @@ fn tick_style(family: ProductFamily, config: &AnnotationConfig) -> TickStyle {
     let v = config.velocity_units;
     let style = |units: &str, per_native, spacing, label| TickStyle { units: units.to_owned(), per_native, spacing, label };
     match family {
-        ProductFamily::Reflectivity | ProductFamily::HydrometeorClass => style("DBZ", 1.0, 10.0, plain),
+        ProductFamily::Reflectivity
+        | ProductFamily::HydrometeorClass
+        | ProductFamily::CompositeReflectivity
+        | ProductFamily::LayerReflectivity => style("DBZ", 1.0, 10.0, plain),
+        ProductFamily::EchoTops => style("KFT", 1.0, 10.0, plain),
+        ProductFamily::Vil => style("KG/M²", 1.0, 10.0, plain),
         ProductFamily::Velocity | ProductFamily::StormRelativeVelocity => {
             style(&v.label().to_uppercase(), v.per_mps(), v.tick_spacing(), signed)
         }

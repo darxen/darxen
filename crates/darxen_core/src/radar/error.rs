@@ -23,6 +23,10 @@ pub enum ParseError {
     #[error("expected symbology block id 1, found {0}")]
     BadBlockId(u16),
 
+    /// A raster packet row whose runs don't add up to the first row's width.
+    #[error("raster row {row} is {found} cells wide, expected {expected}")]
+    RasterRowWidth { row: usize, expected: usize, found: usize },
+
     /// HW51 announced bzip2, but the payload is neither a bzip2 stream nor an uncompressed block.
     #[error("HW51 declares bzip2 compression but the payload has no 'BZh' signature")]
     CompressionMismatch,

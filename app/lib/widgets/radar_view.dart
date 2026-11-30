@@ -476,12 +476,20 @@ class RadarSweepResource {
         _maxRangeKm = shader.getUniformFloat('u_max_range_km'),
         _numRadials = shader.getUniformFloat('u_num_radials'),
         _numBins = shader.getUniformFloat('u_num_bins'),
+        _grid = shader.getUniformFloat('u_grid'),
+        _cols = shader.getUniformFloat('u_cols'),
+        _rows = shader.getUniformFloat('u_rows'),
+        _cellKm = shader.getUniformFloat('u_cell_km'),
         _radialTexture = shader.getImageSampler('u_radial_texture'),
         _paletteTexture = shader.getImageSampler('u_palette_texture') {
     // Only the view uniforms change between paints.
     _maxRangeKm.set(frame.maxRangeKm);
     _numRadials.set(frame.numRadials.toDouble());
     _numBins.set(frame.numBins.toDouble());
+    _grid.set(frame.grid ? 1 : 0);
+    _cols.set(frame.cols.toDouble());
+    _rows.set(frame.rows.toDouble());
+    _cellKm.set(frame.cellKm);
     _radialTexture.set(radialImage);
     _paletteTexture.set(paletteImage);
     liveCount++;
@@ -500,6 +508,10 @@ class RadarSweepResource {
   final ui.UniformFloatSlot _maxRangeKm;
   final ui.UniformFloatSlot _numRadials;
   final ui.UniformFloatSlot _numBins;
+  final ui.UniformFloatSlot _grid;
+  final ui.UniformFloatSlot _cols;
+  final ui.UniformFloatSlot _rows;
+  final ui.UniformFloatSlot _cellKm;
   final ui.ImageSamplerSlot _radialTexture;
   final ui.ImageSamplerSlot _paletteTexture;
 
@@ -514,7 +526,7 @@ class RadarSweepResource {
   static Future<RadarSweepResource> create(RadarFrame frame) async {
     final program = await _program;
     final (radialImage, paletteImage) = await (
-      _imageFromRgba(frame.radialBytes, frame.numBins, frame.numRadials),
+      _imageFromRgba(frame.radialBytes, frame.textureWidth, frame.textureHeight),
       _imageFromRgba(_splitPalette(frame.paletteRgba), 256, 2),
     ).wait.onError<ParallelWaitError<(ui.Image?, ui.Image?), (AsyncError?, AsyncError?)>>((e, _) {
       e.values.$1?.dispose();

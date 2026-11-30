@@ -1655,6 +1655,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  int dco_decode_box_autoadd_u_16(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as int;
+  }
+
+  @protected
   int dco_decode_box_autoadd_u_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as int;
@@ -1735,8 +1741,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   FrameInfo dco_decode_frame_info(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 23)
-      throw Exception('unexpected arr length: expect 23 but see ${arr.length}');
+    if (arr.length != 27)
+      throw Exception('unexpected arr length: expect 27 but see ${arr.length}');
     return FrameInfo(
       siteIcao: dco_decode_String(arr[0]),
       productCode: dco_decode_i_16(arr[1]),
@@ -1754,13 +1760,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       maxWidthKt: dco_decode_opt_box_autoadd_f_32(arr[13]),
       minZdrDb: dco_decode_opt_box_autoadd_f_32(arr[14]),
       maxZdrDb: dco_decode_opt_box_autoadd_f_32(arr[15]),
-      scaleKind: dco_decode_scale_kind(arr[16]),
-      scaleA: dco_decode_f_32(arr[17]),
-      scaleB: dco_decode_f_32(arr[18]),
-      scaleFlag: dco_decode_bool(arr[19]),
-      scaleFirstLevel: dco_decode_u_8(arr[20]),
-      scaleLastLevel: dco_decode_u_8(arr[21]),
-      scaleCodes: dco_decode_list_prim_u_16_strict(arr[22]),
+      maxEchoTopKft: dco_decode_opt_box_autoadd_f_32(arr[16]),
+      maxVilKgPerM2: dco_decode_opt_box_autoadd_f_32(arr[17]),
+      layerBottomKft: dco_decode_opt_box_autoadd_u_16(arr[18]),
+      layerTopKft: dco_decode_opt_box_autoadd_u_16(arr[19]),
+      scaleKind: dco_decode_scale_kind(arr[20]),
+      scaleA: dco_decode_f_32(arr[21]),
+      scaleB: dco_decode_f_32(arr[22]),
+      scaleFlag: dco_decode_bool(arr[23]),
+      scaleFirstLevel: dco_decode_u_8(arr[24]),
+      scaleLastLevel: dco_decode_u_8(arr[25]),
+      scaleCodes: dco_decode_list_prim_u_16_strict(arr[26]),
     );
   }
 
@@ -2080,6 +2090,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  int? dco_decode_opt_box_autoadd_u_16(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_u_16(raw);
+  }
+
+  @protected
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_u_32(raw);
@@ -2133,20 +2149,26 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   RadarFrame dco_decode_radar_frame(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 11)
-      throw Exception('unexpected arr length: expect 11 but see ${arr.length}');
+    if (arr.length != 17)
+      throw Exception('unexpected arr length: expect 17 but see ${arr.length}');
     return RadarFrame(
       siteId: dco_decode_String(arr[0]),
       siteLat: dco_decode_f_64(arr[1]),
       siteLon: dco_decode_f_64(arr[2]),
       info: dco_decode_frame_info(arr[3]),
-      numRadials: dco_decode_u_32(arr[4]),
-      numBins: dco_decode_u_32(arr[5]),
-      firstBinKm: dco_decode_f_32(arr[6]),
-      binSizeKm: dco_decode_f_32(arr[7]),
-      maxRangeKm: dco_decode_f_32(arr[8]),
-      radialBytes: dco_decode_list_prim_u_8_strict(arr[9]),
-      paletteRgba: dco_decode_list_prim_u_8_strict(arr[10]),
+      grid: dco_decode_bool(arr[4]),
+      textureWidth: dco_decode_u_32(arr[5]),
+      textureHeight: dco_decode_u_32(arr[6]),
+      numRadials: dco_decode_u_32(arr[7]),
+      numBins: dco_decode_u_32(arr[8]),
+      firstBinKm: dco_decode_f_32(arr[9]),
+      binSizeKm: dco_decode_f_32(arr[10]),
+      cols: dco_decode_u_32(arr[11]),
+      rows: dco_decode_u_32(arr[12]),
+      cellKm: dco_decode_f_32(arr[13]),
+      maxRangeKm: dco_decode_f_32(arr[14]),
+      radialBytes: dco_decode_list_prim_u_8_strict(arr[15]),
+      paletteRgba: dco_decode_list_prim_u_8_strict(arr[16]),
     );
   }
 
@@ -2230,7 +2252,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     return TiltInfo(
       id: dco_decode_String(arr[0]),
       nominalDeg: dco_decode_opt_box_autoadd_f_32(arr[1]),
-      longRange: dco_decode_bool(arr[2]),
+      label: dco_decode_opt_String(arr[2]),
     );
   }
 
@@ -2495,6 +2517,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  int sse_decode_box_autoadd_u_16(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_u_16(deserializer));
+  }
+
+  @protected
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_u_32(deserializer));
@@ -2595,6 +2623,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_maxWidthKt = sse_decode_opt_box_autoadd_f_32(deserializer);
     var var_minZdrDb = sse_decode_opt_box_autoadd_f_32(deserializer);
     var var_maxZdrDb = sse_decode_opt_box_autoadd_f_32(deserializer);
+    var var_maxEchoTopKft = sse_decode_opt_box_autoadd_f_32(deserializer);
+    var var_maxVilKgPerM2 = sse_decode_opt_box_autoadd_f_32(deserializer);
+    var var_layerBottomKft = sse_decode_opt_box_autoadd_u_16(deserializer);
+    var var_layerTopKft = sse_decode_opt_box_autoadd_u_16(deserializer);
     var var_scaleKind = sse_decode_scale_kind(deserializer);
     var var_scaleA = sse_decode_f_32(deserializer);
     var var_scaleB = sse_decode_f_32(deserializer);
@@ -2619,6 +2651,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       maxWidthKt: var_maxWidthKt,
       minZdrDb: var_minZdrDb,
       maxZdrDb: var_maxZdrDb,
+      maxEchoTopKft: var_maxEchoTopKft,
+      maxVilKgPerM2: var_maxVilKgPerM2,
+      layerBottomKft: var_layerBottomKft,
+      layerTopKft: var_layerTopKft,
       scaleKind: var_scaleKind,
       scaleA: var_scaleA,
       scaleB: var_scaleB,
@@ -3108,6 +3144,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  int? sse_decode_opt_box_autoadd_u_16(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_u_16(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -3169,10 +3216,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_siteLat = sse_decode_f_64(deserializer);
     var var_siteLon = sse_decode_f_64(deserializer);
     var var_info = sse_decode_frame_info(deserializer);
+    var var_grid = sse_decode_bool(deserializer);
+    var var_textureWidth = sse_decode_u_32(deserializer);
+    var var_textureHeight = sse_decode_u_32(deserializer);
     var var_numRadials = sse_decode_u_32(deserializer);
     var var_numBins = sse_decode_u_32(deserializer);
     var var_firstBinKm = sse_decode_f_32(deserializer);
     var var_binSizeKm = sse_decode_f_32(deserializer);
+    var var_cols = sse_decode_u_32(deserializer);
+    var var_rows = sse_decode_u_32(deserializer);
+    var var_cellKm = sse_decode_f_32(deserializer);
     var var_maxRangeKm = sse_decode_f_32(deserializer);
     var var_radialBytes = sse_decode_list_prim_u_8_strict(deserializer);
     var var_paletteRgba = sse_decode_list_prim_u_8_strict(deserializer);
@@ -3181,10 +3234,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       siteLat: var_siteLat,
       siteLon: var_siteLon,
       info: var_info,
+      grid: var_grid,
+      textureWidth: var_textureWidth,
+      textureHeight: var_textureHeight,
       numRadials: var_numRadials,
       numBins: var_numBins,
       firstBinKm: var_firstBinKm,
       binSizeKm: var_binSizeKm,
+      cols: var_cols,
+      rows: var_rows,
+      cellKm: var_cellKm,
       maxRangeKm: var_maxRangeKm,
       radialBytes: var_radialBytes,
       paletteRgba: var_paletteRgba,
@@ -3269,12 +3328,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_id = sse_decode_String(deserializer);
     var var_nominalDeg = sse_decode_opt_box_autoadd_f_32(deserializer);
-    var var_longRange = sse_decode_bool(deserializer);
-    return TiltInfo(
-      id: var_id,
-      nominalDeg: var_nominalDeg,
-      longRange: var_longRange,
-    );
+    var var_label = sse_decode_opt_String(deserializer);
+    return TiltInfo(id: var_id, nominalDeg: var_nominalDeg, label: var_label);
   }
 
   @protected
@@ -3569,6 +3624,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_u_16(int self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_16(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_u_32(self, serializer);
@@ -3649,6 +3710,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_box_autoadd_f_32(self.maxWidthKt, serializer);
     sse_encode_opt_box_autoadd_f_32(self.minZdrDb, serializer);
     sse_encode_opt_box_autoadd_f_32(self.maxZdrDb, serializer);
+    sse_encode_opt_box_autoadd_f_32(self.maxEchoTopKft, serializer);
+    sse_encode_opt_box_autoadd_f_32(self.maxVilKgPerM2, serializer);
+    sse_encode_opt_box_autoadd_u_16(self.layerBottomKft, serializer);
+    sse_encode_opt_box_autoadd_u_16(self.layerTopKft, serializer);
     sse_encode_scale_kind(self.scaleKind, serializer);
     sse_encode_f_32(self.scaleA, serializer);
     sse_encode_f_32(self.scaleB, serializer);
@@ -4117,6 +4182,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_opt_box_autoadd_u_16(int? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_u_16(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -4175,10 +4250,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_f_64(self.siteLat, serializer);
     sse_encode_f_64(self.siteLon, serializer);
     sse_encode_frame_info(self.info, serializer);
+    sse_encode_bool(self.grid, serializer);
+    sse_encode_u_32(self.textureWidth, serializer);
+    sse_encode_u_32(self.textureHeight, serializer);
     sse_encode_u_32(self.numRadials, serializer);
     sse_encode_u_32(self.numBins, serializer);
     sse_encode_f_32(self.firstBinKm, serializer);
     sse_encode_f_32(self.binSizeKm, serializer);
+    sse_encode_u_32(self.cols, serializer);
+    sse_encode_u_32(self.rows, serializer);
+    sse_encode_f_32(self.cellKm, serializer);
     sse_encode_f_32(self.maxRangeKm, serializer);
     sse_encode_list_prim_u_8_strict(self.radialBytes, serializer);
     sse_encode_list_prim_u_8_strict(self.paletteRgba, serializer);
@@ -4254,7 +4335,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.id, serializer);
     sse_encode_opt_box_autoadd_f_32(self.nominalDeg, serializer);
-    sse_encode_bool(self.longRange, serializer);
+    sse_encode_opt_String(self.label, serializer);
   }
 
   @protected

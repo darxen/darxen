@@ -67,11 +67,27 @@ class FfiProductCatalog implements ProductCatalog {
 /// `availableProducts` from the bridge (named apart from the interface's).
 List<ProductChoiceInfo> availableProductsFor(String icao) => availableProducts(icao: icao);
 
+/// TDWR's long-range scan.
+bool isLongRange(TiltInfo tilt) => tilt.id == 'lr';
+
+/// The ids of the whole-volume grids' variants: composite range, layer, or
+/// `v` (the one ET and VIL product).
+const _wholeVolumeTiltIds = {'124', '248', 'll', 'lm', 'lh', 'v'};
+
+/// A whole-volume grid's variant (`124 nmi`, `Low 0–24 kft`), not an
+/// elevation.
+bool isWholeVolume(TiltInfo tilt) => _wholeVolumeTiltIds.contains(tilt.id);
+
+/// Whether [tiltId] names a whole-volume grid's variant.
+bool isWholeVolumeId(String tiltId) => _wholeVolumeTiltIds.contains(tiltId);
+
 /// A tilt's label: the real angle once a frame has shown it (`0.5°`,
 /// `−0.2°`), the nominal one with `~` before (`~0.9°`), `below 0.5°` for a
-/// tilt below 0.5° not seen yet, or `long range`.
+/// tilt below 0.5° not seen yet, `long range`, or a grid's variant
+/// (`124 nmi`, `Mid 24–33 kft`; empty for ET and VIL, which have one).
 String tiltLabel(TiltInfo tilt, double? realDeg) {
-  if (tilt.longRange) return 'long range';
+  if (isLongRange(tilt)) return 'long range';
+  if (isWholeVolume(tilt)) return tilt.label ?? '';
   if (realDeg != null) return angleLabel(realDeg);
   final nominal = tilt.nominalDeg;
   return nominal == null ? 'below 0.5°' : '~${nominal.toStringAsFixed(1)}°';
@@ -81,7 +97,7 @@ String tiltLabel(TiltInfo tilt, double? realDeg) {
 String angleLabel(double deg) => '${deg.toStringAsFixed(1).replaceFirst('-', '\u2212')}°';
 
 /// A tilt below 0.5°, which only a few sites have.
-bool isSubHalfDegree(TiltInfo tilt) => tilt.nominalDeg == null && !tilt.longRange;
+bool isSubHalfDegree(TiltInfo tilt) => tilt.nominalDeg == null && !isLongRange(tilt) && !isWholeVolume(tilt);
 
 /// The scan cadence of [frames] (oldest first), in seconds: the median gap
 /// between the newest [window] scans, clamped to 1–12 min; 5 min with fewer
@@ -239,6 +255,10 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
   /// The product shown before the current one at this site, for
   /// [previousProduct].
   String? _previousUri;
+
+  /// The last elevation shown (not a grid's variant), which switching back
+  /// from a grid to a tilted family restores.
+  String? _lastRadialTiltId;
 
   bool _sitesVisible = true;
   bool _disposed = false;
@@ -399,28 +419,36 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
     return site != null && _stale.contains(_key(site, family, tiltId));
   }
 
-  /// `Velocity 0.5°`, `Reflectivity long range`.
+  /// `Velocity 0.5°`, `Reflectivity long range`, `Composite reflectivity
+  /// 124 nmi`, `Echo tops`.
   String productLabel(ProductRef p) {
     final tilt = tiltsOf(p.family).where((t) => t.id == p.tiltId).firstOrNull;
     final angle = tilt == null ? p.tiltId : labelOfTilt(p.family, tilt);
-    return '${familyName(p.family)} $angle';
+    return angle.isEmpty ? familyName(p.family) : '${familyName(p.family)} $angle';
   }
 
   /// Shows [family] at [tiltId], or at the current tilt if it has one,
-  /// else at the tilt nearest in angle. Does nothing for a family the site
-  /// does not offer.
+  /// else at the tilt nearest in angle. A grid family starts at its first
+  /// variant; coming back from a grid restores the last elevation shown.
+  /// Does nothing for a family the site does not offer.
   void selectProduct(Family family, {String? tiltId}) {
     final site = selectedSite;
     final tilts = tiltsOf(family);
     if (site == null || tilts.isEmpty) return;
     final current = selectedProduct;
+    if (current != null && !isWholeVolumeId(current.tiltId)) _lastRadialTiltId = current.tiltId;
     String pick() {
       if (tiltId != null && tilts.any((t) => t.id == tiltId)) return tiltId;
       if (current == null) return tilts.first.id;
       if (tilts.any((t) => t.id == current.tiltId)) return current.tiltId;
+      if (isWholeVolume(tilts.first)) return tilts.first.id;
       final from = tiltsOf(current.family).where((t) => t.id == current.tiltId).firstOrNull;
-      if (from == null || from.longRange) return tilts.first.id;
-      final candidates = tilts.where((t) => !t.longRange).toList();
+      if (from != null && isWholeVolume(from)) {
+        final last = _lastRadialTiltId;
+        return last != null && tilts.any((t) => t.id == last) ? last : tilts.first.id;
+      }
+      if (from == null || isLongRange(from)) return tilts.first.id;
+      final candidates = tilts.where((t) => !isLongRange(t)).toList();
       if (candidates.isEmpty) return tilts.first.id;
       // Below 0.5° counts as 0.5° here.
       double angle(TiltInfo t) => t.nominalDeg ?? 0.5;

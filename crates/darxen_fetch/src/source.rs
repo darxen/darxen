@@ -119,6 +119,13 @@ impl ProductSpec {
     /// nearest tilt on the other, else that network's default.
     pub fn for_site(&self, network: Network, icao: &str) -> ProductSpec {
         let choice = self.choice();
+        // A grid directory both networks share (`p37cr`) is theirs alike.
+        if let Some(c) = choice
+            && catalog::entry_for(network, c).is_some_and(|e| e.dir == self.name)
+            && catalog::offers(network, icao, c)
+        {
+            return self.clone();
+        }
         if self.network() == network && choice.is_none_or(|c| catalog::offers(network, icao, c)) {
             return self.clone();
         }
@@ -345,6 +352,12 @@ mod tests {
         assert_eq!(at("N0Q", "KMAX"), "p94r0", "0.5° stays 0.5°");
         assert_eq!(ProductSpec::parse("32dhr").unwrap().alias(), Some("DHR"));
         assert_eq!(ProductSpec::parse("N0Q").unwrap().network(), Network::Wsr88d);
+        // A grid both networks publish stays put at a TDWR.
+        let tdwr = |p: &str| ProductSpec::parse(p).unwrap().for_site(Network::Tdwr, "TTPA").name().to_owned();
+        assert_eq!(tdwr("NCR"), "p37cr");
+        assert_eq!(tdwr("NET"), "p41et");
+        assert_eq!(tdwr("NCZ"), "p37cr", "CR 248 → CR 124");
+        assert_eq!(tdwr("NML"), "186zl", "no layers at TDWRs");
     }
 
     #[test]
@@ -355,7 +368,10 @@ mod tests {
             assert_eq!(by_dir, by_alias, "{}", e.alias);
             assert_eq!(by_dir.product_code(), Some(e.code), "{}", e.dir);
             assert_eq!(by_dir.choice(), Some(e.choice), "{}", e.dir);
-            assert_eq!(by_dir.network(), e.network, "{}", e.dir);
+            // A shared grid directory counts as WSR-88D, its first network.
+            if !e.choice.family.is_whole_volume() {
+                assert_eq!(by_dir.network(), e.network, "{}", e.dir);
+            }
             assert_eq!(ProductSpec::for_choice(e.network, e.choice), Some(by_dir));
             assert!(
                 darxen_core::radar::product_info::product_info(e.code).is_some(),

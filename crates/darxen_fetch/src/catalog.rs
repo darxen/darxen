@@ -10,6 +10,11 @@
 //! Four mountaintop radars also publish tilts below 0.5° in `x`/`y`/`z`
 //! directories (`p94rx`…); only those sites offer them
 //! ([`SUB_HALF_DEGREE_SITES`]).
+//!
+//! The whole-volume grids (composite and layer reflectivity, echo tops,
+//! VIL) have no tilt: their variants are pseudo-tilts (the composite's
+//! range, the layer, or [`Tilt::Volume`]). TDWRs share the WSR-88D
+//! directories for the ones they publish.
 
 use std::sync::LazyLock;
 
@@ -32,11 +37,24 @@ pub enum Tilt {
     T3,
     /// TDWR long-range reflectivity (`186zl`, 225 nmi).
     LongRange,
+    /// Composite reflectivity out to 124 nmi (1 km cells).
+    Range124,
+    /// Composite reflectivity out to 248 nmi (4 km cells).
+    Range248,
+    /// Layer reflectivity, low layer (0–24 kft, AP removed).
+    LayerLow,
+    /// Layer reflectivity, mid layer (24–33 kft).
+    LayerMid,
+    /// Layer reflectivity, high layer (33–60 kft).
+    LayerHigh,
+    /// The whole volume: echo tops and VIL, which have one product each.
+    Volume,
 }
 
 impl Tilt {
     /// Stable id for URIs and the bridge: `x`, `y`, `z`, `0`, `a`, `1`, `b`,
-    /// `2`, `3`, `lr`.
+    /// `2`, `3`, `lr`, and for the grids `124`, `248`, `ll`, `lm`, `lh`,
+    /// `v`.
     pub fn id(self) -> &'static str {
         match self {
             Tilt::X => "x",
@@ -49,6 +67,12 @@ impl Tilt {
             Tilt::T2 => "2",
             Tilt::T3 => "3",
             Tilt::LongRange => "lr",
+            Tilt::Range124 => "124",
+            Tilt::Range248 => "248",
+            Tilt::LayerLow => "ll",
+            Tilt::LayerMid => "lm",
+            Tilt::LayerHigh => "lh",
+            Tilt::Volume => "v",
         }
     }
 
@@ -56,12 +80,47 @@ impl Tilt {
         Self::ALL.into_iter().find(|t| t.id().eq_ignore_ascii_case(id))
     }
 
-    pub const ALL: [Tilt; 10] =
-        [Tilt::X, Tilt::Y, Tilt::Z, Tilt::T0, Tilt::A, Tilt::T1, Tilt::B, Tilt::T2, Tilt::T3, Tilt::LongRange];
+    pub const ALL: [Tilt; 16] = [
+        Tilt::X,
+        Tilt::Y,
+        Tilt::Z,
+        Tilt::T0,
+        Tilt::A,
+        Tilt::T1,
+        Tilt::B,
+        Tilt::T2,
+        Tilt::T3,
+        Tilt::LongRange,
+        Tilt::Range124,
+        Tilt::Range248,
+        Tilt::LayerLow,
+        Tilt::LayerMid,
+        Tilt::LayerHigh,
+        Tilt::Volume,
+    ];
 
     /// One of the below-0.5° tilts, which only some sites have.
     pub fn is_sub_half_degree(self) -> bool {
         matches!(self, Tilt::X | Tilt::Y | Tilt::Z)
+    }
+
+    /// A whole-volume grid's variant, not an elevation.
+    pub fn is_whole_volume(self) -> bool {
+        self >= Tilt::Range124
+    }
+
+    /// How the toolbar names a pseudo-tilt: `124 nmi`, `Low 0–24 kft`;
+    /// `None` for elevations (named by their angle) and [`Tilt::Volume`].
+    pub fn label(self, network: Network) -> Option<&'static str> {
+        match self {
+            Tilt::LongRange if network == Network::Tdwr => Some("225 nmi"),
+            Tilt::Range124 => Some("124 nmi"),
+            Tilt::Range248 => Some("248 nmi"),
+            Tilt::LayerLow => Some("Low 0–24 kft"),
+            Tilt::LayerMid => Some("Mid 24–33 kft"),
+            Tilt::LayerHigh => Some("High 33–60 kft"),
+            _ => None,
+        }
     }
 }
 
@@ -195,13 +254,36 @@ fn build() -> Vec<CatalogEntry> {
     for &(tilt, c, deg) in &TDWR_TILTS {
         add(Network::Tdwr, F::Velocity, tilt, false, format!("182v{c}"), 182, Some(deg), format!("TV{c}"));
     }
+    // The whole-volume grids. TDWRs publish CR 124, ET and VIL in the same
+    // directories (2026-11-30: 49 of them; the layers and CR 248 at 1–5).
+    let grids: [(ProductFamily, Tilt, &str, i16, &str, bool); 7] = [
+        (F::CompositeReflectivity, T::Range124, "p37cr", 37, "NCR", true),
+        (F::CompositeReflectivity, T::Range248, "p38cr", 38, "NCZ", false),
+        (F::LayerReflectivity, T::LayerLow, "67apr", 67, "NLA", false),
+        (F::LayerReflectivity, T::LayerMid, "66lrm", 66, "NML", false),
+        (F::LayerReflectivity, T::LayerHigh, "90lrm", 90, "NHL", false),
+        (F::EchoTops, T::Volume, "p41et", 41, "NET", true),
+        (F::Vil, T::Volume, "57vil", 57, "NVL", true),
+    ];
+    for (family, tilt, dir, code, alias, tdwr) in grids {
+        add(Network::Wsr88d, family, tilt, false, dir.to_owned(), code, None, alias.to_owned());
+        if tdwr {
+            add(Network::Tdwr, family, tilt, false, dir.to_owned(), code, None, alias.to_owned());
+        }
+    }
     out
 }
 
+/// Families in toolbar order: the digit-key families, then the
+/// whole-volume grids.
+fn family_order(family: ProductFamily) -> usize {
+    ProductFamily::ALL.iter().chain(&ProductFamily::WHOLE_VOLUME).position(|f| *f == family).unwrap_or(usize::MAX)
+}
+
 /// The usual elevation of `tilt` on `network`; `None` below 0.5°, where
-/// it differs by site.
+/// it differs by site, and for the whole-volume grids.
 pub fn nominal_deg(network: Network, tilt: Tilt) -> Option<f32> {
-    if tilt.is_sub_half_degree() {
+    if tilt.is_sub_half_degree() || tilt.is_whole_volume() {
         return None;
     }
     let table: &[(Tilt, char, f32)] = match network {
@@ -211,7 +293,8 @@ pub fn nominal_deg(network: Network, tilt: Tilt) -> Option<f32> {
     Some(table.iter().find(|(t, ..)| *t == tilt).map_or(0.3, |&(.., deg)| deg))
 }
 
-/// The entry for `dir` (`p94r0`), if it is in the catalogue.
+/// The entry for `dir` (`p94r0`), if it is in the catalogue. A directory
+/// both networks share gives its WSR-88D entry (the same product).
 pub fn entry_for_dir(dir: &str) -> Option<&'static CatalogEntry> {
     CATALOG.iter().find(|e| e.dir == dir)
 }
@@ -230,12 +313,14 @@ pub fn offers(network: Network, icao: &str, choice: ProductChoice) -> bool {
 
 /// What the toolbar offers at site `icao` on `network`: every family and
 /// tilt the server keeps current, lowest tilt first within each family,
-/// families in [`ProductFamily::ALL`] order. TDWR offers only reflectivity
-/// (three tilts and the long-range scan) and velocity (three tilts); a few
-/// WSR-88Ds add tilts below 0.5° ([`SUB_HALF_DEGREE_SITES`]).
+/// families in [`ProductFamily::ALL`] order, then the whole-volume grids
+/// ([`ProductFamily::WHOLE_VOLUME`]). TDWR offers reflectivity (three tilts
+/// and the long-range scan), velocity (three tilts), CR 124, ET and VIL; a
+/// few WSR-88Ds add tilts below 0.5° ([`SUB_HALF_DEGREE_SITES`]).
 pub fn available_choices(network: Network, icao: &str) -> Vec<ProductChoice> {
     let mut out: Vec<ProductChoice> = ProductFamily::ALL
         .iter()
+        .chain(&ProductFamily::WHOLE_VOLUME)
         .flat_map(|&family| {
             CATALOG
                 .iter()
@@ -244,7 +329,7 @@ pub fn available_choices(network: Network, icao: &str) -> Vec<ProductChoice> {
         })
         .filter(|&c| offers(network, icao, c))
         .collect();
-    out.sort_by_key(|c| (ProductFamily::ALL.iter().position(|f| *f == c.family), c.tilt));
+    out.sort_by_key(|c| (family_order(c.family), c.tilt));
     out
 }
 
@@ -272,10 +357,12 @@ fn network_default(network: Network) -> ProductChoice {
 ///   reflectivity ↔ TDWR long range, the networks' defaults);
 /// * a below-0.5° tilt the site lacks: the same family at 0.5°. Arriving at
 ///   a site that has one keeps 0.5°: only [`default_choice`] picks it;
+/// * a grid: the same one, else its family's first variant (CR 248 → CR
+///   124 on a TDWR);
 /// * a family the network lacks: velocity for storm-relative velocity and
 ///   spectrum width, else the default reflectivity.
 pub fn closest_choice(from: Network, choice: ProductChoice, network: Network, icao: &str) -> ProductChoice {
-    if from == network && offers(network, icao, choice) {
+    if (from == network || choice.family.is_whole_volume()) && offers(network, icao, choice) {
         return choice;
     }
     let family = match choice.family {
@@ -283,6 +370,12 @@ pub fn closest_choice(from: Network, choice: ProductChoice, network: Network, ic
         F::StormRelativeVelocity | F::SpectrumWidth if network == Network::Tdwr => F::Velocity,
         _ => return network_default(network),
     };
+    if family.is_whole_volume() {
+        return CATALOG
+            .iter()
+            .find(|e| e.network == network && e.choice.family == family && offers(network, icao, e.choice))
+            .map_or_else(|| network_default(network), |e| e.choice);
+    }
     // The networks' default reflectivity scans map to each other.
     if family == F::Reflectivity && from != network {
         let lowest = |n| {
@@ -316,6 +409,8 @@ mod tests {
         assert_eq!(Tilt::from_id("LR"), Some(T::LongRange));
         assert_eq!(Tilt::from_id("X"), Some(T::X));
         assert_eq!(Tilt::from_id("q"), None);
+        assert_eq!(Tilt::from_id("124"), Some(T::Range124));
+        assert!(T::LongRange < T::Range124 && !T::LongRange.is_whole_volume() && T::Volume.is_whole_volume());
         assert!(T::X < T::Z && T::Z < T::T0 && T::A < T::T1 && T::T3 < T::LongRange, "lowest first");
     }
 
@@ -323,7 +418,12 @@ mod tests {
     fn directories_and_aliases_are_unique() {
         for (i, e) in CATALOG.iter().enumerate() {
             for other in &CATALOG[..i] {
-                assert_ne!(e.dir, other.dir);
+                if e.dir == other.dir {
+                    // A grid both networks publish: one product, one name.
+                    assert_ne!(e.network, other.network, "{e:?}");
+                    assert_eq!((e.choice, e.code, e.alias), (other.choice, other.code, other.alias));
+                    continue;
+                }
                 assert_ne!(e.alias, other.alias);
                 assert!(!(e.network == other.network && e.choice == other.choice), "{e:?}");
             }
@@ -332,10 +432,54 @@ mod tests {
     }
 
     #[test]
-    fn tdwr_offers_reflectivity_and_velocity_only() {
+    fn tdwr_offers_reflectivity_velocity_and_three_grids() {
         let c = available_choices(Network::Tdwr, "TTPA");
         let names: Vec<_> = c.iter().map(|c| (c.family.short(), c.tilt.id())).collect();
-        assert_eq!(names, [("BR", "0"), ("BR", "1"), ("BR", "2"), ("BR", "lr"), ("BV", "0"), ("BV", "1"), ("BV", "2")]);
+        assert_eq!(
+            names,
+            [
+                ("BR", "0"),
+                ("BR", "1"),
+                ("BR", "2"),
+                ("BR", "lr"),
+                ("BV", "0"),
+                ("BV", "1"),
+                ("BV", "2"),
+                ("CR", "124"),
+                ("ET", "v"),
+                ("VIL", "v")
+            ]
+        );
+    }
+
+    #[test]
+    fn wsr88d_offers_the_whole_volume_grids() {
+        let c = available_choices(Network::Wsr88d, "KTBW");
+        let grids: Vec<_> =
+            c.iter().filter(|c| c.family.is_whole_volume()).map(|c| (c.family.short(), c.tilt.id())).collect();
+        assert_eq!(
+            grids,
+            [("CR", "124"), ("CR", "248"), ("LRM", "ll"), ("LRM", "lm"), ("LRM", "lh"), ("ET", "v"), ("VIL", "v")]
+        );
+        assert!(CATALOG.iter().all(|e| e.code != 65), "layer 1 max (00nll) is stale");
+        let cr = ProductChoice::new(F::CompositeReflectivity, T::Range124);
+        assert_eq!(entry_for(Network::Tdwr, cr).unwrap().dir, "p37cr");
+        assert_eq!(entry_for_dir("57vil").unwrap().alias, "NVL");
+        assert_eq!(nominal_deg(Network::Wsr88d, T::Volume), None);
+        assert_eq!(T::LayerMid.label(Network::Wsr88d), Some("Mid 24–33 kft"));
+        assert_eq!(T::LongRange.label(Network::Tdwr), Some("225 nmi"));
+        assert_eq!((T::Volume.label(Network::Wsr88d), T::T0.label(Network::Wsr88d)), (None, None));
+    }
+
+    #[test]
+    fn grids_keep_their_variant_across_networks() {
+        let c = |f, t| ProductChoice::new(f, t);
+        let (w, t) = (Network::Wsr88d, Network::Tdwr);
+        let cr = |tilt| c(F::CompositeReflectivity, tilt);
+        assert_eq!(closest_choice(w, cr(T::Range124), t, "TTPA"), cr(T::Range124));
+        assert_eq!(closest_choice(w, cr(T::Range248), t, "TTPA"), cr(T::Range124), "no CR 248 on TDWR");
+        assert_eq!(closest_choice(t, c(F::EchoTops, T::Volume), w, "KTBW"), c(F::EchoTops, T::Volume));
+        assert_eq!(closest_choice(w, c(F::LayerReflectivity, T::LayerMid), t, "TTPA"), network_default(t));
     }
 
     #[test]
@@ -348,7 +492,7 @@ mod tests {
         assert_eq!(tilts(F::SpectrumWidth), ["0"]);
         assert_eq!(tilts(F::HydrometeorClass).len(), 6);
         assert_eq!(c.first().unwrap().family, F::Reflectivity);
-        assert_eq!(c.last().unwrap().family, F::HydrometeorClass);
+        assert_eq!(c.last().unwrap().family, F::Vil, "the grids come last");
     }
 
     #[test]

@@ -26,13 +26,21 @@
 use darxen_core::{
     annotation::{AnnotationConfig, Corner, Legend, TickLegend, annotate, legend},
     radar::{
-        self, Level, MaxValue, ProductFamily, RadarRaster, ValueScale,
+        self, Level, MaxValue, ProductFamily, RadarRaster, SweepGeometry, ValueScale,
         palette::{self, RANGE_FOLDED},
         product_info::{PRODUCTS, Units},
     },
 };
 
 const KT: f32 = 1852.0 / 3600.0;
+
+/// A polar sweep's radials, bins and bin size.
+fn polar(r: &RadarRaster) -> (u32, u32, f32) {
+    match r.geometry {
+        SweepGeometry::Polar { num_radials, num_bins, bin_size_km, .. } => (num_radials, num_bins, bin_size_km),
+        SweepGeometry::Grid { .. } => panic!("product {} is a grid", r.metadata.product_code),
+    }
+}
 
 fn product(name: &str) -> radar::Level3Product {
     let path = format!("{}/tests/samples/{name}", env!("CARGO_MANIFEST_DIR"));
@@ -66,7 +74,7 @@ fn labels(l: &TickLegend) -> Vec<String> {
 #[test]
 fn srv_thresholds_decode_level_by_level() {
     let r = raster("srv-56-sample.sn");
-    assert_eq!((r.metadata.product_code, r.num_bins, r.bin_size_km), (56, 230, 1.0));
+    assert_eq!((r.metadata.product_code, polar(&r).1, polar(&r).2), (56, 230, 1.0));
     let kt: [Option<f32>; 16] = [
         None, Some(-64.0), Some(-50.0), Some(-36.0), Some(-26.0), Some(-20.0), Some(-10.0), Some(-1.0),
         Some(0.0), Some(10.0), Some(20.0), Some(26.0), Some(36.0), Some(50.0), Some(64.0), None,
@@ -92,7 +100,7 @@ fn srv_thresholds_decode_level_by_level() {
 #[test]
 fn spectrum_width_is_an_eight_level_threshold_product() {
     let r = raster("sw-30-sample.sn");
-    assert_eq!((r.metadata.product_code, r.num_bins), (30, 230));
+    assert_eq!((r.metadata.product_code, polar(&r).1), (30, 230));
     let kt = [None, Some(0.0), Some(4.0), Some(8.0), Some(12.0), Some(16.0), Some(20.0), None];
     for (level, kt) in kt.iter().enumerate() {
         assert_eq!(r.value_of(level as u8), kt.map(|v| v * KT), "level {level}");
@@ -114,7 +122,7 @@ fn dual_pol_scale_and_offset_come_from_the_header() {
         ("kdp-163-sample.sn", 163, 20.0, 43.0, 243, Units::DegreesPerKm),
     ] {
         let r = raster(name);
-        assert_eq!((r.metadata.product_code, r.num_bins, r.bin_size_km), (code, 1200, 0.25), "{name}");
+        assert_eq!((r.metadata.product_code, polar(&r).1, polar(&r).2), (code, 1200, 0.25), "{name}");
         assert_eq!(
             r.metadata.value_scale,
             ValueScale::ScaleOffset { scale, offset, first_data_level: 2, last_data_level: last },
@@ -196,7 +204,7 @@ fn hca_classes_make_a_categorical_legend() {
 fn super_resolution_reflectivity() {
     let r = raster("hr-br-153-sample.sn");
     assert_eq!(r.metadata.site_icao, "KDGX");
-    assert_eq!((r.metadata.product_code, r.num_radials, r.num_bins, r.bin_size_km), (153, 720, 1840, 0.25));
+    assert_eq!((r.metadata.product_code, polar(&r)), (153, (720, 1840, 0.25)));
     assert_eq!(r.metadata.value_scale, ValueScale::Linear { min: -32.0, step: 0.5, level_one_folded: false });
     assert_eq!(product_line(&r), "HR BR 0.5° · max 59 dBZ");
 }
@@ -223,6 +231,30 @@ fn typical_scale(family: ProductFamily) -> ValueScale {
             ValueScale::ScaleOffset { scale: 20.0, offset: 43.0, first_data_level: 2, last_data_level: 243 }
         }
         ProductFamily::HydrometeorClass => ValueScale::Categorical,
+        // The grids' 16 levels: ND, then 5–75 dBZ, 0–70 kft or 1–70 kg/m².
+        ProductFamily::CompositeReflectivity => ValueScale::Thresholds {
+            codes: std::array::from_fn(|n| if n == 0 { 0x8002 } else { 5 * n as u16 }),
+            factor: 1.0,
+        },
+        ProductFamily::EchoTops => ValueScale::Thresholds {
+            codes: std::array::from_fn(|n| if n == 0 { 0x8002 } else { 5 * (n as u16 - 1) }),
+            factor: 1.0,
+        },
+        ProductFamily::Vil => ValueScale::Thresholds {
+            codes: std::array::from_fn(|n| match n {
+                0 => 0x8002,
+                1 => 1,
+                n => 5 * (n as u16 - 1),
+            }),
+            factor: 1.0,
+        },
+        // Eight levels, the rest blank.
+        ProductFamily::LayerReflectivity => ValueScale::Thresholds {
+            codes: [
+                0x8002, 5, 18, 30, 41, 46, 50, 57, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000,
+            ],
+            factor: 1.0,
+        },
     }
 }
 
@@ -245,6 +277,6 @@ fn every_product_has_a_palette_that_draws_its_data() {
             }
             drawn += usize::from(alpha > 0);
         }
-        assert!(drawn > 10, "product {} draws something", p.code);
+        assert!(drawn >= 7, "product {} draws something", p.code);
     }
 }

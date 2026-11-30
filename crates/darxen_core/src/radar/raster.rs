@@ -1,4 +1,5 @@
-//! Radial products → a fixed azimuth × range grid of levels, plus a palette.
+//! Products → a texture of levels, plus a palette: radial products on a
+//! fixed azimuth × range grid, raster products on their own square grid.
 //!
 //! This is the renderer-neutral form of a sweep: Flutter uploads it as a
 //! texture through the bridge, and `darxen_render` uploads it with `wgpu`.
@@ -8,28 +9,72 @@ use thiserror::Error;
 use super::{
     pdb::{OperationalMode, ProductDescription},
     palette::palette,
-    product_info::{product_info, MaxField, Network, ProductFamily, ProductInfo},
-    symbology::{RadialData, RadialEncoding},
+    product_info::{product_info, MaxField, Network, ProductFamily, ProductInfo, Shape},
+    symbology::{RadialData, RadialEncoding, RasterGrid},
     Level3Product,
 };
 
 /// Why a product cannot be rasterised.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum RasterError {
-    /// Not one of the radial products in the product table.
-    #[error("product code {0} is not a supported radial product")]
+    /// Not one of the products in the product table.
+    #[error("product code {0} is not a supported product")]
     UnsupportedProduct(i16),
-    /// The product has no radial data packet.
+    /// The product has no radial packet.
     #[error("product {0} has no radial packet")]
     NoRadialPacket(i16),
+    /// The product has no raster packet.
+    #[error("product {0} has no raster packet")]
+    NoRasterPacket(i16),
 }
 
-/// One sweep on a regular polar grid.
-///
-/// `levels` is `num_radials` rows of `num_bins` bytes:
-/// * **row `i`** covers azimuths `[i, i + 1) × 360° / num_radials`, clockwise
-///   from north. Rows are in azimuth order, not scan order.
-/// * **column `j`** covers ranges `[j, j + 1) × bin_size_km` from the radar.
+/// How a raster's `levels` lie on the ground.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum SweepGeometry {
+    /// A sweep on a regular polar grid: `num_radials` rows of `num_bins`
+    /// bytes.
+    /// * **row `i`** covers azimuths `[i, i + 1) × 360° / num_radials`,
+    ///   clockwise from north. Rows are in azimuth order, not scan order.
+    /// * **column `j`** covers ranges `[j, j + 1) × bin_size_km` from the
+    ///   radar. Columns before `first_bin_km` are level 0.
+    Polar { num_radials: u32, num_bins: u32, first_bin_km: f32, bin_size_km: f32 },
+    /// A square grid of `cell_km` cells centred on the radar, in its
+    /// azimuthal-equidistant plane: `rows` rows of `cols` bytes, row 0 the
+    /// northernmost, column 0 the westernmost.
+    Grid { cols: u32, rows: u32, cell_km: f32 },
+}
+
+impl SweepGeometry {
+    /// The levels' texture size: (width, height) = (bins, radials) or
+    /// (cols, rows).
+    pub fn texture_size(&self) -> (u32, u32) {
+        match *self {
+            Self::Polar { num_radials, num_bins, .. } => (num_bins, num_radials),
+            Self::Grid { cols, rows, .. } => (cols, rows),
+        }
+    }
+
+    /// The texel (column, row) covering the point `east_km`, `north_km`
+    /// from the radar; `None` outside the data.
+    pub fn texel_at_km(&self, east_km: f32, north_km: f32) -> Option<(u32, u32)> {
+        let index = |v: f32, n: u32| (v >= 0.0 && v < n as f32).then_some(v as u32);
+        match *self {
+            Self::Polar { num_radials, num_bins, bin_size_km, .. } => {
+                let azimuth = east_km.atan2(north_km).to_degrees().rem_euclid(360.0);
+                let row = index(azimuth / (360.0 / num_radials as f32), num_radials)?;
+                let bin = index(east_km.hypot(north_km) / bin_size_km, num_bins)?;
+                Some((bin, row))
+            }
+            Self::Grid { cols, rows, cell_km } => {
+                let col = index((east_km / cell_km + cols as f32 / 2.0).floor(), cols)?;
+                let row = index((-north_km / cell_km + rows as f32 / 2.0).floor(), rows)?;
+                Some((col, row))
+            }
+        }
+    }
+}
+
+/// One frame of levels: a polar sweep or a grid (see [`SweepGeometry`]).
 #[derive(Debug, Clone, PartialEq)]
 pub struct RadarRaster {
     /// Radar identifier from the AWIPS ID (e.g. `TBW`), or `"UNKNOWN"`.
@@ -40,17 +85,12 @@ pub struct RadarRaster {
     pub site_lon: f64,
     /// Product, scan and value-scale details for annotations and legends.
     pub metadata: RadarMetadata,
-    /// Azimuth rows (360 or 720).
-    pub num_radials: u32,
-    /// Range bins counted from the radar (0 km).
-    pub num_bins: u32,
-    /// Range of the first bin that carries data (bins before it are level 0).
-    pub first_bin_km: f32,
-    /// Range covered by one bin.
-    pub bin_size_km: f32,
-    /// `num_bins × bin_size_km`.
+    /// How `levels` lie on the ground.
+    pub geometry: SweepGeometry,
+    /// How far the data reaches from the radar, which framing and map
+    /// detail go by: `num_bins × bin_size_km`, or half the grid's width.
     pub max_range_km: f32,
-    /// `num_radials × num_bins` levels, row-major (see type docs).
+    /// Levels, row-major, [`SweepGeometry::texture_size`] wide and tall.
     pub levels: Vec<u8>,
     /// 256 straight-alpha RGBA entries, indexed by level.
     pub palette_rgba: Vec<u8>,
@@ -73,8 +113,11 @@ pub struct RadarMetadata {
     pub vcp: i16,
     /// Operational mode (HW17).
     pub mode: OperationalMode,
-    /// Elevation angle (HW30 ÷ 10).
+    /// Elevation angle (HW30 ÷ 10); `None` for the whole-volume grids.
     pub elevation_deg: Option<f32>,
+    /// The layer of a layer reflectivity product: bottom and top, kft
+    /// (HW48 / HW49).
+    pub layer_kft: Option<(u16, u16)>,
     /// Volume scan start, Unix seconds (UTC).
     pub volume_scan_epoch: i64,
     /// Product generation time, Unix seconds (UTC).
@@ -101,6 +144,8 @@ pub enum MaxValue {
     SpectrumWidth { kt: f32 },
     /// The lowest and highest ZDR in the sweep.
     DifferentialReflectivity { min_db: f32, max_db: f32 },
+    EchoTops { kft: f32 },
+    Vil { kg_per_m2: f32 },
 }
 
 /// What one level of a frame stands for.
@@ -128,7 +173,8 @@ pub enum ValueScale {
     /// `scale` and `offset` the IEEE floats in HW31–32 and HW33–34. With two
     /// leading flags, level 1 is range folded.
     ScaleOffset { scale: f32, offset: f32, first_data_level: u8, last_data_level: u8 },
-    /// The 16-level products (19, 20, 27, 30, 56): level `n < 16` is defined
+    /// The 16-level products (19, 20, 27, 30, 56, and the grids 37–90):
+    /// level `n < 16` is defined
     /// by the PDB's data level threshold halfword `codes[n]` (HW31 + n),
     /// whose value is multiplied by `factor` (knots → m/s for velocities).
     Thresholds { codes: [u16; 16], factor: f32 },
@@ -229,14 +275,28 @@ impl Threshold {
 }
 
 impl RadarRaster {
-    /// Rasterises the first radial packet of a decoded product.
+    /// Rasterises the first radial (or, for a grid product, raster) packet
+    /// of a decoded product.
     pub fn from_product(product: &Level3Product) -> Result<Self, RasterError> {
         frame_from_product(product)
     }
 
-    /// Level at azimuth row `row`, range bin `bin`.
-    pub fn level(&self, row: usize, bin: usize) -> u8 {
-        self.levels[row * self.num_bins as usize + bin]
+    /// Whether the levels are a grid ([`SweepGeometry::Grid`]).
+    pub fn is_grid(&self) -> bool {
+        matches!(self.geometry, SweepGeometry::Grid { .. })
+    }
+
+    /// The level at texture row `row`, column `col`: azimuth row and range
+    /// bin for a polar sweep.
+    pub fn level(&self, row: usize, col: usize) -> u8 {
+        self.levels[row * self.geometry.texture_size().0 as usize + col]
+    }
+
+    /// The level at the point `east_km`, `north_km` from the radar; `None`
+    /// outside the data.
+    pub fn level_at_km(&self, east_km: f32, north_km: f32) -> Option<u8> {
+        let (col, row) = self.geometry.texel_at_km(east_km, north_km)?;
+        Some(self.level(row as usize, col as usize))
     }
 
     /// Value of `level` (see [`ValueScale`]); `None` for flags and classes.
@@ -286,6 +346,7 @@ impl RadarRaster {
                 vcp: 215,
                 mode: OperationalMode::Precipitation,
                 elevation_deg: Some(0.5),
+                layer_kft: None,
                 volume_scan_epoch: 0,
                 generation_epoch: Some(30),
                 volume_scan_number: 1,
@@ -294,10 +355,12 @@ impl RadarRaster {
                 max_value: Some(MaxValue::Reflectivity { dbz: 94.5 }),
                 value_scale: MOCK_SCALE,
             },
-            num_radials: ROWS as u32,
-            num_bins: BINS as u32,
-            first_bin_km: 0.0,
-            bin_size_km: 1.0,
+            geometry: SweepGeometry::Polar {
+                num_radials: ROWS as u32,
+                num_bins: BINS as u32,
+                first_bin_km: 0.0,
+                bin_size_km: 1.0,
+            },
             max_range_km: BINS as f32,
             levels,
             palette_rgba: palette(ProductFamily::Reflectivity, &MOCK_SCALE),
@@ -311,18 +374,35 @@ const MOCK_SCALE: ValueScale = ValueScale::Linear { min: -32.0, step: 0.5, level
 fn frame_from_product(product: &Level3Product) -> Result<RadarRaster, RasterError> {
     let pdb = &product.description;
     let info = product_info(pdb.product_code).ok_or(RasterError::UnsupportedProduct(pdb.product_code))?;
-    let bin_size_km = info.bin_size_km;
-    let data = product
-        .symbology
-        .as_ref()
-        .and_then(|s| s.radials.first())
-        .ok_or(RasterError::NoRadialPacket(pdb.product_code))?;
-
-    let rows = azimuth_rows(data);
-    let num_bins = usize::from(data.first_bin) + usize::from(data.bin_count);
-    let levels = resample_to_azimuth_grid(data, rows, num_bins);
-
-    let value_scale = value_scale(data.encoding, info, pdb);
+    let symbology = product.symbology.as_ref();
+    let (geometry, max_range_km, levels, value_scale) = match info.shape {
+        Shape::Radial { bin_size_km } => {
+            let data = symbology
+                .and_then(|s| s.radials.first())
+                .ok_or(RasterError::NoRadialPacket(pdb.product_code))?;
+            let rows = azimuth_rows(data);
+            let num_bins = usize::from(data.first_bin) + usize::from(data.bin_count);
+            let geometry = SweepGeometry::Polar {
+                num_radials: rows as u32,
+                num_bins: num_bins as u32,
+                first_bin_km: f32::from(data.first_bin) * bin_size_km,
+                bin_size_km,
+            };
+            let levels = resample_to_azimuth_grid(data, rows, num_bins);
+            (geometry, num_bins as f32 * bin_size_km, levels, value_scale(data.encoding, info, pdb))
+        }
+        Shape::Grid { cell_km } => {
+            let RasterGrid { cols, rows, levels } = symbology
+                .and_then(|s| s.rasters.first())
+                .cloned()
+                .ok_or(RasterError::NoRasterPacket(pdb.product_code))?;
+            let geometry = SweepGeometry::Grid { cols, rows, cell_km };
+            // 16 levels, defined by the threshold halfwords like the
+            // 16-level radial products.
+            let scale = ValueScale::Thresholds { codes: pdb.thresholds, factor: 1.0 };
+            (geometry, cols as f32 * cell_km / 2.0, levels, scale)
+        }
+    };
     let palette_rgba = palette(info.family, &value_scale);
 
     let site_id = super::summary::awips_site_id(product.wmo.as_ref().and_then(|w| w.awips_id.as_deref()));
@@ -333,11 +413,8 @@ fn frame_from_product(product: &Level3Product) -> Result<RadarRaster, RasterErro
         site_lat: pdb.latitude_deg(),
         site_lon: pdb.longitude_deg(),
         metadata,
-        num_radials: rows as u32,
-        num_bins: num_bins as u32,
-        first_bin_km: f32::from(data.first_bin) * bin_size_km,
-        bin_size_km,
-        max_range_km: num_bins as f32 * bin_size_km,
+        geometry,
+        max_range_km,
         levels,
         palette_rgba,
     })
@@ -387,7 +464,10 @@ fn metadata(pdb: &ProductDescription, info: &ProductInfo, awips_site: &str, valu
     // The radar's own location names it, which also covers non-CONUS ids
     // (TJUA, PHKI, PGUA) the AWIPS id cannot; the K/T rule is the fallback
     // for radars missing from the site table.
-    let listed = crate::sites::nearest_on(info.network, pdb.latitude_deg(), pdb.longitude_deg(), 3.0)
+    let (lat, lon) = (pdb.latitude_deg(), pdb.longitude_deg());
+    // The grids come from both networks: any listed radar there will do.
+    let listed = crate::sites::nearest_on(info.network, lat, lon, 3.0)
+        .or_else(|| info.is_grid().then(|| crate::sites::nearest(lat, lon, 3.0)).flatten())
         .map(|(site, _)| site.icao.clone());
     let site_icao = match (listed, awips_site, info.network) {
         (Some(icao), _, _) => icao,
@@ -406,15 +486,21 @@ fn metadata(pdb: &ProductDescription, info: &ProductInfo, awips_site: &str, valu
         MaxField::DifferentialReflectivity => {
             Some(MaxValue::DifferentialReflectivity { min_db: hw47 / 10.0, max_db: hw48 / 10.0 })
         }
+        MaxField::EchoTops => Some(MaxValue::EchoTops { kft: hw47 }),
+        MaxField::Vil => Some(MaxValue::Vil { kg_per_m2: hw47 }),
     };
+    // Layer reflectivity: HW48 / HW49 are the layer's bottom and top, kft.
+    let layer_kft = (info.family == ProductFamily::LayerReflectivity).then_some((pdb.p5, pdb.p6));
     RadarMetadata {
         site_icao,
         product_code: pdb.product_code,
         vcp: pdb.vcp,
         mode: pdb.operational_mode(),
         // HW30 is the elevation angle × 10 for every elevation-based product
-        // (Figure 3-6), which every product in the table is.
-        elevation_deg: Some(f32::from(pdb.p3 as i16) / 10.0),
+        // (Figure 3-6), which every radial product in the table is. The
+        // grids cover the whole volume.
+        elevation_deg: (!info.is_grid()).then(|| f32::from(pdb.p3 as i16) / 10.0),
+        layer_kft,
         volume_scan_epoch: pdb.volume_scan_timestamp().map_or(0, |t| t.timestamp()),
         generation_epoch: pdb.generation_timestamp().map(|t| t.timestamp()),
         volume_scan_number: pdb.volume_scan_number,

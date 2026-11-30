@@ -12,6 +12,10 @@ struct View {
     max_range_km: f32,
     num_radials: f32,
     num_bins: f32,
+    grid: f32,
+    cols: f32,
+    rows: f32,
+    cell_km: f32,
 };
 
 struct LineStyle {

@@ -141,6 +141,64 @@ void main() {
     expect(fakes.opened.last.$1, 'live://KMAX/N0S');
   });
 
+  testWidgets('the whole-volume grids: a More group, labelled variants, no menu for ET and VIL', (tester) async {
+    await pumpBar(tester, uri: 'live://KTBW/N1Q');
+    await tester.tap(find.byKey(const Key('moreProducts')));
+    await tester.pumpAndSettle();
+    expect(find.text('Whole volume'), findsOneWidget);
+    expect(find.text(productDescriptions[Family.echoTops]!), findsOneWidget);
+    await tester.ensureVisible(find.text('Composite reflectivity'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Composite reflectivity'));
+    await tester.pumpAndSettle();
+    expect(fakes.opened.last.$1, 'live://KTBW/NCR', reason: 'a grid starts at its first variant');
+    await fakes.send(tester, 'live://KTBW/NCR', window(0, 3));
+    expect(tiltText(tester), '124 nmi ▾');
+
+    await tester.tap(find.byKey(const Key('tiltMenu')));
+    await tester.pumpAndSettle();
+    expect(find.text('248 nmi'), findsOneWidget);
+    await tester.tap(find.text('248 nmi'));
+    await tester.pumpAndSettle();
+    expect(fakes.opened.last.$1, 'live://KTBW/NCZ');
+    await fakes.send(tester, 'live://KTBW/NCZ', window(0, 3));
+
+    sources.selectProduct(Family.layerReflectivity);
+    await fakes.send(tester, 'live://KTBW/NLA', window(0, 3));
+    expect(tiltText(tester), 'Low 0–24 kft ▾');
+    await tester.tap(find.byKey(const Key('tiltMenu')));
+    await tester.pumpAndSettle();
+    final entries = tester
+        .widgetList<PopupMenuItem<String>>(find.byType(PopupMenuItem<String>))
+        .map((i) => (i.child! as Text).data!)
+        .toList();
+    expect(entries, ['Low 0–24 kft', 'Mid 24–33 kft', 'High 33–60 kft'], reason: 'no "lowest" for layers');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+
+    sources.selectProduct(Family.echoTops);
+    await fakes.send(tester, 'live://KTBW/NET', window(0, 3));
+    expect(find.byKey(const Key('tiltMenu')), findsNothing, reason: 'ET has one product');
+    expect(sources.productLabel(sources.selectedProduct!), 'Echo tops');
+
+    // Back to reflectivity: the 1.3° tilt shown before the grids.
+    await tester.tap(chip(Family.reflectivity));
+    await tester.pump();
+    expect((sources.selectedProduct!.family, sources.selectedProduct!.tiltId), (Family.reflectivity, '1'));
+  });
+
+  testWidgets('a TDWR offers CR 124, ET and VIL', (tester) async {
+    await pumpBar(tester, uri: 'live://TTPA/TZL');
+    expect(sources.offers(Family.compositeReflectivity), isTrue);
+    expect(sources.offers(Family.layerReflectivity), isFalse);
+    sources.selectProduct(Family.vil);
+    expect(fakes.opened.last.$1, 'live://TTPA/NVL');
+    await fakes.send(tester, 'live://TTPA/NVL', window(0, 3));
+    expect(sources.selectedIsTdwr, isTrue);
+    sources.selectProduct(Family.reflectivity);
+    expect(sources.selectedProduct!.tiltId, 'lr', reason: 'long range, as before the grid');
+  });
+
   testWidgets('a TDWR disables the families it lacks', (tester) async {
     await pumpBar(tester, uri: 'live://TTPA/TZL');
     expect(chipWidget(tester, Family.reflectivity).enabled, isTrue);

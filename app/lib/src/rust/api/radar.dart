@@ -61,16 +61,21 @@ Future<RadarFrame> parseRadarBytes({required List<int> bytes}) =>
 Future<RadarFrame> mockRadarFrame() =>
     RustLib.instance.api.crateApiRadarMockRadarFrame();
 
-/// One renderable radar sweep.
+/// One renderable radar frame: a polar sweep or a whole-volume grid.
 ///
-/// `radial_bytes` is a ready-to-upload RGBA8 texture, `num_bins` texels wide
-/// and `num_radials` texels tall:
+/// `radial_bytes` is a ready-to-upload RGBA8 texture, `texture_width` ×
+/// `texture_height` texels. For a polar sweep (`grid` false) that is
+/// `num_bins` × `num_radials`:
 /// * **row `i`** covers azimuths `[i, i + 1) × 360° / num_radials`, clockwise
 ///   from north. Rows are in azimuth order, not scan order.
 /// * **column `j`** covers ranges `[j, j + 1) × bin_size_km` from the radar.
-/// * The level (0–255) is stored in **R**; G = B = 0 and A = 255. `dart:ui`
-///   has no single-channel pixel format, and keeping A opaque means
-///   premultiplication can never alter the level.
+///
+/// For a grid (`grid` true) it is `cols` × `rows` square cells of `cell_km`,
+/// centred on the radar, row 0 the northernmost and column 0 the westernmost.
+///
+/// The level (0–255) is stored in **R**; G = B = 0 and A = 255. `dart:ui`
+/// has no single-channel pixel format, and keeping A opaque means
+/// premultiplication can never alter the level.
 class RadarFrame {
   /// Radar identifier from the AWIPS ID (e.g. `TBW`), or `"UNKNOWN"`.
   final String siteId;
@@ -84,22 +89,41 @@ class RadarFrame {
   /// Product, scan and value-scale details, for `annotate_frame`.
   final FrameInfo info;
 
-  /// Texture height: azimuth rows (360 or 720).
+  /// A whole-volume grid, not a polar sweep.
+  final bool grid;
+
+  /// Texture width: range bins, or grid columns.
+  final int textureWidth;
+
+  /// Texture height: azimuth rows, or grid rows.
+  final int textureHeight;
+
+  /// Polar: azimuth rows (360 or 720); 0 for a grid.
   final int numRadials;
 
-  /// Texture width: range bins counted from the radar (0 km).
+  /// Polar: range bins counted from the radar (0 km); 0 for a grid.
   final int numBins;
 
-  /// Range of the first bin that carries data (bins before it are level 0).
+  /// Polar: range of the first bin that carries data (bins before it are
+  /// level 0).
   final double firstBinKm;
 
-  /// Range covered by one bin.
+  /// Polar: range covered by one bin.
   final double binSizeKm;
 
-  /// `num_bins × bin_size_km`.
+  /// Grid: columns and rows; 0 for a polar sweep.
+  final int cols;
+  final int rows;
+
+  /// Grid: the side of one cell, km.
+  final double cellKm;
+
+  /// How far the data reaches: `num_bins × bin_size_km`, or half the
+  /// grid's width.
   final double maxRangeKm;
 
-  /// RGBA8 texture, `num_radials × num_bins × 4` bytes (see type docs).
+  /// RGBA8 texture, `texture_width × texture_height × 4` bytes (see type
+  /// docs).
   final Uint8List radialBytes;
 
   /// 256 straight-alpha RGBA entries, indexed by level.
@@ -110,10 +134,16 @@ class RadarFrame {
     required this.siteLat,
     required this.siteLon,
     required this.info,
+    required this.grid,
+    required this.textureWidth,
+    required this.textureHeight,
     required this.numRadials,
     required this.numBins,
     required this.firstBinKm,
     required this.binSizeKm,
+    required this.cols,
+    required this.rows,
+    required this.cellKm,
     required this.maxRangeKm,
     required this.radialBytes,
     required this.paletteRgba,
@@ -125,10 +155,16 @@ class RadarFrame {
       siteLat.hashCode ^
       siteLon.hashCode ^
       info.hashCode ^
+      grid.hashCode ^
+      textureWidth.hashCode ^
+      textureHeight.hashCode ^
       numRadials.hashCode ^
       numBins.hashCode ^
       firstBinKm.hashCode ^
       binSizeKm.hashCode ^
+      cols.hashCode ^
+      rows.hashCode ^
+      cellKm.hashCode ^
       maxRangeKm.hashCode ^
       radialBytes.hashCode ^
       paletteRgba.hashCode;
@@ -142,10 +178,16 @@ class RadarFrame {
           siteLat == other.siteLat &&
           siteLon == other.siteLon &&
           info == other.info &&
+          grid == other.grid &&
+          textureWidth == other.textureWidth &&
+          textureHeight == other.textureHeight &&
           numRadials == other.numRadials &&
           numBins == other.numBins &&
           firstBinKm == other.firstBinKm &&
           binSizeKm == other.binSizeKm &&
+          cols == other.cols &&
+          rows == other.rows &&
+          cellKm == other.cellKm &&
           maxRangeKm == other.maxRangeKm &&
           radialBytes == other.radialBytes &&
           paletteRgba == other.paletteRgba;

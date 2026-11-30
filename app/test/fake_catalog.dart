@@ -16,12 +16,38 @@ class FakeCatalog implements ProductCatalog {
     Family.correlationCoefficient: ('Correlation coefficient', 'CC', 'C'),
     Family.specificDifferentialPhase: ('Specific differential phase', 'KDP', 'K'),
     Family.hydrometeorClass: ('Hydrometeor classification', 'HCA', 'H'),
+    Family.compositeReflectivity: ('Composite reflectivity', 'CR', ''),
+    Family.layerReflectivity: ('Layer reflectivity', 'LRM', ''),
+    Family.echoTops: ('Echo tops', 'ET', ''),
+    Family.vil: ('Vertically integrated liquid', 'VIL', ''),
   };
+
+  /// The whole-volume grids: family, tilt id, label, alias, and whether
+  /// TDWRs publish it.
+  static const _grids = [
+    (Family.compositeReflectivity, '124', '124 nmi', 'NCR', true),
+    (Family.compositeReflectivity, '248', '248 nmi', 'NCZ', false),
+    (Family.layerReflectivity, 'll', 'Low 0–24 kft', 'NLA', false),
+    (Family.layerReflectivity, 'lm', 'Mid 24–33 kft', 'NML', false),
+    (Family.layerReflectivity, 'lh', 'High 33–60 kft', 'NHL', false),
+    (Family.echoTops, 'v', null, 'NET', true),
+    (Family.vil, 'v', null, 'NVL', true),
+  ];
+
+  static List<TiltInfo> _gridTilts(Family family, {required bool tdwr}) => [
+    for (final (f, id, label, _, atTdwr) in _grids)
+      if (f == family && (atTdwr || !tdwr)) TiltInfo(id: id, label: label),
+  ];
+
+  static List<ProductChoiceInfo> _gridChoices({required bool tdwr}) => [
+    for (final f in [Family.compositeReflectivity, Family.layerReflectivity, Family.echoTops, Family.vil])
+      if (_gridTilts(f, tdwr: tdwr).isNotEmpty) ProductChoiceInfo(family: f, tilts: _gridTilts(f, tdwr: tdwr)),
+  ];
 
   static const _wsrTilts = [('0', 0.5), ('a', 0.9), ('1', 1.3), ('b', 1.8), ('2', 2.4), ('3', 3.1)];
   static const _tdwrTilts = [('0', 0.3), ('1', 1.0), ('2', 2.7)];
 
-  static TiltInfo _tilt((String, double) t) => TiltInfo(id: t.$1, nominalDeg: t.$2, longRange: false);
+  static TiltInfo _tilt((String, double) t) => TiltInfo(id: t.$1, nominalDeg: t.$2);
 
   @override
   List<FamilyInfo> families() => [
@@ -36,15 +62,16 @@ class FakeCatalog implements ProductCatalog {
           family: Family.reflectivity,
           tilts: [
             ..._tdwrTilts.map(_tilt),
-            const TiltInfo(id: 'lr', nominalDeg: 0.3, longRange: true),
+            const TiltInfo(id: 'lr', nominalDeg: 0.3, label: '225 nmi'),
           ],
         ),
         ProductChoiceInfo(family: Family.velocity, tilts: _tdwrTilts.map(_tilt).toList()),
+        ..._gridChoices(tdwr: true),
       ];
     }
     final subHalf = subHalfDegreeSites.contains(icao.toUpperCase());
     return [
-      for (final f in Family.values)
+      for (final f in Family.values.where((f) => _names[f]!.$3.isNotEmpty))
         ProductChoiceInfo(
           family: f,
           tilts: switch (f) {
@@ -52,16 +79,22 @@ class FakeCatalog implements ProductCatalog {
             Family.spectrumWidth => [_tilt(_wsrTilts.first)],
             _ => [
               if (subHalf)
-                for (final id in ['x', 'y', 'z']) TiltInfo(id: id, longRange: false),
+                for (final id in ['x', 'y', 'z']) TiltInfo(id: id),
               ..._wsrTilts.map(_tilt),
             ],
           },
         ),
+      ..._gridChoices(tdwr: false),
     ];
   }
 
   @override
   String uriFor(String icao, Family family, String tiltId) {
+    final grid = _grids.where((g) => g.$1 == family && g.$2 == tiltId).firstOrNull;
+    if (grid != null) {
+      if (icao.startsWith('T') && !grid.$5) throw StateError('not available from TDWR sites');
+      return 'live://$icao/${grid.$4}';
+    }
     if (icao.startsWith('T')) {
       if (family == Family.reflectivity) return 'live://$icao/${tiltId == 'lr' ? 'TZL' : 'TR$tiltId'}';
       if (family == Family.velocity) return 'live://$icao/TV$tiltId';
@@ -76,6 +109,8 @@ class FakeCatalog implements ProductCatalog {
     final parts = uri.replaceFirst('live://', '').toUpperCase().split('/');
     if (parts.length < 2) return null;
     final (site, product) = (parts[0], parts[1]);
+    final grid = _grids.where((g) => g.$4 == product).firstOrNull;
+    if (grid != null) return ProductRef(site: site, family: grid.$1, tiltId: grid.$2, tdwr: site.startsWith('T'));
     if (site.startsWith('T')) {
       return switch (product) {
         'TZL' => ProductRef(site: site, family: Family.reflectivity, tiltId: 'lr', tdwr: true),
@@ -88,7 +123,7 @@ class FakeCatalog implements ProductCatalog {
     }
     if (product == 'NSW') return ProductRef(site: site, family: Family.spectrumWidth, tiltId: '0', tdwr: false);
     if (product.length != 3 || !product.startsWith('N')) return null;
-    final family = _names.entries.where((e) => e.value.$3 == product[2]).firstOrNull?.key;
+    final family = _names.entries.where((e) => e.value.$3.isNotEmpty && e.value.$3 == product[2]).firstOrNull?.key;
     if (family == null) return null;
     return ProductRef(site: site, family: family, tiltId: product[1].toLowerCase(), tdwr: false);
   }
