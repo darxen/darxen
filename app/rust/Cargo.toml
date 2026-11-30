@@ -2,6 +2,10 @@
 name = "darxen_bridge"
 version = "0.1.0"
 edition = "2021"
+description = "flutter_rust_bridge glue between the Darxen Flutter app and the Rust crates"
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
 
 [lib]
 crate-type = ["cdylib", "staticlib"]

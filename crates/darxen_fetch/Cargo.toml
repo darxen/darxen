@@ -3,6 +3,9 @@ name = "darxen_fetch"
 version = "0.1.0"
 edition = "2024"
 description = "Live NEXRAD Level III fetching from the NWS tgftp server (HTTPS, falling back to FTP), with a persistent on-disk cache"
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
 
 [dependencies]
 chrono = { version = "0.4.45", default-features = false, features = ["std", "clock"] }

@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust:
+    name: Rust (test + clippy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      # GPU render tests skip themselves when no wgpu adapter is available.
+      - run: cargo test --workspace
+      - run: cargo clippy --workspace --all-targets
+
+  flutter:
+    name: Flutter (unit + widget tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      # The app's Dart SDK constraint is a pre-release, so use the master channel.
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: master
+      - run: flutter pub get
+      - run: flutter test
+
+  web-proxy:
+    name: tgftp proxy (Node)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web/cloudflare
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - run: npm test

@@ -2,6 +2,10 @@
 name = "darxen_core"
 version = "0.1.0"
 edition = "2024"
+description = "Parser for NEXRAD Level III radar products, with palettes, map projections and map overlay geometry"
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
 
 [dependencies]
 binrw = "0.15.2"

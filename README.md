@@ -1,27 +1,219 @@
+<p align="center">
+  <img src="art/darxen-icon.jpeg" alt="Darxen" width="128" height="128">
+</p>
 
-# HTTPS Access
+<h1 align="center">Darxen</h1>
 
-There is an https enpoint now? Looks promising!
+<p align="center">
+  <b>A fast, open-source NEXRAD weather radar viewer, written in Rust and Flutter.</b><br>
+  Live Level III radar from the National Weather Service on the desktop, on your phone, in your car and in the browser.
+</p>
 
-https://tgftp.nws.noaa.gov/SL.us008001/DF.of/DC.radar/
+<p align="center">
+  <a href="https://github.com/darxen/darxen/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/darxen/darxen/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="#license"><img alt="License: MIT OR Apache-2.0" src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg"></a>
+  <a href="https://app.darxen.org"><img alt="Web app" src="https://img.shields.io/badge/web%20app-app.darxen.org-2ea44f?logo=googlechrome&logoColor=white"></a>
+  <a href="https://www.rust-lang.org"><img alt="Rust 2024" src="https://img.shields.io/badge/rust-2024%20edition-orange?logo=rust"></a>
+  <a href="https://flutter.dev"><img alt="Flutter" src="https://img.shields.io/badge/Flutter-02569B?logo=flutter&logoColor=white"></a>
+  <a href="https://wgpu.rs"><img alt="wgpu" src="https://img.shields.io/badge/GPU-wgpu-5e3fbe"></a>
+  <a href="https://webassembly.org"><img alt="WebAssembly" src="https://img.shields.io/badge/WebAssembly-654FF0?logo=webassembly&logoColor=white"></a>
+  <br>
+  <img alt="Platforms" src="https://img.shields.io/badge/platforms-Linux%20%7C%20Android%20%7C%20Android%20Auto%20%7C%20Web-informational">
+  <a href="https://www.weather.gov/tg/"><img alt="Data: NOAA NWS Level III" src="https://img.shields.io/badge/data-NOAA%2FNWS%20Level%20III-0a5fa8"></a>
+  <a href="https://github.com/darxen/darxen/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/darxen/darxen"></a>
+  <a href="https://github.com/darxen/darxen/issues"><img alt="Issues" src="https://img.shields.io/github/issues/darxen/darxen"></a>
+  <a href="https://github.com/darxen/darxen/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/darxen/darxen?style=flat"></a>
+  <a href="https://github.com/darxen/darxen/pulls"><img alt="PRs welcome" src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg"></a>
+</p>
 
-# FTP Access
+---
 
-ftp://tgftp.nws.noaa.gov/
+## Features
 
+- **Live radar for every NEXRAD (WSR-88D) and TDWR site.** Darxen follows the newest scans in the background and polls about once per volume scan. The view updates itself, and a status chip counts down to the next scan.
+- **Products:**
+  - reflectivity, velocity, storm-relative velocity and spectrum width;
+  - the dual-pol products: differential reflectivity, correlation coefficient, specific differential phase and hydrometeor classification.
+  - Every tilt is shown with its real angle, and SAILS / MESO-SAILS supplemental cuts and sub-0.5° tilts are labelled. The everyday products are one click or one key away.
+- **Smooth loops:**
+  - Every frame is preloaded on the GPU.
+  - A loop bar has play, pause, step, scrub, speed, loop length and trim handles.
+  - Keyboard shortcuts cover the same controls.
+- **A real map:**
+  - states, counties, rivers, highways and cities, with level-of-detail geometry, from a single site out to the whole country;
+  - every radar site drawn as a clickable pip.
+  - Click a pip to re-project and switch to that site.
+- **Finding your radar:**
+  - the nearest site from your location;
+  - search by ICAO id, site name, city, state or ZIP code;
+  - recent sites.
+  - The app reopens on the last site and product you used.
+- **Annotations:**
+  - site, VCP and mode, scan and product times (local, UTC or both), the elevation, the maximum value, and a colour legend;
+  - built once in Rust, so the app and the CLI show the same text.
+- **Fast, polite fetching:**
+  - HTTPS from the NWS Telecommunications Gateway, falling back to FTP automatically;
+  - an on-disk cache that only downloads what's new;
+  - built-in rules for the NWS server.
+- **Headless CLI renderer:** `darxen-render` draws any product, a directory of products, or a live site to a PNG, or a loop to an animated GIF, on the GPU with `wgpu`.
+- **Everywhere:**
+  - Linux desktop and Android;
+  - **Android Auto**, in the car app weather category;
+  - the browser at **[app.darxen.org](https://app.darxen.org)**, with all decoding compiled to WebAssembly.
 
-https://www.weather.gov/tg/anonymous
-https://www.weather.gov/datamgmt/tgftpfilereference
-https://www.nco.ncep.noaa.gov/pmb/products/
-https://www.roc.noaa.gov/WSR88D/Level_III/Level3Info.aspx
-https://www.roc.noaa.gov/WSR88D/BuildInfo/Files.aspx
+## Quick start
 
+Try it in the browser at **[app.darxen.org](https://app.darxen.org)**, or build it yourself.
 
-DNS resolves seem really slow sometimes, maybe that is why the android app is loading radar slowly?
+### Prerequisites
 
-Rules:
- * Provide a username/password login with a username that is a reachable email address for contact if needed
- * minimize use of ls
- * No more than 20 concurrent sessions
- * No more than 30 minutes duration per download
- * Drop idle sessions before 5 minutes
+| For | You need |
+| --- | --- |
+| Rust crates and CLI | [Rust](https://rustup.rs) stable (edition 2024) |
+| The app | [Flutter](https://docs.flutter.dev/get-started/install). The app tracks a pre-release Dart SDK, so use the `master` channel. |
+| Linux desktop | `clang`, `cmake`, `ninja-build`, `pkg-config`, `libgtk-3-dev` (see Flutter's [Linux setup](https://docs.flutter.dev/platform-integration/linux/setup)) and a Vulkan- or GL-capable GPU driver |
+| Android / Android Auto | Android SDK and NDK. Cargokit installs the Rust Android targets through `rustup` on the first build. |
+| Web | nightly Rust with `rust-src`, `wasm-pack`, and `wasm-bindgen-cli` matching `Cargo.lock` |
+
+### Run the app
+
+```bash
+git clone https://github.com/darxen/darxen.git
+cd darxen/app
+flutter run -d linux        # or: -d <android device>
+```
+
+On first launch Darxen offers to find the nearest radar from your location, or you can search for one or click a site on the map. To open a local Level III file instead, pass it with `--dart-define`:
+
+```bash
+flutter run -d linux --dart-define=RADAR_FILE=$PWD/../crates/darxen_core/tests/fixtures/p94r0-sample.sn
+```
+
+<details>
+<summary><b>Keyboard shortcuts</b></summary>
+
+| Keys | Action |
+| --- | --- |
+| <kbd>1</kbd>–<kbd>8</kbd> | Reflectivity, Velocity, Storm-relative velocity, Spectrum width, ZDR, CC, KDP, HCA |
+| <kbd>`</kbd> | Back to the previous product |
+| <kbd>PgUp</kbd> / <kbd>PgDn</kbd> | Next / previous tilt |
+| <kbd>Space</kbd> | Play / pause |
+| <kbd>←</kbd> / <kbd>→</kbd> | Step a frame |
+| <kbd>Home</kbd> / <kbd>End</kbd> | Oldest / newest frame |
+| <kbd>-</kbd> / <kbd>+</kbd> | Slower / faster |
+| <kbd>[</kbd> / <kbd>]</kbd> | Fewer / more frames |
+| <kbd>I</kbd> / <kbd>O</kbd> / <kbd>X</kbd> | Trim in / trim out / clear trim |
+| <kbd>T</kbd> | Cycle local / UTC / both times |
+| <kbd>L</kbd> | Toggle the legend |
+| <kbd>S</kbd> | Toggle radar site pips |
+
+</details>
+
+### Render from the command line
+
+```bash
+# The newest base reflectivity from Tampa Bay, with the map, as a PNG
+cargo run --release -p darxen_render --bin darxen-render -- \
+  --live KTBW --product N0Q --overlays-dir app/assets/shapefiles -o ktbw.png
+
+# The last 12 scans as an animated GIF
+cargo run --release -p darxen_render --bin darxen-render -- \
+  --live KTBW --frames 12 --overlays-dir app/assets/shapefiles -o ktbw.gif
+
+# A file you already have
+cargo run --release -p darxen_render --bin darxen-render -- sample_data/p94r0-sample.sn -o sample.png
+
+# Every option
+cargo run --release -p darxen_render --bin darxen-render -- --help
+```
+
+### Build for the web
+
+```bash
+tools/build-web.sh                   # builds app/build/web
+node web/cloudflare/dev_server.mjs   # serves it at http://localhost:8788 with the /tgftp proxy
+```
+
+See [`app/README.md`](app/README.md) for the browser's cross-origin isolation requirements and deployment to Cloudflare Pages.
+
+## Architecture
+
+All radar logic lives in Rust: decoding, palettes, projection, map geometry, annotations and loop timing. The Flutter app, the CLI and the WebAssembly build all draw from the same code, so they agree pixel for pixel on what a product looks like.
+
+```mermaid
+flowchart LR
+    NWS[("NWS tgftp<br/>HTTPS / FTP")]
+    subgraph Rust
+        fetch["darxen_fetch<br/>remote · cache · monitor"]
+        core["darxen_core<br/>parse · palette · projection<br/>map overlays · annotations"]
+        render["darxen_render<br/>wgpu · PNG / GIF"]
+        bridge["darxen_bridge<br/>flutter_rust_bridge"]
+        mapprep["darxen_mapprep<br/>shapefiles → map assets"]
+    end
+    subgraph Flutter app
+        ui["Desktop · Android<br/>Android Auto"]
+        web["Web (WASM)"]
+    end
+    proxy["Cloudflare Pages<br/>/tgftp proxy"]
+
+    NWS --> fetch --> core
+    core --> render
+    core --> bridge
+    fetch --> bridge --> ui
+    NWS --> proxy --> web
+    bridge -. wasm32 .-> web
+    mapprep -. build time .-> core
+```
+
+| Crate / directory | What it does |
+| --- | --- |
+| [`crates/darxen_core`](crates/darxen_core) | Parses NEXRAD Level III products: WMO header, Product Description Block, symbology packets, radial and raster data, bzip2. Also holds the product table and palettes, the azimuthal-equidistant radar projection, map overlay geometry, the embedded radar site and ZIP code tables, overlay text and legends, and the loop playback schedule. |
+| [`crates/darxen_fetch`](crates/darxen_fetch) | Live data from `tgftp.nws.noaa.gov`. It parses the server's `sn.0000`…`sn.0250` ring listings and fetches over HTTPS (`ureq` + rustls), falling back per request to FTP. `RadarCache` keeps validated frames on disk, and `RadarMonitor` keeps the newest scans synced about once per volume scan. |
+| [`crates/darxen_render`](crates/darxen_render) | Headless `wgpu` renderer (WGSL shaders for sweeps and map lines), CPU-drawn annotations, and GIF export, as the `darxen-render` CLI. |
+| [`crates/darxen_mapprep`](crates/darxen_mapprep) | Offline tools that turn Census and NWS shapefiles into simplified map layers, and build the radar site and ZIP code tables. |
+| [`app/`](app) | The Flutter app: map, loop bar, product toolbar, site picker and chooser. [`app/rust`](app/rust) is the `darxen_bridge` crate, and `app/android` holds the Android Auto `CarAppService`. |
+| [`web/cloudflare`](web/cloudflare) | The `app.darxen.org` Pages Function. It proxies `/tgftp/*`, because tgftp sends no CORS headers, and caches listings and frames at the edge. |
+| [`tools/`](tools) | `prepare-map-assets.sh` (regenerates the map layers) and `build-web.sh`. |
+| [`doc/`](doc) | The WSR-88D Interface Control Documents for the Level III formats, plus notes on the NWS server. |
+
+### Being a good citizen on the NWS server
+
+The NWS Telecommunications Gateway is a shared public service. Its access notice asks clients not to poll more often than the data changes, not to open many sessions at once, and not to list directories constantly. `darxen_fetch` is built around that:
+- it lists a directory only when a new scan is due;
+- it uses a single connection, one request at a time;
+- it never downloads a frame it has already cached.
+
+The web build goes through an edge cache, so however many browsers watch a site, the server sees about two listings a minute per directory.
+
+## Development
+
+```bash
+cargo test --workspace                  # GPU tests skip themselves without an adapter
+cargo clippy --workspace --all-targets
+(cd app && flutter test)                # unit and widget tests
+(cd app && flutter test integration_test/radar_render_test.dart -d linux)   # GPU render tests
+(cd web/cloudflare && npm test)         # tgftp proxy
+```
+
+After changing the bridge API in `app/rust/src/api/`, regenerate the Dart bindings with `flutter_rust_bridge_codegen generate` (from `app/`).
+
+What's next lives in [`ROADMAP.md`](ROADMAP.md). Finished work and its design notes are in [`ROADMAPPED.md`](ROADMAPPED.md).
+
+## Data and disclaimer
+
+Radar data comes from the National Weather Service and is in the public domain. Darxen is not affiliated with or endorsed by NOAA or the NWS. It is a viewer, not a source of official forecasts or warnings: for life-safety decisions, follow your local NWS office and official alerts.
+
+The bundled map layers and site tables come from U.S. Government sources. The bundled font is Noto Sans Mono, under the SIL Open Font License. See [`THIRD-PARTY.md`](THIRD-PARTY.md) for details.
+
+## License
+
+Licensed under either of
+
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or <https://www.apache.org/licenses/LICENSE-2.0>)
+- MIT license ([LICENSE-MIT](LICENSE-MIT) or <https://opensource.org/licenses/MIT>)
+
+at your option.
+
+### Contribution
+
+Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in the work by you, as defined in the Apache-2.0 license, shall be dual licensed as above, without any additional terms or conditions.

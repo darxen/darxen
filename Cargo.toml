@@ -8,6 +8,11 @@ exclude = [
 ]
 resolver = "3"
 
+[workspace.package]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/darxen/darxen"
+homepage = "https://darxen.org"
+
 # Optimise our own crates in dev builds too: the FFI glue decodes byte buffers
 # element by element and parsing/projection loops are hot. Debug info is kept.
 [profile.dev.package.darxen_core]
