@@ -316,9 +316,19 @@ class RadarLoopPlayer extends ChangeNotifier {
       _select(rangeStartIndex);
     }
     _playing = true;
-    _frameStart = clock.now();
+    _frameStart = clock.now().subtract(_resumeCredit());
     _schedule();
     notifyListeners();
+  }
+
+  /// Playing from the range's last frame (paused there, typically on the
+  /// newest scan): its dwell has already been seen, so the loop moves on
+  /// after an ordinary frame's time, the one before it, not the full dwell.
+  Duration _resumeCredit() {
+    final n = _rangeDurations.length;
+    if (n < 2 || index != rangeEndIndex) return Duration.zero;
+    final extra = _rangeDurations[n - 1] - _rangeDurations[n - 2];
+    return extra.isNegative ? Duration.zero : extra * (1 / speed);
   }
 
   void pause() {

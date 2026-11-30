@@ -106,15 +106,11 @@ void main() {
     tester,
   ) async {
     final source = StaticLoopSource(window(0, 3));
-    final player = playerFor(source);
+    final player = playerFor(source)..first();
     addTearDown(player.dispose);
     await start(tester, player);
-    expect(loopLabel(player), '▶ 4/4 · 1×');
+    expect(loopLabel(player), '▶ 1/4 · 1×');
 
-    await wait(tester, 1499);
-    expect(player.index, 3, reason: 'still dwelling on the newest');
-    await wait(tester, 1);
-    expect(player.index, 0, reason: 'wrapped to the oldest');
     await wait(tester, 249);
     expect(player.index, 0);
     await wait(tester, 1);
@@ -123,13 +119,59 @@ void main() {
     await wait(tester, 250);
     expect(player.index, 3);
     expect(preloader.focused, 'f3');
+    await wait(tester, 1499);
+    expect(player.index, 3, reason: 'still dwelling on the newest');
+    await wait(tester, 1);
+    expect(player.index, 0, reason: 'wrapped to the oldest');
+    player.pause();
+  });
+
+  testWidgets('playing from the newest frame skips its dwell the first time', (
+    tester,
+  ) async {
+    final player = playerFor(StaticLoopSource(window(0, 3)));
+    addTearDown(player.dispose);
+    expect(player.index, 3, reason: 'paused on the newest');
+    await start(tester, player);
+    await wait(tester, 249);
+    expect(player.index, 3);
+    await wait(tester, 1);
+    expect(player.index, 0, reason: 'an ordinary frame, not the 1.5 s dwell');
+    await wait(tester, 750);
+    expect(player.index, 3);
+    await wait(tester, 1499);
+    expect(player.index, 3, reason: 'the next time round it dwells');
+    await wait(tester, 1);
+    expect(player.index, 0);
+
+    // Paused on the end of a trimmed range, and at 2×.
+    player.setTrimEnd(2);
+    player.seek(2);
+    player.faster();
+    await start(tester, player);
+    await wait(tester, 124);
+    expect(player.index, 2);
+    await wait(tester, 1);
+    expect(player.index, 0);
+
+    // Paused anywhere else, the frame plays its full time.
+    player.seek(1);
+    await start(tester, player);
+    await wait(tester, 124);
+    expect(player.index, 1);
+    await wait(tester, 1);
+    expect(player.index, 2);
+    await wait(tester, 749);
+    expect(player.index, 2, reason: "the range's end dwells");
+    await wait(tester, 1);
+    expect(player.index, 0);
     player.pause();
   });
 
   testWidgets('wakes once per frame step, never per display refresh', (
     tester,
   ) async {
-    final player = playerFor(StaticLoopSource(window(0, 3)));
+    final player = playerFor(StaticLoopSource(window(0, 3)))..first();
     addTearDown(player.dispose);
     await start(tester, player);
     expect(
@@ -137,8 +179,8 @@ void main() {
       isFalse,
       reason: 'no ticker asking for frames',
     );
-    await wait(tester, 1500);
-    expect(player.index, 0);
+    await wait(tester, 250);
+    expect(player.index, 1);
     expect(tester.binding.hasScheduledFrame, isFalse);
     player.pause();
   });
@@ -146,9 +188,11 @@ void main() {
   testWidgets('a speed change keeps the share of the frame already shown', (
     tester,
   ) async {
-    final player = playerFor(StaticLoopSource(window(0, 3)));
+    final player = playerFor(StaticLoopSource(window(0, 3)))..first();
     addTearDown(player.dispose);
     await start(tester, player);
+    await wait(tester, 750);
+    expect(player.index, 3);
     await wait(tester, 750); // half of the newest frame's 1.5 s
     player.faster(); // 2×: the other half now takes 375 ms
     await wait(tester, 374);
@@ -159,14 +203,14 @@ void main() {
   });
 
   testWidgets('2× speed halves every delay', (tester) async {
-    final player = playerFor(StaticLoopSource(window(0, 3)));
+    final player = playerFor(StaticLoopSource(window(0, 3)))..first();
     addTearDown(player.dispose);
     player.faster();
     expect(player.speed, 2);
     await start(tester, player);
-    await wait(tester, 750);
+    await wait(tester, 124);
     expect(player.index, 0);
-    await wait(tester, 125);
+    await wait(tester, 1);
     expect(player.index, 1);
     expect(loopLabel(player), '▶ 2/4 · 2×');
     for (var i = 0; i < 6; i++) {
@@ -266,7 +310,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
     await tester.pump();
     expect(player.playing, isTrue);
-    await wait(tester, 1500);
+    await wait(tester, 250);
     expect(player.index, 0);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
@@ -350,7 +394,7 @@ void main() {
       final player = playerFor(controller);
       addTearDown(player.dispose);
       await start(tester, player);
-      await wait(tester, 1500);
+      await wait(tester, 250);
       await wait(tester, 250);
       expect(controller.selectedPath, 'f1');
 

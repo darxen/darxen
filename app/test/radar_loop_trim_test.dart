@@ -42,7 +42,8 @@ void main() {
     );
     await start(tester, player);
     final seen = <String>[path(player)];
-    for (final ms in [1500, 250, 250, 250, 1500]) {
+    // From the newest frame (paused there) an ordinary frame's time first.
+    for (final ms in [250, 250, 250, 250, 1500]) {
       await wait(tester, ms);
       seen.add(path(player));
     }
@@ -72,7 +73,7 @@ void main() {
       await start(tester, player);
       expect(loopLabel(player), '▶ 4/6 [2–4] · 1×');
       final seen = <String>[];
-      for (final ms in [1500, 250, 250, 1500]) {
+      for (final ms in [250, 250, 250, 1500]) {
         await wait(tester, ms);
         seen.add(path(player));
       }
@@ -81,7 +82,7 @@ void main() {
         'f2',
         'f3',
         'f1',
-      ], reason: 'f3 is the end: it dwells 1.5 s');
+      ], reason: 'f3 is the end: it dwells 1.5 s, but not when played from');
 
       // Stepping may leave the range; only playback is confined.
       player.step(2);

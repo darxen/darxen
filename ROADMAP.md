@@ -7,7 +7,6 @@
 
 Misc:
  * loading darxen.org for the first time shows a confusing blank screen before the map loads
- * when resuming an animation while paused on the last frame, don't use the longer frame delay for that last frame the first time in the loop.
  * frame load errors aren't copy/pastable, and the UX is rough. Show a short human-readable message (e.g. "Couldn't reach the radar server, showing cached data") with the technical details (error chain, URI, site/product, transport) behind a "Details" expander, as selectable text with a copy button.
  * site names (and other map labels) can render under the product selector toolbar when they're near the top of the map view. Treat the toolbar (and the other overlay corners) as keep-out regions in label placement, or inset the label area.
  * roads blend in with county lines. Give roads a distinct colour (orange or red) so the two layers read apart, and check the result against the radar palettes.
