@@ -1,6 +1,37 @@
 
 # Ready to implement
 
+## Interstates in red, with a dark casing
+
+**Goal.** Roads and county lines are both thin grey lines today (`0x80A8A8A8` solid vs `0x99B3B3B3` dashed), so they read as one mesh. Draw the highway layer in red with a thin dark outline ("casing") so it reads apart from counties and stays visible over any radar palette.
+
+**Background.**
+- `highways.shp` comes from NOAA `hways`. All 3,070 of its segments have `CLASS` "Urban Interstate" or "Rural Interstate", so the layer is interstates only. It needs one style and no road classes.
+- Orange sits on 40–45 dBZ (`#FD9500`, `#E5BC00`), the commonest storm colours. Red only collides with 50–60 dBZ (`#FD0000`, `#D40000`, `#BC0000`), with strong outbound velocity, and with the top of the spectrum width ramp. A red line drawn there needs the dark casing to stay visible. The cities and site labels already use the same dark outline colour.
+- GRLevel3 draws interstates in dark red too, so users coming from it will expect red roads.
+
+**Crate / file targets.**
+- `app/lib/widgets/radar_viewport.dart`, `standardMapOverlays`:
+  - highways: `color: Color(0xE6D02828)`, `strokeWidth: 1.25`, `casing: Color(0x99101418)`, `casingWidth: 1.0`, with `minPxPerKm` unchanged;
+  - move highways above counties. The order becomes rivers → counties → highways → states, so an interstate that runs along a county line isn't hidden under the dashes.
+- `app/lib/widgets/overlay_painter.dart`:
+  - `OverlayStyle` gains `final Color? casing` and `final double casingWidth` (default 0). Include both in `==` and `hashCode`.
+  - In `paint`, when `casing != null`, first stroke the same segments with the casing colour at width `strokeWidth + 2 * casingWidth`, using the same cap rule, then stroke the line itself. Reuse one `segmentsFor` result for both passes.
+- `crates/darxen_render/src/map.rs`:
+  - `LineStyle` gains `casing: Option<([u8; 4], f32)>` (colour and width per side), `None` for the other layers.
+  - Update `STANDARD_LAYERS` to the same colours, widths and order as the Dart stack. The doc comment already says the two must match.
+- `crates/darxen_render/src/gpu.rs`: for a style with a casing, draw the layer's vertex buffer twice. The first pass is a casing bind group (`line_style` with the casing colour and `half_width_px = width_px / 2 + casing_width`); the second is the normal style. Dashed layers don't use a casing, so the dash cache is unaffected.
+- `crates/darxen_render/tests/*`, `crates/darxen_core/tests/overlay_test.rs`: update any `LineStyle { .. }` literals for the new field.
+
+**Verification.**
+- `app/test/map_layers_test.dart`:
+  - the standard stack's order is rivers, counties, highways, states;
+  - the highway style has a casing and the county style doesn't;
+  - existing visibility tests still pass, e.g. `drawnAt(0.45)` still draws highways.
+- A Dart widget/painter test that records the canvas calls: a cased layer issues two `drawRawPoints` calls (casing first and wider), and an uncased layer issues one.
+- `darxen_render` test: render one horizontal cased line across a solid `#D40000` quad (or a raster filled with a 55 dBZ level). The pixel at the line's centre is the road red, and the pixels just above and below are darker than both the road and the background.
+- Visual check with `darxen-render --live KTBW --overlays-dir app/assets/shapefiles` for N0Q, N0U and NET (or a stored sample with a 50+ dBZ core over I-4/I-75), and in the app at a county-level zoom. Interstates read as red lines apart from the grey county dashes, and stay traceable through red cores and outbound velocity.
+
 # Planning
 
 ## Known issues
@@ -9,7 +40,6 @@ Misc:
  * loading darxen.org for the first time shows a confusing blank screen before the map loads
  * frame load errors aren't copy/pastable, and the UX is rough. Show a short human-readable message (e.g. "Couldn't reach the radar server, showing cached data") with the technical details (error chain, URI, site/product, transport) behind a "Details" expander, as selectable text with a copy button.
  * site names (and other map labels) can render under the product selector toolbar when they're near the top of the map view. Treat the toolbar (and the other overlay corners) as keep-out regions in label placement, or inset the label area.
- * roads blend in with county lines. Give roads a distinct colour (orange or red) so the two layers read apart, and check the result against the radar palettes.
  * Darxen's Android Auto app doesn't appear in a real car (tested with a Pioneer head unit), only on the Desktop Head Unit. Android Auto lists a templated Car App Library app only if it trusts how the app was installed: Play has to vouch for it, which means an account on the phone owns it in its Play library with a matching signing key. Android Auto's "Unknown sources" developer setting doesn't cover templated apps, and `adb install -i com.android.vending` doesn't help, because Android Auto reads the install's initiating package (`com.android.shell`), not the recorded installer. The DHU skips these checks. Fix: install through a Play internal testing track (see the Play Store item under New features).
  * the car screen can leave its "Darxen car" virtual displays behind: a bug report after several DHU and car sessions listed six of them still alive in SurfaceFlinger. Check that `DarxenCarScreen.release()` runs on every way a session ends (surface destroyed, session destroyed, process kept alive between connections), and release the display when the screen's lifecycle is destroyed.
  * once a remembered radar opens there's no way to opt back in to location: "Use my location" is only on the first-run welcome card, and `G` only recentres an existing fix. After saying no to the browser's prompt (the web asks once per load until the grant is permanent or refused), the user is stuck, and Firefox's site-permissions panel lists location only after the site has asked. Add a "My location" map button: with a fix it recentres (like `G`); without one it calls `request()` (opting back in) and shows the dot; when the browser has blocked the site it says so ("Location is blocked for this site; allow it from the address bar").
