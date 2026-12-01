@@ -303,15 +303,15 @@ fn line_through_the_radar(raster: &RadarRaster) -> ParsedLayer {
 }
 
 #[test]
-fn a_cased_interstate_stays_visible_over_a_red_core() {
-    // A 4 × 4 grid of 50 km cells, all 55 dBZ (a red core: #D40000).
+fn a_cased_interstate_stays_visible_over_a_yellow_core() {
+    // A 4 × 4 grid of 50 km cells, all the reflectivity palette's yellow
+    // (#E5BC00), the radar colour closest to the interstates' muted yellow.
     let mut raster = RadarRaster::mock();
     raster.geometry = SweepGeometry::Grid { cols: 4, rows: 4, cell_km: 50.0 };
     raster.max_range_km = 100.0;
-    let core = (0..=255u8).find(|&l| raster.value_of(l) == Some(55.0)).unwrap();
+    let yellow = [0xE5, 0xBC, 0x00, 0xFF];
+    let core = (0..=255u8).find(|&l| raster.color(l) == yellow).expect("the palette has #E5BC00");
     raster.levels = vec![core; 16];
-    let red = raster.color(core);
-    assert_eq!(red, [0xD4, 0x00, 0x00, 0xFF]);
 
     let (_, highways) = darxen_render::STANDARD_LAYERS.into_iter().find(|(name, _)| *name == "highways.shp").unwrap();
     let ([cr, cg, cb, ca], casing_px) = highways.casing.expect("interstates have a casing");
@@ -323,13 +323,13 @@ fn a_cased_interstate_stays_visible_over_a_red_core() {
     let rgba = renderer.render_rgba(&raster, &[Overlay { layer: &layer, style: highways }], &options).unwrap();
 
     let (x, y) = (SIZE / 2 + 6, SIZE / 2); // 2 km east of the radar
-    assert_eq!(pixel(&rgba, SIZE, x, y - 10), red, "away from the line: the core");
+    assert_eq!(pixel(&rgba, SIZE, x, y - 10), yellow, "away from the line: the core");
     // Straight-alpha "over", channel by channel.
     let over = |top: [u8; 4], under: [u8; 3]| -> [u8; 3] {
         let a = f32::from(top[3]) / 255.0;
         std::array::from_fn(|i| (f32::from(top[i]) * a + f32::from(under[i]) * (1.0 - a)).round() as u8)
     };
-    let cased = over([cr, cg, cb, ca], [0xD4, 0, 0]);
+    let cased = over([cr, cg, cb, ca], [0xE5, 0xBC, 0]);
     let road = over(highways.color, cased);
     let close = |p: [u8; 4], want: [u8; 3], what: &str| {
         assert!(
@@ -337,7 +337,7 @@ fn a_cased_interstate_stays_visible_over_a_red_core() {
             "{what}: {p:?}, expected about {want:?}"
         );
     };
-    close(pixel(&rgba, SIZE, x, y), road, "the line's centre is the road red");
+    close(pixel(&rgba, SIZE, x, y), road, "the line's centre is the road colour");
     // One pixel either side: past the 1.25 px line, within its 1 px casing.
     assert!(casing_px >= 1.0);
     let brightness = |p: [u8; 3]| p.iter().map(|&c| u32::from(c)).sum::<u32>();
@@ -346,6 +346,6 @@ fn a_cased_interstate_stays_visible_over_a_red_core() {
         // overlaps itself at the polyline's joints, so only compare.
         let p = pixel(&rgba, SIZE, x, edge);
         let b = brightness([p[0], p[1], p[2]]);
-        assert!(b < brightness(road) && b < brightness([0xD4, 0, 0]), "row {edge} is darker than both: {p:?}");
+        assert!(b < brightness(road) && b < brightness([0xE5, 0xBC, 0]), "row {edge} is darker than both: {p:?}");
     }
 }

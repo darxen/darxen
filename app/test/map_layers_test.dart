@@ -553,7 +553,7 @@ void main() {
   group('interstates', () {
     final byAsset = {for (final s in standardMapOverlays) s.asset.split('/').last: s};
 
-    test('are drawn red with a dark casing, above the county dashes', () {
+    test('are drawn muted yellow with a dark casing, above the county dashes', () {
       expect(standardMapOverlays.map((s) => s.asset.split('/').last), [
         'rivers.shp',
         'counties.shp',
@@ -561,7 +561,7 @@ void main() {
         'states.shp',
       ]);
       final highways = byAsset['highways.shp']!;
-      expect(highways.color, const Color(0xE6D02828));
+      expect(highways.color, const Color(0xE6D0B128));
       expect(highways.strokeWidth, 1.25);
       expect(highways.casing, const Color(0x99101418));
       expect(highways.casingWidth, 1.0);
@@ -587,7 +587,7 @@ void main() {
       final [(casingPts, casing), (linePts, line), (plainPts, plainPaint)] = canvas.strokes;
       expect(casing.color.toARGB32(), 0x99101418);
       expect(casing.strokeWidth, closeTo(1.25 + 2 * 1.0, 1e-9));
-      expect(line.color.toARGB32(), 0xE6D02828);
+      expect(line.color.toARGB32(), 0xE6D0B128);
       expect(line.strokeWidth, closeTo(1.25, 1e-9));
       expect(casing.strokeCap, line.strokeCap);
       expect(identical(casingPts, linePts), isTrue, reason: 'one segmentsFor result for both passes');

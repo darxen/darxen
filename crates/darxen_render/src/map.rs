@@ -34,11 +34,12 @@ pub const STANDARD_LAYERS: [(&str, LineStyle); 4] = [
         "counties.shp",
         LineStyle { color: [0xB3, 0xB3, 0xB3, 0x99], width_px: 0.75, dash_px: Some([4.0, 3.0]), casing: None },
     ),
-    // Interstates: red, cased in dark so they stay visible over red cores.
+    // Interstates: muted yellow, cased in dark so they stay visible over
+    // radar colours close to theirs.
     (
         "highways.shp",
         LineStyle {
-            color: [0xD0, 0x28, 0x28, 0xE6],
+            color: [0xD0, 0xB1, 0x28, 0xE6],
             width_px: 1.25,
             dash_px: None,
             casing: Some(([0x10, 0x14, 0x18, 0x99], 1.0)),
