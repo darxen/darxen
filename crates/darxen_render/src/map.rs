@@ -18,6 +18,28 @@ pub struct LineStyle {
     pub casing: Option<([u8; 4], f32)>,
 }
 
+/// Solid segments drawn over a single frame, above the map layers: a
+/// frame's warning polygons.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FrameLines {
+    /// `[x1, y1, x2, y2, …]` km from the radar, x east, y north.
+    pub segments_km: Vec<f32>,
+    pub style: LineStyle,
+}
+
+impl FrameLines {
+    /// A closed ring of (x, y) km as segments.
+    pub fn ring(ring: &[(f32, f32)], style: LineStyle) -> Self {
+        let segments_km = ring
+            .iter()
+            .zip(ring.iter().cycle().skip(1))
+            .take(if ring.first() == ring.last() { ring.len().saturating_sub(1) } else { ring.len() })
+            .flat_map(|(&(x1, y1), &(x2, y2))| [x1, y1, x2, y2])
+            .collect();
+        FrameLines { segments_km, style }
+    }
+}
+
 /// A parsed line layer and its style, projected around a radar site by
 /// [`crate::Renderer::prepare_site`].
 #[derive(Debug, Clone, Copy)]

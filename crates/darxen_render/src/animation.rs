@@ -17,7 +17,7 @@ use gif::{DisposalMethod, Frame, Repeat};
 
 use darxen_core::radar::RadarRaster;
 
-use crate::{FrameOptions, MapDetail, Overlay, PreparedSite, RenderError, Renderer};
+use crate::{FrameLines, FrameOptions, MapDetail, Overlay, PreparedSite, RenderError, Renderer};
 
 /// Receives straight-alpha RGBA frames in display order.
 pub trait AnimationEncoder {
@@ -241,8 +241,9 @@ pub struct AnimationReport {
 /// [`PALETTE_SAMPLE_FRAMES`] frames spread over the loop (first and newest
 /// included) are rendered for the palette, then every frame is rendered and
 /// encoded in turn. `load(i)` decodes frame `i` (it is called again for
-/// sampled frames), and `decorate(i, raster, rgba)` draws over a rendered
-/// frame (annotations). The map is projected once for the view
+/// sampled frames), `frame_lines(i, raster)` gives lines for that frame
+/// alone (its warning polygons), and `decorate(i, raster, rgba)` draws over
+/// a rendered frame (annotations). The map is projected once for the view
 /// ([`MapDetail::for_view`]), and again only when a frame's site, or the
 /// detail its range calls for, differs.
 #[allow(clippy::too_many_arguments)]
@@ -254,6 +255,7 @@ pub fn render_animation(
     overlays: &[Overlay<'_>],
     options: &FrameOptions,
     delays: &[Duration],
+    mut frame_lines: impl FnMut(usize, &RadarRaster) -> Vec<FrameLines>,
     mut decorate: impl FnMut(usize, &RadarRaster, &mut [u8]),
 ) -> Result<AnimationReport, RenderError> {
     if delays.len() != count {
@@ -271,7 +273,8 @@ pub fn render_animation(
         if !overlays.is_empty() && !reusable {
             site = Some(renderer.prepare_site(raster.site_lat, raster.site_lon, detail, overlays)?);
         }
-        let mut rgba = renderer.render_prepared_rgba(&sweep, site.as_ref(), options)?;
+        let lines = frame_lines(i, &raster);
+        let mut rgba = renderer.render_prepared_with_lines_rgba(&sweep, site.as_ref(), &lines, options)?;
         decorate(i, &raster, &mut rgba);
         Ok(rgba)
     };

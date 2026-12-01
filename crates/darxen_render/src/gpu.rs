@@ -25,7 +25,7 @@ use darxen_core::{
 };
 use wgpu::util::DeviceExt;
 
-use crate::{base_px_per_km, map::dash_segments, FrameOptions, Geometry, MapDetail, Overlay, RenderError};
+use crate::{base_px_per_km, map::dash_segments, FrameLines, FrameOptions, Geometry, MapDetail, Overlay, RenderError};
 
 /// Framebuffer format: plain (non-sRGB) RGBA8, so palette bytes come out
 /// unchanged, matching the Flutter renderer.
@@ -96,6 +96,21 @@ impl ViewUniform {
         }
         view
     }
+}
+
+/// Rejects dash lengths and casing widths the shader can't draw.
+fn check_style(style: &crate::LineStyle) -> Result<(), RenderError> {
+    if let Some([on, off]) = style.dash_px
+        && !(on.is_finite() && off.is_finite() && on > 0.0 && off > 0.0)
+    {
+        return Err(RenderError::InvalidStyle(format!("dash lengths must be positive, got {on}/{off}")));
+    }
+    if let Some((_, width)) = style.casing
+        && !(width.is_finite() && width >= 0.0)
+    {
+        return Err(RenderError::InvalidStyle(format!("casing width must be non-negative, got {width}")));
+    }
+    Ok(())
 }
 
 /// `LineStyle` in `lines.wgsl`.
@@ -359,16 +374,7 @@ impl Renderer {
         let mut layers = Vec::with_capacity(overlays.len());
         for overlay in overlays {
             let style = overlay.style;
-            if let Some([on, off]) = style.dash_px
-                && !(on.is_finite() && off.is_finite() && on > 0.0 && off > 0.0)
-            {
-                return Err(RenderError::InvalidStyle(format!("dash lengths must be positive, got {on}/{off}")));
-            }
-            if let Some((_, width)) = style.casing
-                && !(width.is_finite() && width >= 0.0)
-            {
-                return Err(RenderError::InvalidStyle(format!("casing width must be non-negative, got {width}")));
-            }
+            check_style(&style)?;
             let coords = match detail.tolerance_km {
                 0.0 => overlay.layer.project(&projection).coords,
                 tolerance => overlay.layer.project_lod(&projection, &[tolerance]).remove(0).coords,
@@ -434,6 +440,19 @@ impl Renderer {
         site: Option<&PreparedSite>,
         options: &FrameOptions,
     ) -> Result<Vec<u8>, RenderError> {
+        self.render_prepared_with_lines_rgba(sweep, site, &[], options)
+    }
+
+    /// [`render_prepared_rgba`](Self::render_prepared_rgba), with `lines`
+    /// for this frame alone (warning polygons) drawn over the map layers,
+    /// in order. They are uploaded for this call only.
+    pub fn render_prepared_with_lines_rgba(
+        &self,
+        sweep: &PreparedSweep,
+        site: Option<&PreparedSite>,
+        lines: &[FrameLines],
+        options: &FrameOptions,
+    ) -> Result<Vec<u8>, RenderError> {
         if sweep.renderer_id != self.id || site.is_some_and(|s| s.renderer_id != self.id) {
             return Err(RenderError::ForeignResource);
         }
@@ -466,6 +485,15 @@ impl Renderer {
             )),
             _ => None,
         };
+
+        // This frame's own lines: each casing (if any), then its line.
+        let mut frame_lines = Vec::with_capacity(lines.len());
+        for l in lines {
+            check_style(&l.style)?;
+            let Some(segments) = self.segments(&l.segments_km) else { continue };
+            let casing = l.style.casing.map(|(color, width)| self.casing_style(l.style, color, width));
+            frame_lines.push((casing, self.line_style(l.style), segments));
+        }
 
         let mut targets = self.lock_targets();
         let targets = match &mut *targets {
@@ -515,6 +543,18 @@ impl Renderer {
                             pass.set_bind_group(1, style, &[]);
                             pass.draw(0..6, 0..segments.count);
                         }
+                    }
+                }
+            }
+
+            if !frame_lines.is_empty() {
+                pass.set_pipeline(&self.line_pipeline);
+                pass.set_bind_group(0, &self.view_group, &[]);
+                for (casing, style, segments) in &frame_lines {
+                    pass.set_vertex_buffer(0, segments.buffer.slice(..));
+                    for style in casing.iter().chain([style]) {
+                        pass.set_bind_group(1, style, &[]);
+                        pass.draw(0..6, 0..segments.count);
                     }
                 }
             }

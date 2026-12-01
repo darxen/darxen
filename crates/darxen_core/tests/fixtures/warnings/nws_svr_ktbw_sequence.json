@@ -1,0 +1,269 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:test.NEW",
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -82.5,
+       27.8
+      ],
+      [
+       -82.0,
+       27.8
+      ],
+      [
+       -82.0,
+       28.1
+      ],
+      [
+       -82.5,
+       28.1
+      ],
+      [
+       -82.5,
+       27.8
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "urn:oid:test.NEW",
+    "sent": "2026-11-30T18:00:00-05:00",
+    "effective": "2026-11-30T18:00:00-05:00",
+    "expires": "2026-11-30T18:45:00-05:00",
+    "ends": "2026-11-30T18:45:00-05:00",
+    "status": "Actual",
+    "messageType": "Alert",
+    "event": "Severe Thunderstorm Warning",
+    "senderName": "NWS Tampa Bay Ruskin FL",
+    "headline": "Severe Thunderstorm Warning (NEW) by NWS Tampa Bay Ruskin FL",
+    "description": "At 600 PM EST, a severe thunderstorm was located near Brandon, moving east at 25 mph.\n\nHAZARD...60 mph wind gusts and quarter size hail.",
+    "NWSheadline": null,
+    "parameters": {
+     "VTEC": [
+      "/O.NEW.KTBW.SV.W.0101.261130T2300Z-261130T2345Z/"
+     ],
+     "eventMotionDescription": [
+      "2026-11-30T23:00:00-00:00...storm...270DEG...22KT...27.94,-82.29"
+     ],
+     "maxWindGust": [
+      "60 MPH"
+     ],
+     "maxHailSize": [
+      "1.00"
+     ],
+     "thunderstormDamageThreat": [
+      "CONSIDERABLE"
+     ]
+    }
+   }
+  },
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:test.CON",
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -82.3,
+       27.85
+      ],
+      [
+       -82.0,
+       27.85
+      ],
+      [
+       -82.0,
+       28.05
+      ],
+      [
+       -82.3,
+       28.05
+      ],
+      [
+       -82.3,
+       27.85
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "urn:oid:test.CON",
+    "sent": "2026-11-30T18:20:00-05:00",
+    "effective": "2026-11-30T18:20:00-05:00",
+    "expires": "2026-11-30T18:45:00-05:00",
+    "ends": "2026-11-30T18:45:00-05:00",
+    "status": "Actual",
+    "messageType": "Update",
+    "event": "Severe Thunderstorm Warning",
+    "senderName": "NWS Tampa Bay Ruskin FL",
+    "headline": "Severe Thunderstorm Warning (CON) by NWS Tampa Bay Ruskin FL",
+    "description": "At 600 PM EST, a severe thunderstorm was located near Brandon, moving east at 25 mph.\n\nHAZARD...60 mph wind gusts and quarter size hail.",
+    "NWSheadline": null,
+    "parameters": {
+     "VTEC": [
+      "/O.CON.KTBW.SV.W.0101.000000T0000Z-261130T2345Z/"
+     ],
+     "eventMotionDescription": [
+      "2026-11-30T23:00:00-00:00...storm...270DEG...22KT...27.94,-82.29"
+     ],
+     "maxWindGust": [
+      "60 MPH"
+     ],
+     "maxHailSize": [
+      "1.00"
+     ],
+     "thunderstormDamageThreat": [
+      "CONSIDERABLE"
+     ]
+    }
+   }
+  },
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:test.EXP",
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -82.3,
+       27.85
+      ],
+      [
+       -82.0,
+       27.85
+      ],
+      [
+       -82.0,
+       28.05
+      ],
+      [
+       -82.3,
+       28.05
+      ],
+      [
+       -82.3,
+       27.85
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "urn:oid:test.EXP",
+    "sent": "2026-11-30T18:45:00-05:00",
+    "effective": "2026-11-30T18:45:00-05:00",
+    "expires": "2026-11-30T18:45:00-05:00",
+    "ends": "2026-11-30T18:45:00-05:00",
+    "status": "Actual",
+    "messageType": "Update",
+    "event": "Severe Thunderstorm Warning",
+    "senderName": "NWS Tampa Bay Ruskin FL",
+    "headline": "Severe Thunderstorm Warning (EXP) by NWS Tampa Bay Ruskin FL",
+    "description": "At 600 PM EST, a severe thunderstorm was located near Brandon, moving east at 25 mph.\n\nHAZARD...60 mph wind gusts and quarter size hail.",
+    "NWSheadline": null,
+    "parameters": {
+     "VTEC": [
+      "/O.EXP.KTBW.SV.W.0101.000000T0000Z-261130T2345Z/"
+     ],
+     "eventMotionDescription": [
+      "2026-11-30T23:00:00-00:00...storm...270DEG...22KT...27.94,-82.29"
+     ],
+     "maxWindGust": [
+      "60 MPH"
+     ],
+     "maxHailSize": [
+      "1.00"
+     ],
+     "thunderstormDamageThreat": [
+      "CONSIDERABLE"
+     ]
+    }
+   }
+  },
+  {
+   "id": "urn:oid:test.NEW.102",
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -82.9,
+       27.4
+      ],
+      [
+       -82.6,
+       27.4
+      ],
+      [
+       -82.6,
+       27.6
+      ],
+      [
+       -82.9,
+       27.6
+      ],
+      [
+       -82.9,
+       27.4
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "urn:oid:test.NEW.102",
+    "sent": "2026-11-30T18:10:00-05:00",
+    "effective": "2026-11-30T18:10:00-05:00",
+    "expires": "2026-11-30T19:00:00-05:00",
+    "ends": "2026-11-30T19:00:00-05:00",
+    "status": "Actual",
+    "messageType": "Alert",
+    "event": "Severe Thunderstorm Warning",
+    "senderName": "NWS Tampa Bay Ruskin FL",
+    "headline": "Severe Thunderstorm Warning (NEW) by NWS Tampa Bay Ruskin FL",
+    "description": "At 600 PM EST, a severe thunderstorm was located near Brandon, moving east at 25 mph.\n\nHAZARD...60 mph wind gusts and quarter size hail.",
+    "NWSheadline": null,
+    "parameters": {
+     "VTEC": [
+      "/O.NEW.KTBW.SV.W.0102.261130T2310Z-261201T0000Z/"
+     ],
+     "eventMotionDescription": [
+      "2026-11-30T23:00:00-00:00...storm...270DEG...22KT...27.94,-82.29"
+     ],
+     "maxWindGust": [
+      "60 MPH"
+     ],
+     "maxHailSize": [
+      "1.00"
+     ],
+     "thunderstormDamageThreat": [
+      "CONSIDERABLE"
+     ]
+    }
+   }
+  },
+  {
+   "id": "urn:oid:test.watch",
+   "type": "Feature",
+   "geometry": null,
+   "properties": {
+    "sent": "2026-11-30T17:00:00-05:00",
+    "expires": "2026-11-30T23:00:00-05:00",
+    "messageType": "Alert",
+    "event": "Severe Thunderstorm Warning",
+    "parameters": {
+     "VTEC": [
+      "/O.NEW.KTBW.SV.W.0100.261130T2200Z-261201T0400Z/"
+     ]
+    }
+   }
+  }
+ ]
+}

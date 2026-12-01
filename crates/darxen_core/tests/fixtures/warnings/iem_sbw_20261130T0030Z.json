@@ -1,0 +1,1116 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "id": "MLB.FL.W.0006.2026-11-29T13:11:00Z",
+   "properties": {
+    "status": "CON",
+    "phenomena": "FL",
+    "significance": "W",
+    "ps": "Flood Warning",
+    "wfo": "MLB",
+    "eventid": 6,
+    "polygon_begin": "2026-11-29T13:11:00Z",
+    "polygon_end": "2026-11-30T00:45:00Z",
+    "expire": "2026-12-20T13:11:00Z",
+    "hvtec_nwsli": "COCF1",
+    "year": 2026,
+    "product_id": "202611291311-KMLB-WGUS82-FLSMLB",
+    "issue": "2026-11-02T19:15:00Z",
+    "expire_utc": "2026-12-20T13:11:00Z",
+    "href": "https://mesonet.agron.iastate.edu/vtec/?year=2026&wfo=KMLB&phenomena=FL&significance=W&eventid=0006",
+    "link": "<a href='https://mesonet.agron.iastate.edu/vtec/?year=2026&wfo=KMLB&phenomena=FL&significance=W&eventid=0006'>Flood Warning 6</a> &nbsp; ",
+    "windtag": null,
+    "hailtag": null,
+    "tornadotag": null,
+    "damagetag": null,
+    "waterspouttag": null,
+    "is_emergency": false,
+    "is_pds": false,
+    "windthreat": null,
+    "hailthreat": null,
+    "product_signature": "Tollefsen",
+    "floodtag_damage": null,
+    "squalltag": null,
+    "max_windtag": null,
+    "max_hailtag": null,
+    "max_is_pds": false,
+    "max_is_emergency": false,
+    "max_floodtag_damage": null
+   },
+   "geometry": {
+    "type": "MultiPolygon",
+    "coordinates": [
+     [
+      [
+       [
+        -80.99,
+        28.54
+       ],
+       [
+        -80.9,
+        28.55
+       ],
+       [
+        -80.8,
+        28.35
+       ],
+       [
+        -80.72,
+        28.05
+       ],
+       [
+        -80.99,
+        28.54
+       ]
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "MHX.FL.W.0004.2026-11-29T17:09:00Z",
+   "properties": {
+    "status": "EXT",
+    "phenomena": "FL",
+    "significance": "W",
+    "ps": "Flood Warning",
+    "wfo": "MHX",
+    "eventid": 4,
+    "polygon_begin": "2026-11-29T17:09:00Z",
+    "polygon_end": "2026-11-30T00:52:00Z",
+    "expire": "2026-12-20T17:09:00Z",
+    "hvtec_nwsli": "HOKN7",
+    "year": 2026,
+    "product_id": "202611291709-KMHX-WGUS82-FLSMHX",
+    "issue": "2026-11-29T17:09:00Z",
+    "expire_utc": "2026-12-20T17:09:00Z",
+    "href": "https://mesonet.agron.iastate.edu/vtec/?year=2026&wfo=KMHX&phenomena=FL&significance=W&eventid=0004",
+    "link": "<a href='https://mesonet.agron.iastate.edu/vtec/?year=2026&wfo=KMHX&phenomena=FL&significance=W&eventid=0004'>Flood Warning 4</a> &nbsp; ",
+    "windtag": null,
+    "hailtag": null,
+    "tornadotag": null,
+    "damagetag": null,
+    "waterspouttag": null,
+    "is_emergency": false,
+    "is_pds": false,
+    "windthreat": null,
+    "hailthreat": null,
+    "product_signature": "RJ",
+    "floodtag_damage": null,
+    "squalltag": null,
+    "max_windtag": null,
+    "max_hailtag": null,
+    "max_is_pds": false,
+    "max_is_emergency": false,
+    "max_floodtag_damage": null
+   },
+   "geometry": {
+    "type": "MultiPolygon",
+    "coordinates": [
+     [
+      [
+       [
+        -77.66,
+        35.5
+       ],
+       [
+        -77.46,
+        35.44
+       ],
+       [
+        -77.5,
+        35.39
+       ],
+       [
+        -77.74,
+        35.45
+       ],
+       [
+        -77.83,
+        35.59
+       ],
+       [
+        -77.8,
+        35.59
+       ],
+       [
+        -77.77,
+        35.61
+       ],
+       [
+        -77.66,
+        35.5
+       ]
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "BOX.FL.W.0012.2026-11-29T15:50:00Z",
+   "properties": {
+    "status": "CON",
+    "phenomena": "FL",
+    "significance": "W",
+    "ps": "Flood Warning",
+    "wfo": "BOX",
+    "eventid": 12,
+    "polygon_begin": "2026-11-29T15:50:00Z",
+    "polygon_end": "2026-11-30T02:00:00Z",
+    "expire": "2026-11-30T12:00:00Z",
+    "hvtec_nwsli": "BDGM3",
+    "year": 2026,
+    "product_id": "202611291550-KBOX-WGUS81-FLSBOX",
+    "issue": "2026-11-27T19:57:00Z",
+    "expire_utc": "2026-11-30T12:00:00Z",
+    "href": "https://mesonet.agron.iastate.edu/vtec/?year=2026&wfo=KBOX&phenomena=FL&significance=W&eventid=0012",
+    "link": "<a href='https://mesonet.agron.iastate.edu/vtec/?year=2026&wfo=KBOX&phenomena=FL&significance=W&eventid=0012'>Flood Warning 12</a> &nbsp; ",
+    "windtag": null,
+    "hailtag": null,
+    "tornadotag": null,
+    "damagetag": null,
+    "waterspouttag": null,
+    "is_emergency": false,
+    "is_pds": false,
+    "windthreat": null,
+    "hailthreat": null,
+    "product_signature": "BW",
+    "floodtag_damage": null,
+    "squalltag": null,
+    "max_windtag": null,
+    "max_hailtag": null,
+    "max_is_pds": false,
+    "max_is_emergency": false,
+    "max_floodtag_damage": null
+   },
+   "geometry": {
+    "type": "MultiPolygon",
+    "coordinates": [
+     [
+      [
+       [
+        -71.19,
+        41.82
+       ],
+       [
+        -70.97,
+        42.02
+       ],
+       [
+        -70.87,
+        41.94
+       ],
+       [
+        -71.1,
+        41.77
+       ],
+       [
+        -71.19,
+        41.82
+       ]
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "BOX.FL.W.0013.2026-11-29T15:50:00Z",
+   "properties": {
+    "status": "EXT",
+    "phenomena": "FL",
+    "significance": "W",
+    "ps": "Flood Warning",
+    "wfo": "BOX",
+    "eventid": 13,
+    "polygon_begin": "2026-11-29T15:50:00Z",
+    "polygon_end": "2026-11-30T02:00:00Z",
+    "expire": "2026-12-20T15:50:00Z",
+    "hvtec_nwsli": "WODR1",
+    "year": 2026,
+    "product_id": "202611291550-KBOX-WGUS81-FLSBOX",
+    "issue": "2026-11-29T06:00:00Z",
+    "expire_utc": "2026-12-20T15:50:00Z",
+    "href": "https://mesonet.agron.iastate.edu/vtec/?year=2026&wfo=KBOX&phenomena=FL&significance=W&eventid=0013",
+    "link": "<a href='https://mesonet.agron.iastate.edu/vtec/?year=2026&wfo=KBOX&phenomena=FL&significance=W&eventid=0013'>Flood Warning 13</a> &nbsp; ",
+    "windtag": null,
+    "hailtag": null,
+    "tornadotag": null,
+    "damagetag": null,
+    "waterspouttag": null,
+    "is_emergency": false,
+    "is_pds": false,
+    "windthreat": null,
+    "hailthreat": null,
+    "product_signature": "BW",
+    "floodtag_damage": null,
+    "squalltag": null,
+    "max_windtag": null,
+    "max_hailtag": null,
+    "max_is_pds": false,
+    "max_is_emergency": false,
+    "max_floodtag_damage": null
+   },
+   "geometry": {
+    "type": "MultiPolygon",
+    "coordinates": [
+     [
+      [
+       [
+        -71.77,
+        41.37
+       ],
+       [
+        -71.79,
+        41.45
+       ],
+       [
+        -71.6,
+        41.48
+       ],
+       [
+        -71.58,
+        41.39
+       ],
+       [
+        -71.77,
+        41.37
+       ]
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "MHX.FL.W.0003.2026-11-29T17:15:00Z",
+   "properties": {
+    "status": "EXT",
+    "phenomena": "FL",
+    "significance": "W",
+    "ps": "Flood Warning",
+    "wfo": "MHX",
+    "eventid": 3,
+    "polygon_begin": "2026-11-29T17:15:00Z",
+    "polygon_end": "2026-11-30T00:52:00Z",
+    "expire": "2026-11-30T21:18:00Z",
+    "hvtec_nwsli": "CHIN7",
+    "year": 2026,
+    "product_id": "202611291715-KMHX-WGUS82-FLSMHX",
+    "issue": "2026-11-29T09:39:00Z",
+    "expire_utc": "2026-11-30T21:18:00Z",
+    "href": "https://mesonet.agron.iastate.edu/vtec/?year=2026&wfo=KMHX&phenomena=FL&significance=W&eventid=0003",
+    "link": "<a href='https://mesonet.agron.iastate.edu/vtec/?year=2026&wfo=KMHX&phenomena=FL&significance=W&eventid=0003'>Flood Warning 3</a> &nbsp; ",
+    "windtag": null,
+    "hailtag": null,
+    "tornadotag": null,
+    "damagetag": null,
+    "waterspouttag": null,
+    "is_emergency": false,
+    "is_pds": false,
+    "windthreat": null,
+    "hailthreat": null,
+    "product_signature": "DAG",
+    "floodtag_damage": null,
+    "squalltag": null,
+    "max_windtag": null,
+    "max_hailtag": null,
+    "max_is_pds": false,
+    "max_is_emergency": false,
+    "max_floodtag_damage": null
+   },
+   "geometry": {
+    "type": "MultiPolygon",
+    "coordinates": [
+     [
+      [
+       [
+        -77.79,
+        34.99
+       ],
+       [
+        -77.77,
+        34.81
+       ],
+       [
+        -77.86,
+        34.72
+       ],
+       [
+        -77.98,
+        34.72
+       ],
+       [
+        -77.92,
+        34.82
+       ],
+       [
+        -77.95,
+        34.98
+       ],
+       [
+        -77.79,
+        34.99
+       ]
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "TAE.MA.W.0475.2026-11-29T22:44:00Z",
+   "properties": {
+    "status": "NEW",
+    "phenomena": "MA",
+    "significance": "W",
+    "ps": "Marine Warning",
+    "wfo": "TAE",
+    "eventid": 475,
+    "polygon_begin": "2026-11-29T22:44:00Z",
+    "polygon_end": "2026-11-30T00:45:00Z",
+    "expire": "2026-11-30T00:45:00Z",
+    "hvtec_nwsli": null,
+    "year": 2026,
+    "product_id": "202611292244-KTAE-WHUS52-SMWTAE",
+    "issue": "2026-11-29T22:44:00Z",
+    "expire_utc": "2026-11-30T00:45:00Z",
+    "href": "https://mesonet.agron.iastate.edu/vtec/?year=2026&wfo=KTAE&phenomena=MA&significance=W&eventid=0475",
+    "link": "<a href='https://mesonet.agron.iastate.edu/vtec/?year=2026&wfo=KTAE&phenomena=MA&significance=W&eventid=0475'>Marine Warning 475</a> &nbsp; ",
+    "windtag": 34.0,
+    "hailtag": 0.0,
+    "tornadotag": null,
+    "damagetag": null,
+    "waterspouttag": "POSSIBLE",
+    "is_emergency": false,
+    "is_pds": false,
+    "windthreat": null,
+    "hailthreat": null,
+    "product_signature": "21-WD",
+    "floodtag_damage": null,
+    "squalltag": null,
+    "max_windtag": 34.0,
+    "max_hailtag": 0.0,
+    "max_is_pds": false,
+    "max_is_emergency": false,
+    "max_floodtag_damage": null
+   },
+   "geometry": {
+    "type": "MultiPolygon",
+    "coordinates": [
+     [
+      [
+       [
+        -86.28,
+        30.38
+       ],
+       [
+        -85.9,
+        30.27
+       ],
+       [
+        -85.84,
+        30.37
+       ],
+       [
+        -85.75,
+        30.37
+       ],
+       [
+        -85.7,
+        30.31
+       ],
+       [
+        -85.63,
+        30.36
+       ],
+       [
+        -85.52,
+        30.23
+       ],
+       [
+        -85.6,
+        30.19
+       ],
+       [
+        -85.49,
+        30.18
+       ],
+       [
+        -85.35,
+        30.03
+       ],
+       [
+        -85.41,
+        29.99
+       ],
+       [
+        -85.26,
+        29.82
+       ],
+       [
+        -85.25,
+        29.73
+       ],
+       [
+        -85.2,
+        29.73
+       ],
+       [
+        -85.23,
+        28.6
+       ],
+       [
+        -85.98,
+        28.84
+       ],
+       [
+        -86.24,
+        29.05
+       ],
+       [
+        -86.4,
+        29.25
+       ],
+       [
+        -86.4,
+        30.38
+       ],
+       [
+        -86.28,
+        30.38
+       ]
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "TAE.TO.W.0056.2026-11-30T00:23:00Z",
+   "properties": {
+    "status": "NEW",
+    "phenomena": "TO",
+    "significance": "W",
+    "ps": "Tornado Warning",
+    "wfo": "TAE",
+    "eventid": 56,
+    "polygon_begin": "2026-11-30T00:23:00Z",
+    "polygon_end": "2026-11-30T00:37:00Z",
+    "expire": "2026-11-30T00:45:00Z",
+    "hvtec_nwsli": null,
+    "year": 2026,
+    "product_id": "202611300023-KTAE-WFUS52-TORTAE",
+    "issue": "2026-11-30T00:23:00Z",
+    "expire_utc": "2026-11-30T00:45:00Z",
+    "href": "https://mesonet.agron.iastate.edu/vtec/?year=2026&wfo=KTAE&phenomena=TO&significance=W&eventid=0056",
+    "link": "<a href='https://mesonet.agron.iastate.edu/vtec/?year=2026&wfo=KTAE&phenomena=TO&significance=W&eventid=0056'>Tornado Warning 56</a> &nbsp; ",
+    "windtag": null,
+    "hailtag": 0.0,
+    "tornadotag": "RADAR INDICATED",
+    "damagetag": null,
+    "waterspouttag": null,
+    "is_emergency": false,
+    "is_pds": false,
+    "windthreat": null,
+    "hailthreat": null,
+    "product_signature": "21-WD",
+    "floodtag_damage": null,
+    "squalltag": null,
+    "max_windtag": null,
+    "max_hailtag": 0.0,
+    "max_is_pds": false,
+    "max_is_emergency": false,
+    "max_floodtag_damage": null
+   },
+   "geometry": {
+    "type": "MultiPolygon",
+    "coordinates": [
+     [
+      [
+       [
+        -85.61,
+        30.37
+       ],
+       [
+        -85.47,
+        30.35
+       ],
+       [
+        -85.42,
+        30.28
+       ],
+       [
+        -85.39,
+        30.14
+       ],
+       [
+        -85.69,
+        30.08
+       ],
+       [
+        -85.81,
+        30.07
+       ],
+       [
+        -85.83,
+        30.09
+       ],
+       [
+        -85.85,
+        30.15
+       ],
+       [
+        -85.61,
+        30.37
+       ]
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "MLB.FL.W.0009.2026-11-29T13:19:00Z",
+   "properties": {
+    "status": "CON",
+    "phenomena": "FL",
+    "significance": "W",
+    "ps": "Flood Warning",
+    "wfo": "MLB",
+    "eventid": 9,
+    "polygon_begin": "2026-11-29T13:19:00Z",
+    "polygon_end": "2026-11-30T00:35:00Z",
+    "expire": "2026-12-20T13:19:00Z",
+    "hvtec_nwsli": "DLAF1",
+    "year": 2026,
+    "product_id": "202611291319-KMLB-WGUS82-FLSMLB",
+    "issue": "2026-11-19T01:15:00Z",
+    "expire_utc": "2026-12-20T13:19:00Z",
+    "href": "https://mesonet.agron.iastate.edu/vtec/?year=2026&wfo=KMLB&phenomena=FL&significance=W&eventid=0009",
+    "link": "<a href='https://mesonet.agron.iastate.edu/vtec/?year=2026&wfo=KMLB&phenomena=FL&significance=W&eventid=0009'>Flood Warning 9</a> &nbsp; ",
+    "windtag": null,
+    "hailtag": null,
+    "tornadotag": null,
+    "damagetag": null,
+    "waterspouttag": null,
+    "is_emergency": false,
+    "is_pds": false,
+    "windthreat": null,
+    "hailthreat": null,
+    "product_signature": "Tollefsen",
+    "floodtag_damage": null,
+    "squalltag": null,
+    "max_windtag": null,
+    "max_hailtag": null,
+    "max_is_pds": false,
+    "max_is_emergency": false,
+    "max_floodtag_damage": null
+   },
+   "geometry": {
+    "type": "MultiPolygon",
+    "coordinates": [
+     [
+      [
+       [
+        -81.39,
+        28.9
+       ],
+       [
+        -81.5,
+        29.08
+       ],
+       [
+        -81.42,
+        29.1
+       ],
+       [
+        -81.31,
+        28.93
+       ],
+       [
+        -81.39,
+        28.9
+       ]
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "MLB.FL.W.0007.2026-11-29T13:13:00Z",
+   "properties": {
+    "status": "CON",
+    "phenomena": "FL",
+    "significance": "W",
+    "ps": "Flood Warning",
+    "wfo": "MLB",
+    "eventid": 7,
+    "polygon_begin": "2026-11-29T13:13:00Z",
+    "polygon_end": "2026-11-30T00:42:00Z",
+    "expire": "2026-12-20T13:13:00Z",
+    "hvtec_nwsli": "GENF1",
+    "year": 2026,
+    "product_id": "202611291313-KMLB-WGUS82-FLSMLB",
+    "issue": "2026-11-03T12:00:00Z",
+    "expire_utc": "2026-12-20T13:13:00Z",
+    "href": "https://mesonet.agron.iastate.edu/vtec/?year=2026&wfo=KMLB&phenomena=FL&significance=W&eventid=0007",
+    "link": "<a href='https://mesonet.agron.iastate.edu/vtec/?year=2026&wfo=KMLB&phenomena=FL&significance=W&eventid=0007'>Flood Warning 7</a> &nbsp; ",
+    "windtag": null,
+    "hailtag": null,
+    "tornadotag": null,
+    "damagetag": null,
+    "waterspouttag": null,
+    "is_emergency": false,
+    "is_pds": false,
+    "windthreat": null,
+    "hailthreat": null,
+    "product_signature": "Tollefsen",
+    "floodtag_damage": null,
+    "squalltag": null,
+    "max_windtag": null,
+    "max_hailtag": null,
+    "max_is_pds": false,
+    "max_is_emergency": false,
+    "max_floodtag_damage": null
+   },
+   "geometry": {
+    "type": "MultiPolygon",
+    "coordinates": [
+     [
+      [
+       [
+        -81.23,
+        28.7
+       ],
+       [
+        -81.17,
+        28.79
+       ],
+       [
+        -81,
+        28.73
+       ],
+       [
+        -80.9,
+        28.54
+       ],
+       [
+        -81.23,
+        28.7
+       ]
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "PSR.FA.W.0044.2026-11-25T21:02:00Z",
+   "properties": {
+    "status": "CON",
+    "phenomena": "FA",
+    "significance": "W",
+    "ps": "Flood Warning",
+    "wfo": "PSR",
+    "eventid": 44,
+    "polygon_begin": "2026-11-25T21:02:00Z",
+    "polygon_end": "2026-11-30T18:44:00Z",
+    "expire": "2026-11-30T18:44:00Z",
+    "hvtec_nwsli": "00000",
+    "year": 2026,
+    "product_id": "202611252102-KPSR-WGUS85-FLSPSR",
+    "issue": "2026-11-10T15:00:00Z",
+    "expire_utc": "2026-11-30T18:44:00Z",
+    "href": "https://mesonet.agron.iastate.edu/vtec/?year=2026&wfo=KPSR&phenomena=FA&significance=W&eventid=0044",
+    "link": "<a href='https://mesonet.agron.iastate.edu/vtec/?year=2026&wfo=KPSR&phenomena=FA&significance=W&eventid=0044'>Flood Warning 44</a> &nbsp; ",
+    "windtag": null,
+    "hailtag": null,
+    "tornadotag": null,
+    "damagetag": null,
+    "waterspouttag": null,
+    "is_emergency": false,
+    "is_pds": false,
+    "windthreat": null,
+    "hailthreat": null,
+    "product_signature": "KB",
+    "floodtag_damage": null,
+    "squalltag": null,
+    "max_windtag": null,
+    "max_hailtag": null,
+    "max_is_pds": false,
+    "max_is_emergency": false,
+    "max_floodtag_damage": null
+   },
+   "geometry": {
+    "type": "MultiPolygon",
+    "coordinates": [
+     [
+      [
+       [
+        -113.33,
+        32.97
+       ],
+       [
+        -113.24,
+        33.01
+       ],
+       [
+        -113.19,
+        33.03
+       ],
+       [
+        -113.17,
+        33.04
+       ],
+       [
+        -113.14,
+        33.06
+       ],
+       [
+        -113.1,
+        33.08
+       ],
+       [
+        -113.07,
+        33.1
+       ],
+       [
+        -113.05,
+        33.11
+       ],
+       [
+        -113.01,
+        33.11
+       ],
+       [
+        -113,
+        33.08
+       ],
+       [
+        -113.02,
+        33.07
+       ],
+       [
+        -113.03,
+        33.06
+       ],
+       [
+        -113.04,
+        33.04
+       ],
+       [
+        -113.11,
+        33
+       ],
+       [
+        -113.19,
+        32.97
+       ],
+       [
+        -113.49,
+        32.84
+       ],
+       [
+        -113.56,
+        32.83
+       ],
+       [
+        -113.58,
+        32.88
+       ],
+       [
+        -113.47,
+        32.91
+       ],
+       [
+        -113.37,
+        32.95
+       ],
+       [
+        -113.33,
+        32.97
+       ]
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "MLB.FL.W.0003.2026-11-29T13:07:00Z",
+   "properties": {
+    "status": "CON",
+    "phenomena": "FL",
+    "significance": "W",
+    "ps": "Flood Warning",
+    "wfo": "MLB",
+    "eventid": 3,
+    "polygon_begin": "2026-11-29T13:07:00Z",
+    "polygon_end": "2026-11-30T00:32:00Z",
+    "expire": "2026-12-20T13:07:00Z",
+    "hvtec_nwsli": "ASTF1",
+    "year": 2026,
+    "product_id": "202611291307-KMLB-WGUS82-FLSMLB",
+    "issue": "2026-10-06T11:40:00Z",
+    "expire_utc": "2026-12-20T13:07:00Z",
+    "href": "https://mesonet.agron.iastate.edu/vtec/?year=2026&wfo=KMLB&phenomena=FL&significance=W&eventid=0003",
+    "link": "<a href='https://mesonet.agron.iastate.edu/vtec/?year=2026&wfo=KMLB&phenomena=FL&significance=W&eventid=0003'>Flood Warning 3</a> &nbsp; ",
+    "windtag": null,
+    "hailtag": null,
+    "tornadotag": null,
+    "damagetag": null,
+    "waterspouttag": null,
+    "is_emergency": false,
+    "is_pds": false,
+    "windthreat": null,
+    "hailthreat": null,
+    "product_signature": "Tollefsen",
+    "floodtag_damage": null,
+    "squalltag": null,
+    "max_windtag": null,
+    "max_hailtag": null,
+    "max_is_pds": false,
+    "max_is_emergency": false,
+    "max_floodtag_damage": null
+   },
+   "geometry": {
+    "type": "MultiPolygon",
+    "coordinates": [
+     [
+      [
+       [
+        -81.5,
+        29.08
+       ],
+       [
+        -81.69,
+        29.32
+       ],
+       [
+        -81.57,
+        29.35
+       ],
+       [
+        -81.42,
+        29.1
+       ],
+       [
+        -81.5,
+        29.08
+       ]
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "PSR.FA.W.0045.2026-11-25T21:07:00Z",
+   "properties": {
+    "status": "CON",
+    "phenomena": "FA",
+    "significance": "W",
+    "ps": "Flood Warning",
+    "wfo": "PSR",
+    "eventid": 45,
+    "polygon_begin": "2026-11-25T21:07:00Z",
+    "polygon_end": "2026-11-30T19:12:00Z",
+    "expire": "2026-11-30T22:00:00Z",
+    "hvtec_nwsli": "00000",
+    "year": 2026,
+    "product_id": "202611252107-KPSR-WGUS85-FLSPSR",
+    "issue": "2026-11-20T22:20:00Z",
+    "expire_utc": "2026-11-30T22:00:00Z",
+    "href": "https://mesonet.agron.iastate.edu/vtec/?year=2026&wfo=KPSR&phenomena=FA&significance=W&eventid=0045",
+    "link": "<a href='https://mesonet.agron.iastate.edu/vtec/?year=2026&wfo=KPSR&phenomena=FA&significance=W&eventid=0045'>Flood Warning 45</a> &nbsp; ",
+    "windtag": null,
+    "hailtag": null,
+    "tornadotag": null,
+    "damagetag": null,
+    "waterspouttag": null,
+    "is_emergency": false,
+    "is_pds": false,
+    "windthreat": null,
+    "hailthreat": null,
+    "product_signature": "KB",
+    "floodtag_damage": null,
+    "squalltag": null,
+    "max_windtag": null,
+    "max_hailtag": null,
+    "max_is_pds": false,
+    "max_is_emergency": false,
+    "max_floodtag_damage": null
+   },
+   "geometry": {
+    "type": "MultiPolygon",
+    "coordinates": [
+     [
+      [
+       [
+        -113.56,
+        32.83
+       ],
+       [
+        -114.02,
+        32.69
+       ],
+       [
+        -114.08,
+        32.72
+       ],
+       [
+        -114.11,
+        32.68
+       ],
+       [
+        -114.16,
+        32.69
+       ],
+       [
+        -114.22,
+        32.66
+       ],
+       [
+        -114.3,
+        32.67
+       ],
+       [
+        -114.37,
+        32.75
+       ],
+       [
+        -114.43,
+        32.74
+       ],
+       [
+        -114.44,
+        32.78
+       ],
+       [
+        -114.35,
+        32.78
+       ],
+       [
+        -114.27,
+        32.7
+       ],
+       [
+        -114.21,
+        32.7
+       ],
+       [
+        -114.16,
+        32.73
+       ],
+       [
+        -114.13,
+        32.72
+       ],
+       [
+        -114.11,
+        32.75
+       ],
+       [
+        -114.06,
+        32.76
+       ],
+       [
+        -114.01,
+        32.73
+       ],
+       [
+        -113.95,
+        32.77
+       ],
+       [
+        -113.58,
+        32.88
+       ],
+       [
+        -113.56,
+        32.83
+       ]
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "MLB.FL.W.0010.2026-11-29T13:16:00Z",
+   "properties": {
+    "status": "CON",
+    "phenomena": "FL",
+    "significance": "W",
+    "ps": "Flood Warning",
+    "wfo": "MLB",
+    "eventid": 10,
+    "polygon_begin": "2026-11-29T13:16:00Z",
+    "polygon_end": "2026-11-30T00:39:00Z",
+    "expire": "2026-12-20T13:16:00Z",
+    "hvtec_nwsli": "SNFF1",
+    "year": 2026,
+    "product_id": "202611291316-KMLB-WGUS82-FLSMLB",
+    "issue": "2026-11-18T18:00:00Z",
+    "expire_utc": "2026-12-20T13:16:00Z",
+    "href": "https://mesonet.agron.iastate.edu/vtec/?year=2026&wfo=KMLB&phenomena=FL&significance=W&eventid=0010",
+    "link": "<a href='https://mesonet.agron.iastate.edu/vtec/?year=2026&wfo=KMLB&phenomena=FL&significance=W&eventid=0010'>Flood Warning 10</a> &nbsp; ",
+    "windtag": null,
+    "hailtag": null,
+    "tornadotag": null,
+    "damagetag": null,
+    "waterspouttag": null,
+    "is_emergency": false,
+    "is_pds": false,
+    "windthreat": null,
+    "hailthreat": null,
+    "product_signature": "Tollefsen",
+    "floodtag_damage": null,
+    "squalltag": null,
+    "max_windtag": null,
+    "max_hailtag": null,
+    "max_is_pds": false,
+    "max_is_emergency": false,
+    "max_floodtag_damage": null
+   },
+   "geometry": {
+    "type": "MultiPolygon",
+    "coordinates": [
+     [
+      [
+       [
+        -81.23,
+        28.7
+       ],
+       [
+        -81.39,
+        28.9
+       ],
+       [
+        -81.31,
+        28.93
+       ],
+       [
+        -81.17,
+        28.79
+       ],
+       [
+        -81.23,
+        28.7
+       ]
+      ]
+     ]
+    ]
+   }
+  }
+ ],
+ "generated_at": "2026-12-01T03:25:24Z",
+ "valid_at": "2026-11-30T00:30:00Z",
+ "count": 13
+}

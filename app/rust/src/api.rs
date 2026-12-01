@@ -6,3 +6,4 @@ pub mod products;
 pub mod radar;
 pub mod sites;
 pub mod web_live;
+pub mod warnings;

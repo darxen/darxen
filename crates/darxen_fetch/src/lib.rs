@@ -39,6 +39,8 @@ mod radar_cache;
 pub mod remote;
 pub mod catalog;
 mod source;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod warnings;
 
 #[cfg(not(target_arch = "wasm32"))]
 use std::path::Path;

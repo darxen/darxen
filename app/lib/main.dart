@@ -7,6 +7,7 @@ import 'src/error_handling.dart';
 import 'src/location_service.dart';
 import 'src/site_directory.dart';
 import 'src/startup_controller.dart';
+import 'src/warning_feed.dart';
 
 import 'src/rust/api/animation.dart';
 import 'src/rust/api/annotation.dart';
@@ -64,7 +65,9 @@ Future<void> main() async {
       showSails: showSails,
     ),
   );
-  runApp(DarxenApp(config: config));
+  // Storm-based warnings from the NWS API, drawn over the radar (`W`).
+  final warnings = WarningLayer(WarningFeed(store: RustWarningStore()));
+  runApp(DarxenApp(config: config, warnings: warnings));
 }
 
 /// The Android Auto display's entry point, run by the car session's own
@@ -90,15 +93,18 @@ Future<void> carMain() async {
 }
 
 class DarxenApp extends StatelessWidget {
-  const DarxenApp({super.key, required this.config});
+  const DarxenApp({super.key, required this.config, this.warnings});
 
   final ValueNotifier<AnnotationConfig> config;
+  final WarningLayer? warnings;
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Darxen',
-      home: AppFrame(child: RadarHome(source: radarFile, config: config)),
+      home: AppFrame(
+        child: RadarHome(source: radarFile, config: config, warnings: warnings),
+      ),
     );
   }
 }
@@ -147,7 +153,11 @@ class RadarHome extends StatefulWidget {
     this.location,
     this.directory,
     this.siteLookup,
+    this.warnings,
   });
+
+  /// Warning polygons over the radar; `null` for none (tests).
+  final WarningLayer? warnings;
 
   /// A `live://` URI, a Level III file or directory, or `mock://`; empty
   /// for the normal startup.
@@ -208,6 +218,16 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) startup.onResumed();
+    // Warnings are polled only while the app is visible (an unfocused
+    // desktop window is `inactive`, and still shown).
+    switch (state) {
+      case AppLifecycleState.resumed:
+        widget.warnings?.feed.setForeground(true);
+      case AppLifecycleState.hidden || AppLifecycleState.paused || AppLifecycleState.detached:
+        widget.warnings?.feed.setForeground(false);
+      case AppLifecycleState.inactive:
+        break;
+    }
   }
 
   @override
@@ -261,6 +281,12 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    final warnings = widget.warnings;
+    final home = _home(context);
+    return warnings == null ? home : WarningScope(layer: warnings, child: home);
+  }
+
+  Widget _home(BuildContext context) {
     return ListenableBuilder(
       listenable: startup,
       builder: (context, _) {

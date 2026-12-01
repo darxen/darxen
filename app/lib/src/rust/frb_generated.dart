@@ -10,6 +10,7 @@ import 'api/overlay.dart';
 import 'api/products.dart';
 import 'api/radar.dart';
 import 'api/sites.dart';
+import 'api/warnings.dart';
 import 'api/web_live.dart';
 
 import 'dart:async';
@@ -76,7 +77,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -1128812863;
+  int get rustContentHash => 1974393573;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -128,6 +129,43 @@ abstract class RustLibApi extends BaseApi {
     required List<double> tolerancesKm,
   });
 
+  List<WarningShape> crateApiWarningsWarningSetActiveAt({
+    required WarningSet that,
+    required PlatformInt64 epochSecs,
+    required double siteLat,
+    required double siteLon,
+  });
+
+  Future<WarningSet> crateApiWarningsWarningSetDefault();
+
+  WarningDetail? crateApiWarningsWarningSetHitTest({
+    required WarningSet that,
+    required PlatformInt64 epochSecs,
+    required double siteLat,
+    required double siteLon,
+    required double xKm,
+    required double yKm,
+  });
+
+  Future<void> crateApiWarningsWarningSetIngestIem({
+    required WarningSet that,
+    required String json,
+  });
+
+  Future<String?> crateApiWarningsWarningSetIngestNws({
+    required WarningSet that,
+    required String json,
+  });
+
+  int crateApiWarningsWarningSetMessageCount({required WarningSet that});
+
+  WarningSet crateApiWarningsWarningSetNew();
+
+  void crateApiWarningsWarningSetPruneBefore({
+    required WarningSet that,
+    required PlatformInt64 epochSecs,
+  });
+
   Annotations crateApiAnnotationAnnotateFrame({
     required FrameInfo info,
     Uint8List? paletteRgba,
@@ -150,6 +188,8 @@ abstract class RustLibApi extends BaseApi {
   AnnotationConfig crateApiAnnotationDefaultAnnotationConfig();
 
   Float64List crateApiOverlayDefaultLodTolerancesKm();
+
+  String crateApiWarningsIemWarningsUrl({required PlatformInt64 epochSecs});
 
   Future<void> crateApiRadarInitApp();
 
@@ -193,6 +233,13 @@ abstract class RustLibApi extends BaseApi {
     required List<WebFrameMeta> frames,
     required int consecutiveErrors,
     required bool backfill,
+  });
+
+  String crateApiWarningsNwsActiveWarningsUrl();
+
+  String crateApiWarningsNwsWarningHistoryUrl({
+    required PlatformInt64 startEpoch,
+    required PlatformInt64 endEpoch,
   });
 
   LiveSourceSpec crateApiWebLiveParseLiveSource({required String uri});
@@ -271,6 +318,14 @@ abstract class RustLibApi extends BaseApi {
 
   CrossPlatformFinalizerArg
   get rust_arc_decrement_strong_count_ShapefileSourcePtr;
+
+  RustArcIncrementStrongCountFnType
+  get rust_arc_increment_strong_count_WarningSet;
+
+  RustArcDecrementStrongCountFnType
+  get rust_arc_decrement_strong_count_WarningSet;
+
+  CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_WarningSetPtr;
 }
 
 class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
@@ -589,6 +644,273 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  List<WarningShape> crateApiWarningsWarningSetActiveAt({
+    required WarningSet that,
+    required PlatformInt64 epochSecs,
+    required double siteLat,
+    required double siteLon,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+            that,
+            serializer,
+          );
+          sse_encode_i_64(epochSecs, serializer);
+          sse_encode_f_64(siteLat, serializer);
+          sse_encode_f_64(siteLon, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 10)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_warning_shape,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiWarningsWarningSetActiveAtConstMeta,
+        argValues: [that, epochSecs, siteLat, siteLon],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiWarningsWarningSetActiveAtConstMeta =>
+      const TaskConstMeta(
+        debugName: "WarningSet_active_at",
+        argNames: ["that", "epochSecs", "siteLat", "siteLon"],
+      );
+
+  @override
+  Future<WarningSet> crateApiWarningsWarningSetDefault() {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 11,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiWarningsWarningSetDefaultConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiWarningsWarningSetDefaultConstMeta =>
+      const TaskConstMeta(debugName: "WarningSet_default", argNames: []);
+
+  @override
+  WarningDetail? crateApiWarningsWarningSetHitTest({
+    required WarningSet that,
+    required PlatformInt64 epochSecs,
+    required double siteLat,
+    required double siteLon,
+    required double xKm,
+    required double yKm,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+            that,
+            serializer,
+          );
+          sse_encode_i_64(epochSecs, serializer);
+          sse_encode_f_64(siteLat, serializer);
+          sse_encode_f_64(siteLon, serializer);
+          sse_encode_f_32(xKm, serializer);
+          sse_encode_f_32(yKm, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 12)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_box_autoadd_warning_detail,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiWarningsWarningSetHitTestConstMeta,
+        argValues: [that, epochSecs, siteLat, siteLon, xKm, yKm],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiWarningsWarningSetHitTestConstMeta =>
+      const TaskConstMeta(
+        debugName: "WarningSet_hit_test",
+        argNames: ["that", "epochSecs", "siteLat", "siteLon", "xKm", "yKm"],
+      );
+
+  @override
+  Future<void> crateApiWarningsWarningSetIngestIem({
+    required WarningSet that,
+    required String json,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+            that,
+            serializer,
+          );
+          sse_encode_String(json, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 13,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiWarningsWarningSetIngestIemConstMeta,
+        argValues: [that, json],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiWarningsWarningSetIngestIemConstMeta =>
+      const TaskConstMeta(
+        debugName: "WarningSet_ingest_iem",
+        argNames: ["that", "json"],
+      );
+
+  @override
+  Future<String?> crateApiWarningsWarningSetIngestNws({
+    required WarningSet that,
+    required String json,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+            that,
+            serializer,
+          );
+          sse_encode_String(json, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 14,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_String,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiWarningsWarningSetIngestNwsConstMeta,
+        argValues: [that, json],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiWarningsWarningSetIngestNwsConstMeta =>
+      const TaskConstMeta(
+        debugName: "WarningSet_ingest_nws",
+        argNames: ["that", "json"],
+      );
+
+  @override
+  int crateApiWarningsWarningSetMessageCount({required WarningSet that}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+            that,
+            serializer,
+          );
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 15)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_u_32,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiWarningsWarningSetMessageCountConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiWarningsWarningSetMessageCountConstMeta =>
+      const TaskConstMeta(
+        debugName: "WarningSet_message_count",
+        argNames: ["that"],
+      );
+
+  @override
+  WarningSet crateApiWarningsWarningSetNew() {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 16)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiWarningsWarningSetNewConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiWarningsWarningSetNewConstMeta =>
+      const TaskConstMeta(debugName: "WarningSet_new", argNames: []);
+
+  @override
+  void crateApiWarningsWarningSetPruneBefore({
+    required WarningSet that,
+    required PlatformInt64 epochSecs,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+            that,
+            serializer,
+          );
+          sse_encode_i_64(epochSecs, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 17)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiWarningsWarningSetPruneBeforeConstMeta,
+        argValues: [that, epochSecs],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiWarningsWarningSetPruneBeforeConstMeta =>
+      const TaskConstMeta(
+        debugName: "WarningSet_prune_before",
+        argNames: ["that", "epochSecs"],
+      );
+
+  @override
   Annotations crateApiAnnotationAnnotateFrame({
     required FrameInfo info,
     Uint8List? paletteRgba,
@@ -611,7 +933,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_opt_String(localAbbrev, serializer);
           sse_encode_frame_cut(cut, serializer);
           sse_encode_u_8(sailsIndex, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 10)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 18)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_annotations,
@@ -657,7 +979,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(icao, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 11)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 19)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_list_product_choice_info,
@@ -682,7 +1004,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_list_web_frame_meta(frames, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 12)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 20)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_list_live_frame_info,
@@ -707,7 +1029,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 13)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 21)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_annotation_config,
@@ -729,7 +1051,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 14)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 22)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_list_prim_f_64_strict,
@@ -746,6 +1068,32 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "default_lod_tolerances_km", argNames: []);
 
   @override
+  String crateApiWarningsIemWarningsUrl({required PlatformInt64 epochSecs}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(epochSecs, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 23)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiWarningsIemWarningsUrlConstMeta,
+        argValues: [epochSecs],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiWarningsIemWarningsUrlConstMeta =>
+      const TaskConstMeta(
+        debugName: "iem_warnings_url",
+        argNames: ["epochSecs"],
+      );
+
+  @override
   Future<void> crateApiRadarInitApp() {
     return handler.executeNormal(
       NormalTask(
@@ -754,7 +1102,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 15,
+            funcId: 24,
             port: port_,
           );
         },
@@ -787,7 +1135,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_u_16(seq, serializer);
           sse_encode_i_64(mtimeEpoch, serializer);
           sse_encode_list_prim_u_8_loose(bytes, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 16)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 25)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_web_frame_meta,
@@ -818,7 +1166,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 17,
+            funcId: 26,
             port: port_,
           );
         },
@@ -849,7 +1197,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_String(icao, serializer);
           sse_encode_family(family, serializer);
           sse_encode_String(tiltId, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 18)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 27)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -878,7 +1226,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(icao, serializer);
           sse_encode_String(currentProduct, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 19)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 28)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -906,7 +1254,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 20,
+            funcId: 29,
             port: port_,
           );
         },
@@ -937,7 +1285,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_f_64(lat, serializer);
           sse_encode_f_64(lon, serializer);
           sse_encode_f_64(maxKm, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 21)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 30)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_opt_box_autoadd_u_32,
@@ -966,7 +1314,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_f_64(lat, serializer);
           sse_encode_f_64(lon, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 22)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 31)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_opt_box_autoadd_u_32,
@@ -1000,7 +1348,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_list_web_frame_meta(frames, serializer);
           sse_encode_u_32(consecutiveErrors, serializer);
           sse_encode_bool(backfill, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 23)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 32)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_u_32,
@@ -1020,13 +1368,65 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  String crateApiWarningsNwsActiveWarningsUrl() {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 33)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiWarningsNwsActiveWarningsUrlConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiWarningsNwsActiveWarningsUrlConstMeta =>
+      const TaskConstMeta(debugName: "nws_active_warnings_url", argNames: []);
+
+  @override
+  String crateApiWarningsNwsWarningHistoryUrl({
+    required PlatformInt64 startEpoch,
+    required PlatformInt64 endEpoch,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_i_64(startEpoch, serializer);
+          sse_encode_i_64(endEpoch, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 34)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiWarningsNwsWarningHistoryUrlConstMeta,
+        argValues: [startEpoch, endEpoch],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiWarningsNwsWarningHistoryUrlConstMeta =>
+      const TaskConstMeta(
+        debugName: "nws_warning_history_url",
+        argNames: ["startEpoch", "endEpoch"],
+      );
+
+  @override
   LiveSourceSpec crateApiWebLiveParseLiveSource({required String uri}) {
     return handler.executeSync(
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(uri, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 24)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 35)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_live_source_spec,
@@ -1052,7 +1452,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 25,
+            funcId: 36,
             port: port_,
           );
         },
@@ -1080,7 +1480,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 26,
+            funcId: 37,
             port: port_,
           );
         },
@@ -1105,7 +1505,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(html, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 27)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 38)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_list_ring_slot_dto,
@@ -1130,7 +1530,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 28)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 39)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_list_family_info,
@@ -1153,7 +1553,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(uri, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 29)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 40)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_opt_box_autoadd_product_ref,
@@ -1184,7 +1584,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_f_64(siteLon, serializer);
           sse_encode_f_64(lat, serializer);
           sse_encode_f_64(lon, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 30)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 41)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_record_f_64_f_64,
@@ -1213,7 +1613,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_f_64(siteLat, serializer);
           sse_encode_f_64(siteLon, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 31)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 42)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_list_prim_f_32_strict,
@@ -1242,7 +1642,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(path, serializer);
           sse_encode_list_prim_u_8_loose(bytes, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 32)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 43)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -1267,7 +1667,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 33)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 44)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_list_radar_site_info,
@@ -1294,7 +1694,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(prefix, serializer);
           sse_encode_list_String(keepPaths, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 34)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 45)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_u_32,
@@ -1328,7 +1728,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_opt_box_autoadd_f_64(nearLat, serializer);
           sse_encode_opt_box_autoadd_f_64(nearLon, serializer);
           sse_encode_u_32(limit, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 35)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 46)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_list_site_match_info,
@@ -1353,7 +1753,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(path, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 36)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 47)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -1382,7 +1782,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_list_prim_i_64_strict(scanTimes, serializer);
           sse_encode_u_32(frameMs, serializer);
           sse_encode_u_32(lastDwellMs, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 37)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 48)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_list_prim_u_32_strict,
@@ -1416,7 +1816,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_f_64(siteLon, serializer);
           sse_encode_f_64(xKm, serializer);
           sse_encode_f_64(yKm, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 38)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 49)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_geo_point,
@@ -1441,7 +1841,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(zip, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 39)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 50)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_opt_box_autoadd_geo_point,
@@ -1473,6 +1873,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   get rust_arc_decrement_strong_count_ShapefileSource => wire
       .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerShapefileSource;
 
+  RustArcIncrementStrongCountFnType
+  get rust_arc_increment_strong_count_WarningSet => wire
+      .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet;
+
+  RustArcDecrementStrongCountFnType
+  get rust_arc_decrement_strong_count_WarningSet => wire
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet;
+
   @protected
   AnyhowException dco_decode_AnyhowException(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -1498,6 +1906,24 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  WarningSet
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return WarningSetImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
+  WarningSet
+  dco_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return WarningSetImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
   LiveWatch
   dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLiveWatch(
     dynamic raw,
@@ -1516,6 +1942,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  WarningSet
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return WarningSetImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
   LiveWatch
   dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLiveWatch(
     dynamic raw,
@@ -1531,6 +1966,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return ShapefileSourceImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
+  WarningSet
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return WarningSetImpl.frbInternalDcoDecode(raw as List<dynamic>);
   }
 
   @protected
@@ -1664,6 +2108,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   int dco_decode_box_autoadd_u_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as int;
+  }
+
+  @protected
+  WarningDetail dco_decode_box_autoadd_warning_detail(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_warning_detail(raw);
   }
 
   @protected
@@ -1979,6 +2429,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<WarningShape> dco_decode_list_warning_shape(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_warning_shape).toList();
+  }
+
+  @protected
   List<WebFrameMeta> dco_decode_list_web_frame_meta(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_web_frame_meta).toList();
@@ -2099,6 +2555,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_u_32(raw);
+  }
+
+  @protected
+  WarningDetail? dco_decode_opt_box_autoadd_warning_detail(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_warning_detail(raw);
   }
 
   @protected
@@ -2299,6 +2761,54 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  WarningDetail dco_decode_warning_detail(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 16)
+      throw Exception('unexpected arr length: expect 16 but see ${arr.length}');
+    return WarningDetail(
+      key: dco_decode_String(arr[0]),
+      phenomenon: dco_decode_String(arr[1]),
+      event: dco_decode_String(arr[2]),
+      office: dco_decode_String(arr[3]),
+      senderName: dco_decode_opt_String(arr[4]),
+      headline: dco_decode_opt_String(arr[5]),
+      description: dco_decode_String(arr[6]),
+      instruction: dco_decode_opt_String(arr[7]),
+      vtec: dco_decode_String(arr[8]),
+      action: dco_decode_String(arr[9]),
+      motion: dco_decode_opt_String(arr[10]),
+      tags: dco_decode_list_String(arr[11]),
+      issuedEpoch: dco_decode_i_64(arr[12]),
+      sentEpoch: dco_decode_i_64(arr[13]),
+      expiresEpoch: dco_decode_i_64(arr[14]),
+      source: dco_decode_String(arr[15]),
+    );
+  }
+
+  @protected
+  WarningShape dco_decode_warning_shape(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 12)
+      throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
+    return WarningShape(
+      key: dco_decode_String(arr[0]),
+      phenomenon: dco_decode_String(arr[1]),
+      event: dco_decode_String(arr[2]),
+      shortName: dco_decode_String(arr[3]),
+      severity: dco_decode_u_8(arr[4]),
+      color: dco_decode_u_32(arr[5]),
+      widthPx: dco_decode_f_32(arr[6]),
+      fillAlpha: dco_decode_f_32(arr[7]),
+      ringKm: dco_decode_list_prim_f_32_strict(arr[8]),
+      headline: dco_decode_opt_String(arr[9]),
+      expiresEpoch: dco_decode_i_64(arr[10]),
+      source: dco_decode_String(arr[11]),
+    );
+  }
+
+  @protected
   WebFrameMeta dco_decode_web_frame_meta(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -2349,6 +2859,30 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  WarningSet
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return WarningSetImpl.frbInternalSseDecode(
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
+  }
+
+  @protected
+  WarningSet
+  sse_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return WarningSetImpl.frbInternalSseDecode(
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
+  }
+
+  @protected
   LiveWatch
   sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLiveWatch(
     SseDeserializer deserializer,
@@ -2373,6 +2907,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  WarningSet
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return WarningSetImpl.frbInternalSseDecode(
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
+  }
+
+  @protected
   LiveWatch
   sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLiveWatch(
     SseDeserializer deserializer,
@@ -2391,6 +2937,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return ShapefileSourceImpl.frbInternalSseDecode(
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
+  }
+
+  @protected
+  WarningSet
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return WarningSetImpl.frbInternalSseDecode(
       sse_decode_usize(deserializer),
       sse_decode_i_32(deserializer),
     );
@@ -2526,6 +3084,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_u_32(deserializer));
+  }
+
+  @protected
+  WarningDetail sse_decode_box_autoadd_warning_detail(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_warning_detail(deserializer));
   }
 
   @protected
@@ -2966,6 +3532,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<WarningShape> sse_decode_list_warning_shape(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <WarningShape>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_warning_shape(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   List<WebFrameMeta> sse_decode_list_web_frame_meta(
     SseDeserializer deserializer,
   ) {
@@ -3160,6 +3740,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_box_autoadd_u_32(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  WarningDetail? sse_decode_opt_box_autoadd_warning_detail(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_warning_detail(deserializer));
     } else {
       return null;
     }
@@ -3376,6 +3969,76 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  WarningDetail sse_decode_warning_detail(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_key = sse_decode_String(deserializer);
+    var var_phenomenon = sse_decode_String(deserializer);
+    var var_event = sse_decode_String(deserializer);
+    var var_office = sse_decode_String(deserializer);
+    var var_senderName = sse_decode_opt_String(deserializer);
+    var var_headline = sse_decode_opt_String(deserializer);
+    var var_description = sse_decode_String(deserializer);
+    var var_instruction = sse_decode_opt_String(deserializer);
+    var var_vtec = sse_decode_String(deserializer);
+    var var_action = sse_decode_String(deserializer);
+    var var_motion = sse_decode_opt_String(deserializer);
+    var var_tags = sse_decode_list_String(deserializer);
+    var var_issuedEpoch = sse_decode_i_64(deserializer);
+    var var_sentEpoch = sse_decode_i_64(deserializer);
+    var var_expiresEpoch = sse_decode_i_64(deserializer);
+    var var_source = sse_decode_String(deserializer);
+    return WarningDetail(
+      key: var_key,
+      phenomenon: var_phenomenon,
+      event: var_event,
+      office: var_office,
+      senderName: var_senderName,
+      headline: var_headline,
+      description: var_description,
+      instruction: var_instruction,
+      vtec: var_vtec,
+      action: var_action,
+      motion: var_motion,
+      tags: var_tags,
+      issuedEpoch: var_issuedEpoch,
+      sentEpoch: var_sentEpoch,
+      expiresEpoch: var_expiresEpoch,
+      source: var_source,
+    );
+  }
+
+  @protected
+  WarningShape sse_decode_warning_shape(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_key = sse_decode_String(deserializer);
+    var var_phenomenon = sse_decode_String(deserializer);
+    var var_event = sse_decode_String(deserializer);
+    var var_shortName = sse_decode_String(deserializer);
+    var var_severity = sse_decode_u_8(deserializer);
+    var var_color = sse_decode_u_32(deserializer);
+    var var_widthPx = sse_decode_f_32(deserializer);
+    var var_fillAlpha = sse_decode_f_32(deserializer);
+    var var_ringKm = sse_decode_list_prim_f_32_strict(deserializer);
+    var var_headline = sse_decode_opt_String(deserializer);
+    var var_expiresEpoch = sse_decode_i_64(deserializer);
+    var var_source = sse_decode_String(deserializer);
+    return WarningShape(
+      key: var_key,
+      phenomenon: var_phenomenon,
+      event: var_event,
+      shortName: var_shortName,
+      severity: var_severity,
+      color: var_color,
+      widthPx: var_widthPx,
+      fillAlpha: var_fillAlpha,
+      ringKm: var_ringKm,
+      headline: var_headline,
+      expiresEpoch: var_expiresEpoch,
+      source: var_source,
+    );
+  }
+
+  @protected
   WebFrameMeta sse_decode_web_frame_meta(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_path = sse_decode_String(deserializer);
@@ -3437,6 +4100,32 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+    WarningSet self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+      (self as WarningSetImpl).frbInternalSseEncode(move: true),
+      serializer,
+    );
+  }
+
+  @protected
+  void
+  sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+    WarningSet self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+      (self as WarningSetImpl).frbInternalSseEncode(move: false),
+      serializer,
+    );
+  }
+
+  @protected
+  void
   sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLiveWatch(
     LiveWatch self,
     SseSerializer serializer,
@@ -3463,6 +4152,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+    WarningSet self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+      (self as WarningSetImpl).frbInternalSseEncode(move: false),
+      serializer,
+    );
+  }
+
+  @protected
+  void
   sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLiveWatch(
     LiveWatch self,
     SseSerializer serializer,
@@ -3483,6 +4185,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_usize(
       (self as ShapefileSourceImpl).frbInternalSseEncode(move: null),
+      serializer,
+    );
+  }
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+    WarningSet self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+      (self as WarningSetImpl).frbInternalSseEncode(move: null),
       serializer,
     );
   }
@@ -3633,6 +4348,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_u_32(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_warning_detail(
+    WarningDetail self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_warning_detail(self, serializer);
   }
 
   @protected
@@ -4026,6 +4750,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_warning_shape(
+    List<WarningShape> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_warning_shape(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_web_frame_meta(
     List<WebFrameMeta> self,
     SseSerializer serializer,
@@ -4198,6 +4934,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_u_32(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_warning_detail(
+    WarningDetail? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_warning_detail(self, serializer);
     }
   }
 
@@ -4380,6 +5129,44 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_warning_detail(WarningDetail self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.key, serializer);
+    sse_encode_String(self.phenomenon, serializer);
+    sse_encode_String(self.event, serializer);
+    sse_encode_String(self.office, serializer);
+    sse_encode_opt_String(self.senderName, serializer);
+    sse_encode_opt_String(self.headline, serializer);
+    sse_encode_String(self.description, serializer);
+    sse_encode_opt_String(self.instruction, serializer);
+    sse_encode_String(self.vtec, serializer);
+    sse_encode_String(self.action, serializer);
+    sse_encode_opt_String(self.motion, serializer);
+    sse_encode_list_String(self.tags, serializer);
+    sse_encode_i_64(self.issuedEpoch, serializer);
+    sse_encode_i_64(self.sentEpoch, serializer);
+    sse_encode_i_64(self.expiresEpoch, serializer);
+    sse_encode_String(self.source, serializer);
+  }
+
+  @protected
+  void sse_encode_warning_shape(WarningShape self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.key, serializer);
+    sse_encode_String(self.phenomenon, serializer);
+    sse_encode_String(self.event, serializer);
+    sse_encode_String(self.shortName, serializer);
+    sse_encode_u_8(self.severity, serializer);
+    sse_encode_u_32(self.color, serializer);
+    sse_encode_f_32(self.widthPx, serializer);
+    sse_encode_f_32(self.fillAlpha, serializer);
+    sse_encode_list_prim_f_32_strict(self.ringKm, serializer);
+    sse_encode_opt_String(self.headline, serializer);
+    sse_encode_i_64(self.expiresEpoch, serializer);
+    sse_encode_String(self.source, serializer);
+  }
+
+  @protected
   void sse_encode_web_frame_meta(WebFrameMeta self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.path, serializer);
@@ -4488,4 +5275,70 @@ class ShapefileSourceImpl extends RustOpaque implements ShapefileSource {
     siteLon: siteLon,
     tolerancesKm: tolerancesKm,
   );
+}
+
+@sealed
+class WarningSetImpl extends RustOpaque implements WarningSet {
+  // Not to be used by end users
+  WarningSetImpl.frbInternalDcoDecode(List<dynamic> wire)
+    : super.frbInternalDcoDecode(wire, _kStaticData);
+
+  // Not to be used by end users
+  WarningSetImpl.frbInternalSseDecode(BigInt ptr, int externalSizeOnNative)
+    : super.frbInternalSseDecode(ptr, externalSizeOnNative, _kStaticData);
+
+  static final _kStaticData = RustArcStaticData(
+    rustArcIncrementStrongCount:
+        RustLib.instance.api.rust_arc_increment_strong_count_WarningSet,
+    rustArcDecrementStrongCount:
+        RustLib.instance.api.rust_arc_decrement_strong_count_WarningSet,
+    rustArcDecrementStrongCountPtr:
+        RustLib.instance.api.rust_arc_decrement_strong_count_WarningSetPtr,
+  );
+
+  /// The polygons in effect at `epoch_secs`, around a radar, least severe
+  /// first.
+  List<WarningShape> activeAt({
+    required PlatformInt64 epochSecs,
+    required double siteLat,
+    required double siteLon,
+  }) => RustLib.instance.api.crateApiWarningsWarningSetActiveAt(
+    that: this,
+    epochSecs: epochSecs,
+    siteLat: siteLat,
+    siteLon: siteLon,
+  );
+
+  /// The most severe warning in effect at `epoch_secs` whose polygon holds
+  /// (`x_km`, `y_km`) from the radar.
+  WarningDetail? hitTest({
+    required PlatformInt64 epochSecs,
+    required double siteLat,
+    required double siteLon,
+    required double xKm,
+    required double yKm,
+  }) => RustLib.instance.api.crateApiWarningsWarningSetHitTest(
+    that: this,
+    epochSecs: epochSecs,
+    siteLat: siteLat,
+    siteLon: siteLon,
+    xKm: xKm,
+    yKm: yKm,
+  );
+
+  /// Adds an IEM `sbw.geojson` snapshot.
+  Future<void> ingestIem({required String json}) => RustLib.instance.api
+      .crateApiWarningsWarningSetIngestIem(that: this, json: json);
+
+  /// Adds an NWS API alerts page. Returns the next page's URL, if any.
+  Future<String?> ingestNws({required String json}) => RustLib.instance.api
+      .crateApiWarningsWarningSetIngestNws(that: this, json: json);
+
+  /// How many messages are held.
+  int messageCount() =>
+      RustLib.instance.api.crateApiWarningsWarningSetMessageCount(that: this);
+
+  /// Forgets events that ended before `epoch_secs`.
+  void pruneBefore({required PlatformInt64 epochSecs}) => RustLib.instance.api
+      .crateApiWarningsWarningSetPruneBefore(that: this, epochSecs: epochSecs);
 }

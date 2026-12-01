@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 import '../src/rust/api/annotation.dart';
 import '../src/rust/api/live.dart';
 import '../src/rust/api/radar.dart';
+import '../src/warning_feed.dart';
 import 'live_radar.dart';
 import 'radar_loop.dart';
 import 'radar_view.dart';
@@ -255,6 +256,19 @@ class AnnotatedRadarViewport extends StatefulWidget {
 class _AnnotatedRadarViewportState extends State<AnnotatedRadarViewport> {
   RadarFrame? _frame;
 
+  /// The warnings in effect within the view (see [warningSummary]).
+  String? _warnings;
+
+  /// Asks the warning feed for the loop's time span (or the frame's).
+  void _coverWarnings(RadarFrame? frame) {
+    final feed = WarningScope.read(context)?.feed;
+    if (feed == null) return;
+    final times = [for (final f in widget.loop) f.scanTimeEpoch.toInt()];
+    if (times.isEmpty && frame != null) times.add(frame.info.volumeScanEpoch.toInt());
+    if (times.isEmpty) return;
+    feed.cover(oldestEpoch: times.reduce(math.min), newestEpoch: times.reduce(math.max));
+  }
+
   /// The file [_frame] was decoded from.
   String? _framePath;
 
@@ -267,6 +281,7 @@ class _AnnotatedRadarViewportState extends State<AnnotatedRadarViewport> {
     final frame = _frame = ready ?? _frame;
     final shown = widget.loop.where((f) => f.path == _framePath).firstOrNull;
     final reserve = widget.loop.fold(0, (most, f) => math.max(most, f.sailsIndex));
+    _coverWarnings(frame);
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -274,6 +289,9 @@ class _AnnotatedRadarViewportState extends State<AnnotatedRadarViewport> {
           filePath: widget.filePath,
           sweeps: widget.sweeps,
           showSweep: widget.showSweep,
+          onWarningSummary: (summary) {
+            if (mounted && summary != _warnings) setState(() => _warnings = summary);
+          },
           onFrame: (frame) {
             if (mounted && !identical(frame, _frame)) {
               setState(() {
@@ -299,6 +317,7 @@ class _AnnotatedRadarViewportState extends State<AnnotatedRadarViewport> {
               cut: shown?.cut ?? FrameCut.unknown,
               sailsIndex: shown?.sailsIndex ?? 0,
               reserveSailsIndex: reserve,
+              warnings: _warnings,
             ),
           ),
       ],
@@ -348,9 +367,14 @@ class RadarInfoOverlay extends StatefulWidget {
     this.cut = FrameCut.unknown,
     this.sailsIndex = 0,
     this.reserveSailsIndex = 0,
+    this.warnings,
   });
 
   final RadarFrame frame;
+
+  /// The warnings in effect within the view (`2 tornado · 3 severe`): a
+  /// line under the site and VCP.
+  final String? warnings;
 
   /// What [frame] is within its loop: with [AnnotationConfig.showSails], a
   /// SAILS repeat ends the product line with `· SAILS` (`· SAILS 2`…).
@@ -432,7 +456,13 @@ class _RadarInfoOverlayState extends State<RadarInfoOverlay> {
     List<String>? lines(Corner corner) =>
         annotations.blocks.where((b) => b.corner == corner).firstOrNull?.lines;
     final cleared = widget.cleared;
-    final topLeft = cleared ? const ['—'] : lines(Corner.topLeft);
+    final warnings = widget.warnings;
+    final siteLines = lines(Corner.topLeft);
+    final topLeft = cleared
+        ? const ['—']
+        : warnings == null
+        ? siteLines
+        : [...?siteLines, '⚠ $warnings'];
     final topRight = cleared ? const ['—'] : lines(Corner.topRight);
     final bottomLeft = cleared ? null : lines(Corner.bottomLeft);
     final reserve = cleared ? null : _reserve;
@@ -944,8 +974,9 @@ String countdown(int seconds) {
 }
 
 /// Keyboard shortcuts for the annotations: `T` cycles the time display
-/// (both → UTC → local), `L` shows or hides the legend, and `S` shows or
-/// hides the radar sites (with a [SitePickerScope] above).
+/// (both → UTC → local), `L` shows or hides the legend, `S` shows or
+/// hides the radar sites (with a [SitePickerScope] above), and `W` the
+/// warning polygons (with a [WarningScope] above).
 class RadarInfoShortcuts extends StatelessWidget {
   const RadarInfoShortcuts({
     super.key,
@@ -972,6 +1003,8 @@ class RadarInfoShortcuts extends StatelessWidget {
         } else if (key == LogicalKeyboardKey.keyS &&
             SitePickerScope.read(context) != null) {
           SitePickerScope.read(context)!.toggleSites();
+        } else if (key == LogicalKeyboardKey.keyW && WarningScope.read(context) != null) {
+          WarningScope.read(context)!.toggle();
         } else {
           return KeyEventResult.ignored;
         }

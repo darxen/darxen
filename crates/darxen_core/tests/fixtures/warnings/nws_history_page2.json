@@ -1,0 +1,492 @@
+{
+ "@context": [
+  "https://geojson.org/geojson-ld/geojson-context.jsonld",
+  {
+   "@version": "1.1",
+   "wx": "https://api.weather.gov/ontology#",
+   "@vocab": "https://api.weather.gov/ontology#"
+  }
+ ],
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.bbb416b24b90c6f775e91b9a371866d59f865ea9.001.1",
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -85.96,
+       30.48
+      ],
+      [
+       -85.91,
+       30.58
+      ],
+      [
+       -85.86,
+       30.56
+      ],
+      [
+       -85.82,
+       30.44
+      ],
+      [
+       -85.94,
+       30.36
+      ],
+      [
+       -85.98,
+       30.36
+      ],
+      [
+       -85.98,
+       30.43
+      ],
+      [
+       -85.96,
+       30.48
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.bbb416b24b90c6f775e91b9a371866d59f865ea9.001.1",
+    "@type": "wx:Alert",
+    "id": "urn:oid:2.49.0.1.840.0.bbb416b24b90c6f775e91b9a371866d59f865ea9.001.1",
+    "areaDesc": "Bay, FL; Walton, FL; Washington, FL",
+    "geocode": {
+     "SAME": [
+      "012005",
+      "012131",
+      "012133"
+     ],
+     "UGC": [
+      "FLC005",
+      "FLC131",
+      "FLC133"
+     ]
+    },
+    "affectedZones": [
+     "https://api.weather.gov/zones/county/FLC005",
+     "https://api.weather.gov/zones/county/FLC131",
+     "https://api.weather.gov/zones/county/FLC133"
+    ],
+    "references": [
+     {
+      "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.e8bf867995c32d28484601b6df88cf39edf8e9e3.001.1",
+      "identifier": "urn:oid:2.49.0.1.840.0.e8bf867995c32d28484601b6df88cf39edf8e9e3.001.1",
+      "sender": "w-nws.webmaster@noaa.gov",
+      "sent": "2026-11-29T17:32:00-06:00"
+     },
+     {
+      "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.523a5434541146a381e365b44dffae5425464fe6.001.1",
+      "identifier": "urn:oid:2.49.0.1.840.0.523a5434541146a381e365b44dffae5425464fe6.001.1",
+      "sender": "w-nws.webmaster@noaa.gov",
+      "sent": "2026-11-29T17:44:00-06:00"
+     }
+    ],
+    "sent": "2026-11-29T17:50:00-06:00",
+    "effective": "2026-11-29T17:50:00-06:00",
+    "onset": "2026-11-29T17:50:00-06:00",
+    "expires": "2026-11-29T18:00:00-06:00",
+    "ends": "2026-11-29T18:00:00-06:00",
+    "status": "Actual",
+    "messageType": "Update",
+    "category": "Met",
+    "severity": "Extreme",
+    "certainty": "Observed",
+    "urgency": "Immediate",
+    "event": "Tornado Warning",
+    "sender": "w-nws.webmaster@noaa.gov",
+    "senderName": "NWS Tallahassee FL",
+    "headline": "Tornado Warning issued November 29 at 5:50PM CST until November 29 at 6:00PM CST by NWS Tallahassee FL",
+    "description": "At 550 PM CST, severe thunderstorms capable of producing tornadoes\nwere located along a line extending from 16 miles southwest of Vernon\nto 12 miles northwest of Panama City Beach, moving northeast at 50\nmph.\n\nHAZARD...Tornado.\n\nSOURCE...Radar indicated rotation.\n\nIMPACT...Flying debris will be dangerous to those caught without\nshelter. Mobile homes will be damaged or destroyed. Damage\nto roofs, windows, and vehicles will occur.  Tree damage is\nlikely.\n\nLocations impacted include...\nEbro, Red Head, Pine Log, Seminole Hills, and Bruce.",
+    "instruction": "TAKE COVER NOW! Move to a basement or an interior room on the lowest\nfloor of a sturdy building. Avoid windows. If you are outdoors, in a\nmobile home, or in a vehicle, move to the closest substantial shelter\nand protect yourself from flying debris.",
+    "response": "Shelter",
+    "note": null,
+    "parameters": {
+     "AWIPSidentifier": [
+      "SVSTAE"
+     ],
+     "WMOidentifier": [
+      "WWUS52 KTAE 292350"
+     ],
+     "NWSheadline": [
+      "A TORNADO WARNING REMAINS IN EFFECT UNTIL 600 PM CST FOR NORTHWESTERN BAY...SOUTHEASTERN WALTON AND SOUTHWESTERN WASHINGTON COUNTIES"
+     ],
+     "eventMotionDescription": [
+      "2026-11-29T23:50:00-00:00...storm...228DEG...42KT...30.52,-85.96 30.44,-85.94 30.36,-85.97"
+     ],
+     "maxHailSize": [
+      "0.00"
+     ],
+     "tornadoDetection": [
+      "RADAR INDICATED"
+     ],
+     "BLOCKCHANNEL": [
+      "EAS",
+      "NWEM",
+      "CMAS"
+     ],
+     "EAS-ORG": [
+      "WXR"
+     ],
+     "VTEC": [
+      "/O.CON.KTAE.TO.W.0055.000000T0000Z-261130T0000Z/"
+     ],
+     "eventEndingTime": [
+      "2026-11-29T18:00:00-06:00"
+     ]
+    },
+    "scope": "Public",
+    "code": "IPAWSv1.0",
+    "language": "en-US",
+    "web": "http://www.weather.gov",
+    "eventCode": {
+     "SAME": [
+      "SVS"
+     ],
+     "NationalWeatherService": [
+      "TOW"
+     ]
+    }
+   }
+  },
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.523a5434541146a381e365b44dffae5425464fe6.001.1",
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -86.08,
+       30.49
+      ],
+      [
+       -86.06,
+       30.56
+      ],
+      [
+       -86.02,
+       30.61
+      ],
+      [
+       -85.94,
+       30.6
+      ],
+      [
+       -85.86,
+       30.56
+      ],
+      [
+       -85.82,
+       30.44
+      ],
+      [
+       -86.05,
+       30.29
+      ],
+      [
+       -86.08,
+       30.49
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.523a5434541146a381e365b44dffae5425464fe6.001.1",
+    "@type": "wx:Alert",
+    "id": "urn:oid:2.49.0.1.840.0.523a5434541146a381e365b44dffae5425464fe6.001.1",
+    "areaDesc": "Bay, FL; Walton, FL; Washington, FL",
+    "geocode": {
+     "SAME": [
+      "012005",
+      "012131",
+      "012133"
+     ],
+     "UGC": [
+      "FLC005",
+      "FLC131",
+      "FLC133"
+     ]
+    },
+    "affectedZones": [
+     "https://api.weather.gov/zones/county/FLC005",
+     "https://api.weather.gov/zones/county/FLC131",
+     "https://api.weather.gov/zones/county/FLC133"
+    ],
+    "references": [
+     {
+      "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.e8bf867995c32d28484601b6df88cf39edf8e9e3.001.1",
+      "identifier": "urn:oid:2.49.0.1.840.0.e8bf867995c32d28484601b6df88cf39edf8e9e3.001.1",
+      "sender": "w-nws.webmaster@noaa.gov",
+      "sent": "2026-11-29T17:32:00-06:00"
+     }
+    ],
+    "sent": "2026-11-29T17:44:00-06:00",
+    "effective": "2026-11-29T17:44:00-06:00",
+    "onset": "2026-11-29T17:44:00-06:00",
+    "expires": "2026-11-29T18:00:00-06:00",
+    "ends": "2026-11-29T18:00:00-06:00",
+    "status": "Actual",
+    "messageType": "Update",
+    "category": "Met",
+    "severity": "Extreme",
+    "certainty": "Observed",
+    "urgency": "Immediate",
+    "event": "Tornado Warning",
+    "sender": "w-nws.webmaster@noaa.gov",
+    "senderName": "NWS Tallahassee FL",
+    "headline": "Tornado Warning issued November 29 at 5:44PM CST until November 29 at 6:00PM CST by NWS Tallahassee FL",
+    "description": "At 544 PM CST, severe thunderstorms capable of producing tornadoes\nwere located along a line extending from 16 miles southeast of Eglin\nAir Force Base to 13 miles east of Santa Rosa Beach to 12 miles\nnorthwest of Panama City Beach, moving northeast at 50 mph.\n\nHAZARD...Tornado.\n\nSOURCE...Radar indicated rotation.\n\nIMPACT...Flying debris will be dangerous to those caught without\nshelter. Mobile homes will be damaged or destroyed. Damage\nto roofs, windows, and vehicles will occur.  Tree damage is\nlikely.\n\nLocations impacted include...\nEbro, Bruce, Red Head, Red Bay, Pine Log, and Seminole Hills.",
+    "instruction": "TAKE COVER NOW! Move to a basement or an interior room on the lowest\nfloor of a sturdy building. Avoid windows. If you are outdoors, in a\nmobile home, or in a vehicle, move to the closest substantial shelter\nand protect yourself from flying debris.",
+    "response": "Shelter",
+    "note": null,
+    "parameters": {
+     "AWIPSidentifier": [
+      "SVSTAE"
+     ],
+     "WMOidentifier": [
+      "WWUS52 KTAE 292344"
+     ],
+     "NWSheadline": [
+      "A TORNADO WARNING REMAINS IN EFFECT UNTIL 600 PM CST FOR NORTHWESTERN BAY...SOUTHEASTERN WALTON AND SOUTHWESTERN WASHINGTON COUNTIES"
+     ],
+     "eventMotionDescription": [
+      "2026-11-29T23:44:00-00:00...storm...222DEG...42KT...30.48,-86.04 30.4,-86.02 30.31,-86.04"
+     ],
+     "maxHailSize": [
+      "0.00"
+     ],
+     "tornadoDetection": [
+      "RADAR INDICATED"
+     ],
+     "BLOCKCHANNEL": [
+      "EAS",
+      "NWEM",
+      "CMAS"
+     ],
+     "EAS-ORG": [
+      "WXR"
+     ],
+     "VTEC": [
+      "/O.CON.KTAE.TO.W.0055.000000T0000Z-261130T0000Z/"
+     ],
+     "eventEndingTime": [
+      "2026-11-29T18:00:00-06:00"
+     ]
+    },
+    "scope": "Public",
+    "code": "IPAWSv1.0",
+    "language": "en-US",
+    "web": "http://www.weather.gov",
+    "eventCode": {
+     "SAME": [
+      "SVS"
+     ],
+     "NationalWeatherService": [
+      "TOW"
+     ]
+    },
+    "replacedBy": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.bbb416b24b90c6f775e91b9a371866d59f865ea9.001.1",
+    "replacedAt": "2026-11-29T17:50:00-06:00"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.86412baf309b54535ff15fb622cb1cf42d095584.001.1",
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -86.07,
+       37.33
+      ],
+      [
+       -85.95,
+       37.48
+      ],
+      [
+       -85.88,
+       37.68
+      ],
+      [
+       -85.59,
+       37.69
+      ],
+      [
+       -85.6,
+       37.64
+      ],
+      [
+       -85.59,
+       37.64
+      ],
+      [
+       -85.59,
+       37.62
+      ],
+      [
+       -85.61,
+       37.62
+      ],
+      [
+       -85.59,
+       37.6
+      ],
+      [
+       -85.61,
+       37.59
+      ],
+      [
+       -85.61,
+       37.56
+      ],
+      [
+       -85.63,
+       37.55
+      ],
+      [
+       -85.62,
+       37.54
+      ],
+      [
+       -85.6,
+       37.55
+      ],
+      [
+       -85.61,
+       37.49
+      ],
+      [
+       -85.62,
+       37.47
+      ],
+      [
+       -85.66,
+       37.44
+      ],
+      [
+       -85.65,
+       37.4
+      ],
+      [
+       -85.69,
+       37.36
+      ],
+      [
+       -85.71,
+       37.29
+      ],
+      [
+       -86.07,
+       37.33
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.86412baf309b54535ff15fb622cb1cf42d095584.001.1",
+    "@type": "wx:Alert",
+    "id": "urn:oid:2.49.0.1.840.0.86412baf309b54535ff15fb622cb1cf42d095584.001.1",
+    "areaDesc": "Hardin, KY; Hart, KY; Larue, KY",
+    "geocode": {
+     "SAME": [
+      "021093",
+      "021099",
+      "021123"
+     ],
+     "UGC": [
+      "KYC093",
+      "KYC099",
+      "KYC123"
+     ]
+    },
+    "affectedZones": [
+     "https://api.weather.gov/zones/county/KYC093",
+     "https://api.weather.gov/zones/county/KYC099",
+     "https://api.weather.gov/zones/county/KYC123"
+    ],
+    "references": [
+     {
+      "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.1f61e7d5e15012a859b0f235e8db34532a6dce87.001.1",
+      "identifier": "urn:oid:2.49.0.1.840.0.1f61e7d5e15012a859b0f235e8db34532a6dce87.001.1",
+      "sender": "w-nws.webmaster@noaa.gov",
+      "sent": "2026-11-29T18:10:00-05:00"
+     },
+     {
+      "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.c5c9f4a8a197406d7c846b923010731cbdf5e98e.002.1",
+      "identifier": "urn:oid:2.49.0.1.840.0.c5c9f4a8a197406d7c846b923010731cbdf5e98e.002.1",
+      "sender": "w-nws.webmaster@noaa.gov",
+      "sent": "2026-11-29T18:24:00-05:00"
+     }
+    ],
+    "sent": "2026-11-29T18:42:00-05:00",
+    "effective": "2026-11-29T18:42:00-05:00",
+    "onset": "2026-11-29T18:42:00-05:00",
+    "expires": "2026-11-29T18:52:00-05:00",
+    "ends": "2026-11-29T18:45:00-05:00",
+    "status": "Actual",
+    "messageType": "Update",
+    "category": "Met",
+    "severity": "Severe",
+    "certainty": "Observed",
+    "urgency": "Immediate",
+    "event": "Severe Thunderstorm Warning",
+    "sender": "w-nws.webmaster@noaa.gov",
+    "senderName": "NWS Louisville KY",
+    "headline": "Severe Thunderstorm Warning issued November 29 at 6:42PM EST until November 29 at 6:45PM EST by NWS Louisville KY",
+    "description": "The storms which prompted the warning have weakened below severe\nlimits, and no longer pose an immediate threat to life or property.\nTherefore, the warning will be allowed to expire.",
+    "instruction": null,
+    "response": "Shelter",
+    "note": null,
+    "parameters": {
+     "AWIPSidentifier": [
+      "SVSLMK"
+     ],
+     "WMOidentifier": [
+      "WWUS53 KLMK 292342"
+     ],
+     "NWSheadline": [
+      "SEVERE THUNDERSTORM WARNING WILL EXPIRE AT 645 PM EST /545 PM CST/ FOR SOUTHEASTERN HARDIN, NORTHERN HART AND LARUE COUNTIES"
+     ],
+     "eventMotionDescription": [
+      "2026-11-29T23:24:00-00:00...storm...273DEG...30KT...37.57,-85.82 37.49,-85.84 37.41,-85.91 37.33,-85.98"
+     ],
+     "BLOCKCHANNEL": [
+      "EAS",
+      "NWEM",
+      "CMAS"
+     ],
+     "EAS-ORG": [
+      "WXR"
+     ],
+     "VTEC": [
+      "/O.EXP.KLMK.SV.W.0252.000000T0000Z-261129T2345Z/"
+     ],
+     "eventEndingTime": [
+      "2026-11-29T18:45:00-05:00"
+     ]
+    },
+    "scope": "Public",
+    "code": "IPAWSv1.0",
+    "language": "en-US",
+    "web": "http://www.weather.gov",
+    "eventCode": {
+     "SAME": [
+      "SVS"
+     ],
+     "NationalWeatherService": [
+      "SVW"
+     ]
+    }
+   }
+  }
+ ],
+ "title": "Watches, warnings, and advisories issued between Sun, Nov 29, 2026 11:00:00 PM +0000 and Mon, Nov 30, 2026 1:00:00 AM +0000",
+ "updated": "2026-11-30T00:46:19+00:00"
+}

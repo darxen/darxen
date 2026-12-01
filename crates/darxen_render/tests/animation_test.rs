@@ -189,6 +189,7 @@ fn renders_the_mock_sweep_as_a_loop() {
         &[],
         &FrameOptions::new(96, 96),
         &[Duration::from_millis(250), Duration::from_millis(1500)],
+        |_, _| Vec::new(),
         |i, raster, rgba| {
             decorated.push(i);
             assert_eq!(raster.site_id, "MOCK");

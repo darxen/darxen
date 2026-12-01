@@ -44,6 +44,10 @@
   - states, counties, rivers, highways and cities, with level-of-detail geometry, from a single site out to the whole country;
   - every radar site drawn as a clickable pip.
   - Click a pip to re-project and switch to that site.
+- **Storm-based warnings:**
+  - tornado, severe thunderstorm, flash flood, extreme wind, snow squall and special marine warning polygons from the NWS API;
+  - each loop frame shows the warnings in effect at its scan time, so polygons appear, shrink and disappear as the loop plays;
+  - tap a polygon for the warning's text, and `W` hides the layer.
 - **Finding your radar:**
   - the nearest site from your location;
   - search by ICAO id, site name, city, state or ZIP code;
@@ -56,7 +60,7 @@
   - HTTPS from the NWS Telecommunications Gateway, falling back to FTP automatically;
   - an on-disk cache that only downloads what's new;
   - built-in rules for the NWS server.
-- **Headless CLI renderer:** `darxen-render` draws any product, a directory of products, or a live site to a PNG, or a loop to an animated GIF, on the GPU with `wgpu`.
+- **Headless CLI renderer:** `darxen-render` draws any product, a directory of products, or a live site to a PNG, or a loop to an animated GIF, on the GPU with `wgpu`, with warning polygons from a saved file or the NWS API.
 - **Everywhere:**
   - Linux desktop and Android;
   - **Android Auto**, in the car app weather category;

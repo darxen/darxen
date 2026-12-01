@@ -8,6 +8,7 @@
 //! * [`animation`]: how long each frame of a loop is shown.
 //! * [`sites`]: every WSR-88D and TDWR radar site, and searching them.
 //! * [`zip`]: ZIP code centroids.
+//! * [`warnings`]: NWS storm-based warning polygons, replayed by time.
 //!
 //! ```no_run
 //! use darxen_core::{overlay, radar};
@@ -28,4 +29,5 @@ pub mod annotation;
 pub mod overlay;
 pub mod radar;
 pub mod sites;
+pub mod warnings;
 pub mod zip;

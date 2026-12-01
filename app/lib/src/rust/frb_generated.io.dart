@@ -10,6 +10,7 @@ import 'api/overlay.dart';
 import 'api/products.dart';
 import 'api/radar.dart';
 import 'api/sites.dart';
+import 'api/warnings.dart';
 import 'api/web_live.dart';
 
 import 'dart:async';
@@ -36,6 +37,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   get rust_arc_decrement_strong_count_ShapefileSourcePtr => wire
       ._rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerShapefileSourcePtr;
 
+  CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_WarningSetPtr => wire
+      ._rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSetPtr;
+
   @protected
   AnyhowException dco_decode_AnyhowException(dynamic raw);
 
@@ -52,6 +57,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  WarningSet
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+    dynamic raw,
+  );
+
+  @protected
+  WarningSet
+  dco_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+    dynamic raw,
+  );
+
+  @protected
   LiveWatch
   dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLiveWatch(
     dynamic raw,
@@ -64,6 +81,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  WarningSet
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+    dynamic raw,
+  );
+
+  @protected
   LiveWatch
   dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLiveWatch(
     dynamic raw,
@@ -72,6 +95,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   ShapefileSource
   dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerShapefileSource(
+    dynamic raw,
+  );
+
+  @protected
+  WarningSet
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
     dynamic raw,
   );
 
@@ -128,6 +157,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int dco_decode_box_autoadd_u_32(dynamic raw);
+
+  @protected
+  WarningDetail dco_decode_box_autoadd_warning_detail(dynamic raw);
 
   @protected
   CityMatch dco_decode_city_match(dynamic raw);
@@ -244,6 +276,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<TiltInfo> dco_decode_list_tilt_info(dynamic raw);
 
   @protected
+  List<WarningShape> dco_decode_list_warning_shape(dynamic raw);
+
+  @protected
   List<WebFrameMeta> dco_decode_list_web_frame_meta(dynamic raw);
 
   @protected
@@ -287,6 +322,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
+
+  @protected
+  WarningDetail? dco_decode_opt_box_autoadd_warning_detail(dynamic raw);
 
   @protected
   Uint8List? dco_decode_opt_list_prim_u_8_strict(dynamic raw);
@@ -349,6 +387,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   VelocityUnits dco_decode_velocity_units(dynamic raw);
 
   @protected
+  WarningDetail dco_decode_warning_detail(dynamic raw);
+
+  @protected
+  WarningShape dco_decode_warning_shape(dynamic raw);
+
+  @protected
   WebFrameMeta dco_decode_web_frame_meta(dynamic raw);
 
   @protected
@@ -367,6 +411,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  WarningSet
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  WarningSet
+  sse_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   LiveWatch
   sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLiveWatch(
     SseDeserializer deserializer,
@@ -379,6 +435,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  WarningSet
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   LiveWatch
   sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLiveWatch(
     SseDeserializer deserializer,
@@ -387,6 +449,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   ShapefileSource
   sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerShapefileSource(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  WarningSet
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
     SseDeserializer deserializer,
   );
 
@@ -447,6 +515,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
+  WarningDetail sse_decode_box_autoadd_warning_detail(
+    SseDeserializer deserializer,
+  );
 
   @protected
   CityMatch sse_decode_city_match(SseDeserializer deserializer);
@@ -577,6 +650,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<TiltInfo> sse_decode_list_tilt_info(SseDeserializer deserializer);
 
   @protected
+  List<WarningShape> sse_decode_list_warning_shape(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<WebFrameMeta> sse_decode_list_web_frame_meta(
     SseDeserializer deserializer,
   );
@@ -624,6 +702,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
+  WarningDetail? sse_decode_opt_box_autoadd_warning_detail(
+    SseDeserializer deserializer,
+  );
 
   @protected
   Uint8List? sse_decode_opt_list_prim_u_8_strict(SseDeserializer deserializer);
@@ -688,6 +771,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   VelocityUnits sse_decode_velocity_units(SseDeserializer deserializer);
 
   @protected
+  WarningDetail sse_decode_warning_detail(SseDeserializer deserializer);
+
+  @protected
+  WarningShape sse_decode_warning_shape(SseDeserializer deserializer);
+
+  @protected
   WebFrameMeta sse_decode_web_frame_meta(SseDeserializer deserializer);
 
   @protected
@@ -712,6 +801,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+    WarningSet self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+    WarningSet self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLiveWatch(
     LiveWatch self,
     SseSerializer serializer,
@@ -726,6 +829,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+    WarningSet self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLiveWatch(
     LiveWatch self,
     SseSerializer serializer,
@@ -735,6 +845,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void
   sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerShapefileSource(
     ShapefileSource self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+    WarningSet self,
     SseSerializer serializer,
   );
 
@@ -815,6 +932,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_warning_detail(
+    WarningDetail self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_city_match(CityMatch self, SseSerializer serializer);
@@ -991,6 +1114,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_tilt_info(List<TiltInfo> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_warning_shape(
+    List<WarningShape> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_web_frame_meta(
     List<WebFrameMeta> self,
     SseSerializer serializer,
@@ -1052,6 +1181,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_warning_detail(
+    WarningDetail? self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_opt_list_prim_u_8_strict(
@@ -1127,6 +1262,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_velocity_units(VelocityUnits self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_warning_detail(WarningDetail self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_warning_shape(WarningShape self, SseSerializer serializer);
 
   @protected
   void sse_encode_web_frame_meta(WebFrameMeta self, SseSerializer serializer);
@@ -1212,5 +1353,39 @@ class RustLibWire implements BaseWire {
       );
   late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerShapefileSource =
       _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerShapefileSourcePtr
+          .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
+
+  void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+    ffi.Pointer<ffi.Void> ptr,
+  ) {
+    return _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+      ptr,
+    );
+  }
+
+  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSetPtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
+        'frbgen_darxen_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet',
+      );
+  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet =
+      _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSetPtr
+          .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
+
+  void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+    ffi.Pointer<ffi.Void> ptr,
+  ) {
+    return _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+      ptr,
+    );
+  }
+
+  late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSetPtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
+        'frbgen_darxen_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet',
+      );
+  late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet =
+      _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSetPtr
           .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
 }

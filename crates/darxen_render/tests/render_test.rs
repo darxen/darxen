@@ -349,3 +349,70 @@ fn a_cased_interstate_stays_visible_over_a_yellow_core() {
         assert!(b < brightness(road) && b < brightness([0xE5, 0xBC, 0]), "row {edge} is darker than both: {p:?}");
     }
 }
+
+#[test]
+fn a_tornado_warning_draws_while_in_effect() {
+    use darxen_core::{
+        overlay::MapExtent,
+        warnings::{WARNING_CASING, WarningTimeline, parse_nws_alerts},
+    };
+    use darxen_render::FrameLines;
+
+    let json = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../darxen_core/tests/fixtures/warnings/nws_tor_ktae_20261130.json"),
+    )
+    .unwrap();
+    let timeline = WarningTimeline::from_messages(parse_nws_alerts(&json).unwrap().0);
+    // A blank frame at KEVX (Red Bay FL): nothing but the background.
+    let kevx = darxen_core::sites::by_icao("KEVX").unwrap();
+    let mut raster = RadarRaster::mock();
+    raster.geometry = SweepGeometry::Grid { cols: 1, rows: 1, cell_km: 200.0 };
+    raster.max_range_km = 100.0;
+    raster.levels = vec![0];
+    (raster.site_lat, raster.site_lon) = (kevx.lat_deg, kevx.lon_deg);
+    let projection = RadarProjection::new(kevx.lat_deg, kevx.lon_deg, MapExtent::Hemisphere).unwrap();
+    let lines_at = |t: &str| -> Vec<FrameLines> {
+        let at = chrono_time(t);
+        timeline
+            .active_at(at)
+            .into_iter()
+            .map(|w| {
+                let s = w.style();
+                let style = LineStyle { color: s.color, width_px: s.width_px, dash_px: None, casing: Some(WARNING_CASING) };
+                FrameLines::ring(&w.project(&projection), style)
+            })
+            .collect()
+    };
+
+    let renderer = Renderer::new().expect("a GPU adapter is required for this test");
+    let options = FrameOptions::new(SIZE, SIZE);
+    let sweep = renderer.prepare_sweep(&raster);
+    let issued = lines_at("2026-11-30T00:23:00Z");
+    let [tornado] = &issued[..] else { panic!("one warning at its issue time: {issued:?}") };
+    assert_eq!(tornado.segments_km.len(), 8 * 4, "nine vertices, closed: eight edges");
+    let rgba = renderer.render_prepared_with_lines_rgba(&sweep, None, &issued, &options).unwrap();
+
+    // The middle of the polygon's longest edge.
+    let g = options.view.geometry(SIZE, SIZE, raster.max_range_km);
+    let edge = tornado
+        .segments_km
+        .chunks(4)
+        .max_by(|a, b| (a[2] - a[0]).hypot(a[3] - a[1]).total_cmp(&(b[2] - b[0]).hypot(b[3] - b[1])))
+        .unwrap();
+    let [x, y] = g.km_to_px((edge[0] + edge[2]) / 2.0, (edge[1] + edge[3]) / 2.0);
+    let (px, py) = (x as u32, y as u32);
+    let red = [0xFF, 0x20, 0x20];
+    let near_red = |p: [u8; 4]| p[..3].iter().zip(red).all(|(&a, b)| a.abs_diff(b) <= 40);
+    let around: Vec<[u8; 4]> = (py - 1..=py + 1).flat_map(|y| (px - 1..=px + 1).map(move |x| (x, y))).map(|(x, y)| pixel(&rgba, SIZE, x, y)).collect();
+    assert!(around.iter().any(|&p| near_red(p)), "the edge at ({px}, {py}) is tornado red: {around:?}");
+
+    // After the 00:45 cancel: the same spot is the background.
+    let cancelled = lines_at("2026-11-30T00:46:00Z");
+    assert!(cancelled.is_empty());
+    let rgba = renderer.render_prepared_with_lines_rgba(&sweep, None, &cancelled, &options).unwrap();
+    assert!((py - 1..=py + 1).all(|y| (px - 1..=px + 1).all(|x| pixel(&rgba, SIZE, x, y) == DEFAULT_BACKGROUND)));
+}
+
+fn chrono_time(s: &str) -> darxen_fetch::chrono::DateTime<darxen_fetch::chrono::Utc> {
+    darxen_fetch::chrono::DateTime::parse_from_rfc3339(s).unwrap().to_utc()
+}

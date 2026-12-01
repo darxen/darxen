@@ -1,0 +1,496 @@
+{
+ "@context": [
+  "https://geojson.org/geojson-ld/geojson-context.jsonld",
+  {
+   "@version": "1.1",
+   "wx": "https://api.weather.gov/ontology#",
+   "@vocab": "https://api.weather.gov/ontology#"
+  }
+ ],
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.f11bd9b1bd020c29cf1753e73680ce2ab9764b01.001.1",
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -77.64,
+       33.72
+      ],
+      [
+       -77.73,
+       33.82
+      ],
+      [
+       -77.47,
+       34.11
+      ],
+      [
+       -77.21,
+       33.9
+      ],
+      [
+       -77.64,
+       33.72
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.f11bd9b1bd020c29cf1753e73680ce2ab9764b01.001.1",
+    "@type": "wx:Alert",
+    "id": "urn:oid:2.49.0.1.840.0.f11bd9b1bd020c29cf1753e73680ce2ab9764b01.001.1",
+    "areaDesc": "Coastal waters from Surf City to Cape Fear NC out 20 nm; Waters from Surf City NC to Little River Inlet SC from 20 to 60 NM",
+    "geocode": {
+     "SAME": [
+      "075250",
+      "075280"
+     ],
+     "UGC": [
+      "AMZ250",
+      "AMZ280"
+     ]
+    },
+    "affectedZones": [
+     "https://api.weather.gov/zones/forecast/AMZ250",
+     "https://api.weather.gov/zones/forecast/AMZ280"
+    ],
+    "references": [
+     {
+      "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.ae7345eb5e37964942d79cb787d76c9e9e1656e7.001.1",
+      "identifier": "urn:oid:2.49.0.1.840.0.ae7345eb5e37964942d79cb787d76c9e9e1656e7.001.1",
+      "sender": "w-nws.webmaster@noaa.gov",
+      "sent": "2026-11-30T02:55:00-05:00"
+     },
+     {
+      "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.a215788a5e04fa2a32a2ce7a4f262d5098b2efda.002.1",
+      "identifier": "urn:oid:2.49.0.1.840.0.a215788a5e04fa2a32a2ce7a4f262d5098b2efda.002.1",
+      "sender": "w-nws.webmaster@noaa.gov",
+      "sent": "2026-11-30T03:07:00-05:00"
+     }
+    ],
+    "sent": "2026-11-30T03:20:00-05:00",
+    "effective": "2026-11-30T03:20:00-05:00",
+    "onset": "2026-11-30T03:20:00-05:00",
+    "expires": "2026-11-30T03:35:21-05:00",
+    "ends": "2026-11-30T03:30:00-05:00",
+    "status": "Actual",
+    "messageType": "Cancel",
+    "category": "Met",
+    "severity": "Minor",
+    "certainty": "Observed",
+    "urgency": "Past",
+    "event": "Special Marine Warning",
+    "sender": "w-nws.webmaster@noaa.gov",
+    "senderName": "NWS Wilmington NC",
+    "headline": "The Special Marine Warning has been cancelled.",
+    "description": "The Special Marine Warning has been cancelled and is no longer in effect.",
+    "instruction": null,
+    "response": "AllClear",
+    "note": null,
+    "parameters": {
+     "AWIPSidentifier": [
+      "MWSILM"
+     ],
+     "WMOidentifier": [
+      "FZUS72 KILM 300820"
+     ],
+     "NWSheadline": [
+      "SPECIAL MARINE WARNING IS CANCELLED"
+     ],
+     "eventMotionDescription": [
+      "2026-11-30T08:07:00-00:00...storm...228DEG...43KT...33.8,-77.64"
+     ],
+     "BLOCKCHANNEL": [
+      "EAS",
+      "NWEM",
+      "CMAS"
+     ],
+     "VTEC": [
+      "/O.CAN.KILM.MA.W.0100.000000T0000Z-261130T0830Z/"
+     ],
+     "eventEndingTime": [
+      "2026-11-30T03:30:00-05:00"
+     ]
+    },
+    "scope": "Public",
+    "code": "IPAWSv1.0",
+    "language": "en-US",
+    "web": "http://www.weather.gov",
+    "eventCode": {
+     "SAME": [
+      "NWS"
+     ],
+     "NationalWeatherService": [
+      "MAW"
+     ]
+    }
+   }
+  },
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.a215788a5e04fa2a32a2ce7a4f262d5098b2efda.001.1",
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -77.64,
+       33.72
+      ],
+      [
+       -77.73,
+       33.82
+      ],
+      [
+       -77.47,
+       34.11
+      ],
+      [
+       -77.21,
+       33.9
+      ],
+      [
+       -77.64,
+       33.72
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.a215788a5e04fa2a32a2ce7a4f262d5098b2efda.001.1",
+    "@type": "wx:Alert",
+    "id": "urn:oid:2.49.0.1.840.0.a215788a5e04fa2a32a2ce7a4f262d5098b2efda.001.1",
+    "areaDesc": "Coastal waters from Cape Fear NC to Little River Inlet SC out 20 NM",
+    "geocode": {
+     "SAME": [
+      "075252"
+     ],
+     "UGC": [
+      "AMZ252"
+     ]
+    },
+    "affectedZones": [
+     "https://api.weather.gov/zones/forecast/AMZ252"
+    ],
+    "references": [
+     {
+      "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.ae7345eb5e37964942d79cb787d76c9e9e1656e7.001.1",
+      "identifier": "urn:oid:2.49.0.1.840.0.ae7345eb5e37964942d79cb787d76c9e9e1656e7.001.1",
+      "sender": "w-nws.webmaster@noaa.gov",
+      "sent": "2026-11-30T02:55:00-05:00"
+     }
+    ],
+    "sent": "2026-11-30T03:07:00-05:00",
+    "effective": "2026-11-30T03:07:00-05:00",
+    "onset": "2026-11-30T03:07:00-05:00",
+    "expires": "2026-11-30T03:22:55-05:00",
+    "ends": "2026-11-30T03:30:00-05:00",
+    "status": "Actual",
+    "messageType": "Cancel",
+    "category": "Met",
+    "severity": "Minor",
+    "certainty": "Observed",
+    "urgency": "Past",
+    "event": "Special Marine Warning",
+    "sender": "w-nws.webmaster@noaa.gov",
+    "senderName": "NWS Wilmington NC",
+    "headline": "The Special Marine Warning has been cancelled.",
+    "description": "The Special Marine Warning has been cancelled and is no longer in effect.",
+    "instruction": null,
+    "response": "AllClear",
+    "note": null,
+    "parameters": {
+     "AWIPSidentifier": [
+      "MWSILM"
+     ],
+     "WMOidentifier": [
+      "FZUS72 KILM 300807"
+     ],
+     "NWSheadline": [
+      "SPECIAL MARINE WARNING IS CANCELLED"
+     ],
+     "eventMotionDescription": [
+      "2026-11-30T07:55:00-00:00...storm...228DEG...43KT...33.7,-77.78"
+     ],
+     "BLOCKCHANNEL": [
+      "EAS",
+      "NWEM",
+      "CMAS"
+     ],
+     "VTEC": [
+      "/O.CAN.KILM.MA.W.0100.000000T0000Z-261130T0830Z/"
+     ],
+     "eventEndingTime": [
+      "2026-11-30T03:30:00-05:00"
+     ]
+    },
+    "scope": "Public",
+    "code": "IPAWSv1.0",
+    "language": "en-US",
+    "web": "http://www.weather.gov",
+    "eventCode": {
+     "SAME": [
+      "NWS"
+     ],
+     "NationalWeatherService": [
+      "MAW"
+     ]
+    }
+   }
+  },
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.a215788a5e04fa2a32a2ce7a4f262d5098b2efda.002.1",
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -77.64,
+       33.72
+      ],
+      [
+       -77.73,
+       33.82
+      ],
+      [
+       -77.47,
+       34.11
+      ],
+      [
+       -77.21,
+       33.9
+      ],
+      [
+       -77.64,
+       33.72
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.a215788a5e04fa2a32a2ce7a4f262d5098b2efda.002.1",
+    "@type": "wx:Alert",
+    "id": "urn:oid:2.49.0.1.840.0.a215788a5e04fa2a32a2ce7a4f262d5098b2efda.002.1",
+    "areaDesc": "Coastal waters from Surf City to Cape Fear NC out 20 nm; Waters from Surf City NC to Little River Inlet SC from 20 to 60 NM",
+    "geocode": {
+     "SAME": [
+      "075250",
+      "075280"
+     ],
+     "UGC": [
+      "AMZ250",
+      "AMZ280"
+     ]
+    },
+    "affectedZones": [
+     "https://api.weather.gov/zones/forecast/AMZ250",
+     "https://api.weather.gov/zones/forecast/AMZ280"
+    ],
+    "references": [
+     {
+      "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.ae7345eb5e37964942d79cb787d76c9e9e1656e7.001.1",
+      "identifier": "urn:oid:2.49.0.1.840.0.ae7345eb5e37964942d79cb787d76c9e9e1656e7.001.1",
+      "sender": "w-nws.webmaster@noaa.gov",
+      "sent": "2026-11-30T02:55:00-05:00"
+     }
+    ],
+    "sent": "2026-11-30T03:07:00-05:00",
+    "effective": "2026-11-30T03:07:00-05:00",
+    "onset": "2026-11-30T03:07:00-05:00",
+    "expires": "2026-11-30T03:30:00-05:00",
+    "ends": "2026-11-30T03:30:00-05:00",
+    "status": "Actual",
+    "messageType": "Update",
+    "category": "Met",
+    "severity": "Severe",
+    "certainty": "Likely",
+    "urgency": "Immediate",
+    "event": "Special Marine Warning",
+    "sender": "w-nws.webmaster@noaa.gov",
+    "senderName": "NWS Wilmington NC",
+    "headline": "Special Marine Warning issued November 30 at 3:07AM EST until November 30 at 3:30AM EST by NWS Wilmington NC",
+    "description": "For the following areas...\nCoastal waters from Surf City to Cape Fear NC out 20 nm...\nWaters from Surf City NC to Little River Inlet SC from 20 to 60 NM...\n\nAt 307 AM EST, a severe thunderstorm capable of producing waterspouts\nwas located 9 NM southwest of Wr4, moving northeast at 45 knots.\n\nHAZARD...Waterspouts and wind gusts to 40 knots.\n\nSOURCE...Radar indicated.\n\nIMPACT...Waterspouts can easily overturn boats and create locally\nhazardous seas. Small craft could be damaged in briefly\nhigher winds and suddenly higher waves.\n\nLocations impacted include...\nWr4, Wr2 and School House Reef.",
+    "instruction": "Move to safe harbor until hazardous weather passes. If caught on the\nopen water, prepare for deteriorating conditions.",
+    "response": "Avoid",
+    "note": null,
+    "parameters": {
+     "AWIPSidentifier": [
+      "MWSILM"
+     ],
+     "WMOidentifier": [
+      "FZUS72 KILM 300807"
+     ],
+     "NWSheadline": [
+      "SPECIAL MARINE WARNING REMAINS IN EFFECT UNTIL 330 AM EST"
+     ],
+     "eventMotionDescription": [
+      "2026-11-30T07:55:00-00:00...storm...228DEG...43KT...33.7,-77.78"
+     ],
+     "maxWindGust": [
+      "40 knots"
+     ],
+     "maxHailSize": [
+      "0.00"
+     ],
+     "waterspoutDetection": [
+      "POSSIBLE"
+     ],
+     "BLOCKCHANNEL": [
+      "EAS",
+      "NWEM",
+      "CMAS"
+     ],
+     "VTEC": [
+      "/O.CON.KILM.MA.W.0100.000000T0000Z-261130T0830Z/"
+     ],
+     "eventEndingTime": [
+      "2026-11-30T03:30:00-05:00"
+     ]
+    },
+    "scope": "Public",
+    "code": "IPAWSv1.0",
+    "language": "en-US",
+    "web": "http://www.weather.gov",
+    "eventCode": {
+     "SAME": [
+      "NWS"
+     ],
+     "NationalWeatherService": [
+      "MAW"
+     ]
+    },
+    "replacedBy": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.f11bd9b1bd020c29cf1753e73680ce2ab9764b01.001.1",
+    "replacedAt": "2026-11-30T03:20:00-05:00"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.ae7345eb5e37964942d79cb787d76c9e9e1656e7.001.1",
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -77.91,
+       33.73
+      ],
+      [
+       -77.47,
+       34.11
+      ],
+      [
+       -77.21,
+       33.9
+      ],
+      [
+       -77.76,
+       33.59
+      ],
+      [
+       -77.91,
+       33.73
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.ae7345eb5e37964942d79cb787d76c9e9e1656e7.001.1",
+    "@type": "wx:Alert",
+    "id": "urn:oid:2.49.0.1.840.0.ae7345eb5e37964942d79cb787d76c9e9e1656e7.001.1",
+    "areaDesc": "Coastal waters from Surf City to Cape Fear NC out 20 nm; Coastal waters from Cape Fear NC to Little River Inlet SC out 20 NM; Waters from Surf City NC to Little River Inlet SC from 20 to 60 NM",
+    "geocode": {
+     "SAME": [
+      "075250",
+      "075252",
+      "075280"
+     ],
+     "UGC": [
+      "AMZ250",
+      "AMZ252",
+      "AMZ280"
+     ]
+    },
+    "affectedZones": [
+     "https://api.weather.gov/zones/forecast/AMZ250",
+     "https://api.weather.gov/zones/forecast/AMZ252",
+     "https://api.weather.gov/zones/forecast/AMZ280"
+    ],
+    "references": [],
+    "sent": "2026-11-30T02:55:00-05:00",
+    "effective": "2026-11-30T02:55:00-05:00",
+    "onset": "2026-11-30T02:55:00-05:00",
+    "expires": "2026-11-30T03:30:00-05:00",
+    "ends": "2026-11-30T03:30:00-05:00",
+    "status": "Actual",
+    "messageType": "Alert",
+    "category": "Met",
+    "severity": "Severe",
+    "certainty": "Likely",
+    "urgency": "Immediate",
+    "event": "Special Marine Warning",
+    "sender": "w-nws.webmaster@noaa.gov",
+    "senderName": "NWS Wilmington NC",
+    "headline": "Special Marine Warning issued November 30 at 2:55AM EST until November 30 at 3:30AM EST by NWS Wilmington NC",
+    "description": "SMWILM\n\nThe National Weather Service in Wilmington has issued a\n\n* Special Marine Warning for...\nCoastal waters from Surf City to Cape Fear NC out 20 nm...\nCoastal waters from Cape Fear NC to Little River Inlet SC out 20\nNM...\nWaters from Surf City NC to Little River Inlet SC from 20 to 60\nNM...\n\n* Until 330 AM EST.\n\n* At 255 AM EST, a severe thunderstorm capable of producing\nwaterspouts was located 6 NM northeast of Mount Dirfy's Wreck,\nmoving northeast at 45 knots.\n\nHAZARD...Waterspouts and wind gusts to 40 knots.\n\nSOURCE...Radar indicated.\n\nIMPACT...Waterspouts can easily overturn boats and create locally\nhazardous seas. Small craft could be damaged in briefly\nhigher winds and suddenly higher waves.\n\n* Locations impacted include...\nWr4, School House Reef and Wr2.",
+    "instruction": "Move to safe harbor until hazardous weather passes. If caught on the\nopen water, prepare for deteriorating conditions.",
+    "response": "Avoid",
+    "note": null,
+    "parameters": {
+     "AWIPSidentifier": [
+      "SMWILM"
+     ],
+     "WMOidentifier": [
+      "WHUS52 KILM 300755"
+     ],
+     "eventMotionDescription": [
+      "2026-11-30T07:54:00-00:00...storm...228DEG...43KT...33.69,-77.79"
+     ],
+     "maxWindGust": [
+      "40 knots"
+     ],
+     "maxHailSize": [
+      "0.00"
+     ],
+     "waterspoutDetection": [
+      "POSSIBLE"
+     ],
+     "BLOCKCHANNEL": [
+      "EAS",
+      "NWEM",
+      "CMAS"
+     ],
+     "EAS-ORG": [
+      "WXR"
+     ],
+     "VTEC": [
+      "/O.NEW.KILM.MA.W.0100.261130T0755Z-261130T0830Z/"
+     ],
+     "eventEndingTime": [
+      "2026-11-30T03:30:00-05:00"
+     ]
+    },
+    "scope": "Public",
+    "code": "IPAWSv1.0",
+    "language": "en-US",
+    "web": "http://www.weather.gov",
+    "eventCode": {
+     "SAME": [
+      "SMW"
+     ],
+     "NationalWeatherService": [
+      "MAW"
+     ]
+    },
+    "replacedBy": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.f11bd9b1bd020c29cf1753e73680ce2ab9764b01.001.1",
+    "replacedAt": "2026-11-30T03:20:00-05:00"
+   }
+  }
+ ],
+ "title": "Special Marine Warning events issued between Mon, Nov 30, 2026 5:00:00 AM +0000 and Mon, Nov 30, 2026 9:00:00 AM +0000",
+ "updated": "2026-11-30T08:23:20+00:00"
+}

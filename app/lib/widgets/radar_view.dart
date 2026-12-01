@@ -6,12 +6,14 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../src/rust/api/radar.dart';
+import '../src/warning_feed.dart';
 import 'city_painter.dart';
 import 'location_layer.dart';
 import 'overlay_painter.dart';
 import 'radar_geometry.dart';
 import 'site_layer.dart';
 import 'sweep_cache.dart';
+import 'warning_painter.dart';
 
 /// Renders one Level III radial product, centred, with the outermost range
 /// bin touching the shorter side of the widget.
@@ -264,6 +266,17 @@ class _RadarViewState extends State<RadarView> {
     super.dispose();
   }
 
+  /// The warnings at [sweep]'s scan time, when a [WarningScope] above shows
+  /// any.
+  WarningPainter? _warningPainter(RadarSweepResource? sweep, double maxRangeKm) {
+    final layer = WarningScope.maybeOf(context);
+    if (layer == null || !layer.visible || sweep == null || !widget.showSweep) return null;
+    final frame = sweep.frame;
+    final shapes = layer.shapesAt(frame.info.volumeScanEpoch.toInt(), frame.siteLat, frame.siteLon);
+    if (shapes.isEmpty) return null;
+    return WarningPainter(shapes: shapes, maxRangeKm: maxRangeKm, view: widget.view);
+  }
+
   @override
   Widget build(BuildContext context) {
     final error = _error;
@@ -299,33 +312,43 @@ class _RadarViewState extends State<RadarView> {
               : null,
           size: Size.infinite,
         ),
-        // The map in its own layer: a new sweep repaints only the radar
-        // beneath it, and the rasterised map is reused from the GPU until
-        // the view or site changes.
+        // The map lines in their own layer: a new sweep repaints only the
+        // radar beneath them, and the rasterised map is reused from the GPU
+        // until the view or site changes.
         RepaintBoundary(
-          child: Stack(
-            fit: StackFit.expand,
-            alignment: Alignment.topLeft,
-            children: [
-              if (site.overlays.isNotEmpty)
-                CustomPaint(
+          child: site.overlays.isEmpty
+              ? const SizedBox.expand()
+              : CustomPaint(
                   painter: OverlayPainter(
                     overlays: site.overlays,
                     maxRangeKm: maxRangeKm,
                     view: widget.view,
                   ),
+                  size: Size.infinite,
                 ),
-              if (cities != null)
-                CustomPaint(
+        ),
+        // Warnings in effect at the frame's scan time, above the map lines
+        // and below the labels; a new frame repaints only this layer.
+        // Always this element (no painter without warnings).
+        RepaintBoundary(
+          child: CustomPaint(
+            key: const Key('warningLayer'),
+            painter: _warningPainter(sweep, maxRangeKm),
+            size: Size.infinite,
+          ),
+        ),
+        RepaintBoundary(
+          child: cities == null
+              ? const SizedBox.expand()
+              : CustomPaint(
                   painter: CityPainter(
                     layer: cities,
                     maxRangeKm: maxRangeKm,
                     view: widget.view,
                     sites: sites,
                   ),
+                  size: Size.infinite,
                 ),
-            ],
-          ),
         ),
         // Always this CustomPaint (no painter without a fix), so the site
         // layer above keeps its element.

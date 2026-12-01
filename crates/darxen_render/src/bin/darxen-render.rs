@@ -7,7 +7,7 @@
 //! darxen-render --live SITE [--product PRODUCT] [--frames N] [--cache-dir DIR] [options]
 //!
 //! options: [--size WxH] [--zoom Z] [--center-km EAST,NORTH] [--overlays-dir DIR]
-//!          [--no-annotations] [--no-legend] [--sails] [--time utc|local|both]
+//!          [--warnings FILE.json | --live-warnings] [--no-annotations] [--no-legend] [--sails] [--time utc|local|both]
 //!          [--velocity-units kt|mps|mph]
 //!          [--frame-index I] [--delay MS] [--last-delay MS] [--speed X]
 //! ```
@@ -36,6 +36,14 @@
 //! `--overlays-dir` takes a directory laid out like `app/assets/shapefiles`
 //! (rivers, highways, counties, states); whichever layers exist are drawn in
 //! the app's styles.
+//!
+//! **Warnings.** `--warnings FILE.json` draws the storm-based warnings in
+//! effect at each frame's scan time from a saved NWS API alerts response
+//! (`api.weather.gov/alerts?…`) or IEM `sbw.geojson`; `--live-warnings`
+//! fetches the NWS history for the loop's window (from two hours before its
+//! first scan, so warnings issued earlier are included). Outlines are drawn
+//! in the app's colours over the map, with its dark casing (the app's faint
+//! fill for emphasized warnings is left out).
 
 use std::{
     path::{Path, PathBuf},
@@ -58,14 +66,18 @@ use darxen_fetch::{
     chrono::{DateTime, Local, TimeZone, Utc},
     default_cache_dir,
 };
+use darxen_core::{
+    overlay::{MapExtent, RadarProjection},
+    warnings::{self, WARNING_CASING, WarningTimeline},
+};
 use darxen_render::{
-    FrameOptions, Overlay, RenderError, Renderer, View, animation::render_animation,
+    FrameLines, FrameOptions, LineStyle, MapDetail, Overlay, RenderError, Renderer, View, animation::render_animation,
     annotate::draw_annotations, encode_png, standard_layers,
 };
 
 const USAGE: &str = "usage: darxen-render (<level3-file>... | <directory> | --live SITE [--product PRODUCT] \
 [--frames N] [--cache-dir DIR]) [-o out.png|out.gif] [--size WxH] [--zoom Z] [--center-km EAST,NORTH] \
-[--overlays-dir DIR] [--no-annotations] [--no-legend] [--sails] [--time utc|local|both] [--velocity-units kt|mps|mph] \
+[--overlays-dir DIR] [--warnings FILE.json | --live-warnings] [--no-annotations] [--no-legend] [--sails] [--time utc|local|both] [--velocity-units kt|mps|mph] \
 [--frame-index I] [--delay MS] [--last-delay MS] [--speed X]";
 
 #[derive(Debug, PartialEq)]
@@ -79,6 +91,15 @@ enum Input {
     },
 }
 
+/// Where warning polygons come from.
+#[derive(Debug, PartialEq)]
+enum WarningInput {
+    /// A saved NWS alerts response or IEM `sbw.geojson`.
+    File(PathBuf),
+    /// The NWS API's history for the loop's window.
+    Live,
+}
+
 #[derive(Debug)]
 struct Args {
     input: Input,
@@ -88,6 +109,7 @@ struct Args {
     height: u32,
     view: View,
     overlays_dir: Option<PathBuf>,
+    warnings: Option<WarningInput>,
     /// `None` with `--no-annotations`.
     annotations: Option<AnnotationConfig>,
     /// Render only this frame of a loop (0 = oldest).
@@ -102,6 +124,7 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
     let (mut width, mut height) = (1024, 1024);
     let mut view = View::default();
     let mut overlays_dir = None;
+    let mut warnings = None;
     let mut annotations = Some(());
     let mut config = AnnotationConfig::default();
     let (mut live, mut product, mut cache_dir, mut frames) = (None, None, None, None);
@@ -144,6 +167,15 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
                 ];
             }
             "--overlays-dir" => overlays_dir = Some(PathBuf::from(value(&arg)?)),
+            "--warnings" | "--live-warnings" => {
+                if warnings.is_some() {
+                    return Err("give --warnings or --live-warnings once".into());
+                }
+                warnings = Some(match arg.as_str() {
+                    "--warnings" => WarningInput::File(PathBuf::from(value(&arg)?)),
+                    _ => WarningInput::Live,
+                });
+            }
             "--live" => live = Some(value(&arg)?),
             "--product" => {
                 product = Some(ProductSpec::parse(&value(&arg)?).map_err(|e| e.to_string())?)
@@ -228,6 +260,7 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
         height,
         view,
         overlays_dir,
+        warnings,
         annotations,
         frame_index,
         timing,
@@ -449,6 +482,12 @@ fn run(args: Args) -> Result<(), String> {
             style: *style,
         })
         .collect();
+    let timeline = match &args.warnings {
+        None => None,
+        Some(input) => Some(load_warnings(input, first, last)?),
+    };
+    let frame_lines = |raster: &RadarRaster| timeline.as_ref().map_or_else(Vec::new, |t| warning_lines(t, raster));
+    let mut drawn_warnings = 0;
     let renderer = Renderer::new().map_err(|e| e.to_string())?;
     let options = FrameOptions::new(args.width, args.height).with_view(args.view);
 
@@ -494,6 +533,11 @@ fn run(args: Args) -> Result<(), String> {
             &overlays,
             &options,
             &delays,
+            |_, raster| {
+                let lines = frame_lines(raster);
+                drawn_warnings = drawn_warnings.max(lines.len());
+                lines
+            },
             &mut decorate,
         )
         .map_err(|e| e.to_string())?;
@@ -505,8 +549,18 @@ fn run(args: Args) -> Result<(), String> {
         )
     } else {
         let raster = load_raster(&frames[0].path).map_err(|e| e.to_string())?;
+        let sweep = renderer.prepare_sweep(&raster);
+        let site = match overlays.is_empty() {
+            true => None,
+            false => {
+                let detail = MapDetail::for_view(&options.view, args.width, args.height, raster.max_range_km);
+                Some(renderer.prepare_site(raster.site_lat, raster.site_lon, detail, &overlays).map_err(|e| e.to_string())?)
+            }
+        };
+        let lines = frame_lines(&raster);
+        drawn_warnings = lines.len();
         let mut rgba = renderer
-            .render_rgba(&raster, &overlays, &options)
+            .render_prepared_with_lines_rgba(&sweep, site.as_ref(), &lines, &options)
             .map_err(|e| e.to_string())?;
         decorate(0, &raster, &mut rgba);
         let png = encode_png(args.width, args.height, &rgba).map_err(|e| e.to_string())?;
@@ -515,6 +569,10 @@ fn run(args: Args) -> Result<(), String> {
     };
 
     let size = std::fs::metadata(&output).map(|m| m.len()).unwrap_or(0);
+    let summary = match timeline {
+        Some(_) => format!("{summary}, up to {drawn_warnings} warning polygons"),
+        None => summary,
+    };
     eprintln!(
         "{} → {} ({summary}, {:.0} KiB, {}×{}, {} map layers, {} on {}) in {:.1?}",
         site_icao,
@@ -528,6 +586,50 @@ fn run(args: Args) -> Result<(), String> {
         started.elapsed()
     );
     Ok(())
+}
+
+/// How long before the first scan `--live-warnings` looks: a warning issued
+/// earlier can still be in effect.
+const WARNING_LEAD_SECS: i64 = 2 * 3600;
+
+/// The warning messages for a loop from `first` to `last` (scan times).
+fn load_warnings(input: &WarningInput, first: i64, last: i64) -> Result<WarningTimeline, String> {
+    let messages = match input {
+        WarningInput::File(path) => {
+            let json = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+            // IEM's features carry `phenomena`; the NWS API's a `parameters` table.
+            let parsed = if json.contains("\"phenomena\"") {
+                warnings::parse_iem_sbw(&json)
+            } else {
+                warnings::parse_nws_alerts(&json).map(|(w, _)| w)
+            };
+            parsed.map_err(|e| format!("{}: {e}", path.display()))?
+        }
+        WarningInput::Live => {
+            let at = |t: i64| DateTime::from_timestamp(t, 0).ok_or(format!("scan time out of range: {t}"));
+            let end = at(last + 60)?.max(Utc::now()).min(at(last + 3600)?);
+            darxen_fetch::warnings::fetch_warning_history(at(first - WARNING_LEAD_SECS)?, end)
+                .map_err(|e| format!("--live-warnings: {e}"))?
+        }
+    };
+    Ok(WarningTimeline::from_messages(messages))
+}
+
+/// The warning outlines in effect at `raster`'s scan time, around its radar.
+fn warning_lines(timeline: &WarningTimeline, raster: &RadarRaster) -> Vec<FrameLines> {
+    let Some(at) = DateTime::from_timestamp(raster.metadata.volume_scan_epoch, 0) else { return Vec::new() };
+    let Ok(projection) = RadarProjection::new(raster.site_lat, raster.site_lon, MapExtent::Hemisphere) else {
+        return Vec::new();
+    };
+    timeline
+        .active_at(at)
+        .into_iter()
+        .map(|w| {
+            let style = w.style();
+            let line = LineStyle { color: style.color, width_px: style.width_px, dash_px: None, casing: Some(WARNING_CASING) };
+            FrameLines::ring(&w.project(&projection), line)
+        })
+        .collect()
 }
 
 /// Each frame's cut within the loop ([`classify_cuts`]), from its header;
@@ -670,6 +772,18 @@ mod tests {
             args(&["a.sn", "--frames", "4"]).is_err(),
             "--frames is for --live"
         );
+    }
+
+    #[test]
+    fn warning_sources() {
+        assert_eq!(args(&["a.sn"]).unwrap().warnings, None);
+        assert_eq!(
+            args(&["a.sn", "--warnings", "w.json"]).unwrap().warnings,
+            Some(WarningInput::File("w.json".into()))
+        );
+        assert_eq!(args(&["--live", "KTBW", "--live-warnings"]).unwrap().warnings, Some(WarningInput::Live));
+        assert!(args(&["a.sn", "--warnings", "w.json", "--live-warnings"]).is_err(), "one source");
+        assert!(args(&["a.sn", "--warnings"]).is_err(), "needs a file");
     }
 
     #[test]

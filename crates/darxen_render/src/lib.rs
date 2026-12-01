@@ -57,7 +57,7 @@ pub use gpu::{
     dash_octave, PreparedSite, PreparedSweep, Renderer, MAX_CACHED_DASH_OCTAVES, MAX_DASH_OCTAVE, MIN_DASH_OCTAVE,
     SITE_TOLERANCE_DEG,
 };
-pub use map::{standard_layers, LineStyle, Overlay, STANDARD_LAYERS};
+pub use map::{standard_layers, FrameLines, LineStyle, Overlay, STANDARD_LAYERS};
 
 /// Rendering failures.
 #[derive(Debug, Error)]

@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../src/rust/api/radar.dart';
+import '../src/warning_feed.dart';
 import 'city_painter.dart';
 import 'location_layer.dart';
 import 'overlay_painter.dart';
@@ -13,6 +14,7 @@ import 'radar_geometry.dart';
 import 'radar_view.dart';
 import 'site_layer.dart';
 import 'sweep_cache.dart';
+import 'warning_painter.dart';
 
 /// The standard map stack, drawn bottom to top above the radar:
 /// rivers → counties (dashed) → highways (muted yellow, cased) → states. Cities go on top
@@ -97,7 +99,13 @@ class RadarViewport extends StatefulWidget {
     this.showSweep = true,
     this.mapCenter,
     this.initialKmAcross,
+    this.onWarningSummary,
   });
+
+  /// Called with the warnings in effect at the shown frame within the view
+  /// (`2 tornado · 3 severe`, see [warningSummary]) whenever that changes;
+  /// `null` for none. Needs a [WarningScope] above.
+  final ValueChanged<String?>? onWarningSummary;
 
   /// The Level III file to draw; `null` draws the map alone around
   /// [mapCenter] (the national map).
@@ -305,6 +313,7 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
 
   void _onFrame(RadarFrame frame) {
     final oldSite = _site;
+    _frameEpoch = frame.info.volumeScanEpoch.toInt();
     // The first frame sets the scale; RadarView drew it with its own range
     // until now, which is the same.
     if (_viewRangeKm == null) setState(() => _viewRangeKm = frame.maxRangeKm);
@@ -319,6 +328,46 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
       _setHover(null, null);
     }
     widget.onFrame?.call(frame);
+    _updateWarningSummary();
+  }
+
+  // -- Warnings ---------------------------------------------------------------
+
+  /// The shown frame's scan time.
+  int? _frameEpoch;
+  WarningLayer? _warnings;
+  String? _warningSummary;
+
+  /// Reports the warnings within the view when they change.
+  void _updateWarningSummary() {
+    final report = widget.onWarningSummary;
+    if (report == null) return;
+    final layer = _warnings;
+    final site = _site;
+    final epoch = _frameEpoch;
+    final size = _laidOutSize;
+    String? summary;
+    if (layer != null && layer.visible && site != null && epoch != null && size != null && widget.showSweep) {
+      final geometry = RadarGeometry.fromView(size, _maxRangeKm, _controller.value);
+      summary = warningSummary(shapesInView(layer.shapesAt(epoch, site.$1, site.$2), geometry, size));
+    }
+    if (summary == _warningSummary) return;
+    _warningSummary = summary;
+    // Called from layout and dependency changes too: report after the frame.
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _warningSummary == summary) report(summary);
+    });
+  }
+
+  /// The warning under viewport-local [point], if the layer is shown.
+  WarningDetail? _warningAt(Offset point) {
+    final layer = _warnings;
+    final site = _site;
+    final epoch = _frameEpoch;
+    final size = context.size;
+    if (layer == null || site == null || epoch == null || size == null || !widget.showSweep) return null;
+    final (x, y) = RadarGeometry.fromView(size, _maxRangeKm, _controller.value).screenToKm(point);
+    return layer.hitTest(epoch, site.$1, site.$2, x, y);
   }
 
   /// Holds the new radar where it was on screen, then glides it to the centre.
@@ -411,7 +460,12 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
     final picker = SitePickerScope.read(context);
     final index = _siteAt(details.localPosition);
     final layer = _sites.layer;
-    if (picker == null || index == null || layer == null) return;
+    if (picker == null || index == null || layer == null) {
+      // Not on a site: the warning there, if any.
+      final warning = _warningAt(details.localPosition);
+      if (warning != null) showWarningDetails(context, warning);
+      return;
+    }
     final icao = layer.sites[index].icao;
     // Tapping the radar already selected does nothing.
     if (icao == picker.selectedSite) return;
@@ -443,6 +497,7 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
       ..addListener(_onResetTick);
     _flingTicker = createTicker(_onFlingTick);
     _site = widget.mapCenter;
+    _controller.addListener(_updateWarningSummary);
     if (widget.filePath == null && widget.initialKmAcross != null) {
       SchedulerBinding.instance.addPostFrameCallback((_) {
         if (mounted) _controller.value = _homeView();
@@ -480,6 +535,8 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
       _commands = commands;
       commands?._target = this;
     }
+    _warnings = WarningScope.maybeOf(context);
+    _updateWarningSummary();
     final location = LocationScope.maybeOf(context);
     if (!identical(location, _location)) {
       _location?.location.removeListener(_onLocation);
@@ -571,6 +628,7 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
     super.didUpdateWidget(oldWidget);
     _resetAnimation.duration = widget.resetDuration;
     if (oldWidget.controller != widget.controller) {
+      (oldWidget.controller ?? _ownController)?.removeListener(_updateWarningSummary);
       // A fling or reset in flight targets the old controller's view.
       _stopMotion();
       _resetTween = null;
@@ -578,11 +636,13 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
         _ownController?.dispose();
         _ownController = null;
       }
+      _controller.addListener(_updateWarningSummary);
     }
   }
 
   @override
   void dispose() {
+    _controller.removeListener(_updateWarningSummary);
     if (_commands?._target == this) _commands!._target = null;
     _location?.location.removeListener(_onLocation);
     _location?.recenter.removeListener(_centreLocation);
@@ -708,6 +768,7 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
     if (!size.isFinite || size.isEmpty) return;
     final old = _laidOutSize;
     _laidOutSize = size;
+    if (old != size) _updateWarningSummary();
     // A handed-over view still waits for the first frame, which places it
     // by the old viewport's size ([recenterViews]).
     if (old == null || old == size || _handoffSize != null) return;
@@ -749,6 +810,7 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
   Widget build(BuildContext context) {
     final picker = SitePickerScope.maybeOf(context);
     final sitesShown = _sitesShownWith(picker);
+    final warningsShown = _warnings?.visible ?? false;
     final tooltip = _tooltip;
     final hoverPoint = _hoverPoint;
     // Opaque hit testing: gestures register anywhere in the viewport, even
@@ -766,9 +828,9 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
           onScaleUpdate: _onScaleUpdate,
           onScaleEnd: _onScaleEnd,
           onDoubleTap: _resetView,
-          // Only with a picker to tell: a tap handler delays single taps
-          // by the double-tap timeout.
-          onTapUp: picker != null && sitesShown ? _onTapUp : null,
+          // Only with a site picker or warnings to tell: a tap handler
+          // delays single taps by the double-tap timeout.
+          onTapUp: (picker != null && sitesShown) || warningsShown ? _onTapUp : null,
           // Pan/zoom repaints stay inside the radar's own layer.
           child: RepaintBoundary(
             child: RadarView(
