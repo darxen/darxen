@@ -140,7 +140,7 @@ fn a_grid_draws_its_cells_where_they_lie() {
 fn state_lines_are_drawn_where_projected_and_nowhere_else() {
     let raster = RadarRaster::from_product(&p94()).unwrap();
     let layer = states();
-    let style = LineStyle { color: [0xFF, 0xFF, 0xFF, 0xFF], width_px: 2.0, dash_px: None };
+    let style = LineStyle { color: [0xFF, 0xFF, 0xFF, 0xFF], width_px: 2.0, dash_px: None, casing: None };
     let renderer = Renderer::new().expect("a GPU adapter is required for this test");
     let options = FrameOptions::new(SIZE, SIZE);
 
@@ -214,7 +214,7 @@ fn dashed_lines_cover_part_of_a_solid_stroke() {
     let renderer = Renderer::new().expect("a GPU adapter is required for this test");
     let options = FrameOptions::new(SIZE, SIZE);
     let lit = |dash_px| {
-        let style = LineStyle { color: [0xFF, 0, 0, 0xFF], width_px: 2.0, dash_px };
+        let style = LineStyle { color: [0xFF, 0, 0, 0xFF], width_px: 2.0, dash_px, casing: None };
         let rgba = renderer.render_rgba(&raster, &[Overlay { layer: &layer, style }], &options).unwrap();
         rgba.chunks(4).filter(|p| p[0] > 0xC0 && p[1] < 0x40 && p[2] < 0x40).count()
     };
@@ -227,7 +227,7 @@ fn dashed_lines_cover_part_of_a_solid_stroke() {
 fn one_shot_png_helper_round_trips() {
     let product = p94();
     let layer = states();
-    let style = LineStyle { color: [0xFF, 0xFF, 0xFF, 0xE6], width_px: 1.5, dash_px: None };
+    let style = LineStyle { color: [0xFF, 0xFF, 0xFF, 0xE6], width_px: 1.5, dash_px: None, casing: None };
     let png = render_frame_png(320, 240, &product, &[Overlay { layer: &layer, style }], &View::default()).unwrap();
 
     let decoder = png::Decoder::new(std::io::Cursor::new(png));
@@ -250,7 +250,7 @@ fn invalid_sizes_are_rejected() {
 fn zoomed_out_renders_draw_the_map_past_the_range_circle() {
     let raster = RadarRaster::from_product(&p94()).unwrap();
     let layer = states();
-    let style = LineStyle { color: [0xFF, 0xFF, 0xFF, 0xFF], width_px: 1.0, dash_px: None };
+    let style = LineStyle { color: [0xFF, 0xFF, 0xFF, 0xFF], width_px: 1.0, dash_px: None, casing: None };
     let renderer = Renderer::new().expect("a GPU adapter is required for this test");
     let options = FrameOptions::new(SIZE, SIZE).with_view(View { zoom: 0.2, center_km: [0.0, 0.0] });
 
@@ -287,3 +287,65 @@ fn map_detail_follows_the_view() {
     assert_eq!(at(0.02, 1024, 1024).extent, darxen_core::overlay::MapExtent::Hemisphere);
 }
 
+
+/// A one-line `.shp` along the radar's latitude, 2° either side of it, with
+/// a vertex every 0.01° (a parallel curves on the projection).
+fn line_through_the_radar(raster: &RadarRaster) -> ParsedLayer {
+    let (lat, lon) = (raster.site_lat, raster.site_lon);
+    let line = shapefile::Polyline::new((-200..=200).map(|i| shapefile::Point::new(lon + f64::from(i) / 100.0, lat)).collect());
+    let mut shp = std::io::Cursor::new(Vec::new());
+    {
+        let mut writer = shapefile::ShapeWriter::new(&mut shp);
+        writer.write_shape(&line).unwrap();
+        writer.finalize().unwrap();
+    }
+    ParsedLayer::parse_bytes(shp.get_ref()).unwrap()
+}
+
+#[test]
+fn a_cased_interstate_stays_visible_over_a_red_core() {
+    // A 4 × 4 grid of 50 km cells, all 55 dBZ (a red core: #D40000).
+    let mut raster = RadarRaster::mock();
+    raster.geometry = SweepGeometry::Grid { cols: 4, rows: 4, cell_km: 50.0 };
+    raster.max_range_km = 100.0;
+    let core = (0..=255u8).find(|&l| raster.value_of(l) == Some(55.0)).unwrap();
+    raster.levels = vec![core; 16];
+    let red = raster.color(core);
+    assert_eq!(red, [0xD4, 0x00, 0x00, 0xFF]);
+
+    let (_, highways) = darxen_render::STANDARD_LAYERS.into_iter().find(|(name, _)| *name == "highways.shp").unwrap();
+    let ([cr, cg, cb, ca], casing_px) = highways.casing.expect("interstates have a casing");
+    let layer = line_through_the_radar(&raster);
+    let renderer = Renderer::new().expect("a GPU adapter is required for this test");
+    // 3 px per km. Centred 1/6 km north of the radar, the line (along the
+    // radar's latitude) falls half a pixel down, on pixel row 300's centre.
+    let options = FrameOptions::new(SIZE, SIZE).with_view(View { zoom: 1.0, center_km: [0.0, 0.5 / 3.0] });
+    let rgba = renderer.render_rgba(&raster, &[Overlay { layer: &layer, style: highways }], &options).unwrap();
+
+    let (x, y) = (SIZE / 2 + 6, SIZE / 2); // 2 km east of the radar
+    assert_eq!(pixel(&rgba, SIZE, x, y - 10), red, "away from the line: the core");
+    // Straight-alpha "over", channel by channel.
+    let over = |top: [u8; 4], under: [u8; 3]| -> [u8; 3] {
+        let a = f32::from(top[3]) / 255.0;
+        std::array::from_fn(|i| (f32::from(top[i]) * a + f32::from(under[i]) * (1.0 - a)).round() as u8)
+    };
+    let cased = over([cr, cg, cb, ca], [0xD4, 0, 0]);
+    let road = over(highways.color, cased);
+    let close = |p: [u8; 4], want: [u8; 3], what: &str| {
+        assert!(
+            p[..3].iter().zip(want).all(|(&a, b)| a.abs_diff(b) <= 24),
+            "{what}: {p:?}, expected about {want:?}"
+        );
+    };
+    close(pixel(&rgba, SIZE, x, y), road, "the line's centre is the road red");
+    // One pixel either side: past the 1.25 px line, within its 1 px casing.
+    assert!(casing_px >= 1.0);
+    let brightness = |p: [u8; 3]| p.iter().map(|&c| u32::from(c)).sum::<u32>();
+    for edge in [y - 1, y + 1] {
+        // Darker than one `cased` blend where the translucent casing
+        // overlaps itself at the polyline's joints, so only compare.
+        let p = pixel(&rgba, SIZE, x, edge);
+        let b = brightness([p[0], p[1], p[2]]);
+        assert!(b < brightness(road) && b < brightness([0xD4, 0, 0]), "row {edge} is darker than both: {p:?}");
+    }
+}

@@ -35,7 +35,9 @@ class OverlayStyle {
     this.strokeWidth = 1.0,
     this.dash,
     this.minPxPerKm = 0,
-  });
+    this.casing,
+    this.casingWidth = 0,
+  }) : assert(casingWidth >= 0);
 
   /// Asset key of the `.shp` file, e.g. `assets/shapefiles/states.shp`.
   final String asset;
@@ -51,6 +53,13 @@ class OverlayStyle {
   /// per km), so a nationwide view is not a solid mesh of counties.
   final double minPxPerKm;
 
+  /// Colour of a dark outline stroked under the line, so it stays visible
+  /// over radar colours close to [color]; `null` draws no outline.
+  final Color? casing;
+
+  /// Outline width on each side of the line, logical pixels.
+  final double casingWidth;
+
   /// Whether the layer is drawn at [pxPerKm].
   bool visibleAt(double pxPerKm) => pxPerKm >= minPxPerKm;
 
@@ -61,10 +70,12 @@ class OverlayStyle {
       other.color == color &&
       other.strokeWidth == strokeWidth &&
       other.dash == dash &&
-      other.minPxPerKm == minPxPerKm;
+      other.minPxPerKm == minPxPerKm &&
+      other.casing == casing &&
+      other.casingWidth == casingWidth;
 
   @override
-  int get hashCode => Object.hash(asset, color, strokeWidth, dash, minPxPerKm);
+  int get hashCode => Object.hash(asset, color, strokeWidth, dash, minPxPerKm, casing, casingWidth);
 }
 
 /// Douglas–Peucker tolerances (km) of the detail levels lines are projected
@@ -476,7 +487,8 @@ Float32List dashSegments(Float32List segments, double on, double off) {
 ///
 /// The km → pixel transform comes from [RadarGeometry], the same mapping that
 /// feeds the radar shader, and is applied to the canvas, so the segment
-/// buffers go to the GPU untouched in one `drawRawPoints` call per layer.
+/// buffers go to the GPU untouched in one `drawRawPoints` call per layer
+/// (two for a layer with a [OverlayStyle.casing]: the wider outline first).
 /// Stroke widths are divided by the current scale, so lines keep a constant
 /// on-screen width at every zoom. Layers below their
 /// [OverlayStyle.minPxPerKm] are skipped.
@@ -505,16 +517,27 @@ class OverlayPainter extends CustomPainter {
 
     for (final overlay in overlays) {
       if (!overlay.style.visibleAt(pxPerKm)) continue;
+      final style = overlay.style;
       final dashed = overlay.isDashedAt(pxPerKm);
-      final paint = Paint()
-        ..color = overlay.style.color
+      // Round caps would bleed into dash gaps.
+      final cap = dashed ? StrokeCap.butt : StrokeCap.round;
+      final segments = overlay.segmentsFor(geometry, size);
+      // The canvas scale also scales strokes; divide it back out.
+      Paint stroke(Color color, double widthPx) => Paint()
+        ..color = color
         ..style = PaintingStyle.stroke
-        // The canvas scale also scales strokes; divide it back out.
-        ..strokeWidth = overlay.style.strokeWidth / pxPerKm
-        // Round caps would bleed into dash gaps.
-        ..strokeCap = dashed ? StrokeCap.butt : StrokeCap.round
+        ..strokeWidth = widthPx / pxPerKm
+        ..strokeCap = cap
         ..isAntiAlias = true;
-      canvas.drawRawPoints(ui.PointMode.lines, overlay.segmentsFor(geometry, size), paint);
+      final casing = style.casing;
+      if (casing != null) {
+        canvas.drawRawPoints(
+          ui.PointMode.lines,
+          segments,
+          stroke(casing, style.strokeWidth + 2 * style.casingWidth),
+        );
+      }
+      canvas.drawRawPoints(ui.PointMode.lines, segments, stroke(style.color, style.strokeWidth));
     }
     canvas.restore();
   }

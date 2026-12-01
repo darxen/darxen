@@ -13,6 +13,9 @@ pub struct LineStyle {
     pub width_px: f32,
     /// On/off dash lengths in pixels; `None` draws solid lines.
     pub dash_px: Option<[f32; 2]>,
+    /// A dark outline stroked under the line: its straight-alpha RGBA and
+    /// its width on each side of the line, in pixels. `None` draws none.
+    pub casing: Option<([u8; 4], f32)>,
 }
 
 /// A parsed line layer and its style, projected around a radar site by
@@ -26,13 +29,22 @@ pub struct Overlay<'a> {
 /// The app's standard stack (`app/lib/widgets/radar_viewport.dart`), bottom to
 /// top, keyed by file name in an `app/assets/shapefiles`-style directory.
 pub const STANDARD_LAYERS: [(&str, LineStyle); 4] = [
-    ("rivers.shp", LineStyle { color: [0x4A, 0x90, 0xE2, 0xB3], width_px: 1.0, dash_px: None }),
-    ("highways.shp", LineStyle { color: [0xA8, 0xA8, 0xA8, 0x80], width_px: 1.0, dash_px: None }),
+    ("rivers.shp", LineStyle { color: [0x4A, 0x90, 0xE2, 0xB3], width_px: 1.0, dash_px: None, casing: None }),
     (
         "counties.shp",
-        LineStyle { color: [0xB3, 0xB3, 0xB3, 0x99], width_px: 0.75, dash_px: Some([4.0, 3.0]) },
+        LineStyle { color: [0xB3, 0xB3, 0xB3, 0x99], width_px: 0.75, dash_px: Some([4.0, 3.0]), casing: None },
     ),
-    ("states.shp", LineStyle { color: [0xFF, 0xFF, 0xFF, 0xE6], width_px: 1.5, dash_px: None }),
+    // Interstates: red, cased in dark so they stay visible over red cores.
+    (
+        "highways.shp",
+        LineStyle {
+            color: [0xD0, 0x28, 0x28, 0xE6],
+            width_px: 1.25,
+            dash_px: None,
+            casing: Some(([0x10, 0x14, 0x18, 0x99], 1.0)),
+        },
+    ),
+    ("states.shp", LineStyle { color: [0xFF, 0xFF, 0xFF, 0xE6], width_px: 1.5, dash_px: None, casing: None }),
 ];
 
 /// Parses whichever [`STANDARD_LAYERS`] exist in `dir`, bottom to top.
@@ -111,7 +123,7 @@ mod tests {
     fn standard_layers_load_from_the_app_assets() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/assets/shapefiles");
         let names: Vec<_> = standard_layers(&dir).unwrap().into_iter().map(|l| l.0).collect();
-        assert_eq!(names, ["rivers.shp", "highways.shp", "counties.shp", "states.shp"]);
+        assert_eq!(names, ["rivers.shp", "counties.shp", "highways.shp", "states.shp"]);
         assert!(standard_layers(Path::new("/nonexistent")).unwrap().is_empty());
     }
 }

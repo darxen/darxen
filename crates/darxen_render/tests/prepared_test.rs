@@ -57,11 +57,11 @@ impl Map {
         [
             Overlay {
                 layer: &self.counties,
-                style: LineStyle { color: [0xB3, 0xB3, 0xB3, 0x99], width_px: 0.75, dash_px: Some([4.0, 3.0]) },
+                style: LineStyle { color: [0xB3, 0xB3, 0xB3, 0x99], width_px: 0.75, dash_px: Some([4.0, 3.0]), casing: None },
             },
             Overlay {
                 layer: &self.states,
-                style: LineStyle { color: [0xFF, 0xFF, 0xFF, 0xE6], width_px: 1.5, dash_px: None },
+                style: LineStyle { color: [0xFF, 0xFF, 0xFF, 0xE6], width_px: 1.5, dash_px: None, casing: None },
             },
         ]
     }
@@ -184,7 +184,7 @@ fn invalid_dash_lengths_are_rejected() {
     let raster = RadarRaster::mock();
     let bad = Overlay {
         layer: &map.states,
-        style: LineStyle { color: [0xFF; 4], width_px: 1.0, dash_px: Some([4.0, 0.0]) },
+        style: LineStyle { color: [0xFF; 4], width_px: 1.0, dash_px: Some([4.0, 0.0]), casing: None },
     };
     let err = renderer.prepare_site(raster.site_lat, raster.site_lon, WHOLE_MAP, &[bad]);
     assert!(matches!(err, Err(RenderError::InvalidStyle(_))));

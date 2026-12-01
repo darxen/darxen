@@ -364,6 +364,11 @@ impl Renderer {
             {
                 return Err(RenderError::InvalidStyle(format!("dash lengths must be positive, got {on}/{off}")));
             }
+            if let Some((_, width)) = style.casing
+                && !(width.is_finite() && width >= 0.0)
+            {
+                return Err(RenderError::InvalidStyle(format!("casing width must be non-negative, got {width}")));
+            }
             let coords = match detail.tolerance_km {
                 0.0 => overlay.layer.project(&projection).coords,
                 tolerance => overlay.layer.project_lod(&projection, &[tolerance]).remove(0).coords,
@@ -375,7 +380,11 @@ impl Renderer {
                 Some(dash_px) => LayerGeometry::Dashed { km: coords, dash_px },
                 None => LayerGeometry::Solid(self.segments(&coords).expect("checked non-empty")),
             };
-            layers.push(SiteLayer { style: self.line_style(style), geometry });
+            layers.push(SiteLayer {
+                casing: style.casing.map(|(color, width)| self.casing_style(style, color, width)),
+                style: self.line_style(style),
+                geometry,
+            });
         }
         Ok(PreparedSite {
             renderer_id: self.id,
@@ -500,9 +509,12 @@ impl Renderer {
                         LayerGeometry::Dashed { .. } => dashed.and_then(|d| d.layers[i].as_ref()),
                     };
                     if let Some(segments) = segments {
-                        pass.set_bind_group(1, &layer.style, &[]);
                         pass.set_vertex_buffer(0, segments.buffer.slice(..));
-                        pass.draw(0..6, 0..segments.count);
+                        // The casing first, wider, then the line over it.
+                        for style in layer.casing.iter().chain([&layer.style]) {
+                            pass.set_bind_group(1, style, &[]);
+                            pass.draw(0..6, 0..segments.count);
+                        }
                     }
                 }
             }
@@ -646,12 +658,21 @@ impl Renderer {
     }
 
     fn line_style(&self, style: crate::LineStyle) -> wgpu::BindGroup {
-        let [r, g, b, a] = style.color.map(|c| f32::from(c) / 255.0);
+        self.line_bind_group(style.color, style.width_px / 2.0, style.dash_px.is_some())
+    }
+
+    /// `style`'s casing: `width_px` wider on each side, in `color`.
+    fn casing_style(&self, style: crate::LineStyle, color: [u8; 4], width_px: f32) -> wgpu::BindGroup {
+        self.line_bind_group(color, style.width_px / 2.0 + width_px, style.dash_px.is_some())
+    }
+
+    fn line_bind_group(&self, color: [u8; 4], half_width_px: f32, dashed: bool) -> wgpu::BindGroup {
+        let [r, g, b, a] = color.map(|c| f32::from(c) / 255.0);
         let uniform = LineUniform {
             color: [r, g, b, a],
-            half_width_px: style.width_px / 2.0,
+            half_width_px,
             // Square caps fill joints on solid polylines; dashes stay crisp.
-            cap_px: if style.dash_px.is_some() { 0.0 } else { style.width_px / 2.0 },
+            cap_px: if dashed { 0.0 } else { half_width_px },
             _pad: [0.0; 2],
         };
         let buffer = self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -812,6 +833,8 @@ impl PreparedSite {
 
 struct SiteLayer {
     style: wgpu::BindGroup,
+    /// Drawn under `style`, from the same segments.
+    casing: Option<wgpu::BindGroup>,
     geometry: LayerGeometry,
 }
 

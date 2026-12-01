@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:darxen/src/rust/api/overlay.dart';
 import 'package:darxen/widgets/city_painter.dart';
@@ -25,6 +26,17 @@ RadarGeometry geometryAt(double zoom) => RadarGeometry.fromView(
 
 CityPoint city(String name, int population, double x, double y) =>
     CityPoint(name: name, dxKm: x, dyKm: y, population: population);
+
+/// Records `drawRawPoints` calls; every other canvas call is a no-op.
+class RecordingCanvas implements Canvas {
+  final strokes = <(Float32List, Paint)>[];
+
+  @override
+  void drawRawPoints(ui.PointMode pointMode, Float32List points, Paint paint) => strokes.add((points, paint));
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
 
 double totalLength(Float32List s) {
   var sum = 0.0;
@@ -337,8 +349,8 @@ void main() {
       };
       expect(drawnAt(0.51), {
         'rivers.shp',
-        'highways.shp',
         'counties.shp',
+        'highways.shp',
         'states.shp',
       });
       expect(drawnAt(0.45), {'highways.shp', 'counties.shp', 'states.shp'});
@@ -536,5 +548,51 @@ void main() {
     expect(g.zoom, 6);
     expect(g.basePxPerKm, closeTo(1.0, 1e-12));
     expect(g.pxPerKm, closeTo(6.0, 1e-12));
+  });
+
+  group('interstates', () {
+    final byAsset = {for (final s in standardMapOverlays) s.asset.split('/').last: s};
+
+    test('are drawn red with a dark casing, above the county dashes', () {
+      expect(standardMapOverlays.map((s) => s.asset.split('/').last), [
+        'rivers.shp',
+        'counties.shp',
+        'highways.shp',
+        'states.shp',
+      ]);
+      final highways = byAsset['highways.shp']!;
+      expect(highways.color, const Color(0xE6D02828));
+      expect(highways.strokeWidth, 1.25);
+      expect(highways.casing, const Color(0x99101418));
+      expect(highways.casingWidth, 1.0);
+      for (final other in ['rivers.shp', 'counties.shp', 'states.shp']) {
+        expect(byAsset[other]!.casing, isNull, reason: other);
+      }
+      expect(
+        highways,
+        isNot(OverlayStyle(asset: highways.asset, color: highways.color, strokeWidth: 1.25, minPxPerKm: 0.4)),
+        reason: 'the casing is part of the style',
+      );
+    });
+
+    test('a cased layer strokes its outline first, wider, then the line', () {
+      final segments = Float32List.fromList([-50, 0, 50, 0]);
+      final cased = ProjectedOverlay(byAsset['highways.shp']!, segments);
+      final plain = ProjectedOverlay(const OverlayStyle(asset: 'x', color: Color(0xFFFFFFFF)), segments);
+      final canvas = RecordingCanvas();
+      // 400 × 400 over 200 km: 1 px/km, so stroke widths are in pixels.
+      OverlayPainter(overlays: [cased, plain], maxRangeKm: 200).paint(canvas, const Size(400, 400));
+
+      expect(canvas.strokes, hasLength(3));
+      final [(casingPts, casing), (linePts, line), (plainPts, plainPaint)] = canvas.strokes;
+      expect(casing.color.toARGB32(), 0x99101418);
+      expect(casing.strokeWidth, closeTo(1.25 + 2 * 1.0, 1e-9));
+      expect(line.color.toARGB32(), 0xE6D02828);
+      expect(line.strokeWidth, closeTo(1.25, 1e-9));
+      expect(casing.strokeCap, line.strokeCap);
+      expect(identical(casingPts, linePts), isTrue, reason: 'one segmentsFor result for both passes');
+      expect(plainPaint.color.toARGB32(), 0xFFFFFFFF);
+      expect(totalLength(plainPts), closeTo(100, 1e-3));
+    });
   });
 }

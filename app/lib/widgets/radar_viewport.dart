@@ -15,7 +15,7 @@ import 'site_layer.dart';
 import 'sweep_cache.dart';
 
 /// The standard map stack, drawn bottom to top above the radar:
-/// rivers → highways → counties (dashed) → states. Cities go on top
+/// rivers → counties (dashed) → highways (red, cased) → states. Cities go on top
 /// ([standardCities]). Assets come from `tools/prepare-map-assets.sh`.
 ///
 /// Zoomed out, the finer layers drop away ([OverlayStyle.minPxPerKm]): a
@@ -28,18 +28,24 @@ const standardMapOverlays = <OverlayStyle>[
     minPxPerKm: 0.5,
   ),
   OverlayStyle(
-    asset: 'assets/shapefiles/highways.shp',
-    color: Color(0x80A8A8A8),
-    strokeWidth: 1.0,
-    minPxPerKm: 0.4,
-  ),
-  OverlayStyle(
     asset: 'assets/shapefiles/counties.shp',
     color: Color(0x99B3B3B3),
     strokeWidth: 0.75,
     dash: DashPattern(4, 3),
     // A 40 km county is ~14 px across here: about two dash periods.
     minPxPerKm: 0.35,
+  ),
+  // Interstates (all of `highways.shp`): red, like GRLevel3, apart from the
+  // grey county dashes. Above counties, so a road along a county line shows.
+  // The dark casing keeps them visible over red 50–60 dBZ cores and strong
+  // outbound velocity.
+  OverlayStyle(
+    asset: 'assets/shapefiles/highways.shp',
+    color: Color(0xE6D02828),
+    strokeWidth: 1.25,
+    casing: Color(0x99101418),
+    casingWidth: 1.0,
+    minPxPerKm: 0.4,
   ),
   OverlayStyle(
     asset: 'assets/shapefiles/states.shp',

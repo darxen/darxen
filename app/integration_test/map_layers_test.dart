@@ -61,10 +61,10 @@ void main() {
           .overlays;
       expect(overlays.map((o) => o.style.asset.split('/').last), [
         'rivers.shp',
-        'highways.shp',
         'counties.shp',
+        'highways.shp',
         'states.shp',
-      ], reason: 'z-order: rivers → highways → counties → states');
+      ], reason: 'z-order: rivers → counties → highways → states');
       for (final o in overlays) {
         expect(
           o.segments,
