@@ -1,6 +1,92 @@
 
 # Ready to implement
 
+## Warning polygons
+
+**Goal.** Draw active NWS storm-based warnings (tornado, severe thunderstorm, flash flood and the rest below) as outlined polygons over the radar, in the app and in `darxen-render`. Each frame of a loop shows the warnings that were in effect at that frame's scan time, so a looping storm shows its warning being issued, updated (polygons shrink as the storm moves on) and cancelled. Tapping a polygon shows the warning's headline and text.
+
+**Data source (checked 2026-11-30).**
+- **Primary: the NWS API**, `https://api.weather.gov/alerts`. It is official, returns GeoJSON, and sends `Access-Control-Allow-Origin: *`, so the web app can fetch it directly without the `/tgftp` proxy. Responses are cached for 5 s.
+  - Live: `/alerts/active?status=actual&event=<list>`. Always pass the event filter. Unfiltered, the feed was 1.6 MB of mostly marine and zone-based advisories; filtered to the warning events below, it was a few hundred bytes on a quiet night.
+  - History for the loop: `/alerts?start=<oldest frame>&end=<now>&event=<list>` returns every message in the window, including the `Cancel` and update messages. It is paginated (`pagination.next`, 500 per page), so follow `next` until it's absent. A query on 2026-11-29 returned the Panama City tornado warning's issue and cancel messages with polygons.
+  - Each message carries `properties.parameters.VTEC` (for example `/O.CAN.KTAE.TO.W.0056.000000T0000Z-261130T0100Z/`), `eventMotionDescription`, `NWSheadline`, and the tags (`tornadoDetection`, `maxHailSize`, `maxWindGust`, `tornadoDamageThreat`, `thunderstormDamageThreat`, `flashFloodDamageThreat`). `geometry` is the warning polygon for storm-based warnings. It is `null` for zone- or county-based products (watches, most advisories), which this item leaves out.
+  - The API asks clients for a `User-Agent` that identifies the application. Native clients send `Darxen/<version> (+https://github.com/darxen/darxen)`. Browsers don't let pages set one, so the web app sends nothing extra. Don't put any personal contact detail in it.
+- **Fallback and archive: Iowa Environmental Mesonet (IEM)**, `https://mesonet.agron.iastate.edu/geojson/sbw.geojson?ts=<UTC time>`. It returns the storm-based warning polygons in effect at any time, with CORS, `phenomena`/`significance`/`status`/`eventid`/`wfo` and the hail/wind/tornado tags. It is an Iowa State University service, not NWS, so use it only when the NWS API fails, and for frames older than the API's history (the archive loops in the unbounded frame history item). Show the source in the attribution line when it is used.
+- **Not used:**
+  - `warnings.cod.edu` is an Apache directory of hourly concatenated raw warning text (`2026113000.TOR`, `.SVR`, `.SVS`, `.FFW`, ...). It only goes back about four days and has no CORS. Reading it would mean parsing the `LAT...LON` and VTEC lines out of free text, which the two GeoJSON feeds already do for us.
+  - tgftp's `data/raw/wu/`-style directories hold only the latest product per office and per type, so simultaneous warnings from one office overwrite each other.
+
+**Events in scope.**
+
+| Event | VTEC | Outline colour |
+| --- | --- | --- |
+| Tornado Warning | TO.W | red `#FF2020` |
+| Severe Thunderstorm Warning | SV.W | yellow `#FFD700` |
+| Flash Flood Warning | FF.W | green `#20E050` |
+| Extreme Wind Warning | EW.W | magenta `#FF40FF` |
+| Snow Squall Warning | SQ.W | light blue `#60C0FF` |
+| Special Marine Warning | MA.W | orange `#FF9020` |
+
+- Flood Warning (FL.W), Flood Advisory (FA.Y) and Special Weather Statement often carry polygons too. Add them later behind a "minor warnings" toggle, with no outline colour assigned in this item.
+- A tornado emergency, PDS (`is_pds` in IEM, or "PARTICULARLY DANGEROUS SITUATION" in the description) or a confirmed or observed tornado (`tornadoDetection` "OBSERVED") draws the outline at 3.5 px instead of 2.5 px, with a faint 20 % fill.
+- These colours follow the usual radar-app convention. Tornado red sits close to the interstate red from the spec above, but warnings are drawn at twice the width with a dark casing, and always on top.
+
+**Crate / file targets.**
+- `crates/darxen_core/src/warnings.rs` (new; add `serde`/`serde_json` to `darxen_core`; both build for wasm32):
+  - `Warning { key: WarningKey, phenomenon: Phenomenon, action: VtecAction, issued: DateTime<Utc>, expires: DateTime<Utc>, polygon: Vec<(f64, f64)>, office: String, headline: Option<String>, description: String, motion: Option<StormMotion>, tags: WarningTags }`;
+  - `WarningKey { office, phenomenon, significance, etn, year }`, built from the VTEC string. It is the identity across update messages;
+  - `Phenomenon` (TO, SV, FF, EW, SQ, MA, plus `Other(String)`), `VtecAction` (NEW, CON, EXT, EXA, EXB, COR, CAN, EXP, UPG);
+  - `parse_nws_alerts(json: &str) -> Result<(Vec<Warning>, Option<String> /* next page */), WarningError>`. Skip features with `geometry: null` and events out of scope. A `MultiPolygon` becomes one warning per ring;
+  - `parse_iem_sbw(json: &str) -> Result<Vec<Warning>, WarningError>`;
+  - `WarningTimeline::from_messages(Vec<Warning>)` and `active_at(t) -> Vec<&Warning>`. For each key, take the newest message sent at or before `t`. A key is active if that message isn't CAN/EXP/UPG and `t < expires`. An update message replaces the polygon, so polygons shrink over the loop as the NWS trims them;
+  - `Warning::project(&RadarProjection) -> Vec<(f32, f32)>`, reusing `overlay::projection`.
+- `app/rust/src/api/warnings.rs` (new bridge module), following the `web_live.rs` "pure parts in Rust, fetching per platform" split:
+  - `WarningSet` (opaque): `ingest_nws(json) -> Option<String>` (next page URL), `ingest_iem(json)`, `prune_before(epoch_secs)`;
+  - `active_at(epoch_secs, site_lat, site_lon) -> Vec<WarningShape>`, where `WarningShape { key: String, phenomenon: String, color: u32, width_px: f32, fill_alpha: f32, ring_km: Vec<f32> /* x, y pairs */, headline, expires_epoch }`;
+  - `hit_test(epoch_secs, site_lat, site_lon, x_km, y_km) -> Option<WarningDetail>`, where `WarningDetail` adds the description, VTEC string, motion and tags.
+- `app/lib/src/warning_feed.dart` (new): fetches with `package:http` on every platform. It's already a dependency, and the API's CORS makes the web path identical:
+  - on start, and when the loop window's oldest frame moves earlier, fetch history for `[oldest frame, now]`, following `next`;
+  - then poll `/alerts/active` every 60 s while a radar is in view, paused when the app is in the background (the same lifecycle the live watch already uses);
+  - on two consecutive NWS failures, switch to IEM for the newest frame time, then retry NWS on the next poll;
+  - prune messages that expired before the oldest frame;
+  - expose a `ValueListenable<int>` revision so the painter repaints when warnings change.
+- `app/lib/widgets/warning_painter.dart` (new): a `CustomPainter` drawn above the map overlays and below the city and site labels. For the current frame's scan time it gets `active_at` and strokes each ring with a 1 px dark casing (`0x99101418`), like the interstates, then the outline, plus the optional fill. Draw order is by severity, with tornado on top.
+- `app/lib/widgets/radar_viewport.dart`:
+  - add the painter to the stack;
+  - a "Warnings" map-layer toggle (keyboard `W`) alongside the existing layer toggles, on by default;
+  - a tap or click inside a polygon (when it isn't also hitting a site pip) opens a sheet showing the headline, the event, the issuing office, "expires in N min", the motion and tags, and the full description as selectable text.
+- `app/lib/widgets/radar_info_overlay.dart`: when the current frame has active warnings within the view, add a compact line such as "2 tornado · 3 severe" to the info box.
+- `crates/darxen_render`:
+  - `--warnings <file.json>` draws the warnings active at each frame's time from a saved NWS alerts or IEM GeoJSON file, so tests and loop exports can include them;
+  - `--live-warnings` fetches the NWS history for the loop's window with `ureq`, which `darxen_fetch` already uses;
+  - draw using the line pipeline with a casing, from the interstate spec.
+- Fixtures in `crates/darxen_core/tests/fixtures/warnings/`:
+  - `nws_tor_ktae_20261130.json`, the issue (NEW) and cancel (CAN) messages for TO.W.0056 from KTAE, saved from the history query above;
+  - a two-page history response;
+  - an IEM `sbw.geojson` snapshot;
+  - a hand-made SV.W sequence of NEW → CON (smaller polygon) → EXP.
+
+**Verification.**
+- `darxen_core` unit tests:
+  - parsing gives the VTEC key, the action, the times and the polygon, and skips `geometry: null` features;
+  - `active_at` across the NEW/CON/EXP sequence returns the NEW polygon, then the CON polygon, then nothing after expiry or cancel;
+  - two warnings with different ETNs are both active;
+  - a CAN at `t` hides the warning at `t`;
+  - pagination returns the `next` URL;
+  - IEM and NWS fixtures for the same event give the same key and polygon;
+  - the projected ring for the Panama City polygon around KEVX lies at the expected bearing and range (within 1 km).
+- Dart tests with a fake `http.Client`:
+  - the feed follows pagination;
+  - it falls back to IEM after two failures and returns to NWS afterwards;
+  - it pauses polling in the background;
+  - it prunes old messages;
+  - the painter draws the active rings for the frame time;
+  - a tap inside a ring opens the details sheet, and a tap outside doesn't;
+  - the `W` toggle hides the layer.
+- `darxen_render`: render the TO.W fixture over a blank frame at its issue time, and check that a pixel on the polygon edge is the tornado red. At a time after the cancel, the same pixel shows no warning.
+- Manual: during active weather, compare the app's polygons with the NWS website's warning map, and check that loop frames show polygons appearing, shrinking and disappearing at the right scans.
+- On the web build, confirm in the browser's network panel that the requests go straight to `api.weather.gov` and succeed.
+
 # Planning
 
 ## Known issues
@@ -48,7 +134,8 @@ TODO:
    - 82 SPD supplemental precipitation data, 62 SS storm structure and 74 RCM radar coded message (stand-alone tabular/alphanumeric, which our block parser doesn't read yet);
    - 152 RSL Archive III status (generic packet 28).
    - Skip: `00hml` (hydrologic XML, not radar), `00nnn`, `00rr2` (no radar sites), `00nll` (product 65, stale since 2023) and super-res `00n*b/g` (stale, already left out).
- * support for warning/watch polygons
+ * watch boxes (tornado and severe thunderstorm watches) and other zone/county-based alerts: the NWS API gives these with `geometry: null` and a list of `affectedZones`/`geocode.SAME` county codes, so they need county shapes keyed by FIPS. Today `counties.shp` is written without its `.dbf`, so keep the GEOID in the map prep. Draw the watch counties with a fill (red for tornado, blue for severe), below the warning polygons. Builds on the warning polygons spec.
+ * warning notifications: alert the user when a warning (tornado first; severe and flash flood opt-in) is issued for, or updated to cover, their location or a saved place. Android needs a foreground or background worker that polls the NWS alerts API by point (`/alerts/active?point=lat,lon`) with the warning feed's parsing; the web can only notify while a tab is open (Notifications API), unless we add a push service. Respect battery: poll only when the user opted in, and back off when there's no convective weather nearby. Don't replace official alerting: say so in the settings text, since Wireless Emergency Alerts and NOAA Weather Radio already do this. Android Auto: check whether the Car App Library's notification rules allow a heads-up for a tornado warning at the car's location. Depends on warning polygons, the location service and the settings screen.
  * support for displaying multiple products within a single viewport (side by side and quad layouts)
  * support for compositing multiple radar frames from nearby sites (including a nationwide collage view)
  * darxen android app build
