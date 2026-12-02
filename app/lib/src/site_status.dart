@@ -294,15 +294,18 @@ String noticeDate(int epoch) {
 
 /// What the status line adds about [status]'s site: the operating-state
 /// headline when the radar is not operating, and, while it is [quiet] (no
-/// recent scans, or a switch failed), a recent notice:
-/// `KTBW: "WILL BE OFFLINE …" (2 h ago)`. `null` for nothing to add.
+/// recent scans, or a switch failed), its notice: a recent one with its
+/// age, `KTBW: "WILL BE OFFLINE …" (2 h ago)`, an older one with its date,
+/// `TJFK last notice, Nov 30: "…"`. `null` for nothing to add.
 String? statusNote(rust.SiteStatusDto? status, {required bool quiet, required int now}) {
   if (status == null) return null;
   final ftm = status.ftm;
   final parts = [
     ?status.headline,
-    if (quiet && ftm != null && isRecentNotice(ftm.issuedEpoch.toInt(), now))
-      '${status.site}: "${ftm.oneLine}" (${noticeAge(ftm.issuedEpoch.toInt(), now)})',
+    if (quiet && ftm != null)
+      isRecentNotice(ftm.issuedEpoch.toInt(), now)
+          ? '${status.site}: "${ftm.oneLine}" (${noticeAge(ftm.issuedEpoch.toInt(), now)})'
+          : '${status.site} last notice, ${noticeDate(ftm.issuedEpoch.toInt())}: "${ftm.oneLine}"',
   ];
   return parts.isEmpty ? null : parts.join(' · ');
 }

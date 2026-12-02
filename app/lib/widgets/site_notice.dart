@@ -4,13 +4,13 @@ import 'package:material_ui/material_ui.dart';
 import '../src/site_status.dart';
 import 'radar_info_overlay.dart' show InfoBox, infoTextStyle, kInfoTextColor;
 
-/// Widest the status note grows before it wraps.
+/// Widest the status note grows before it is cut with an ellipsis.
 const kNoticeLineMaxWidth = 520.0;
 
-/// The status line naming the radar's state and its notice, wrapped to
-/// [kNoticeLineMaxWidth]: `No recent scans · KTBW: "WILL BE OFFLINE FOR
-/// MAINTENANCE UNTIL APPROXIMATELY 1600Z." (2 h ago)`. A tap or click opens
-/// the full text with its line breaks ([showSiteNotice]).
+/// One status line naming the radar's state and, cut to one line with an
+/// ellipsis, its notice: `No recent scans · KTBW: "WILL BE OFFLINE …"`. It
+/// is underlined: a tap or click opens the full text with its line breaks
+/// ([showSiteNotice]).
 class NoticeLine extends StatelessWidget {
   const NoticeLine({super.key, required this.text, required this.status, this.color = kInfoTextColor});
 
@@ -31,9 +31,9 @@ class NoticeLine extends StatelessWidget {
           child: InfoBox(
             child: Text(
               text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               textDirection: TextDirection.ltr,
-              // The box hugs its longest line rather than the width it had.
-              textWidthBasis: TextWidthBasis.longestLine,
               style: infoTextStyle.copyWith(color: color, decoration: TextDecoration.underline, decorationColor: color),
             ),
           ),

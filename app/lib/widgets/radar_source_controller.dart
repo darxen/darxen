@@ -804,7 +804,7 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
 ///
 /// With a [SiteStatusScope] above, the radar's own word joins it: while the
 /// radar is quiet (no recent scans, or a switch to it failed), its recent
-/// notice, wrapped (`No recent scans · KTBW: "…" (2 h ago)`; a tap
+/// notice, cut to one line (`No recent scans · KTBW: "…" (2 h ago)`; a tap
 /// opens the full text); and whenever its status says it is not operating,
 /// that (`KTBW radar in standby (status 19:00Z)`).
 class SwitchStatusLine extends StatefulWidget {

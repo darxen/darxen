@@ -2087,7 +2087,7 @@ Completed 2026-12-02. Implementation notes:
         - never fetches a site twice within a minute.
       - `statusNote`, `tooltipStatusLines`, `noticeAge` and `noticeDate`.
       - `SiteStatusScope`.
-    - `widgets/site_notice.dart`: `NoticeLine` (wrapped within 520 px, underlined; a tap opens the sheet; at first it was one ellipsized line, changed on review since a cut line can't be expanded) and `SiteNoticeSheet` (the site, issue time and age, GSM headline and summary, and the text as `SelectableText`).
+    - `widgets/site_notice.dart`: `NoticeLine` (one line, ellipsized at 520 px, underlined; a tap opens the sheet) and `SiteNoticeSheet` (the site, issue time and age, GSM headline and summary, and the text as `SelectableText`).
     - `SwitchStatusLine` became stateful:
       - A 30 s timer rechecks the scan age, because a radar going quiet sends no update.
       - "Quiet" means one of: a failed switch, a stale tilt, or the newest scan more than 20 min old by the clock (`RadarSourceController.activeHasNoRecentScans`).
@@ -2110,6 +2110,8 @@ Completed 2026-12-02. Implementation notes:
     - **No frame cache:** status files aren't stored in the frame cache (it validates Level III products). `SiteStatusSource` keeps each parsed message in memory by slot and time, and downloads again only when the listing shows a newer one.
     - **"No recent scans" by the clock:** a radar that is down for every product never looked stale, since staleness compared a tilt with the site's other products. The status line now also says `No recent scans` when the newest scan is over 20 min old. The car display's status corner shows it too: `integration_test/car_app_test.dart` now uses recent scans, since its old fixed times turned into this line.
     - **When the standby line shows:** the GSM line appears whenever the GSM says the radar isn't operating, quiet or not. A recent FTM joins it only while the radar is quiet.
+    - **Taps on the status line:** the info overlay was one `IgnorePointer`, so map gestures passed through its text, and taps on the notice line never arrived. Now each `InfoBlock` ignores the pointer itself, the top-left column and the compact legend are wrapped, and the notice line takes taps. Caught on review: the first version had no test of a tap through the real overlay; `site_status_test.dart` now has one, which fails on the old overlay.
+    - **Old notices while quiet:** with no hover on a phone, the tooltip was the only way to an older notice. While a radar is quiet, the status line now also quotes a notice over a day old, with its date (`TJFK last notice, Nov 30: "…"`), so a tap reaches its full text.
     - **No Details sheet:** the app has none, so the full text lives in the notice sheet the status line opens, and in the tooltip.
     - **Hover fetches:** the tooltip's mode and VCP need that site's GSM, so hovering a site fetches its status at most once per 15 minutes. That's four small requests (two listings, two files).
   - **Fixtures** (`crates/darxen_core/tests/fixtures/status/`):

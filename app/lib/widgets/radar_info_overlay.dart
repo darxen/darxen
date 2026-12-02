@@ -472,31 +472,34 @@ class _RadarInfoOverlayState extends State<RadarInfoOverlay> {
     final insets = widget.insets;
     final compact = widget.config.compactHud;
 
-    return IgnorePointer(
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final height = math.max(0.0, constraints.maxHeight - insets.vertical);
-          final width = math.max(0.0, constraints.maxWidth - insets.horizontal);
-          final barHeight = compact
-              ? math.max(
-                  kCompactLegendBarMinHeight,
-                  math.min(kCompactLegendBarMaxHeight, constraints.maxHeight - kCompactLegendTopClearance),
-                )
-              : math.min(kLegendBarMaxHeight, height * kLegendBarHeightFraction);
-          final legendBox = legend == null
-              ? null
-              : RadarLegend(legend: legend, paletteRgba: widget.frame.paletteRgba, barHeight: barHeight);
-          final left = insets.left + kInfoMargin;
-          final right = insets.right + kInfoMargin;
-          final top = insets.top + kInfoMargin;
-          final bottom = insets.bottom + kInfoMargin;
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              if (topLeft != null || (legendBox != null && !compact))
-                Positioned(
-                  left: left,
-                  top: top,
+    // Display only: taps and drags pass through to the map, except where a
+    // bottom-right widget takes them (the status line's notice). Each info
+    // block ignores the pointer itself ([InfoBlock]).
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final height = math.max(0.0, constraints.maxHeight - insets.vertical);
+        final width = math.max(0.0, constraints.maxWidth - insets.horizontal);
+        final barHeight = compact
+            ? math.max(
+                kCompactLegendBarMinHeight,
+                math.min(kCompactLegendBarMaxHeight, constraints.maxHeight - kCompactLegendTopClearance),
+              )
+            : math.min(kLegendBarMaxHeight, height * kLegendBarHeightFraction);
+        final legendBox = legend == null
+            ? null
+            : RadarLegend(legend: legend, paletteRgba: widget.frame.paletteRgba, barHeight: barHeight);
+        final left = insets.left + kInfoMargin;
+        final right = insets.right + kInfoMargin;
+        final top = insets.top + kInfoMargin;
+        final bottom = insets.bottom + kInfoMargin;
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            if (topLeft != null || (legendBox != null && !compact))
+              Positioned(
+                left: left,
+                top: top,
+                child: IgnorePointer(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
@@ -507,60 +510,66 @@ class _RadarInfoOverlayState extends State<RadarInfoOverlay> {
                     ],
                   ),
                 ),
-              if (topRight != null)
-                Positioned(
-                  right: right,
-                  top: top,
-                  child: InfoBlock(lines: topRight),
-                ),
-              // The compact legend: the view's own left edge (see
-              // [InfoInsets]).
-              if (compact && legendBox != null)
-                Positioned(key: const Key('compactLegend'), left: kInfoMargin, bottom: bottom, child: legendBox),
-              // Side by side: a long product line wraps (after a `·`)
-              // rather than running under the bottom-right block.
-              if (bottomLeft != null || bottomRight != null)
-                Positioned(
-                  left: left,
-                  right: right,
-                  bottom: bottom,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.bottomLeft,
-                          child: bottomLeft == null
-                              ? null
-                              : InfoBlock(
-                                  key: const Key('productBlock'),
-                                  lines: bottomLeft,
-                                  reserve: reserve,
-                                  wrap: true,
-                                ),
-                        ),
+              ),
+            if (topRight != null)
+              Positioned(
+                right: right,
+                top: top,
+                child: InfoBlock(lines: topRight),
+              ),
+            // The compact legend: the view's own left edge (see
+            // [InfoInsets]).
+            if (compact && legendBox != null)
+              Positioned(
+                key: const Key('compactLegend'),
+                left: kInfoMargin,
+                bottom: bottom,
+                child: IgnorePointer(child: legendBox),
+              ),
+            // Side by side: a long product line wraps (after a `·`)
+            // rather than running under the bottom-right block.
+            if (bottomLeft != null || bottomRight != null)
+              Positioned(
+                left: left,
+                right: right,
+                bottom: bottom,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.bottomLeft,
+                        child: bottomLeft == null
+                            ? null
+                            : InfoBlock(
+                                key: const Key('productBlock'),
+                                lines: bottomLeft,
+                                reserve: reserve,
+                                wrap: true,
+                              ),
                       ),
-                      if (bottomRight != null) ...[
-                        const SizedBox(width: kInfoMargin),
-                        ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxWidth: math.max(0, width - 2 * kInfoMargin) * 0.6,
-                          ),
-                          child: bottomRight,
+                    ),
+                    if (bottomRight != null) ...[
+                      const SizedBox(width: kInfoMargin),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: math.max(0, width - 2 * kInfoMargin) * 0.6,
                         ),
-                      ],
+                        child: bottomRight,
+                      ),
                     ],
-                  ),
+                  ],
                 ),
-            ],
-          );
-        },
-      ),
+              ),
+          ],
+        );
+      },
     );
   }
 }
 
-/// Lines of text in a translucent box.
+/// Lines of text in a translucent box. Display only: it ignores the
+/// pointer, so the map beneath takes taps and drags.
 class InfoBlock extends StatelessWidget {
   const InfoBlock({
     super.key,
@@ -597,21 +606,23 @@ class InfoBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final reserve = this.reserve;
-    return InfoBox(
-      child: reserve == null
-          ? _text(lines)
-          : Stack(
-              children: [
-                Visibility(
-                  visible: false,
-                  maintainSize: true,
-                  maintainAnimation: true,
-                  maintainState: true,
-                  child: _text(reserve),
-                ),
-                _text(lines),
-              ],
-            ),
+    return IgnorePointer(
+      child: InfoBox(
+        child: reserve == null
+            ? _text(lines)
+            : Stack(
+                children: [
+                  Visibility(
+                    visible: false,
+                    maintainSize: true,
+                    maintainAnimation: true,
+                    maintainState: true,
+                    child: _text(reserve),
+                  ),
+                  _text(lines),
+                ],
+              ),
+      ),
     );
   }
 }

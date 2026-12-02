@@ -7,12 +7,14 @@ import 'package:darxen/src/rust/api/sites.dart';
 import 'package:darxen/src/site_status.dart';
 import 'package:darxen/widgets/radar_source_controller.dart';
 import 'package:darxen/widgets/radar_viewport.dart' show SiteTooltip;
-import 'package:darxen/widgets/site_notice.dart' show kNoticeLineMaxWidth;
+import 'package:darxen/widgets/radar_info_overlay.dart' show InfoBox, RadarInfoOverlay;
+import 'package:darxen/widgets/site_notice.dart' show NoticeLine, kNoticeLineMaxWidth;
 import 'package:darxen/widgets/site_layer.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'fake_catalog.dart';
+import 'radar_info_overlay_test.dart' show FakeAnnotator, baseConfig, est, mockFrame;
 import 'site_switch_test.dart' show FakeSources;
 
 /// 2026-12-01 18:00Z.
@@ -65,9 +67,10 @@ void main() {
       expect(statusNote(s, quiet: false, now: now), isNull, reason: 'a radar that is scanning needs no note');
     });
 
-    test('a notice older than a day stays out of the status line', () {
-      final s = status('KTBW', notice: ftm('KTBW', _offline, ageMin: 25 * 60));
-      expect(statusNote(s, quiet: true, now: now), isNull);
+    test('an older notice joins a quiet radar\'s line with its date', () {
+      final s = status('KTBW', notice: ftm('KTBW', _offline, ageMin: 3 * 24 * 60));
+      expect(statusNote(s, quiet: true, now: now), 'KTBW last notice, Nov 28: "$_offline"');
+      expect(statusNote(s, quiet: false, now: now), isNull);
     });
 
     test('a radar in standby says so, notice or not', () {
@@ -241,7 +244,7 @@ void main() {
         ),
     ];
 
-    testWidgets('a quiet radar shows its recent notice, wrapped; a tap opens it', (tester) async {
+    testWidgets('a quiet radar shows its recent notice on one line; a tap opens it', (tester) async {
       api.sites['KTBW'] = status('KTBW', notice: ftm('KTBW', _offline));
       await withClock(Clock.fixed(DateTime.fromMillisecondsSinceEpoch(now * 1000)), () async {
         await show(tester, scansEndingAgo(45));
@@ -252,10 +255,8 @@ void main() {
           find.descendant(of: find.byKey(const Key('statusNotice')), matching: find.byType(Text)),
         );
         expect(line.data, 'No recent scans · KTBW: "$_offline" (2 h ago)');
-        expect((line.maxLines, line.overflow), (null, null), reason: 'wrapped, not cut');
-        final box = tester.getSize(find.byKey(const Key('statusNotice')));
-        expect(box.width, lessThanOrEqualTo(kNoticeLineMaxWidth));
-        expect(box.height, greaterThan(2 * 12.5), reason: 'two lines or more');
+        expect((line.maxLines, line.overflow), (1, TextOverflow.ellipsis), reason: 'the tap shows the rest');
+        expect(tester.getSize(find.byKey(const Key('statusNotice'))).width, lessThanOrEqualTo(kNoticeLineMaxWidth));
         expect(find.text('next update'), findsOneWidget);
 
         await tester.tap(find.byKey(const Key('statusNotice')));
@@ -268,7 +269,7 @@ void main() {
       });
     });
 
-    testWidgets('a scanning radar, or an old notice, adds nothing', (tester) async {
+    testWidgets('a scanning radar adds nothing; once quiet, an old notice shows with its date', (tester) async {
       api.sites['KTBW'] = status('KTBW', notice: ftm('KTBW', _offline, ageMin: 30 * 60));
       await withClock(Clock.fixed(DateTime.fromMillisecondsSinceEpoch(now * 1000)), () async {
         await show(tester, scansEndingAgo(4));
@@ -277,12 +278,12 @@ void main() {
         expect(find.byKey(const Key('statusNotice')), findsNothing);
         expect(find.textContaining('No recent scans'), findsNothing);
       });
-      // An hour on with no new scan: quiet, as the line's own timer finds,
-      // but the notice is 31 h old by then: the plain line only.
+      // An hour on with no new scan: quiet, as the line's own timer finds.
+      // The notice is 31 h old by then: dated, not aged, but still there to
+      // tap (there is no hover on a phone).
       await withClock(Clock.fixed(DateTime.fromMillisecondsSinceEpoch((now + 3600) * 1000)), () async {
         await tester.pump(const Duration(seconds: 31));
-        expect(find.byKey(const Key('statusNotice')), findsNothing);
-        expect(find.text('No recent scans'), findsOneWidget);
+        expect(find.text('No recent scans · KTBW last notice, Nov 30: "$_offline"'), findsOneWidget);
         expect(feed.quietSite, 'KTBW');
       });
     });
@@ -318,6 +319,42 @@ void main() {
         );
       });
     });
+  });
+
+  testWidgets('in the info overlay, the notice takes taps; the other boxes pass them to the map', (tester) async {
+    var mapTaps = 0;
+    final notice = status('TJFK', notice: ftm('TJFK', 'THE TJFK TDWR IS OUT OF SERVICE.', ageMin: 36 * 60));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 800,
+            height: 600,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => mapTaps++),
+                RadarInfoOverlay(
+                  frame: mockFrame(scanEpoch: now),
+                  config: baseConfig,
+                  siteIcao: 'TJFK',
+                  annotate: FakeAnnotator().call,
+                  localZone: est,
+                  bottomRight: NoticeLine(text: 'No recent scans · TJFK last notice, Nov 30: "…"', status: notice),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byType(InfoBox).first); // the site block, top left
+    expect(mapTaps, 1);
+    await tester.tap(find.byKey(const Key('statusNotice')));
+    await tester.pumpAndSettle();
+    expect(mapTaps, 1);
+    expect(find.byKey(const Key('noticeSheet')), findsOneWidget);
+    expect(tester.widget<SelectableText>(find.byType(SelectableText)).data, 'THE TJFK TDWR IS OUT OF SERVICE.');
   });
 
   group('badges', () {
