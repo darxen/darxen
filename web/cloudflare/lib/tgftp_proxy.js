@@ -1,8 +1,8 @@
 // The `/tgftp/*` proxy behind app.darxen.org: the web app's only way to the
 // NWS radar server, which sends no CORS headers.
 //
-// * Only radar ring paths pass, and only GET, HEAD and OPTIONS: never an
-//   open relay.
+// * Only radar ring paths (and the outage index, `DS.75ftm/`) pass, and
+//   only GET, HEAD and OPTIONS: never an open relay.
 // * Directory listings are cached at the edge for 30 s, so however many
 //   browsers watch a site, tgftp sees about two listings a minute per
 //   directory. A 200 that is not an `Index of /` page is never cached.
@@ -28,8 +28,13 @@ export const SHORT_CACHE_CONTROL = 'public, max-age=30, s-maxage=30';
 /** Where the proxy is mounted. */
 const PREFIX = '/tgftp/';
 
-/** A ring directory, `sn.NNNN` or `sn.last`, below the radar root. */
-const RADAR_PATH = /^SL\.us008001\/DF\.of\/DC\.radar\/DS\.[A-Za-z0-9_]+\/SI\.[a-z0-9]{4}\/(?:sn\.(?:[0-9]{4}|last))?$/;
+/**
+ * A ring directory, `sn.NNNN` or `sn.last`, below the radar root; or the
+ * free text messages' directory of site directories (`DS.75ftm/`, the
+ * outage index: one listing for the whole network).
+ */
+const RADAR_PATH =
+  /^SL\.us008001\/DF\.of\/DC\.radar\/DS\.(?:[A-Za-z0-9_]+\/SI\.[a-z0-9]{4}\/(?:sn\.(?:[0-9]{4}|last))?|75ftm\/)$/;
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',

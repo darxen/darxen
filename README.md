@@ -48,6 +48,10 @@
   - tornado, severe thunderstorm, flash flood, extreme wind, snow squall and special marine warning polygons from the NWS API;
   - each loop frame shows the warnings in effect at its scan time, so polygons appear, shrink and disappear as the loop plays;
   - tap a polygon for the warning's text, and `W` hides the layer.
+- **Radar status and outage notices:**
+  - each radar's own free text messages (planned maintenance, outages, back in service) and its general status (operate, standby, mode, VCP);
+  - sites with a notice in the last day get a `!` badge on the map, and the site tooltip shows the notice and the scan mode;
+  - when a radar goes quiet, the status line quotes its recent notice (a tap opens the full text), and says when the radar is in standby or shut down.
 - **Finding your radar:**
   - the nearest site from your location;
   - search by ICAO id, site name, city, state or ZIP code;

@@ -4,9 +4,9 @@ use std::sync::{Arc, Mutex};
 
 use darxen_fetch::{
     chrono::{DateTime, Duration, Utc},
-    listing::RingListing,
+    listing::{RingListing, SiteDir},
     remote::{Backend, FakeRemote, FallbackConfig, FallbackRemote, RadarRemote, Transport, Via},
-    CachedFrame, FetchError, SourceId,
+    CachedFrame, FetchError, ProductSpec, SourceId,
 };
 
 fn at(s: &str) -> DateTime<Utc> {
@@ -41,6 +41,10 @@ impl RadarRemote for Counting {
     fn retrieve(&mut self, source: &SourceId, seq: u16) -> Result<Vec<u8>, FetchError> {
         *self.retrs.lock().unwrap() += 1;
         self.inner.retrieve(source, seq)
+    }
+    fn list_sites(&mut self, product: &ProductSpec, now: DateTime<Utc>) -> Result<Vec<SiteDir>, FetchError> {
+        *self.lists.lock().unwrap() += 1;
+        self.inner.list_sites(product, now)
     }
     fn release(&mut self) {
         self.inner.release();
@@ -198,6 +202,32 @@ fn an_empty_primary_listing_is_checked_against_the_backup() {
     s.remote.list(&none, now).unwrap();
     assert_eq!((s.primary.lists(), s.backup.lists()), (2, 1));
     assert_eq!(s.remote.active_backend(), Backend::Primary);
+}
+
+#[test]
+fn an_old_status_ring_is_not_checked_against_the_backup() {
+    // A notice from last month is the newest: that is normal for these.
+    let mut s = Setup::new("2026-11-25T18:00:00Z", "2026-11-25T18:02:00Z");
+    let notices = SourceId::with_product("KTBW", ProductSpec::free_text()).unwrap();
+    s.primary.inner.push(&notices, vec![1], at("2026-10-05T12:05:00Z"));
+    let now = s.now();
+    assert_eq!(s.remote.list(&notices, now).unwrap().newest_first.len(), 1);
+    assert_eq!(s.backup.lists(), 0);
+}
+
+#[test]
+fn the_outage_index_falls_back_to_the_backup() {
+    let mut s = Setup::new("2026-11-25T18:00:00Z", "2026-11-25T18:02:00Z");
+    let sites = vec![SiteDir { site: "KDGX".into(), mtime: at("2026-11-25T17:05:00Z") }];
+    s.primary.inner.set_sites(&ProductSpec::free_text(), sites.clone());
+    s.backup.inner.set_sites(&ProductSpec::free_text(), sites.clone());
+    let now = s.now();
+    assert_eq!(s.remote.list_sites(&ProductSpec::free_text(), now).unwrap(), sites);
+    assert_eq!((s.primary.lists(), s.backup.lists()), (1, 0));
+    s.primary.inner.set_offline(true);
+    assert_eq!(s.remote.list_sites(&ProductSpec::free_text(), now).unwrap(), sites);
+    assert_eq!((s.primary.lists(), s.backup.lists()), (2, 1));
+    assert_eq!(s.remote.active_backend(), Backend::Backup);
 }
 
 #[test]

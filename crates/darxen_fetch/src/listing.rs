@@ -93,6 +93,73 @@ impl RingListing {
     pub fn newest(&self) -> Option<&RingEntry> {
         self.newest_first.first()
     }
+
+    /// The slot with the latest modification time, ignoring `sn.last` and
+    /// the ring order: for rings written rarely and out of step with any
+    /// `sn.last` (the free text messages, `DS.75ftm`, where most sites have
+    /// none). Ties go to the slot first in [`newest_first`](Self::newest_first).
+    pub fn newest_by_mtime(&self) -> Option<&RingEntry> {
+        self.newest_first.iter().reduce(|best, e| if e.mtime > best.mtime { e } else { best })
+    }
+}
+
+/// A site directory (`SI.ktbw/`) in a product directory's listing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SiteDir {
+    /// ICAO id, upper case: `KTBW`.
+    pub site: String,
+    /// When a file in it was last written, to the minute.
+    pub mtime: DateTime<Utc>,
+}
+
+/// The `SI.<site>` directories of a product directory's `LIST` response
+/// (`drwxr-xr-x 2 205 10001 4096 Nov 30 23:05 SI.kdgx`), by site.
+pub fn parse_dir_listing<S: AsRef<str>>(lines: &[S], now: DateTime<Utc>) -> Vec<SiteDir> {
+    let mut sites: Vec<SiteDir> = lines
+        .iter()
+        .filter_map(|line| {
+            let fields: Vec<&str> = line.as_ref().split_whitespace().collect();
+            if fields.len() != 9 || !fields[0].starts_with('d') {
+                return None;
+            }
+            let site = site_of_dir(fields[8])?;
+            let mtime = parse_mtime(fields[5], fields[6], fields[7], now).ok()?;
+            Some(SiteDir { site, mtime })
+        })
+        .collect();
+    sites.sort_by(|a, b| a.site.cmp(&b.site));
+    sites
+}
+
+/// The `SI.<site>/` rows of a product directory's Apache index page, by
+/// site. `None` when the page is not a directory index.
+pub fn parse_dir_index_html(html: &str) -> Option<Vec<SiteDir>> {
+    if !html.contains("<title>Index of /") {
+        return None;
+    }
+    const LINK: &str = "<a href=\"";
+    let mut sites: Vec<SiteDir> = html
+        .lines()
+        .filter_map(|line| {
+            let start = line.find(LINK)? + LINK.len();
+            let rest = &line[start..];
+            let end = rest.find('"')?;
+            let site = site_of_dir(&rest[..end])?;
+            let after = rest[end..].find("</a>").map_or("", |i| &rest[end + i..]);
+            let text = strip_tags(after);
+            let words: Vec<&str> = text.split_whitespace().collect();
+            let mtime = words.windows(2).find_map(|w| parse_index_time(w[0], w[1]))?;
+            Some(SiteDir { site, mtime })
+        })
+        .collect();
+    sites.sort_by(|a, b| a.site.cmp(&b.site));
+    Some(sites)
+}
+
+/// `KTBW` for `SI.ktbw` or `SI.ktbw/`.
+fn site_of_dir(name: &str) -> Option<String> {
+    let id = name.strip_prefix("SI.")?.trim_end_matches('/');
+    (id.len() == 4 && id.bytes().all(|b| b.is_ascii_alphanumeric())).then(|| id.to_ascii_uppercase())
 }
 
 /// Parses one `LIST` line. `now` (the time of the listing) supplies the
@@ -516,6 +583,53 @@ mod tests {
         assert!(parse_index_html("<html><title>Sign in</title><form>…</form></html>").is_none());
         let empty = parse_index_html("<title>Index of /x</title>").unwrap();
         assert!(empty.newest_first.is_empty());
+    }
+
+    const FTM_INDEX: &str = include_str!("../tests/data/index_ds_75ftm.html");
+    const KTBW_FTM_INDEX: &str = include_str!("../tests/data/index_ktbw_75ftm.html");
+
+    #[test]
+    fn the_free_text_directory_lists_every_site() {
+        // Saved 2026-12-02 00:28 UTC.
+        let sites = parse_dir_index_html(FTM_INDEX).expect("an index page");
+        assert_eq!(sites.len(), 207);
+        assert_eq!(sites[0], SiteDir { site: "KABR".into(), mtime: at("2026-12-01T16:34:00Z") });
+        assert!(sites.iter().any(|s| s.site == "TDAL" && s.mtime == at("2026-12-02T02:32:00Z")));
+        assert!(sites.windows(2).all(|w| w[0].site < w[1].site));
+        assert!(parse_dir_index_html("<title>Sign in</title>").is_none());
+        // And as an FTP listing.
+        let now = at("2026-12-02T00:30:00Z");
+        let lines = [
+            "drwxr-xr-x   2 205      10001        4096 Dec  1 16:34 SI.kabr",
+            "drwxr-xr-x   2 205      10001        4096 Oct 31  2017 SI.tstl",
+            "-rw-r--r--   1 205      10001         148 Dec  1 16:34 README",
+            "drwxr-xr-x   2 205      10001        4096 Dec  1 16:34 SI.toolong",
+        ];
+        assert_eq!(
+            parse_dir_listing(&lines, now),
+            [
+                SiteDir { site: "KABR".into(), mtime: at("2026-12-01T16:34:00Z") },
+                SiteDir { site: "TSTL".into(), mtime: at("2017-10-31T00:00:00Z") },
+            ]
+        );
+    }
+
+    #[test]
+    fn the_newest_free_text_is_the_latest_written() {
+        let listing = parse_index_html(KTBW_FTM_INDEX).unwrap();
+        assert_eq!(listing.newest_by_mtime().map(|e| (e.seq, e.mtime)), Some((44, at("2026-11-05T12:05:00Z"))));
+        // Without `sn.last`, where the ring has no single break.
+        let now = at("2026-12-01T00:00:00Z");
+        let lines = [
+            line("sn.0007", 1, "Nov 30 23:05"),
+            line("sn.0008", 1, "Sep  2 10:00"),
+            line("sn.0120", 1, "Nov 25 17:43"),
+            line("sn.0121", 1, "Mar  1  2025"),
+        ];
+        let listing = parse_listing(&lines, now);
+        assert!(listing.last.is_none());
+        assert_eq!(listing.newest_by_mtime().map(|e| e.seq), Some(7));
+        assert!(parse_listing::<&str>(&[], now).newest_by_mtime().is_none());
     }
 
     #[test]

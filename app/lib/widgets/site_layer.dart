@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
@@ -357,15 +358,34 @@ class SiteInteraction extends ChangeNotifier {
   List<SitePlacement> placements = const [];
 }
 
-/// Draws the radar site pips and labels.
+/// Which sites sent a notice in the last day, for the pips' `!` badges:
+/// the app's site status feed.
+abstract interface class SiteNotices implements Listenable {
+  /// Whether [icao]'s newest notice is under a day old at [now] (epoch).
+  bool hasRecentNotice(String icao, int now);
+}
+
+/// Badge colour: amber, apart from both pip colours and from warnings.
+const kNoticeBadgeColor = Color(0xFFFFB020);
+
+/// Draws the radar site pips and labels, and a `!` badge on the pips of
+/// sites with a recent notice ([notices]). The pip keeps its colour: a
+/// notice may as well say the radar is back.
 class SitePainter extends CustomPainter {
-  SitePainter({required this.layer, required this.maxRangeKm, this.view, this.interaction})
-    : super(repaint: Listenable.merge([view, interaction]));
+  SitePainter({required this.layer, required this.maxRangeKm, this.view, this.interaction, this.notices})
+    : super(repaint: Listenable.merge([view, interaction, notices]));
 
   final SiteLayer layer;
   final double maxRangeKm;
   final ValueListenable<Matrix4>? view;
   final SiteInteraction? interaction;
+  final SiteNotices? notices;
+
+  /// Where the badge of the pip at [pip] goes, and its radius, for [style].
+  static (Offset, double) badgeAt(Offset pip, SiteStyle style) {
+    final half = style.pipSize / 2;
+    return (pip + Offset(half + 1.5, -half - 1.5), 4.5);
+  }
 
   /// Paint calls so far, for tests that check which layers repaint.
   @visibleForTesting
@@ -428,10 +448,34 @@ class SitePainter extends CustomPainter {
           );
       }
     }
+    final notices = this.notices;
+    if (notices != null) {
+      final now = clock.now().millisecondsSinceEpoch ~/ 1000;
+      for (final p in placements) {
+        if (notices.hasRecentNotice(layer.sites[p.index].icao, now)) _paintBadge(canvas, p.pip, style);
+      }
+    }
     for (final p in placements) {
       final box = p.label;
       if (box != null) layer.label(p.index, hovered: p.index == hovered).paint(canvas, box.topLeft);
     }
+  }
+
+  /// An amber disc with a dark `!`, at the pip's top right.
+  static void _paintBadge(Canvas canvas, Offset pip, SiteStyle style) {
+    final (c, r) = badgeAt(pip, style);
+    final dark = Paint()..color = style.outlineColor;
+    canvas
+      ..drawCircle(c, r + 1, dark)
+      ..drawCircle(c, r, Paint()..color = kNoticeBadgeColor)
+      ..drawLine(
+        c + const Offset(0, -2.6),
+        c + const Offset(0, 0.8),
+        dark
+          ..strokeWidth = 1.5
+          ..strokeCap = StrokeCap.round,
+      )
+      ..drawCircle(c + const Offset(0, 2.4), 0.85, Paint()..color = style.outlineColor);
   }
 
   @override
@@ -439,7 +483,8 @@ class SitePainter extends CustomPainter {
       !identical(oldDelegate.layer, layer) ||
       oldDelegate.maxRangeKm != maxRangeKm ||
       oldDelegate.view != view ||
-      oldDelegate.interaction != interaction;
+      oldDelegate.interaction != interaction ||
+      oldDelegate.notices != notices;
 }
 
 /// Picks the radar site to show, and whether the site layer is drawn.

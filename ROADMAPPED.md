@@ -1954,3 +1954,200 @@ Completed 2026-11-30. Implementation notes:
     - No warnings were in effect during the work. The manual check used the newest in-scope warnings still within the radar ring: KMHX's 09:31Z scan with `--live-warnings` draws its two special marine warnings (MA.W.0417 and 0418) as orange outlines around the storms off North Carolina.
     - Web build (`node web/cloudflare/dev_server.mjs`): the page fetched `api.weather.gov` directly. The two history queries and the 60 s `/alerts/active` polls all answered 200, with no proxy and no CORS errors.
     - Not done: comparing polygons with the NWS website's warning map during active weather, and watching polygons appear, shrink and disappear in a live loop. Both need a day with warnings.
+
+## Radar status and outage messages
+
+**Goal.** When a radar is down, about to go down, or just came back, say so with the site's own words, instead of leaving users to guess from "No recent scans". Show the newest Free Text Message (FTM, product 75) in the status line and the site tooltip, and mark sites with a current outage notice on the map. Decode the General Status Message (GSM, product 2) for the radar's operating state.
+
+**What's on the server (checked 2026-11-30).**
+- **FTM**, `DS.75ftm/SI.<site>/`:
+  - 207 site directories. The directory's modification time is its newest message: 7 sites had one in the last day, 30 in the last week and 165 in the last month.
+  - Each directory is a ring of `sn.NNNN` files with **no `sn.last`**, so the newest file is the one with the latest listing time. At KTBW it was `sn.0043` among 156 files.
+  - Files are ~150 bytes: a WMO header (`NOUS62 KTBW 051205`), an AWIPS id (`FTMTBW`), then free text. NWS sites put a `Message Date:  Nov 30 2026 23:05:42` line (UTC) before the text. TDWR notices (`tjfk`) have no date line, just a formatted bulletin. Text may be upper or mixed case, with trailing spaces and `$$`/`*****` noise.
+  - The messages read on 2026-11-30:
+    - KDGX: "will be down for planned maintenance tomorrow, Dec 1st, beginning around 830 AM and lasting up to 4 hours";
+    - KRGX: "SW 24.3 update complete";
+    - TJFK: "IS OUT OF SERVICE. A RETURN TO SERVICE IS UNKNOWN AT THIS TIME";
+    - KDOX: "has returned to service";
+    - KABR: "back in service at 1545Z";
+    - KEOX: "will be down for a brief period for routine maintenance".
+
+    So messages announce, explain *and* end outages. Show the text as written; don't try to interpret it beyond the age rules below.
+- **GSM**, `DS.p2gsm/SI.<site>/`:
+  - a ring with `sn.last`, written hourly and when the state changes (KTBW: 252 slots, hourly);
+  - a 230-byte binary message (`NXUS62`, `GSMTBW`). The Product Message Header (ICD Figure 3-3) has message code 2, followed by the GSM block (RPG→Class 1 ICD Figure 3-17).
+  - Halfwords counted from the message header, as decoded from the KTBW sample:
+
+    | HW | Field | KTBW sample |
+    | --- | --- | --- |
+    | 12 | Mode | 2 = precipitation (1 = clear air) |
+    | 13 | RDA operability (bit 15 = LSB) | online; other values: maintenance required, maintenance mandatory, commanded shutdown, inoperable, wideband disconnect |
+    | 14 | VCP | 215 |
+    | 15 | Number of cuts | 16 |
+    | 16–35 | Elevations | ×0.1° |
+    | 36 | RDA status | operate; other values: startup, standby, restart |
+    | 37 | RDA alarms | none |
+    | 38 | Data transmission enabled | refl / vel / SW / dual-pol |
+    | 39 | RPG operability | |
+    | 40 | RPG alarms | |
+    | 41 | RPG status | |
+    | 44 | Product availability | available; other values: degraded, not available |
+    | 48 | RDA build | |
+    | 58 | VCP flags | SAILS / AVSET / MRLE / base-tilt |
+    | 59–60 | Supplemental cut map | |
+
+  - Bits are numbered with bit 15 as the LSB, so value `0x0002` is "bit 14" (online). Store each field as the raw halfword plus a decoded enum, and keep the bit tables next to the ICD figure reference in the code.
+
+**Crate / file targets.**
+- `crates/darxen_core/src/status.rs` (new):
+  - `FreeText { site: String, issued: Option<DateTime<Utc>>, text: String }` and `parse_ftm(bytes, listed_at) -> FreeText`:
+    - strip the WMO and AWIPS lines;
+    - read `Message Date:` if present, otherwise use the listing time;
+    - drop `$$`, runs of `*`, trailing spaces and blank lines;
+    - keep line breaks.
+  - `GeneralStatus { mode, vcp, elevations_deg: Vec<f32>, rda_state, rda_operability: Operability, rda_alarms: u16, data_enabled: Moments, rpg_state, rpg_operability, product_availability, sails, avset, rda_build: Option<f32>, issued: DateTime<Utc> }` and `parse_gsm(bytes)`. Use the existing WMO-header skipping from the Level III parser, checking message code 2, block divider −1 and length 178.
+- `crates/darxen_fetch`:
+  - Add `75ftm` and `p2gsm` to the product directories `ProductSpec` accepts. They aren't catalog entries the user can pick, so leave them out of `available_choices`.
+  - `listing.rs`: support "newest by modification time" for rings without `sn.last`, and parse the per-site *directory* listing of `DS.75ftm/` into `(site, mtime)` pairs (`parse_dir_index_html`).
+  - `status.rs` (new): a `SiteStatusSource` with:
+    - `outage_index(now) -> Vec<(site, mtime)>`: one request for the whole network;
+    - `latest_ftm(site)` and `latest_gsm(site)`.
+
+    Both use the existing `RadarRemote`, so HTTPS with FTP fallback and the cache apply.
+- Bridge, in `app/rust/src/api/` (`status.rs` new, plus `web_live.rs`):
+  - native `fetch_site_status(site) -> SiteStatusDto` and `fetch_outage_index() -> Vec<OutageDto>`;
+  - for the web, pure helpers `parse_ftm_dto(bytes, listed_epoch)`, `parse_gsm_dto(bytes)` and `parse_outage_index(html)`, which the web app's fetcher calls after fetching through `/tgftp`, like the live watch.
+  - `SiteStatusDto`:
+    - the newest FTM (text, issued epoch);
+    - the GSM summary (`state: "operate" | "standby" | ...`, `operability`, `mode`, `vcp`, `availability`, `issued`);
+    - `headline: Option<String>`, one line built in Rust so all platforms say the same thing.
+- `app/lib/src/site_status.dart` (new):
+  - fetch the outage index when the app starts, then every 15 minutes while it's in the foreground;
+  - fetch the selected site's FTM and GSM on site switch, when the active product goes stale, and every 15 minutes;
+  - hold a `ValueListenable<Map<String, SiteStatus>>`.
+
+**When to show an FTM.**
+- **Recent** means issued within the last 24 hours. Show it in the site tooltip and in the Details sheet.
+- **Alongside an outage**: when the active product is stale, or the site switch fails with no frames, also show a recent FTM in the status line. Truncate it to one line, e.g. `No recent scans · KTBW: "WILL BE OFFLINE FOR MAINTENANCE UNTIL APPROXIMATELY 1600Z" (2 h ago)`. A tap or click opens the full text, selectable.
+- **Older than 24 hours**: don't show it in the status line. The site tooltip shows it only while the site has no recent scans, labelled with its date ("Last notice, Nov 5: …").
+- **GSM**:
+  - When the GSM says the radar isn't in operate (standby, startup, restart), or is inoperable or in commanded shutdown, the status line says so even when no FTM exists, e.g. "KTBW radar in standby (status 19:00Z)".
+  - When it says "Operate, online", say nothing extra.
+  - The tooltip adds "Precip mode · VCP 215" from the GSM.
+
+**Map pips.** In `site_layer.dart`, a site whose newest FTM is under 24 h old gets a small "!" badge on its pip and, on hover, the FTM headline. The pip doesn't change colour, since an FTM can just as well say the radar came back. The outage index is one directory listing for all sites, so this is cheap.
+
+**Verification.**
+- Fixtures in `crates/darxen_core/tests/fixtures/status/`:
+  - the KTBW FTM (`DS.75ftm.ktbw`);
+  - the KTBW GSM (`DS.p2gsm.ktbw`);
+  - the TJFK TDWR FTM with no date line;
+  - the KDGX planned-maintenance FTM;
+  - a saved `DS.75ftm/` directory listing.
+- `darxen_core` tests:
+  - the KTBW FTM parses to issued `2026-11-05T12:05:16Z` and the expected text;
+  - the TJFK FTM takes its issued time from the listing and keeps its line breaks;
+  - the KTBW GSM decodes to mode precip, VCP 215, 16 cuts starting at 0.5°, RDA operate and online, no alarms, product availability "available", and SAILS as in HW58;
+  - a GSM with HW36 set to standby gives a "standby" headline;
+  - truncated or wrong-code input returns an error, not a panic.
+- `darxen_fetch` tests:
+  - with `FakeRemote`, the newest FTM by modification time is picked from a ring with no `sn.last`;
+  - `parse_dir_index_html` reads the saved listing (207 sites).
+- Dart tests:
+  - a stale product with a recent FTM shows the truncated message in the status line;
+  - an FTM older than 24 h doesn't appear in the status line;
+  - a GSM in standby shows the standby line;
+  - the "!" badge appears for sites in the outage index within 24 h;
+  - the full-text sheet opens on tap, with selectable text.
+- Manual: open a site from a fresh outage index, e.g. one of the sites with a message in the last day, and check the tooltip and status line on native and web.
+
+Completed 2026-12-02. Implementation notes:
+  - **Core** (`darxen_core::status`):
+    - `parse_ftm(site, bytes, listed_at) -> FreeText { site, issued, dated, text }` (the site is an argument: AWIPS ids are three letters and can't tell KJFK from TJFK). It strips the WMO heading and AWIPS id, drops `$$` and `*` noise lines and runs of three or more `*`, trims trailing spaces, collapses blank lines and keeps line breaks. `one_line()` is for the status line.
+    - `parse_gsm(bytes) -> GeneralStatus`. It finds the message by its own anchors (code 2 at HW1, `-1` at HW10, 178 at HW11), since the Level III framing looks for a Product Description Block, which a GSM lacks. Each bit field is a newtype over the raw halfword with decoding methods (`RdaStatus`, `Operability`, `RpgStatus`, `RpgOperability`, `Moments`, `VcpFlags`, plus `Availability` and `Mode`), with the ICD bit tables in the doc comments. It also reads the elevations from HW16–35 and 53–57, and `rda_build` (`24.2`).
+    - `headline(site)` gives `KTBW radar in standby (status 19:00Z)`, or `starting up`, `restarting`, `inoperable`, `shut down` or `products not available`. Operate-and-online and an indeterminate state give `None`. `summary()` gives `Precip mode · VCP 215`.
+  - **Fetch** (`darxen_fetch`):
+    - `ProductSpec::free_text()` and `general_status()` (aliases `FTM`/`GSM`, codes 75/2), `is_status()`, and `remote_dir()`. Neither is in the catalogue, so `available_choices` doesn't offer them.
+    - `RingListing::newest_by_mtime`.
+    - `SiteDir` with `parse_dir_index_html` (HTTPS) and `parse_dir_listing` (FTP `LIST`).
+    - `RadarRemote::list_sites(product, now)`, implemented for HTTPS, FTP, the fallback (the primary, then the backup on a transport error) and `FakeRemote` (`set_sites`, plus `clear_last` for rings without `sn.last`).
+    - `status::SiteStatusSource` with `outage_index`, `latest_ftm` and `latest_gsm`.
+    - The fallback no longer checks an old status ring against FTP: an FTM from last month is normal, not a lagging HTTPS listing.
+  - **Bridge** (`app/rust/src/api/status.rs`):
+    - Native: `fetch_site_status` (fails only when neither file could be read) and `fetch_outage_index`, through one shared `SiteStatusSource` over `NwsRemote::shared()`.
+    - Web: `outage_index_dir`, `site_status_dirs`, `parse_outage_index`, `newest_ftm_slot`, `parse_ftm_dto`, `parse_gsm_dto` and `combine_site_status`.
+    - DTOs: `FreeTextDto`, `GeneralStatusDto` (its `headline` is built in Rust), `SiteStatusDto`, `OutageDto` and `StatusDirs`.
+  - **App**:
+    - `src/site_status.dart`:
+      - `SiteStatusApi`, implemented by `NativeSiteStatusApi` and `WebSiteStatusApi` (through `/tgftp`, files as `sn.NNNN?m=<mtime>` so the proxy caches them as immutable).
+      - `SiteStatusFeed`, which keeps the index and per-site statuses as `ValueListenable`s and implements `SiteNotices`:
+        - fetches the index at start and every 15 min in the foreground;
+        - fetches the selected site on selection, when it goes quiet, and every 15 min;
+        - fetches a hovered site on demand;
+        - never fetches a site twice within a minute.
+      - `statusNote`, `tooltipStatusLines`, `noticeAge` and `noticeDate`.
+      - `SiteStatusScope`.
+    - `widgets/site_notice.dart`: `NoticeLine` (one line, ellipsized at 520 px, underlined; a tap opens the sheet) and `SiteNoticeSheet` (the site, issue time and age, GSM headline and summary, and the text as `SelectableText`).
+    - `SwitchStatusLine` became stateful:
+      - A 30 s timer rechecks the scan age, because a radar going quiet sends no update.
+      - "Quiet" means one of: a failed switch, a stale tilt, or the newest scan more than 20 min old by the clock (`RadarSourceController.activeHasNoRecentScans`).
+      - The note joins the status: `No recent scans · KTBW: "…" (2 h ago)`. For a failed switch, the note is the failing site's.
+      - It reports the quiet site to the feed.
+    - `SitePainter` draws an amber `!` disc at the pip's top right for sites with a notice under 24 h old, by the index or a fetched status. The pip keeps its colour. The national map shows badges too, through the same painter.
+    - The site tooltip adds the GSM summary and either `Notice 2 h ago: …` (recent), `Last notice, Nov 5: …` (older, only while that radar is quiet), or `Notice 3 h ago` while a badged site's text loads.
+    - `main()` creates the feed (the native or web API by platform). `RadarHome` follows the sources' selected site, pauses the feed in the background and provides `SiteStatusScope`.
+  - **Web proxy**: `tgftp_proxy.js` also allows exactly `DS.75ftm/` (the outage index), as a cached listing. `test_proxy.mjs` covers it and still forbids other product directories' site lists.
+  - **Deviations and additions**:
+    - **Message dates** are written many ways. A sample of all 168 sites with a notice since November had:
+      - `Message Date:` in either case, sometimes after a blank line;
+      - full month names and leading weekdays;
+      - `0040 UTC`, `13:38Z`, and `7:54 AM EST`.
+
+      All of these parse (US zones by fixed offsets). Bulletins and `ISSUED …` lines are left as text, and those notices take the listing time.
+
+      Some dates were wrong: KESX's was a day after its file was written, and TDFW's 6 h before (local time written as UTC). So a message date counts only when it falls from 60 min before to 2 min after the file's listing time; otherwise the listing time is used and `dated` is false. All 168 parse: 138 take their own date, 30 the listing time.
+    - **`sn.last` in FTM rings:** most FTM rings do have an `sn.last` now (KTBW and KDGX did). The newest notice is still chosen by modification time, which works either way.
+    - **No frame cache:** status files aren't stored in the frame cache (it validates Level III products). `SiteStatusSource` keeps each parsed message in memory by slot and time, and downloads again only when the listing shows a newer one.
+    - **"No recent scans" by the clock:** a radar that is down for every product never looked stale, since staleness compared a tilt with the site's other products. The status line now also says `No recent scans` when the newest scan is over 20 min old. The car display's status corner shows it too: `integration_test/car_app_test.dart` now uses recent scans, since its old fixed times turned into this line.
+    - **When the standby line shows:** the GSM line appears whenever the GSM says the radar isn't operating, quiet or not. A recent FTM joins it only while the radar is quiet.
+    - **No Details sheet:** the app has none, so the full text lives in the notice sheet the status line opens, and in the tooltip.
+    - **Hover fetches:** the tooltip's mode and VCP need that site's GSM, so hovering a site fetches its status at most once per 15 minutes. That's four small requests (two listings, two files).
+  - **Fixtures** (`crates/darxen_core/tests/fixtures/status/`):
+    - `DS.75ftm.ktbw`, `DS.75ftm.tjfk` (no date line), `DS.75ftm.kdgx` (mixed case) and `DS.75ftm.khdc` (an upper-case `MESSAGE DATE:` after a blank line);
+    - `DS.p2gsm.ktbw`: KTBW at 2026-11-30 23:00Z, precipitation mode, VCP 215, 16 cuts. The newest GSM when this was built was clear air, VCP 35.
+    - Also `crates/darxen_fetch/tests/data/index_ds_75ftm.html` (207 sites) and `index_ktbw_75ftm.html`.
+  - **Tests**:
+    - `status_test.rs` (9):
+      - the KTBW, TJFK, KDGX and KHDC notices;
+      - noise removal;
+      - a date far from the listing time giving way to it;
+      - the KTBW GSM decoded field by field;
+      - standby, restart, inoperable and shutdown headlines, and silence for an indeterminate state;
+      - truncated, wrong-code and wrong-length input erroring at every prefix length.
+    - Unit tests: the message date spellings, the bit numbering and the star runs.
+    - `listing.rs`: the 207-site index, the FTP directory form, and newest-by-mtime with and without `sn.last`.
+    - `darxen_fetch::status` (3): the newest notice picked by time from a ring without `sn.last` and not downloaded again until it changes, the GSM from `sn.last` with bad files as errors, and the index as one listing.
+    - `fallback_test.rs` (2): an old status ring isn't checked against FTP, and the index falls back to FTP.
+    - Bridge (1): the web helpers.
+    - `site_status_test.dart` (13):
+      - `statusNote` for a recent, an old and a standby case;
+      - ages and dates;
+      - the tooltip lines;
+      - the feed's index, selection, throttling, 15 min refresh and background pause;
+      - the status line: a quiet radar's truncated notice with the sheet opening on a tap, a scanning radar and a 31 h old notice adding nothing (`No recent scans` alone once the clock moves on), a standby line, and a failed switch showing the new site's notice;
+      - the badge drawn only for the site with a notice under a day old.
+  - **Verification**:
+    - **Checks:**
+      - `cargo test --workspace`, `cargo clippy --workspace --all-targets` and the bridge's tests and clippy are clean;
+      - the bridge typechecks for wasm32;
+      - `node --test test_proxy.mjs` passes 10;
+      - `flutter analyze` is clean;
+      - `flutter test` passes 223 and `flutter test integration_test -d linux` passes 40.
+    - **Web build** (`dev_server.mjs`, 2026-12-02 05:50Z):
+      - The page fetched `DS.75ftm/`, KTBW's FTM and GSM listings and their files through `/tgftp`.
+      - KVAX and KMLB, the two Florida-area sites with notices in the last day, showed the `!` badge.
+      - Hovering KVAX showed `Clear air mode · VCP 35` and `Notice 11 h ago: KVAX (MOODY AFB) RADAR IS BACK ONLINE.`, and hovering KTBW showed its GSM line.
+    - **Native path:** `SiteStatusSource` over `NwsRemote` read the 207-site index and KVAX's, TJFK's and KTBW's notices and status from the live server.
+    - **Not checked live:**
+      - The status line's notice for a quiet radar. No radar with a notice from the last day was down while this was built, and the chooser wouldn't open in the preview pane to reach TJFK, whose notice is older than a day anyway. Widget tests cover it.
+      - The native app's UI; only its fetch path was checked.

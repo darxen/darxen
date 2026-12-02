@@ -8,9 +8,11 @@ import '../src/rust/api/live.dart';
 import '../src/rust/api/annotation.dart';
 import '../src/rust/api/products.dart';
 import '../src/rust/api/sites.dart';
+import '../src/site_status.dart';
 import 'live_radar.dart';
 import 'radar_info_overlay.dart';
 import 'site_layer.dart';
+import 'site_notice.dart';
 
 /// Opens a live source: `LiveRadarController.live` in the app, a fake in
 /// tests.
@@ -516,6 +518,16 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
     return _pending == null && p != null && _stale.contains(_key(p.site, p.family, p.tiltId));
   }
 
+  /// Whether the active product's newest scan is [staleAfterSeconds] older
+  /// than [now] (epoch): the radar has gone quiet, or is down. A source
+  /// with no frames counts once the server said its directory is empty.
+  bool activeHasNoRecentScans(int now) {
+    final active = _active;
+    if (_pending != null || active == null || radarCleared) return false;
+    if (active.frames.isEmpty) return active.lastUpdate?.noFrames ?? false;
+    return now - active.frames.last.scanTimeEpoch.toInt() > staleAfterSeconds;
+  }
+
   /// The bottom-right status: what is loading (`Switching to KTLX…`,
   /// `Loading Velocity 0.5°…`), why it failed, or that this tilt has no
   /// recent scans; `null` otherwise.
@@ -789,21 +801,82 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
 /// The bottom-right block: `Switching to KTLX…`, `Loading Velocity 0.5°…`,
 /// why that failed, or `No recent scans at this tilt (VCP 35)` above
 /// [child]; [child] otherwise.
-class SwitchStatusLine extends StatelessWidget {
+///
+/// With a [SiteStatusScope] above, the radar's own word joins it: while the
+/// radar is quiet (no recent scans, or a switch to it failed), its recent
+/// notice, cut to one line (`No recent scans · KTBW: "…" (2 h ago)`; a tap
+/// opens the full text); and whenever its status says it is not operating,
+/// that (`KTBW radar in standby (status 19:00Z)`).
+class SwitchStatusLine extends StatefulWidget {
   const SwitchStatusLine({super.key, required this.controller, required this.child});
 
   final RadarSourceController controller;
   final Widget child;
 
   @override
+  State<SwitchStatusLine> createState() => _SwitchStatusLineState();
+}
+
+class _SwitchStatusLineState extends State<SwitchStatusLine> {
+  /// Rechecks the scan age against the clock: a radar goes quiet with no
+  /// update to say so.
+  late final Timer _timer;
+
+  /// The site last reported quiet to the feed.
+  String? _reportedQuiet;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final feed = SiteStatusScope.maybeOf(context);
     return ListenableBuilder(
-      listenable: controller,
+      listenable: widget.controller,
       builder: (context, _) {
-        final status = controller.status;
+        final controller = widget.controller;
+        final child = widget.child;
+        final now = clock.now().millisecondsSinceEpoch ~/ 1000;
+        final switching = controller.switchingTo;
+        final failed = switching != null && controller.switchError != null;
+        final site = failed ? switching : controller.activeSite;
+        final quietByClock = switching == null && controller.activeHasNoRecentScans(now);
+        final quiet = failed || (switching == null && controller.activeIsStale) || quietByClock;
+        _reportQuiet(feed, quiet ? site : null);
+
+        var status = controller.status;
+        if (status == null && quietByClock) status = (text: 'No recent scans', error: false);
+        final siteStatus = site == null ? null : feed?.statusOf(site);
+        final note = statusNote(siteStatus, quiet: quiet, now: now);
+
+        if (note != null && siteStatus != null && (status == null || !status.error || failed)) {
+          final text = status == null ? note : '${status.text} · $note';
+          final line = NoticeLine(
+            text: text,
+            status: siteStatus,
+            color: status?.error ?? false ? kInfoErrorColor : kInfoTextColor,
+          );
+          if (switching != null) return line;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [line, const SizedBox(height: 4), child],
+          );
+        }
         if (status == null) return child;
         if (status.error) return InfoBlock(lines: [status.text], color: kInfoErrorColor);
-        if (controller.switchingTo != null) return InfoBlock(lines: [status.text]);
+        if (switching != null) return InfoBlock(lines: [status.text]);
         // A stale tilt: the note sits above the usual line.
         return Column(
           mainAxisSize: MainAxisSize.min,
@@ -812,5 +885,15 @@ class SwitchStatusLine extends StatelessWidget {
         );
       },
     );
+  }
+
+  /// Tells the feed when a site goes quiet, after this frame.
+  void _reportQuiet(SiteStatusFeed? feed, String? site) {
+    if (site == _reportedQuiet) return;
+    _reportedQuiet = site;
+    if (feed == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) feed.quiet(site);
+    });
   }
 }

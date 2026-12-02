@@ -23,8 +23,8 @@ use ureq::{config::Config, Agent};
 
 use super::{RadarRemote, Transport, Via};
 use crate::{
-    listing::{parse_index_html, seq_file_name, RingListing},
-    FetchError, SourceId,
+    listing::{parse_dir_index_html, parse_index_html, seq_file_name, RingListing, SiteDir},
+    FetchError, ProductSpec, SourceId,
 };
 
 /// Largest response accepted (as for FTP).
@@ -186,6 +186,18 @@ impl RadarRemote for HttpsRemote {
             // A missing file answers 301 (to the directory).
             Got::Status(301 | 302 | 404) => Err(FetchError::Missing { op: "GET", file: path }),
             Got::Status(status) => Err(FetchError::Remote { op: "GET", message: format!("{path}: HTTP {status}") }),
+        }
+    }
+
+    fn list_sites(&mut self, product: &ProductSpec, _now: DateTime<Utc>) -> Result<Vec<SiteDir>, FetchError> {
+        let dir = product.remote_dir();
+        match self.lock().get(&dir)? {
+            Got::Body(body) => parse_dir_index_html(&String::from_utf8_lossy(&body)).ok_or_else(|| FetchError::Remote {
+                op: "GET",
+                message: format!("{dir}: the server did not answer with a directory index"),
+            }),
+            Got::Status(403 | 404) => Ok(Vec::new()),
+            Got::Status(status) => Err(FetchError::Remote { op: "GET", message: format!("{dir}: HTTP {status}") }),
         }
     }
 

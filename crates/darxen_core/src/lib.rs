@@ -9,6 +9,7 @@
 //! * [`sites`]: every WSR-88D and TDWR radar site, and searching them.
 //! * [`zip`]: ZIP code centroids.
 //! * [`warnings`]: NWS storm-based warning polygons, replayed by time.
+//! * [`status`]: a radar's own outage notices (FTM) and operating state (GSM).
 //!
 //! ```no_run
 //! use darxen_core::{overlay, radar};
@@ -29,5 +30,6 @@ pub mod annotation;
 pub mod overlay;
 pub mod radar;
 pub mod sites;
+pub mod status;
 pub mod warnings;
 pub mod zip;

@@ -51,8 +51,8 @@ pub struct Via {
 }
 
 use crate::{
-    listing::{parse_listing, seq_file_name, RingListing, RING_SIZE},
-    FetchError, SourceId,
+    listing::{parse_listing, seq_file_name, RingListing, SiteDir, RING_SIZE},
+    FetchError, ProductSpec, SourceId,
 };
 
 /// A server holding NWS-style `sn.NNNN` product rings.
@@ -67,6 +67,12 @@ pub trait RadarRemote: Send {
 
     /// Downloads ring slot `seq` of `source`.
     fn retrieve(&mut self, source: &SourceId, seq: u16) -> Result<Vec<u8>, FetchError>;
+
+    /// The site directories of `product` and when each was last written: one
+    /// request for the whole network (the outage index, `DS.75ftm/`).
+    fn list_sites(&mut self, product: &ProductSpec, _now: DateTime<Utc>) -> Result<Vec<SiteDir>, FetchError> {
+        Err(FetchError::Remote { op: "LIST", message: format!("{}: listing sites is not supported", product.dir()) })
+    }
 
     /// Gives up any open connection before a long idle period (the NWS
     /// server drops sessions idle for 5 minutes). The next request reconnects.
@@ -85,6 +91,10 @@ impl<R: RadarRemote + ?Sized> RadarRemote for Box<R> {
 
     fn retrieve(&mut self, source: &SourceId, seq: u16) -> Result<Vec<u8>, FetchError> {
         (**self).retrieve(source, seq)
+    }
+
+    fn list_sites(&mut self, product: &ProductSpec, now: DateTime<Utc>) -> Result<Vec<SiteDir>, FetchError> {
+        (**self).list_sites(product, now)
     }
 
     fn release(&mut self) {
@@ -109,6 +119,7 @@ pub struct FakeRemote {
 #[derive(Debug, Default)]
 struct FakeState {
     rings: HashMap<SourceId, FakeRing>,
+    sites: HashMap<ProductSpec, Vec<SiteDir>>,
     list_count: usize,
     retr_count: usize,
     release_count: usize,
@@ -152,6 +163,19 @@ impl FakeRemote {
         ring.last = Some(seq);
         ring.next_seq = (seq + 1) % RING_SIZE;
         seq
+    }
+
+    /// Forgets `source`'s `sn.last`, as in rings the server writes without
+    /// one.
+    pub fn clear_last(&self, source: &SourceId) {
+        if let Some(ring) = self.state().rings.get_mut(source) {
+            ring.last = None;
+        }
+    }
+
+    /// What [`RadarRemote::list_sites`] answers for `product`.
+    pub fn set_sites(&self, product: &ProductSpec, sites: Vec<SiteDir>) {
+        self.state().sites.insert(product.clone(), sites);
     }
 
     /// The `LIST` lines the server would send for `source`.
@@ -226,6 +250,15 @@ impl RadarRemote for FakeRemote {
             .and_then(|ring| ring.files.get(&seq))
             .map(|file| file.bytes.clone())
             .ok_or_else(|| FetchError::Missing { op: "RETR", file: seq_file_name(seq) })
+    }
+
+    fn list_sites(&mut self, product: &ProductSpec, _now: DateTime<Utc>) -> Result<Vec<SiteDir>, FetchError> {
+        let mut state = self.state();
+        if state.offline {
+            return Err(FetchError::Remote { op: "LIST", message: "fake remote is offline".into() });
+        }
+        state.list_count += 1;
+        Ok(state.sites.get(product).cloned().unwrap_or_default())
     }
 
     fn release(&mut self) {

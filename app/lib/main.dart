@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,6 +7,7 @@ import 'src/car_app.dart';
 import 'src/error_handling.dart';
 import 'src/location_service.dart';
 import 'src/site_directory.dart';
+import 'src/site_status.dart';
 import 'src/startup_controller.dart';
 import 'src/warning_feed.dart';
 
@@ -67,7 +69,9 @@ Future<void> main() async {
   );
   // Storm-based warnings from the NWS API, drawn over the radar (`W`).
   final warnings = WarningLayer(WarningFeed(store: RustWarningStore()));
-  runApp(DarxenApp(config: config, warnings: warnings));
+  // The radars' own outage notices and operating state.
+  final siteStatus = SiteStatusFeed(api: kIsWeb ? WebSiteStatusApi() : const NativeSiteStatusApi());
+  runApp(DarxenApp(config: config, warnings: warnings, siteStatus: siteStatus));
 }
 
 /// The Android Auto display's entry point, run by the car session's own
@@ -93,17 +97,18 @@ Future<void> carMain() async {
 }
 
 class DarxenApp extends StatelessWidget {
-  const DarxenApp({super.key, required this.config, this.warnings});
+  const DarxenApp({super.key, required this.config, this.warnings, this.siteStatus});
 
   final ValueNotifier<AnnotationConfig> config;
   final WarningLayer? warnings;
+  final SiteStatusFeed? siteStatus;
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Darxen',
       home: AppFrame(
-        child: RadarHome(source: radarFile, config: config, warnings: warnings),
+        child: RadarHome(source: radarFile, config: config, warnings: warnings, siteStatus: siteStatus),
       ),
     );
   }
@@ -154,10 +159,15 @@ class RadarHome extends StatefulWidget {
     this.directory,
     this.siteLookup,
     this.warnings,
+    this.siteStatus,
   });
 
   /// Warning polygons over the radar; `null` for none (tests).
   final WarningLayer? warnings;
+
+  /// The radars' notices and status, followed for the selected site;
+  /// `null` for none (tests).
+  final SiteStatusFeed? siteStatus;
 
   /// A `live://` URI, a Level III file or directory, or `mock://`; empty
   /// for the normal startup.
@@ -212,8 +222,24 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    startup.addListener(_followSources);
+    widget.siteStatus?.start();
     startup.start();
   }
+
+  RadarSourceController? _followed;
+
+  /// Follows the sources once startup creates them, so the status feed
+  /// knows the selected site.
+  void _followSources() {
+    final sources = startup.sources;
+    if (identical(sources, _followed)) return;
+    _followed?.removeListener(_onSelectedSite);
+    _followed = sources?..addListener(_onSelectedSite);
+    _onSelectedSite();
+  }
+
+  void _onSelectedSite() => widget.siteStatus?.select(_followed?.selectedSite);
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -223,8 +249,10 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
     switch (state) {
       case AppLifecycleState.resumed:
         widget.warnings?.feed.setForeground(true);
+        widget.siteStatus?.setForeground(true);
       case AppLifecycleState.hidden || AppLifecycleState.paused || AppLifecycleState.detached:
         widget.warnings?.feed.setForeground(false);
+        widget.siteStatus?.setForeground(false);
       case AppLifecycleState.inactive:
         break;
     }
@@ -233,6 +261,8 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    startup.removeListener(_followSources);
+    _followed?.removeListener(_onSelectedSite);
     startup.dispose();
     _nationalView.dispose();
     super.dispose();
@@ -282,7 +312,9 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final warnings = widget.warnings;
-    final home = _home(context);
+    final siteStatus = widget.siteStatus;
+    var home = _home(context);
+    if (siteStatus != null) home = SiteStatusScope(feed: siteStatus, child: home);
     return warnings == null ? home : WarningScope(layer: warnings, child: home);
   }
 

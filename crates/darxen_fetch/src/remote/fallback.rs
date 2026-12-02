@@ -12,7 +12,10 @@ use std::{
 use chrono::{DateTime, Utc};
 
 use super::{FtpRemote, HttpsRemote, RadarRemote, Via};
-use crate::{listing::RingListing, Clock, FetchError, SourceId};
+use crate::{
+    listing::{RingListing, SiteDir},
+    Clock, FetchError, ProductSpec, SourceId,
+};
 
 /// HTTPS first, FTP when HTTPS fails or lags.
 pub type NwsRemote = FallbackRemote<HttpsRemote, FtpRemote>;
@@ -238,7 +241,9 @@ impl<P: RadarRemote, B: RadarRemote> RadarRemote for FallbackRemote<P, B> {
         };
         let newest = listing.newest().map(|e| e.mtime);
         let stale_after = chrono::Duration::from_std(self.config.stale_after).unwrap_or(chrono::Duration::MAX);
-        let stale = newest.is_none_or(|t| t < now - stale_after);
+        // Status rings (outage notices, hourly status) are written rarely:
+        // an old newest file there is no sign the primary lags.
+        let stale = !source.product().is_status() && newest.is_none_or(|t| t < now - stale_after);
         if stale && !self.recently_verified(source, newest, now) {
             // Is the primary lagging, or is the radar quiet? Ask the backup once.
             if let Ok(backup) = self.backup.list(source, now) {
@@ -278,6 +283,25 @@ impl<P: RadarRemote, B: RadarRemote> RadarRemote for FallbackRemote<P, B> {
                 self.mark_down((self.clock)(), &error.to_string());
                 self.listed(source, Backend::Backup);
                 self.backup.retrieve(source, seq)
+            }
+            other => other,
+        }
+    }
+
+    fn list_sites(&mut self, product: &ProductSpec, now: DateTime<Utc>) -> Result<Vec<SiteDir>, FetchError> {
+        match self.config.mode {
+            TransportMode::BackupOnly => return self.backup.list_sites(product, now),
+            TransportMode::PrimaryOnly => return self.primary.list_sites(product, now),
+            TransportMode::Auto => {}
+        }
+        let clock_now = (self.clock)();
+        if self.primary_down(clock_now) {
+            return self.backup.list_sites(product, now);
+        }
+        match self.primary.list_sites(product, now) {
+            Err(e @ FetchError::Remote { .. }) => {
+                self.mark_down(clock_now, &e.to_string());
+                self.backup.list_sites(product, now)
             }
             other => other,
         }

@@ -17,16 +17,18 @@ pub const RADAR_ROOT: &str = "/SL.us008001/DF.of/DC.radar";
 
 /// Short names outside the catalogue (whose own aliases, `N0Q`, `N1U`,
 /// `TZL`…, come from [`catalog::CATALOG`]), and their RPG directories.
-const EXTRA_ALIASES: [(&str, &str); 5] = [
+const EXTRA_ALIASES: [(&str, &str); 7] = [
     ("P94R0", "p94r0"),
     ("P99V0", "p99v0"),
     ("N0R", "p19r0"),   // base reflectivity, 16 levels (no longer on tgftp)
     ("N0V", "p27v0"),   // base velocity, 16 levels (no longer on tgftp)
     ("DHR", "32dhr"),   // digital hybrid scan reflectivity
+    ("FTM", "75ftm"),   // free text message (outage notices)
+    ("GSM", "p2gsm"),   // general status message
 ];
 
 /// Product codes of directories outside the catalogue.
-const EXTRA_CODES: [(&str, i16); 3] = [("p19r0", 19), ("p27v0", 27), ("32dhr", 32)];
+const EXTRA_CODES: [(&str, i16); 5] = [("p19r0", 19), ("p27v0", 27), ("32dhr", 32), ("75ftm", 75), ("p2gsm", 2)];
 
 /// Every alias and its directory: the catalogue's, then the extras.
 fn aliases() -> impl Iterator<Item = (&'static str, &'static str)> {
@@ -76,6 +78,29 @@ impl ProductSpec {
     /// The server directory: `DS.p94r0`.
     pub fn dir(&self) -> String {
         format!("DS.{}", self.name)
+    }
+
+    /// The radar's free text messages (`DS.75ftm`): outage notices.
+    pub fn free_text() -> Self {
+        ProductSpec { name: "75ftm".to_owned() }
+    }
+
+    /// The radar's General Status Messages (`DS.p2gsm`).
+    pub fn general_status() -> Self {
+        ProductSpec { name: "p2gsm".to_owned() }
+    }
+
+    /// Whether this is a status directory ([`free_text`](Self::free_text)
+    /// or [`general_status`](Self::general_status)) rather than radar data.
+    /// Neither is in the catalogue: nobody picks them as a product.
+    pub fn is_status(&self) -> bool {
+        matches!(self.name.as_str(), "75ftm" | "p2gsm")
+    }
+
+    /// Absolute server directory, with a trailing slash:
+    /// `/SL.us008001/DF.of/DC.radar/DS.75ftm/`.
+    pub fn remote_dir(&self) -> String {
+        format!("{RADAR_ROOT}/{}/", self.dir())
     }
 
     /// The directory name without `DS.`: `p94r0`.

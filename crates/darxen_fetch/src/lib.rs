@@ -16,6 +16,8 @@
 //!   and prunes old frames.
 //! * [`RadarMonitor`]: a background thread keeping the newest scans of a
 //!   source synced, polling about once per volume scan ([`PollSchedule`]).
+//! * [`status::SiteStatusSource`]: a radar's outage notices and operating
+//!   state, and the network-wide outage index.
 //!
 //! On `wasm32` only the pure parts build: sources and the catalogue,
 //! listings, frame validation and cache file names, and [`PollSchedule`].
@@ -39,6 +41,7 @@ mod radar_cache;
 pub mod remote;
 pub mod catalog;
 mod source;
+pub mod status;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod warnings;
 

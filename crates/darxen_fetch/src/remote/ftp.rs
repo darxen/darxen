@@ -22,8 +22,8 @@ use suppaftp::{types::FileType, FtpError, FtpStream};
 
 use super::{RadarRemote, Transport, Via};
 use crate::{
-    listing::{parse_listing, seq_file_name, RingListing},
-    FetchError, SourceId,
+    listing::{parse_dir_listing, parse_listing, seq_file_name, RingListing, SiteDir},
+    FetchError, ProductSpec, SourceId,
 };
 
 /// Largest file accepted from the server. Level III products are tens to
@@ -256,6 +256,11 @@ impl RadarRemote for FtpRemote {
             return Err(FetchError::Remote { op: "RETR", message: format!("{path} is over {MAX_FILE_BYTES} bytes") });
         }
         Ok(bytes)
+    }
+
+    fn list_sites(&mut self, product: &ProductSpec, now: DateTime<Utc>) -> Result<Vec<SiteDir>, FetchError> {
+        let lines = self.list_dir(&product.remote_dir())?;
+        Ok(parse_dir_listing(&lines, now))
     }
 
     /// Same as [`FtpRemote::disconnect`].

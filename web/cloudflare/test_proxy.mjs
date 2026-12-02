@@ -73,6 +73,12 @@ test('radar directories and ring files are allowed', () => {
   assert.equal(parseRadarPath(`${ORIGIN}/tgftp/${DIR}sn.last?m=1`).mtime, null, 'sn.last has no generation');
   assert.equal(parseRadarPath(`${ORIGIN}/tgftp/${DIR}sn.0042?m=abc`).mtime, null);
   assert.equal(parseRadarPath(`${ORIGIN}/tgftp/SL.us008001/DF.of/DC.radar/DS.165h0/SI.kmax/`).kind, 'dir');
+  // The outage index: every site's free text directory, in one listing.
+  assert.deepEqual(parseRadarPath(`${ORIGIN}/tgftp/SL.us008001/DF.of/DC.radar/DS.75ftm/`), {
+    path: 'SL.us008001/DF.of/DC.radar/DS.75ftm/',
+    kind: 'dir',
+    mtime: null,
+  });
 });
 
 test('anything else is forbidden: other paths, traversal, other methods', async () => {
@@ -80,6 +86,9 @@ test('anything else is forbidden: other paths, traversal, other methods', async 
     '',
     'SL.us008001/',
     'SL.us008001/DF.of/DC.radar/',
+    // Other product directories' site lists are not needed.
+    'SL.us008001/DF.of/DC.radar/DS.p94r0/',
+    'SL.us008001/DF.of/DC.radar/DS.75ftm/sn.0001',
     `${DIR}index.html`,
     `${DIR}sn.42`,
     `${DIR}../../../../etc/passwd`,

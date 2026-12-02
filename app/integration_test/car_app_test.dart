@@ -18,11 +18,13 @@ import '../test/fake_startup.dart';
 import '../test/site_switch_test.dart' show FakeSources;
 
 /// Every `mock://` path decodes to the mock sweep (KTBW, 0.5°).
+/// Four scans 5 min apart, the newest 2 min old: a radar still scanning
+/// (an older one adds "No recent scans" to the status corner).
 final _frames = [
   for (var i = 0; i < 4; i++)
     LiveFrameInfo(
       path: 'mock://car$i',
-      scanTimeEpoch: 1794931200 + 300 * i,
+      scanTimeEpoch: DateTime.now().millisecondsSinceEpoch ~/ 1000 - 120 - 300 * (3 - i),
       seq: i,
       cut: FrameCut.unknown,
       sailsIndex: 0,

@@ -1,11 +1,13 @@
 import 'dart:math' as math;
 
+import 'package:clock/clock.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../src/rust/api/radar.dart';
+import '../src/site_status.dart';
 import '../src/warning_feed.dart';
 import 'city_painter.dart';
 import 'location_layer.dart';
@@ -405,6 +407,9 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
   Offset? _hoverPoint;
   List<String>? _tooltip;
 
+  /// The hovered site, whose status lines join [_tooltip] when drawn.
+  String? _tooltipSite;
+
   bool _sitesShownWith(SitePicker? picker) => widget.sites != null && (picker?.sitesVisible ?? true);
 
   /// The site under viewport-local [point], if the site layer is drawn.
@@ -435,10 +440,13 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
       tooltip = [siteDescription(layer.sites[index]), formatLatLon(at.latDeg, at.lonDeg)];
     }
     _sites.hovered = index;
+    final icao = tooltip == null ? null : layer?.sites[index!].icao;
+    if (icao != null && icao != _tooltipSite) SiteStatusScope.read(context)?.ensure(icao);
     if (tooltip == null && _tooltip == null) return;
     setState(() {
       _hoverPoint = point;
       _tooltip = tooltip;
+      _tooltipSite = icao;
     });
   }
 
@@ -449,6 +457,7 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
       setState(() {
         _hoverPoint = event.localPosition;
         _tooltip = mine;
+        _tooltipSite = null;
       });
       return;
     }
@@ -811,7 +820,19 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
     final picker = SitePickerScope.maybeOf(context);
     final sitesShown = _sitesShownWith(picker);
     final warningsShown = _warnings?.visible ?? false;
-    final tooltip = _tooltip;
+    final statusFeed = SiteStatusScope.maybeOf(context);
+    final tooltipSite = _tooltipSite;
+    final tooltip = _tooltip == null || tooltipSite == null
+        ? _tooltip
+        : [
+            ..._tooltip!,
+            ...tooltipStatusLines(
+              statusFeed,
+              tooltipSite,
+              quiet: statusFeed?.quietSite == tooltipSite,
+              now: clock.now().millisecondsSinceEpoch ~/ 1000,
+            ),
+          ];
     final hoverPoint = _hoverPoint;
     // Opaque hit testing: gestures register anywhere in the viewport, even
     // where (or before) the radar has painted nothing.

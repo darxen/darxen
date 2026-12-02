@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../src/rust/api/radar.dart';
+import '../src/site_status.dart';
 import '../src/warning_feed.dart';
 import 'city_painter.dart';
 import 'location_layer.dart';
@@ -369,6 +370,8 @@ class _RadarViewState extends State<RadarView> {
                 maxRangeKm: maxRangeKm,
                 view: widget.view,
                 interaction: widget.siteInteraction,
+                // No dependency: the painter repaints when the feed changes.
+                notices: SiteStatusScope.read(context),
               ),
               size: Size.infinite,
             ),

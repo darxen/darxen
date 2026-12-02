@@ -13,6 +13,7 @@ import 'api/overlay.dart';
 import 'api/products.dart';
 import 'api/radar.dart';
 import 'api/sites.dart';
+import 'api/status.dart';
 import 'api/warnings.dart';
 import 'api/web_live.dart';
 
@@ -137,6 +138,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FrameInfo dco_decode_box_autoadd_frame_info(dynamic raw);
 
   @protected
+  FreeTextDto dco_decode_box_autoadd_free_text_dto(dynamic raw);
+
+  @protected
+  GeneralStatusDto dco_decode_box_autoadd_general_status_dto(dynamic raw);
+
+  @protected
   GeoPoint dco_decode_box_autoadd_geo_point(dynamic raw);
 
   @protected
@@ -153,6 +160,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ProductRef dco_decode_box_autoadd_product_ref(dynamic raw);
+
+  @protected
+  RingSlotDto dco_decode_box_autoadd_ring_slot_dto(dynamic raw);
 
   @protected
   int dco_decode_box_autoadd_u_16(dynamic raw);
@@ -189,6 +199,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   FrameInfo dco_decode_frame_info(dynamic raw);
+
+  @protected
+  FreeTextDto dco_decode_free_text_dto(dynamic raw);
+
+  @protected
+  GeneralStatusDto dco_decode_general_status_dto(dynamic raw);
 
   @protected
   GeoPoint dco_decode_geo_point(dynamic raw);
@@ -237,6 +253,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<LiveFrameInfo> dco_decode_list_live_frame_info(dynamic raw);
+
+  @protected
+  List<OutageDto> dco_decode_list_outage_dto(dynamic raw);
 
   @protected
   Float32List dco_decode_list_prim_f_32_strict(dynamic raw);
@@ -302,6 +321,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double? dco_decode_opt_box_autoadd_f_64(dynamic raw);
 
   @protected
+  FreeTextDto? dco_decode_opt_box_autoadd_free_text_dto(dynamic raw);
+
+  @protected
+  GeneralStatusDto? dco_decode_opt_box_autoadd_general_status_dto(dynamic raw);
+
+  @protected
   GeoPoint? dco_decode_opt_box_autoadd_geo_point(dynamic raw);
 
   @protected
@@ -320,6 +345,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ProductRef? dco_decode_opt_box_autoadd_product_ref(dynamic raw);
 
   @protected
+  RingSlotDto? dco_decode_opt_box_autoadd_ring_slot_dto(dynamic raw);
+
+  @protected
   int? dco_decode_opt_box_autoadd_u_16(dynamic raw);
 
   @protected
@@ -330,6 +358,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Uint8List? dco_decode_opt_list_prim_u_8_strict(dynamic raw);
+
+  @protected
+  OutageDto dco_decode_outage_dto(dynamic raw);
 
   @protected
   ProductChoiceInfo dco_decode_product_choice_info(dynamic raw);
@@ -363,6 +394,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SiteNetwork dco_decode_site_network(dynamic raw);
+
+  @protected
+  SiteStatusDto dco_decode_site_status_dto(dynamic raw);
+
+  @protected
+  StatusDirs dco_decode_status_dirs(dynamic raw);
 
   @protected
   TiltInfo dco_decode_tilt_info(dynamic raw);
@@ -495,6 +532,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FrameInfo sse_decode_box_autoadd_frame_info(SseDeserializer deserializer);
 
   @protected
+  FreeTextDto sse_decode_box_autoadd_free_text_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  GeneralStatusDto sse_decode_box_autoadd_general_status_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   GeoPoint sse_decode_box_autoadd_geo_point(SseDeserializer deserializer);
 
   @protected
@@ -511,6 +558,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ProductRef sse_decode_box_autoadd_product_ref(SseDeserializer deserializer);
+
+  @protected
+  RingSlotDto sse_decode_box_autoadd_ring_slot_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   int sse_decode_box_autoadd_u_16(SseDeserializer deserializer);
@@ -549,6 +601,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   FrameInfo sse_decode_frame_info(SseDeserializer deserializer);
+
+  @protected
+  FreeTextDto sse_decode_free_text_dto(SseDeserializer deserializer);
+
+  @protected
+  GeneralStatusDto sse_decode_general_status_dto(SseDeserializer deserializer);
 
   @protected
   GeoPoint sse_decode_geo_point(SseDeserializer deserializer);
@@ -605,6 +663,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<LiveFrameInfo> sse_decode_list_live_frame_info(
     SseDeserializer deserializer,
   );
+
+  @protected
+  List<OutageDto> sse_decode_list_outage_dto(SseDeserializer deserializer);
 
   @protected
   Float32List sse_decode_list_prim_f_32_strict(SseDeserializer deserializer);
@@ -680,6 +741,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   double? sse_decode_opt_box_autoadd_f_64(SseDeserializer deserializer);
 
   @protected
+  FreeTextDto? sse_decode_opt_box_autoadd_free_text_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  GeneralStatusDto? sse_decode_opt_box_autoadd_general_status_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   GeoPoint? sse_decode_opt_box_autoadd_geo_point(SseDeserializer deserializer);
 
   @protected
@@ -700,6 +771,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  RingSlotDto? sse_decode_opt_box_autoadd_ring_slot_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   int? sse_decode_opt_box_autoadd_u_16(SseDeserializer deserializer);
 
   @protected
@@ -712,6 +788,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Uint8List? sse_decode_opt_list_prim_u_8_strict(SseDeserializer deserializer);
+
+  @protected
+  OutageDto sse_decode_outage_dto(SseDeserializer deserializer);
 
   @protected
   ProductChoiceInfo sse_decode_product_choice_info(
@@ -747,6 +826,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SiteNetwork sse_decode_site_network(SseDeserializer deserializer);
+
+  @protected
+  SiteStatusDto sse_decode_site_status_dto(SseDeserializer deserializer);
+
+  @protected
+  StatusDirs sse_decode_status_dirs(SseDeserializer deserializer);
 
   @protected
   TiltInfo sse_decode_tilt_info(SseDeserializer deserializer);
@@ -903,6 +988,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_free_text_dto(
+    FreeTextDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_general_status_dto(
+    GeneralStatusDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_geo_point(
     GeoPoint self,
     SseSerializer serializer,
@@ -926,6 +1023,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_product_ref(
     ProductRef self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_ring_slot_dto(
+    RingSlotDto self,
     SseSerializer serializer,
   );
 
@@ -967,6 +1070,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_frame_info(FrameInfo self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_free_text_dto(FreeTextDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_general_status_dto(
+    GeneralStatusDto self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_geo_point(GeoPoint self, SseSerializer serializer);
@@ -1040,6 +1152,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_live_frame_info(
     List<LiveFrameInfo> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_outage_dto(
+    List<OutageDto> self,
     SseSerializer serializer,
   );
 
@@ -1149,6 +1267,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_box_autoadd_f_64(double? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_free_text_dto(
+    FreeTextDto? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_general_status_dto(
+    GeneralStatusDto? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_geo_point(
     GeoPoint? self,
     SseSerializer serializer,
@@ -1179,6 +1309,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_ring_slot_dto(
+    RingSlotDto? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_u_16(int? self, SseSerializer serializer);
 
   @protected
@@ -1195,6 +1331,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     Uint8List? self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_outage_dto(OutageDto self, SseSerializer serializer);
 
   @protected
   void sse_encode_product_choice_info(
@@ -1240,6 +1379,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_site_network(SiteNetwork self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_site_status_dto(SiteStatusDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_status_dirs(StatusDirs self, SseSerializer serializer);
 
   @protected
   void sse_encode_tilt_info(TiltInfo self, SseSerializer serializer);

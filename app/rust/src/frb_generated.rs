@@ -42,7 +42,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1974393573;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 219157162;
 
 // Section: executor
 
@@ -965,6 +965,41 @@ fn wire__crate__api__web_live__classify_web_window_impl(
         },
     )
 }
+fn wire__crate__api__status__combine_site_status_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "combine_site_status",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_site = <String>::sse_decode(&mut deserializer);
+            let api_ftm = <Option<crate::api::status::FreeTextDto>>::sse_decode(&mut deserializer);
+            let api_gsm =
+                <Option<crate::api::status::GeneralStatusDto>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::status::combine_site_status(
+                    api_site, api_ftm, api_gsm,
+                ))?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__annotation__default_annotation_config_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -1020,6 +1055,71 @@ fn wire__crate__api__overlay__default_lod_tolerances_km_impl(
                 let output_ok = Ok::<_, ()>(crate::api::overlay::default_lod_tolerances_km())?;
                 std::result::Result::Ok(output_ok)
             })())
+        },
+    )
+}
+fn wire__crate__api__status__fetch_outage_index_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "fetch_outage_index",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::status::fetch_outage_index()?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__status__fetch_site_status_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "fetch_site_status",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_site = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::status::fetch_site_status(api_site)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
         },
     )
 }
@@ -1321,6 +1421,36 @@ fn wire__crate__api__sites__nearest_site_preferring_impl(
         },
     )
 }
+fn wire__crate__api__status__newest_ftm_slot_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "newest_ftm_slot",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_html = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, String>((move || {
+                let output_ok = crate::api::status::newest_ftm_slot(api_html)?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__web_live__next_poll_delay_secs_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -1421,6 +1551,99 @@ fn wire__crate__api__warnings__nws_warning_history_url_impl(
         },
     )
 }
+fn wire__crate__api__status__outage_index_dir_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "outage_index_dir",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::status::outage_index_dir())?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__status__parse_ftm_dto_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "parse_ftm_dto",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_site = <String>::sse_decode(&mut deserializer);
+            let api_bytes = <Vec<u8>>::sse_decode(&mut deserializer);
+            let api_listed_epoch = <i64>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, String>((move || {
+                let output_ok =
+                    crate::api::status::parse_ftm_dto(api_site, api_bytes, api_listed_epoch)?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__status__parse_gsm_dto_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "parse_gsm_dto",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_site = <String>::sse_decode(&mut deserializer);
+            let api_bytes = <Vec<u8>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, String>((move || {
+                let output_ok = crate::api::status::parse_gsm_dto(api_site, api_bytes)?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__web_live__parse_live_source_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -1446,6 +1669,36 @@ fn wire__crate__api__web_live__parse_live_source_impl(
             deserializer.end();
             transform_result_sse::<_, String>((move || {
                 let output_ok = crate::api::web_live::parse_live_source(api_uri)?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__status__parse_outage_index_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "parse_outage_index",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_html = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, String>((move || {
+                let output_ok = crate::api::status::parse_outage_index(api_html)?;
                 std::result::Result::Ok(output_ok)
             })())
         },
@@ -1828,6 +2081,36 @@ fn wire__crate__api__radar__set_radar_cache_dir_impl(
             deserializer.end();
             transform_result_sse::<_, String>((move || {
                 let output_ok = crate::api::radar::set_radar_cache_dir(api_path)?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__status__site_status_dirs_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "site_status_dirs",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_site = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, String>((move || {
+                let output_ok = crate::api::status::site_status_dirs(api_site)?;
                 std::result::Result::Ok(output_ok)
             })())
         },
@@ -2260,6 +2543,46 @@ impl SseDecode for crate::api::annotation::FrameInfo {
     }
 }
 
+impl SseDecode for crate::api::status::FreeTextDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_site = <String>::sse_decode(deserializer);
+        let mut var_text = <String>::sse_decode(deserializer);
+        let mut var_oneLine = <String>::sse_decode(deserializer);
+        let mut var_issuedEpoch = <i64>::sse_decode(deserializer);
+        return crate::api::status::FreeTextDto {
+            site: var_site,
+            text: var_text,
+            one_line: var_oneLine,
+            issued_epoch: var_issuedEpoch,
+        };
+    }
+}
+
+impl SseDecode for crate::api::status::GeneralStatusDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_state = <String>::sse_decode(deserializer);
+        let mut var_operability = <String>::sse_decode(deserializer);
+        let mut var_mode = <Option<String>>::sse_decode(deserializer);
+        let mut var_vcp = <u16>::sse_decode(deserializer);
+        let mut var_availability = <String>::sse_decode(deserializer);
+        let mut var_summary = <String>::sse_decode(deserializer);
+        let mut var_issuedEpoch = <i64>::sse_decode(deserializer);
+        let mut var_headline = <Option<String>>::sse_decode(deserializer);
+        return crate::api::status::GeneralStatusDto {
+            state: var_state,
+            operability: var_operability,
+            mode: var_mode,
+            vcp: var_vcp,
+            availability: var_availability,
+            summary: var_summary,
+            issued_epoch: var_issuedEpoch,
+            headline: var_headline,
+        };
+    }
+}
+
 impl SseDecode for crate::api::sites::GeoPoint {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2447,6 +2770,18 @@ impl SseDecode for Vec<crate::api::live::LiveFrameInfo> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<crate::api::live::LiveFrameInfo>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::status::OutageDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::status::OutageDto>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -2715,6 +3050,30 @@ impl SseDecode for Option<f64> {
     }
 }
 
+impl SseDecode for Option<crate::api::status::FreeTextDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::status::FreeTextDto>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::status::GeneralStatusDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::status::GeneralStatusDto>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<crate::api::sites::GeoPoint> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2781,6 +3140,19 @@ impl SseDecode for Option<crate::api::products::ProductRef> {
     }
 }
 
+impl SseDecode for Option<crate::api::web_live::RingSlotDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::web_live::RingSlotDto>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<u16> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2824,6 +3196,18 @@ impl SseDecode for Option<Vec<u8>> {
         } else {
             return None;
         }
+    }
+}
+
+impl SseDecode for crate::api::status::OutageDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_site = <String>::sse_decode(deserializer);
+        let mut var_mtimeEpoch = <i64>::sse_decode(deserializer);
+        return crate::api::status::OutageDto {
+            site: var_site,
+            mtime_epoch: var_mtimeEpoch,
+        };
     }
 }
 
@@ -3006,6 +3390,34 @@ impl SseDecode for crate::api::sites::SiteNetwork {
             0 => crate::api::sites::SiteNetwork::Wsr88d,
             1 => crate::api::sites::SiteNetwork::Tdwr,
             _ => unreachable!("Invalid variant for SiteNetwork: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::status::SiteStatusDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_site = <String>::sse_decode(deserializer);
+        let mut var_ftm = <Option<crate::api::status::FreeTextDto>>::sse_decode(deserializer);
+        let mut var_gsm = <Option<crate::api::status::GeneralStatusDto>>::sse_decode(deserializer);
+        let mut var_headline = <Option<String>>::sse_decode(deserializer);
+        return crate::api::status::SiteStatusDto {
+            site: var_site,
+            ftm: var_ftm,
+            gsm: var_gsm,
+            headline: var_headline,
+        };
+    }
+}
+
+impl SseDecode for crate::api::status::StatusDirs {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_ftmDir = <String>::sse_decode(deserializer);
+        let mut var_gsmDir = <String>::sse_decode(deserializer);
+        return crate::api::status::StatusDirs {
+            ftm_dir: var_ftmDir,
+            gsm_dir: var_gsmDir,
         };
     }
 }
@@ -3219,13 +3631,15 @@ fn pde_ffi_dispatcher_primary_impl(
             rust_vec_len,
             data_len,
         ),
-        24 => wire__crate__api__radar__init_app_impl(port, ptr, rust_vec_len, data_len),
-        26 => {
+        24 => wire__crate__api__status__fetch_outage_index_impl(port, ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__status__fetch_site_status_impl(port, ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__radar__init_app_impl(port, ptr, rust_vec_len, data_len),
+        29 => {
             wire__crate__api__animation__list_radar_frames_impl(port, ptr, rust_vec_len, data_len)
         }
-        29 => wire__crate__api__radar__mock_radar_frame_impl(port, ptr, rust_vec_len, data_len),
-        36 => wire__crate__api__radar__parse_radar_bytes_impl(port, ptr, rust_vec_len, data_len),
-        37 => wire__crate__api__radar__parse_radar_file_impl(port, ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__radar__mock_radar_frame_impl(port, ptr, rust_vec_len, data_len),
+        44 => wire__crate__api__radar__parse_radar_bytes_impl(port, ptr, rust_vec_len, data_len),
+        45 => wire__crate__api__radar__parse_radar_file_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -3255,41 +3669,48 @@ fn pde_ffi_dispatcher_sync_impl(
         18 => wire__crate__api__annotation__annotate_frame_impl(ptr, rust_vec_len, data_len),
         19 => wire__crate__api__products__available_products_impl(ptr, rust_vec_len, data_len),
         20 => wire__crate__api__web_live__classify_web_window_impl(ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__annotation__default_annotation_config_impl(
+        21 => wire__crate__api__status__combine_site_status_impl(ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__annotation__default_annotation_config_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        22 => {
+        23 => {
             wire__crate__api__overlay__default_lod_tolerances_km_impl(ptr, rust_vec_len, data_len)
         }
-        23 => wire__crate__api__warnings__iem_warnings_url_impl(ptr, rust_vec_len, data_len),
-        25 => wire__crate__api__web_live__inspect_frame_bytes_impl(ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__products__live_uri_for_impl(ptr, rust_vec_len, data_len),
-        28 => wire__crate__api__sites__live_uri_for_site_impl(ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__sites__nearest_site_impl(ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__sites__nearest_site_preferring_impl(ptr, rust_vec_len, data_len),
-        32 => wire__crate__api__web_live__next_poll_delay_secs_impl(ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__warnings__nws_active_warnings_url_impl(ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__warnings__nws_warning_history_url_impl(ptr, rust_vec_len, data_len),
-        35 => wire__crate__api__web_live__parse_live_source_impl(ptr, rust_vec_len, data_len),
-        38 => wire__crate__api__web_live__parse_ring_index_html_impl(ptr, rust_vec_len, data_len),
-        39 => wire__crate__api__products__product_families_impl(ptr, rust_vec_len, data_len),
-        40 => wire__crate__api__products__product_of_uri_impl(ptr, rust_vec_len, data_len),
-        41 => wire__crate__api__sites__project_point_impl(ptr, rust_vec_len, data_len),
-        42 => wire__crate__api__sites__project_sites_impl(ptr, rust_vec_len, data_len),
-        43 => wire__crate__api__radar__put_cached_frame_bytes_impl(ptr, rust_vec_len, data_len),
-        44 => wire__crate__api__sites__radar_sites_impl(ptr, rust_vec_len, data_len),
-        45 => wire__crate__api__radar__retain_cached_frames_impl(ptr, rust_vec_len, data_len),
-        46 => wire__crate__api__sites__search_sites_impl(ptr, rust_vec_len, data_len),
-        47 => wire__crate__api__radar__set_radar_cache_dir_impl(ptr, rust_vec_len, data_len),
-        48 => wire__crate__api__animation__uniform_frame_durations_ms_impl(
+        26 => wire__crate__api__warnings__iem_warnings_url_impl(ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__web_live__inspect_frame_bytes_impl(ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__products__live_uri_for_impl(ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__sites__live_uri_for_site_impl(ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__sites__nearest_site_impl(ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__sites__nearest_site_preferring_impl(ptr, rust_vec_len, data_len),
+        35 => wire__crate__api__status__newest_ftm_slot_impl(ptr, rust_vec_len, data_len),
+        36 => wire__crate__api__web_live__next_poll_delay_secs_impl(ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__warnings__nws_active_warnings_url_impl(ptr, rust_vec_len, data_len),
+        38 => wire__crate__api__warnings__nws_warning_history_url_impl(ptr, rust_vec_len, data_len),
+        39 => wire__crate__api__status__outage_index_dir_impl(ptr, rust_vec_len, data_len),
+        40 => wire__crate__api__status__parse_ftm_dto_impl(ptr, rust_vec_len, data_len),
+        41 => wire__crate__api__status__parse_gsm_dto_impl(ptr, rust_vec_len, data_len),
+        42 => wire__crate__api__web_live__parse_live_source_impl(ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__status__parse_outage_index_impl(ptr, rust_vec_len, data_len),
+        46 => wire__crate__api__web_live__parse_ring_index_html_impl(ptr, rust_vec_len, data_len),
+        47 => wire__crate__api__products__product_families_impl(ptr, rust_vec_len, data_len),
+        48 => wire__crate__api__products__product_of_uri_impl(ptr, rust_vec_len, data_len),
+        49 => wire__crate__api__sites__project_point_impl(ptr, rust_vec_len, data_len),
+        50 => wire__crate__api__sites__project_sites_impl(ptr, rust_vec_len, data_len),
+        51 => wire__crate__api__radar__put_cached_frame_bytes_impl(ptr, rust_vec_len, data_len),
+        52 => wire__crate__api__sites__radar_sites_impl(ptr, rust_vec_len, data_len),
+        53 => wire__crate__api__radar__retain_cached_frames_impl(ptr, rust_vec_len, data_len),
+        54 => wire__crate__api__sites__search_sites_impl(ptr, rust_vec_len, data_len),
+        55 => wire__crate__api__radar__set_radar_cache_dir_impl(ptr, rust_vec_len, data_len),
+        56 => wire__crate__api__status__site_status_dirs_impl(ptr, rust_vec_len, data_len),
+        57 => wire__crate__api__animation__uniform_frame_durations_ms_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        49 => wire__crate__api__sites__unproject_impl(ptr, rust_vec_len, data_len),
-        50 => wire__crate__api__sites__zip_centroid_impl(ptr, rust_vec_len, data_len),
+        58 => wire__crate__api__sites__unproject_impl(ptr, rust_vec_len, data_len),
+        59 => wire__crate__api__sites__zip_centroid_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -3597,6 +4018,56 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::annotation::FrameInfo>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::status::FreeTextDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.site.into_into_dart().into_dart(),
+            self.text.into_into_dart().into_dart(),
+            self.one_line.into_into_dart().into_dart(),
+            self.issued_epoch.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::status::FreeTextDto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::status::FreeTextDto>
+    for crate::api::status::FreeTextDto
+{
+    fn into_into_dart(self) -> crate::api::status::FreeTextDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::status::GeneralStatusDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.state.into_into_dart().into_dart(),
+            self.operability.into_into_dart().into_dart(),
+            self.mode.into_into_dart().into_dart(),
+            self.vcp.into_into_dart().into_dart(),
+            self.availability.into_into_dart().into_dart(),
+            self.summary.into_into_dart().into_dart(),
+            self.issued_epoch.into_into_dart().into_dart(),
+            self.headline.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::status::GeneralStatusDto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::status::GeneralStatusDto>
+    for crate::api::status::GeneralStatusDto
+{
+    fn into_into_dart(self) -> crate::api::status::GeneralStatusDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::sites::GeoPoint {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -3753,6 +4224,24 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::live::LiveUpdate>
     for crate::api::live::LiveUpdate
 {
     fn into_into_dart(self) -> crate::api::live::LiveUpdate {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::status::OutageDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.site.into_into_dart().into_dart(),
+            self.mtime_epoch.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::status::OutageDto {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::status::OutageDto>
+    for crate::api::status::OutageDto
+{
+    fn into_into_dart(self) -> crate::api::status::OutageDto {
         self
     }
 }
@@ -3990,6 +4479,50 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::sites::SiteNetwork>
     for crate::api::sites::SiteNetwork
 {
     fn into_into_dart(self) -> crate::api::sites::SiteNetwork {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::status::SiteStatusDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.site.into_into_dart().into_dart(),
+            self.ftm.into_into_dart().into_dart(),
+            self.gsm.into_into_dart().into_dart(),
+            self.headline.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::status::SiteStatusDto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::status::SiteStatusDto>
+    for crate::api::status::SiteStatusDto
+{
+    fn into_into_dart(self) -> crate::api::status::SiteStatusDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::status::StatusDirs {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.ftm_dir.into_into_dart().into_dart(),
+            self.gsm_dir.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::status::StatusDirs
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::status::StatusDirs>
+    for crate::api::status::StatusDirs
+{
+    fn into_into_dart(self) -> crate::api::status::StatusDirs {
         self
     }
 }
@@ -4404,6 +4937,30 @@ impl SseEncode for crate::api::annotation::FrameInfo {
     }
 }
 
+impl SseEncode for crate::api::status::FreeTextDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.site, serializer);
+        <String>::sse_encode(self.text, serializer);
+        <String>::sse_encode(self.one_line, serializer);
+        <i64>::sse_encode(self.issued_epoch, serializer);
+    }
+}
+
+impl SseEncode for crate::api::status::GeneralStatusDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.state, serializer);
+        <String>::sse_encode(self.operability, serializer);
+        <Option<String>>::sse_encode(self.mode, serializer);
+        <u16>::sse_encode(self.vcp, serializer);
+        <String>::sse_encode(self.availability, serializer);
+        <String>::sse_encode(self.summary, serializer);
+        <i64>::sse_encode(self.issued_epoch, serializer);
+        <Option<String>>::sse_encode(self.headline, serializer);
+    }
+}
+
 impl SseEncode for crate::api::sites::GeoPoint {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -4547,6 +5104,16 @@ impl SseEncode for Vec<crate::api::live::LiveFrameInfo> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::live::LiveFrameInfo>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::status::OutageDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::status::OutageDto>::sse_encode(item, serializer);
         }
     }
 }
@@ -4750,6 +5317,26 @@ impl SseEncode for Option<f64> {
     }
 }
 
+impl SseEncode for Option<crate::api::status::FreeTextDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::status::FreeTextDto>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::status::GeneralStatusDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::status::GeneralStatusDto>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<crate::api::sites::GeoPoint> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -4810,6 +5397,16 @@ impl SseEncode for Option<crate::api::products::ProductRef> {
     }
 }
 
+impl SseEncode for Option<crate::api::web_live::RingSlotDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::web_live::RingSlotDto>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<u16> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -4847,6 +5444,14 @@ impl SseEncode for Option<Vec<u8>> {
         if let Some(value) = self {
             <Vec<u8>>::sse_encode(value, serializer);
         }
+    }
+}
+
+impl SseEncode for crate::api::status::OutageDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.site, serializer);
+        <i64>::sse_encode(self.mtime_epoch, serializer);
     }
 }
 
@@ -4989,6 +5594,24 @@ impl SseEncode for crate::api::sites::SiteNetwork {
             },
             serializer,
         );
+    }
+}
+
+impl SseEncode for crate::api::status::SiteStatusDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.site, serializer);
+        <Option<crate::api::status::FreeTextDto>>::sse_encode(self.ftm, serializer);
+        <Option<crate::api::status::GeneralStatusDto>>::sse_encode(self.gsm, serializer);
+        <Option<String>>::sse_encode(self.headline, serializer);
+    }
+}
+
+impl SseEncode for crate::api::status::StatusDirs {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.ftm_dir, serializer);
+        <String>::sse_encode(self.gsm_dir, serializer);
     }
 }
 
