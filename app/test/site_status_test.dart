@@ -6,6 +6,8 @@ import 'package:darxen/src/rust/api/live.dart';
 import 'package:darxen/src/rust/api/sites.dart';
 import 'package:darxen/src/site_status.dart';
 import 'package:darxen/widgets/radar_source_controller.dart';
+import 'package:darxen/widgets/radar_viewport.dart' show SiteTooltip;
+import 'package:darxen/widgets/site_notice.dart' show kNoticeLineMaxWidth;
 import 'package:darxen/widgets/site_layer.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -96,7 +98,6 @@ void main() {
     expect(noticeAge(now - 47 * 3600, now), '47 h ago');
     expect(noticeAge(now - 5 * 86400, now), '5 days ago');
     expect(noticeDate(1793880316), 'Nov 5');
-    expect(clip('abcdef', 4), 'abc…');
   });
 
   group('tooltip', () {
@@ -122,6 +123,20 @@ void main() {
       await feed.fetch('KTBW');
       expect(tooltipStatusLines(feed, 'KTBW', quiet: false, now: now), isEmpty);
       expect(tooltipStatusLines(feed, 'KTBW', quiet: true, now: now), ['Last notice, Nov 28: BACK IN SERVICE']);
+    });
+
+    testWidgets('a long notice is whole, wrapped to the tooltip\'s width', (tester) async {
+      const tjfk =
+          'TDWR OUTAGE NOTIFICATION NATIONAL WEATHER SERVICE NEW YORK NY 155 PM EST MON NOV 30 2026 THE JOHN F. '
+          'KENNEDY TERMINAL DOPPLER WEATHER RADAR /TJFK/ IS OUT OF SERVICE. A RETURN TO SERVICE IS UNKNOWN AT THIS TIME.';
+      api.sites['TJFK'] = status('TJFK', notice: ftm('TJFK', tjfk, ageMin: 36 * 60));
+      await tester.runAsync(() => feed.fetch('TJFK'));
+      final lines = tooltipStatusLines(feed, 'TJFK', quiet: true, now: now);
+      expect(lines, ['Last notice, Nov 30: $tjfk']);
+      await tester.pumpWidget(Center(child: SiteTooltip(lines: ['TJFK · New York City JFK, NY · TDWR', ...lines])));
+      final size = tester.getSize(find.byKey(const Key('siteTooltip')));
+      expect(size.width, lessThanOrEqualTo(SiteTooltip.maxWidth));
+      expect(size.height, greaterThan(4 * 11.5), reason: 'the notice wraps over several lines');
     });
 
     test('a badged site before its notice has loaded', () async {
@@ -226,7 +241,7 @@ void main() {
         ),
     ];
 
-    testWidgets('a quiet radar shows its recent notice, cut to one line; a tap opens it', (tester) async {
+    testWidgets('a quiet radar shows its recent notice, wrapped; a tap opens it', (tester) async {
       api.sites['KTBW'] = status('KTBW', notice: ftm('KTBW', _offline));
       await withClock(Clock.fixed(DateTime.fromMillisecondsSinceEpoch(now * 1000)), () async {
         await show(tester, scansEndingAgo(45));
@@ -237,7 +252,10 @@ void main() {
           find.descendant(of: find.byKey(const Key('statusNotice')), matching: find.byType(Text)),
         );
         expect(line.data, 'No recent scans · KTBW: "$_offline" (2 h ago)');
-        expect((line.maxLines, line.overflow), (1, TextOverflow.ellipsis));
+        expect((line.maxLines, line.overflow), (null, null), reason: 'wrapped, not cut');
+        final box = tester.getSize(find.byKey(const Key('statusNotice')));
+        expect(box.width, lessThanOrEqualTo(kNoticeLineMaxWidth));
+        expect(box.height, greaterThan(2 * 12.5), reason: 'two lines or more');
         expect(find.text('next update'), findsOneWidget);
 
         await tester.tap(find.byKey(const Key('statusNotice')));

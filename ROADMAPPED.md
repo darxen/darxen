@@ -2087,14 +2087,14 @@ Completed 2026-12-02. Implementation notes:
         - never fetches a site twice within a minute.
       - `statusNote`, `tooltipStatusLines`, `noticeAge` and `noticeDate`.
       - `SiteStatusScope`.
-    - `widgets/site_notice.dart`: `NoticeLine` (one line, ellipsized at 520 px, underlined; a tap opens the sheet) and `SiteNoticeSheet` (the site, issue time and age, GSM headline and summary, and the text as `SelectableText`).
+    - `widgets/site_notice.dart`: `NoticeLine` (wrapped within 520 px, underlined; a tap opens the sheet; at first it was one ellipsized line, changed on review since a cut line can't be expanded) and `SiteNoticeSheet` (the site, issue time and age, GSM headline and summary, and the text as `SelectableText`).
     - `SwitchStatusLine` became stateful:
       - A 30 s timer rechecks the scan age, because a radar going quiet sends no update.
       - "Quiet" means one of: a failed switch, a stale tilt, or the newest scan more than 20 min old by the clock (`RadarSourceController.activeHasNoRecentScans`).
       - The note joins the status: `No recent scans · KTBW: "…" (2 h ago)`. For a failed switch, the note is the failing site's.
       - It reports the quiet site to the feed.
     - `SitePainter` draws an amber `!` disc at the pip's top right for sites with a notice under 24 h old, by the index or a fetched status. The pip keeps its colour. The national map shows badges too, through the same painter.
-    - The site tooltip adds the GSM summary and either `Notice 2 h ago: …` (recent), `Last notice, Nov 5: …` (older, only while that radar is quiet), or `Notice 3 h ago` while a badged site's text loads.
+    - The site tooltip adds the GSM summary and either `Notice 2 h ago: …` (recent; the whole notice, wrapped within the tooltip's 420 px), `Last notice, Nov 5: …` (older, only while that radar is quiet), or `Notice 3 h ago` while a badged site's text loads.
     - `main()` creates the feed (the native or web API by platform). `RadarHome` follows the sources' selected site, pauses the feed in the background and provides `SiteStatusScope`.
   - **Web proxy**: `tgftp_proxy.js` also allows exactly `DS.75ftm/` (the outage index), as a cached listing. `test_proxy.mjs` covers it and still forbids other product directories' site lists.
   - **Deviations and additions**:

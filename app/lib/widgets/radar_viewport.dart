@@ -898,11 +898,15 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
   }
 }
 
-/// The hovered site's name and the position under the cursor.
+/// The hovered site's name and the position under the cursor, and its
+/// status: lines wider than [maxWidth] (a long notice) wrap.
 class SiteTooltip extends StatelessWidget {
   const SiteTooltip({super.key, required this.lines});
 
   final List<String> lines;
+
+  /// Widest the tooltip grows before its lines wrap.
+  static const maxWidth = 420.0;
 
   @override
   Widget build(BuildContext context) {
@@ -913,25 +917,29 @@ class SiteTooltip extends StatelessWidget {
         border: Border.all(color: const Color(0x6600D8FF)),
         borderRadius: BorderRadius.circular(4),
       ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          // The viewport works without a Directionality ancestor.
-          textDirection: TextDirection.ltr,
-          children: [
-            for (final (i, line) in lines.indexed)
-              Text(
-                line,
-                textDirection: TextDirection.ltr,
-                style: TextStyle(
-                  color: i == 0 ? const Color(0xFFF2F2F2) : const Color(0xFFB0B8C0),
-                  fontSize: i == 0 ? 12.5 : 11.5,
-                  fontWeight: i == 0 ? FontWeight.w600 : FontWeight.normal,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: maxWidth),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            // The viewport works without a Directionality ancestor.
+            textDirection: TextDirection.ltr,
+            children: [
+              for (final (i, line) in lines.indexed)
+                Text(
+                  line,
+                  textDirection: TextDirection.ltr,
+                  textWidthBasis: TextWidthBasis.longestLine,
+                  style: TextStyle(
+                    color: i == 0 ? const Color(0xFFF2F2F2) : const Color(0xFFB0B8C0),
+                    fontSize: i == 0 ? 12.5 : 11.5,
+                    fontWeight: i == 0 ? FontWeight.w600 : FontWeight.normal,
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );

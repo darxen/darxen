@@ -307,9 +307,6 @@ String? statusNote(rust.SiteStatusDto? status, {required bool quiet, required in
   return parts.isEmpty ? null : parts.join(' · ');
 }
 
-/// [text] cut to [max] characters with an ellipsis.
-String clip(String text, int max) => text.length <= max ? text : '${text.substring(0, max - 1).trimRight()}…';
-
 /// The site tooltip's status lines for [site]: the scan mode and VCP, and
 /// a recent notice (`Notice 2 h ago: …`), or the last one with its date
 /// while the radar is [quiet] (`Last notice, Nov 5: …`). A badged site
@@ -324,9 +321,9 @@ List<String> tooltipStatusLines(SiteStatusFeed? feed, String site, {required boo
   if (ftm != null) {
     final issued = ftm.issuedEpoch.toInt();
     if (isRecentNotice(issued, now)) {
-      lines.add('Notice ${noticeAge(issued, now)}: ${clip(ftm.oneLine, 90)}');
+      lines.add('Notice ${noticeAge(issued, now)}: ${ftm.oneLine}');
     } else if (quiet) {
-      lines.add('Last notice, ${noticeDate(issued)}: ${clip(ftm.oneLine, 90)}');
+      lines.add('Last notice, ${noticeDate(issued)}: ${ftm.oneLine}');
     }
   } else if (listed != null && isRecentNotice(listed, now)) {
     lines.add('Notice ${noticeAge(listed, now)}');
