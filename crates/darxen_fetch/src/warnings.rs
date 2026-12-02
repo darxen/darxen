@@ -1,4 +1,5 @@
-//! Fetching NWS storm-based warnings for `darxen-render --live-warnings`.
+//! Fetching NWS storm-based warnings for `darxen-render --live-warnings`
+//! (the NWS API), and for archive replays (IEM).
 //! (The app fetches with its own HTTP client: see
 //! `app/lib/src/warning_feed.dart`.)
 
@@ -18,15 +19,19 @@ pub const USER_AGENT: &str = concat!("Darxen/", env!("CARGO_PKG_VERSION"), " (+h
 const MAX_PAGES: usize = 20;
 const MAX_BODY_BYTES: u64 = 16 << 20;
 
-/// Every in-scope warning message the NWS API has sent between `start` and
-/// `end`, following its pagination.
-pub fn fetch_warning_history(start: DateTime<Utc>, end: DateTime<Utc>) -> Result<Vec<Warning>, FetchError> {
-    let agent: Agent = Config::builder()
+fn agent() -> Agent {
+    Config::builder()
         .http_status_as_error(false)
         .timeout_global(Some(Duration::from_secs(30)))
         .user_agent(USER_AGENT)
         .build()
-        .into();
+        .into()
+}
+
+/// Every in-scope warning message the NWS API has sent between `start` and
+/// `end`, following its pagination.
+pub fn fetch_warning_history(start: DateTime<Utc>, end: DateTime<Utc>) -> Result<Vec<Warning>, FetchError> {
+    let agent = agent();
     let mut url = Some(warnings::nws_history_url(start, end));
     let mut messages = Vec::new();
     for _ in 0..MAX_PAGES {
@@ -47,6 +52,30 @@ pub fn fetch_warning_history(start: DateTime<Utc>, end: DateTime<Utc>) -> Result
         let (warnings, next) = warnings::parse_nws_alerts(&body).map_err(|e| failed(e.to_string()))?;
         messages.extend(warnings);
         url = next;
+    }
+    Ok(messages)
+}
+
+/// The storm-based warnings IEM has in effect at each of `times`: for past
+/// events, which the NWS API keeps only about a week of (an archive replay).
+pub fn fetch_iem_warnings(times: &[DateTime<Utc>]) -> Result<Vec<Warning>, FetchError> {
+    let agent = agent();
+    let mut messages = Vec::new();
+    for &t in times {
+        let url = warnings::iem_sbw_url(t);
+        let failed = |message: String| FetchError::Remote { op: "GET", message: format!("{url}: {message}") };
+        let mut response = agent.get(&url).call().map_err(|e| failed(e.to_string()))?;
+        let status = response.status().as_u16();
+        if status != 200 {
+            return Err(failed(format!("HTTP {status}")));
+        }
+        let body = response
+            .body_mut()
+            .with_config()
+            .limit(MAX_BODY_BYTES)
+            .read_to_string()
+            .map_err(|e| failed(e.to_string()))?;
+        messages.extend(warnings::parse_iem_sbw(&body).map_err(|e| failed(e.to_string()))?);
     }
     Ok(messages)
 }

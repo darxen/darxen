@@ -7,6 +7,7 @@ import 'src/car_app.dart';
 import 'src/error_handling.dart';
 import 'src/location_service.dart';
 import 'src/site_directory.dart';
+import 'src/replay.dart';
 import 'src/site_status.dart';
 import 'src/startup_controller.dart';
 import 'src/warning_feed.dart';
@@ -60,6 +61,10 @@ const showSails = bool.fromEnvironment('SHOW_SAILS');
 Future<void> main() async {
   installErrorHandling();
   await RustLib.init();
+  // An archived event replayed as live (`DARXEN_ARCHIVE`, `DARXEN_CLOCK`),
+  // before anything fetches.
+  configureReplay();
+  final event = replayEvent;
   // Until a settings screen exists, the overlay config lives here.
   final config = ValueNotifier(
     defaultAnnotationConfig().copyWith(
@@ -67,8 +72,23 @@ Future<void> main() async {
       showSails: showSails,
     ),
   );
-  // Storm-based warnings from the NWS API, drawn over the radar (`W`).
-  final warnings = WarningLayer(WarningFeed(store: RustWarningStore()));
+  // Storm-based warnings from the NWS API, drawn over the radar (`W`); a
+  // replay's from IEM, at its time.
+  final warnings = WarningLayer(WarningFeed(store: RustWarningStore(), iemOnly: event != null));
+  if (event != null) {
+    // The event's first radar at the default product, with choices kept in
+    // memory (the real ones stay as they were), no site status, and only
+    // the event's radars on the national map.
+    runApp(
+      DarxenApp(
+        config: config,
+        warnings: warnings,
+        prefs: AppPrefs(MemoryStore({'v1.site': event.sites.first})),
+        siteLookup: SubsetSiteLookup(const FfiSiteLookup(), event.sites),
+      ),
+    );
+    return;
+  }
   // The radars' own outage notices and operating state.
   final siteStatus = SiteStatusFeed(api: kIsWeb ? WebSiteStatusApi() : const NativeSiteStatusApi());
   runApp(DarxenApp(config: config, warnings: warnings, siteStatus: siteStatus));
@@ -82,6 +102,8 @@ Future<void> carMain() async {
   installErrorHandling();
   WidgetsFlutterBinding.ensureInitialized();
   await RustLib.init();
+  // A replay's clock (the phone's engine set up the same mode in Rust).
+  configureReplay();
   final config = ValueNotifier(carAnnotationConfig(defaultAnnotationConfig()));
   final car = CarController(
     startup: StartupController(
@@ -97,18 +119,31 @@ Future<void> carMain() async {
 }
 
 class DarxenApp extends StatelessWidget {
-  const DarxenApp({super.key, required this.config, this.warnings, this.siteStatus});
+  const DarxenApp({super.key, required this.config, this.warnings, this.siteStatus, this.prefs, this.siteLookup});
 
   final ValueNotifier<AnnotationConfig> config;
   final WarningLayer? warnings;
   final SiteStatusFeed? siteStatus;
+
+  /// The remembered choices; shared preferences by default.
+  final AppPrefs? prefs;
+
+  /// The national map's sites; all of them by default.
+  final SiteLookup? siteLookup;
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Darxen',
       home: AppFrame(
-        child: RadarHome(source: radarFile, config: config, warnings: warnings, siteStatus: siteStatus),
+        child: RadarHome(
+          source: radarFile,
+          config: config,
+          warnings: warnings,
+          siteStatus: siteStatus,
+          prefs: prefs,
+          siteLookup: siteLookup,
+        ),
       ),
     );
   }

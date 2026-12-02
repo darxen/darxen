@@ -12,6 +12,7 @@ import 'api/live.dart';
 import 'api/overlay.dart';
 import 'api/products.dart';
 import 'api/radar.dart';
+import 'api/replay.dart';
 import 'api/sites.dart';
 import 'api/status.dart';
 import 'api/warnings.dart';
@@ -162,7 +163,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ProductRef dco_decode_box_autoadd_product_ref(dynamic raw);
 
   @protected
+  ReplayInfo dco_decode_box_autoadd_replay_info(dynamic raw);
+
+  @protected
   RingSlotDto dco_decode_box_autoadd_ring_slot_dto(dynamic raw);
+
+  @protected
+  SimClockInfo dco_decode_box_autoadd_sim_clock_info(dynamic raw);
 
   @protected
   int dco_decode_box_autoadd_u_16(dynamic raw);
@@ -345,7 +352,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ProductRef? dco_decode_opt_box_autoadd_product_ref(dynamic raw);
 
   @protected
+  ReplayInfo? dco_decode_opt_box_autoadd_replay_info(dynamic raw);
+
+  @protected
   RingSlotDto? dco_decode_opt_box_autoadd_ring_slot_dto(dynamic raw);
+
+  @protected
+  SimClockInfo? dco_decode_opt_box_autoadd_sim_clock_info(dynamic raw);
 
   @protected
   int? dco_decode_opt_box_autoadd_u_16(dynamic raw);
@@ -381,10 +394,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   (double, double) dco_decode_record_f_64_f_64(dynamic raw);
 
   @protected
+  ReplayInfo dco_decode_replay_info(dynamic raw);
+
+  @protected
+  ReplayMode dco_decode_replay_mode(dynamic raw);
+
+  @protected
   RingSlotDto dco_decode_ring_slot_dto(dynamic raw);
 
   @protected
   ScaleKind dco_decode_scale_kind(dynamic raw);
+
+  @protected
+  SimClockInfo dco_decode_sim_clock_info(dynamic raw);
 
   @protected
   SiteMatchInfo dco_decode_site_match_info(dynamic raw);
@@ -560,7 +582,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ProductRef sse_decode_box_autoadd_product_ref(SseDeserializer deserializer);
 
   @protected
+  ReplayInfo sse_decode_box_autoadd_replay_info(SseDeserializer deserializer);
+
+  @protected
   RingSlotDto sse_decode_box_autoadd_ring_slot_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SimClockInfo sse_decode_box_autoadd_sim_clock_info(
     SseDeserializer deserializer,
   );
 
@@ -771,7 +801,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  ReplayInfo? sse_decode_opt_box_autoadd_replay_info(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   RingSlotDto? sse_decode_opt_box_autoadd_ring_slot_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SimClockInfo? sse_decode_opt_box_autoadd_sim_clock_info(
     SseDeserializer deserializer,
   );
 
@@ -813,10 +853,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   (double, double) sse_decode_record_f_64_f_64(SseDeserializer deserializer);
 
   @protected
+  ReplayInfo sse_decode_replay_info(SseDeserializer deserializer);
+
+  @protected
+  ReplayMode sse_decode_replay_mode(SseDeserializer deserializer);
+
+  @protected
   RingSlotDto sse_decode_ring_slot_dto(SseDeserializer deserializer);
 
   @protected
   ScaleKind sse_decode_scale_kind(SseDeserializer deserializer);
+
+  @protected
+  SimClockInfo sse_decode_sim_clock_info(SseDeserializer deserializer);
 
   @protected
   SiteMatchInfo sse_decode_site_match_info(SseDeserializer deserializer);
@@ -1027,8 +1076,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_replay_info(
+    ReplayInfo self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_ring_slot_dto(
     RingSlotDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_sim_clock_info(
+    SimClockInfo self,
     SseSerializer serializer,
   );
 
@@ -1309,8 +1370,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_replay_info(
+    ReplayInfo? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_ring_slot_dto(
     RingSlotDto? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_sim_clock_info(
+    SimClockInfo? self,
     SseSerializer serializer,
   );
 
@@ -1363,10 +1436,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_replay_info(ReplayInfo self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_replay_mode(ReplayMode self, SseSerializer serializer);
+
+  @protected
   void sse_encode_ring_slot_dto(RingSlotDto self, SseSerializer serializer);
 
   @protected
   void sse_encode_scale_kind(ScaleKind self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_sim_clock_info(SimClockInfo self, SseSerializer serializer);
 
   @protected
   void sse_encode_site_match_info(SiteMatchInfo self, SseSerializer serializer);

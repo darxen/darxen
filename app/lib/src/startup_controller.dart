@@ -1,10 +1,10 @@
 import 'dart:async';
 
-import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 
 import '../widgets/radar_source_controller.dart';
 import 'app_prefs.dart';
+import 'clock.dart';
 import 'location_service.dart';
 import 'site_directory.dart';
 

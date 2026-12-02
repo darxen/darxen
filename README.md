@@ -64,6 +64,10 @@
   - HTTPS from the NWS Telecommunications Gateway, falling back to FTP automatically;
   - an on-disk cache that only downloads what's new;
   - built-in rules for the NWS server.
+- **Archived events, replayed as live:**
+  - `darxen-archive` downloads notable storms (Ian, Milton, Moore, Mayfield, …) from the public NOAA archive mirrors on AWS and Google Cloud;
+  - the app and `darxen-render` open one at its own time, with the toolbar, tilts, site switching, the loop and IEM's warnings working as they would live, and a simulated clock that can stand still or run faster;
+  - replayed data carries an "Archive" tag, so it can't pass for live.
 - **Headless CLI renderer:** `darxen-render` draws any product, a directory of products, or a live site to a PNG, or a loop to an animated GIF, on the GPU with `wgpu`, with warning polygons from a saved file or the NWS API.
 - **Everywhere:**
   - Linux desktop and Android;
@@ -132,9 +136,34 @@ cargo run --release -p darxen_render --bin darxen-render -- \
 # A file you already have
 cargo run --release -p darxen_render --bin darxen-render -- sample_data/p94r0-sample.sn -o sample.png
 
+# Hurricane Ian's eye at landfall, from the archive (fetched below)
+cargo run --release -p darxen_render --bin darxen-render -- \
+  --archive ../archive/ian-2022 --at 2022-09-28T19:05Z --product N0Q --live-warnings \
+  --overlays-dir app/assets/shapefiles -o ian.png
+
 # Every option
 cargo run --release -p darxen_render --bin darxen-render -- --help
 ```
+
+### Replay a past storm
+
+Events are listed in `../archive/events.toml` (the archive lives beside the repository, outside git):
+
+```bash
+cargo run --release -p darxen_fetch --bin darxen-archive -- list
+cargo run --release -p darxen_fetch --bin darxen-archive -- fetch ian-2022 milton-2024
+cargo run --release -p darxen_fetch --bin darxen-archive -- probe KTBW 2022-09-28T19:00Z 2022-09-28T20:00Z
+```
+
+Then open one in the app on the desktop, stopped at a time or running ten times as fast:
+
+```bash
+cd app && flutter run -d linux \
+  --dart-define=DARXEN_ARCHIVE=$PWD/../../archive/milton-2024 \
+  --dart-define=DARXEN_CLOCK=2024-10-09T21:10Z@10x
+```
+
+`darxen-render --shot NAME` takes its framing from the event's `shots.toml`, so screenshots can be rebuilt from a list of commands.
 
 ### Build for the web
 
@@ -177,7 +206,7 @@ flowchart LR
 | Crate / directory | What it does |
 | --- | --- |
 | [`crates/darxen_core`](crates/darxen_core) | Parses NEXRAD Level III products: WMO header, Product Description Block, symbology packets, radial and raster data, bzip2. Also holds the product table and palettes, the azimuthal-equidistant radar projection, map overlay geometry, the embedded radar site and ZIP code tables, overlay text and legends, and the loop playback schedule. |
-| [`crates/darxen_fetch`](crates/darxen_fetch) | Live data from `tgftp.nws.noaa.gov`. It parses the server's `sn.0000`…`sn.0250` ring listings and fetches over HTTPS (`ureq` + rustls), falling back per request to FTP. `RadarCache` keeps validated frames on disk, and `RadarMonitor` keeps the newest scans synced about once per volume scan. |
+| [`crates/darxen_fetch`](crates/darxen_fetch) | Live data from `tgftp.nws.noaa.gov`. It parses the server's `sn.0000`…`sn.0250` ring listings and fetches over HTTPS (`ureq` + rustls), falling back per request to FTP. `RadarCache` keeps validated frames on disk, and `RadarMonitor` keeps the newest scans synced about once per volume scan. `archive` downloads past events from the AWS and Google Cloud mirrors (the `darxen-archive` CLI), and `ArchiveRemote` with `replay`'s simulated clock serves them as if live. |
 | [`crates/darxen_render`](crates/darxen_render) | Headless `wgpu` renderer (WGSL shaders for sweeps and map lines), CPU-drawn annotations, and GIF export, as the `darxen-render` CLI. |
 | [`crates/darxen_mapprep`](crates/darxen_mapprep) | Offline tools that turn Census and NWS shapefiles into simplified map layers, and build the radar site and ZIP code tables. |
 | [`app/`](app) | The Flutter app: map, loop bar, product toolbar, site picker and chooser. [`app/rust`](app/rust) is the `darxen_bridge` crate, and `app/android` holds the Android Auto `CarAppService`. |

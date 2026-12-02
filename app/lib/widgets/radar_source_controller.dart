@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:clock/clock.dart';
 import 'package:flutter/widgets.dart';
 
+import '../src/clock.dart';
 import '../src/rust/api/live.dart';
 
 import '../src/rust/api/annotation.dart';

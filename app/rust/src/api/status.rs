@@ -145,7 +145,7 @@ pub fn fetch_site_status(site: String) -> Result<SiteStatusDto, String> {
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        let now = darxen_fetch::chrono::Utc::now();
+        let now = darxen_fetch::replay::now();
         let mut source = source();
         let ftm = source.latest_ftm(&site, now);
         let gsm = source.latest_gsm(&site, now);
@@ -170,7 +170,7 @@ pub fn fetch_outage_index() -> Result<Vec<OutageDto>, String> {
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        let sites = source().outage_index(darxen_fetch::chrono::Utc::now()).map_err(|e| e.to_string())?;
+        let sites = source().outage_index(darxen_fetch::replay::now()).map_err(|e| e.to_string())?;
         Ok(outage_dtos(sites))
     }
 }

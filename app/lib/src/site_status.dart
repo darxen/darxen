@@ -1,12 +1,12 @@
 import 'dart:async';
 
-import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show PlatformInt64Util;
 import 'package:http/http.dart' as http;
 
 import '../widgets/site_layer.dart' show SiteNotices;
+import 'clock.dart';
 import 'rust/api/status.dart' as rust;
 import 'rust/api/web_live.dart' as web_live;
 import 'web_live_watch.dart' show defaultHttpsBase;

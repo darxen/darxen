@@ -12,11 +12,15 @@ chrono = { version = "0.4.45", default-features = false, features = ["std", "clo
 darxen_core = { version = "0.1.0", path = "../darxen_core" }
 thiserror = "2.0.21"
 
-# The transports: native only. On the web the browser fetches
-# (app/lib/src/web_live_watch.dart) and this crate supplies the parsing,
-# validation and scheduling.
+# The transports and the archive: native only. On the web the browser
+# fetches (app/lib/src/web_live_watch.dart) and this crate supplies the
+# parsing, validation and scheduling.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+serde_json = "1"
 suppaftp = { version = "12.2.1", default-features = false }
+# Archive events: GCP's daily `.tar.Z` (tar members; `gzip -d` reads LZW) and `events.toml`.
+tar = "0.4.46"
+toml = "1"
 ureq = { version = "3.5.2", default-features = false, features = ["rustls", "gzip"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]

@@ -1,10 +1,10 @@
 import 'dart:async';
 
-import 'package:clock/clock.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge.dart' show Int64List;
 
+import '../src/clock.dart';
 import '../src/rust/api/animation.dart';
 import '../src/rust/api/annotation.dart';
 import '../src/rust/api/live.dart';

@@ -3,6 +3,8 @@
 //! falling back to FTP), and an in-memory [`FakeRemote`] for tests.
 
 #[cfg(not(target_arch = "wasm32"))]
+mod archive;
+#[cfg(not(target_arch = "wasm32"))]
 mod fallback;
 #[cfg(not(target_arch = "wasm32"))]
 mod ftp;
@@ -17,6 +19,8 @@ use std::{
 use chrono::{DateTime, Utc};
 
 #[cfg(not(target_arch = "wasm32"))]
+pub use archive::{equivalent_alias, ArchiveRemote};
+#[cfg(not(target_arch = "wasm32"))]
 pub use fallback::{Backend, FallbackConfig, FallbackRemote, NwsRemote, TransportMode};
 #[cfg(not(target_arch = "wasm32"))]
 pub use ftp::{FtpConfig, FtpRemote};
@@ -30,6 +34,8 @@ pub enum Transport {
     Ftp,
     /// [`FakeRemote`].
     Fake,
+    /// [`ArchiveRemote`]: an archived event on disk.
+    Archive,
 }
 
 impl std::fmt::Display for Transport {
@@ -38,6 +44,7 @@ impl std::fmt::Display for Transport {
             Transport::Https => "HTTPS",
             Transport::Ftp => "FTP",
             Transport::Fake => "fake",
+            Transport::Archive => "archive",
         })
     }
 }

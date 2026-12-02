@@ -16,6 +16,9 @@
 //!   and prunes old frames.
 //! * [`RadarMonitor`]: a background thread keeping the newest scans of a
 //!   source synced, polling about once per volume scan ([`PollSchedule`]).
+//! * [`archive`] and [`replay`]: notable weather events downloaded from the
+//!   public archives, and replayed as live ([`remote::ArchiveRemote`],
+//!   with a simulated clock).
 //! * [`status::SiteStatusSource`]: a radar's outage notices and operating
 //!   state, and the network-wide outage index.
 //!
@@ -33,6 +36,8 @@
 //! # Ok::<(), darxen_fetch::FetchError>(())
 //! ```
 
+#[cfg(not(target_arch = "wasm32"))]
+pub mod archive;
 mod cache;
 pub mod listing;
 mod monitor;
@@ -40,6 +45,8 @@ mod monitor;
 mod radar_cache;
 pub mod remote;
 pub mod catalog;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod replay;
 mod source;
 pub mod status;
 #[cfg(not(target_arch = "wasm32"))]
@@ -53,14 +60,14 @@ use thiserror::Error;
 
 /// The date-time crate used in this API (`DateTime<Utc>`).
 pub use chrono;
-pub use cache::{cache_file_name, parse_cache_file_name, validate_frame_bytes, CachedFrame};
+pub use cache::{cache_file_name, codes_equivalent, parse_cache_file_name, validate_frame_bytes, CachedFrame};
 #[cfg(not(target_arch = "wasm32"))]
 pub use cache::{default_cache_dir, DiskCache};
 #[cfg(not(target_arch = "wasm32"))]
 pub use monitor::RadarMonitor;
 pub use monitor::{MonitorConfig, MonitorUpdate, PollSchedule, PollState};
 #[cfg(not(target_arch = "wasm32"))]
-pub use radar_cache::{CacheConfig, Clock, RadarCache, SyncReport};
+pub use radar_cache::{AnyRemote, CacheConfig, Clock, RadarCache, SyncReport};
 pub use catalog::{ProductChoice, Tilt};
 pub use source::{ProductSpec, SourceId, LIVE_URI_SCHEME, RADAR_ROOT};
 

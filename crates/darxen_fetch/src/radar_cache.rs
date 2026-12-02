@@ -10,7 +10,8 @@ use chrono::{DateTime, Utc};
 
 use crate::{
     cache::{default_cache_dir, CachedFrame, DiskCache},
-    remote::{NwsRemote, RadarRemote, Via},
+    remote::{ArchiveRemote, NwsRemote, RadarRemote, Via},
+    replay,
     FetchError, SourceId,
 };
 
@@ -78,6 +79,24 @@ pub struct RadarCache<R: RadarRemote = NwsRemote> {
     clock: Clock,
 }
 
+/// Any remote, chosen at run time ([`RadarCache::auto`]).
+pub type AnyRemote = Box<dyn RadarRemote>;
+
+impl RadarCache<AnyRemote> {
+    /// The replayed archive event when there is one ([`replay::event`]),
+    /// with its own cache under `<root>/archive/<slug>`; otherwise the NWS
+    /// server, as [`RadarCache::nws`].
+    pub fn auto(config: CacheConfig) -> Self {
+        match replay::event() {
+            Some(event) => {
+                let root = config.root.join("archive").join(&event.slug);
+                Self::new(CacheConfig { root, ..config }, Box::new(ArchiveRemote::new(event.clone())))
+            }
+            None => Self::new(config, Box::new(NwsRemote::shared())),
+        }
+    }
+}
+
 impl RadarCache<NwsRemote> {
     /// A cache in front of `tgftp.nws.noaa.gov`, over HTTPS with FTP as the
     /// fallback, sharing the process-wide remote ([`NwsRemote::shared`]).
@@ -88,7 +107,7 @@ impl RadarCache<NwsRemote> {
 
 impl<R: RadarRemote> RadarCache<R> {
     pub fn new(config: CacheConfig, remote: R) -> Self {
-        RadarCache { disk: DiskCache::new(&config.root), config, remote: Mutex::new(remote), clock: Arc::new(Utc::now) }
+        RadarCache { disk: DiskCache::new(&config.root), config, remote: Mutex::new(remote), clock: Arc::new(replay::now) }
     }
 
     /// Uses `clock` instead of the system time.

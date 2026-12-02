@@ -367,7 +367,8 @@ where
             if self.schedule.should_release(delay) {
                 self.cache.release_remote();
             }
-            if !self.wait_until(started + delay) {
+            // A replayed event's clock may run faster than real time.
+            if !self.wait_until(started + crate::replay::real_duration(delay)) {
                 return;
             }
         }

@@ -1,11 +1,11 @@
 import 'dart:async';
 
-import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show PlatformInt64Util;
 import 'package:http/http.dart' as http;
 
 import 'browser_frame_store.dart';
+import 'clock.dart';
 import 'rust/api/live.dart';
 import 'rust/api/radar.dart' as radar;
 import 'rust/api/web_live.dart' as rust;

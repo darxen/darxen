@@ -1,11 +1,11 @@
 import 'dart:async';
 
-import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show PlatformInt64, PlatformInt64Util;
 import 'package:http/http.dart' as http;
 
+import 'clock.dart';
 import 'rust/api/warnings.dart' as rust;
 import 'rust/api/warnings.dart' show WarningDetail, WarningShape;
 
@@ -100,6 +100,8 @@ class WarningFeed {
     this.pollInterval = const Duration(seconds: 60),
     this.historyLead = const Duration(hours: 2),
     this.maxPages = 20,
+    this.iemOnly = false,
+    this.iemSample = const Duration(minutes: 10),
     Map<String, String>? headers,
   }) : _client = client ?? http.Client(),
        _headers =
@@ -114,6 +116,16 @@ class WarningFeed {
 
   /// A guard against a server that never stops paging.
   final int maxPages;
+
+  /// For an archive replay: IEM only, since the NWS API keeps about a week
+  /// of history. IEM's polygons in effect at times [iemSample] apart are
+  /// fetched across the loop (each sample once), and each poll asks for
+  /// the current (simulated) time.
+  final bool iemOnly;
+  final Duration iemSample;
+
+  /// IEM sample times already fetched ([iemOnly]).
+  final _iemSampled = <int>{};
 
   final ValueNotifier<int> _revision = ValueNotifier(0);
 
@@ -153,6 +165,7 @@ class WarningFeed {
     _oldest = oldestEpoch;
     _newest = newestEpoch;
     _startPolling();
+    if (iemOnly) return _history = _fetchIemSpan(oldestEpoch, newestEpoch);
     final covered = _coveredFrom;
     if (covered != null && oldestEpoch >= covered) return _history ?? Future.value();
     _coveredFrom = oldestEpoch;
@@ -199,9 +212,30 @@ class WarningFeed {
     }
   }
 
-  /// One poll: the NWS active warnings, or IEM after two NWS failures.
+  /// IEM's polygons at [iemSample] steps from [from] to [to], and at [to]:
+  /// the samples not fetched before.
+  Future<void> _fetchIemSpan(int from, int to) async {
+    final step = iemSample.inSeconds;
+    final times = <int>{for (var t = from - from % step; t < to; t += step) t, to}.difference(_iemSampled);
+    var fetched = false;
+    for (final t in times.toList()..sort()) {
+      if (_disposed) return;
+      try {
+        await store.ingestIem(await _get(store.iemUrl(t)));
+        _iemSampled.add(t);
+        fetched = true;
+      } catch (error) {
+        debugPrint('warnings: IEM fetch failed: $error');
+      }
+    }
+    if (fetched) _succeeded('IEM');
+  }
+
+  /// One poll: the NWS active warnings, or IEM after two NWS failures (in
+  /// a replay, IEM at the simulated now).
   Future<void> poll() async {
     if (_disposed || !_foreground) return;
+    if (iemOnly) return _fetchIemSpan(_now, _now);
     try {
       await store.ingestNws(await _get(store.activeUrl()));
       _succeeded('NWS');

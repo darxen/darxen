@@ -1,11 +1,11 @@
 import 'dart:math' as math;
 
-import 'package:clock/clock.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import '../src/clock.dart';
 import '../src/rust/api/radar.dart';
 import '../src/site_status.dart';
 import '../src/warning_feed.dart';

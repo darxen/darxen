@@ -10,7 +10,7 @@ use std::{ops::ControlFlow, path::Path, sync::Arc};
 
 use darxen_fetch::{SourceId, LIVE_URI_SCHEME};
 #[cfg(not(target_arch = "wasm32"))]
-use darxen_fetch::{MonitorConfig, MonitorUpdate, RadarCache, RadarMonitor};
+use darxen_fetch::{AnyRemote, MonitorConfig, MonitorUpdate, RadarCache, RadarMonitor};
 use flutter_rust_bridge::frb;
 
 use super::annotation::FrameCut;
@@ -80,7 +80,7 @@ pub struct LiveWatch {
     /// The cache at creation: a later `set_radar_cache_dir` does not move a
     /// running watch.
     #[cfg(not(target_arch = "wasm32"))]
-    cache: Arc<RadarCache>,
+    cache: Arc<RadarCache<AnyRemote>>,
     #[cfg(not(target_arch = "wasm32"))]
     monitor: Mutex<Option<RadarMonitor>>,
 }

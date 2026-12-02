@@ -1,11 +1,12 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../src/clock.dart';
+import '../src/replay.dart' show archiveTag;
 import '../src/rust/api/annotation.dart';
 import '../src/rust/api/live.dart';
 import '../src/rust/api/radar.dart';
@@ -458,11 +459,11 @@ class _RadarInfoOverlayState extends State<RadarInfoOverlay> {
     final cleared = widget.cleared;
     final warnings = widget.warnings;
     final siteLines = lines(Corner.topLeft);
-    final topLeft = cleared
-        ? const ['—']
-        : warnings == null
-        ? siteLines
-        : [...?siteLines, '⚠ $warnings'];
+    final tag = archiveTag;
+    final topLeftLines = cleared
+        ? ['—', ?tag]
+        : [...?siteLines, if (warnings != null) '⚠ $warnings', ?tag];
+    final topLeft = topLeftLines.isEmpty ? null : topLeftLines;
     final topRight = cleared ? const ['—'] : lines(Corner.topRight);
     final bottomLeft = cleared ? null : lines(Corner.bottomLeft);
     final reserve = cleared ? null : _reserve;

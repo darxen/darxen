@@ -1,9 +1,9 @@
 import 'dart:math' as math;
 
-import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../src/clock.dart';
 import '../src/rust/api/sites.dart';
 import '../src/rust/api/sites.dart' as bridge show projectPoint, unproject;
 import 'city_painter.dart' show RectGrid;
@@ -130,6 +130,68 @@ class FfiSiteLookup implements SiteLookup {
   @override
   int? nearest(double lat, double lon, double maxKm) =>
       nearestSite(lat: lat, lon: lon, maxKm: maxKm);
+}
+
+/// Only some of [inner]'s sites: an archive replay's national map, where
+/// just the event's radars have data.
+class SubsetSiteLookup implements SiteLookup {
+  SubsetSiteLookup(this.inner, Iterable<String> icaos) : _indices = _indicesOf(inner, icaos);
+
+  final SiteLookup inner;
+
+  /// Indices into [inner]'s sites, in its order.
+  final List<int> _indices;
+
+  static List<int> _indicesOf(SiteLookup inner, Iterable<String> icaos) {
+    final wanted = {for (final i in icaos) i.toUpperCase()};
+    return [
+      for (final (i, site) in inner.sites.indexed)
+        if (wanted.contains(site.icao.toUpperCase())) i,
+    ];
+  }
+
+  @override
+  late final List<RadarSiteInfo> sites = List.unmodifiable([for (final i in _indices) inner.sites[i]]);
+
+  @override
+  Float32List project(double siteLat, double siteLon) {
+    final all = inner.project(siteLat, siteLon);
+    final out = Float32List(2 * _indices.length);
+    for (final (j, i) in _indices.indexed) {
+      out[2 * j] = all[2 * i];
+      out[2 * j + 1] = all[2 * i + 1];
+    }
+    return out;
+  }
+
+  @override
+  (double, double) projectPoint(double siteLat, double siteLon, double lat, double lon) =>
+      inner.projectPoint(siteLat, siteLon, lat, lon);
+
+  @override
+  GeoPoint unproject(double siteLat, double siteLon, double xKm, double yKm) =>
+      inner.unproject(siteLat, siteLon, xKm, yKm);
+
+  /// The nearest of these sites within [maxKm] (great-circle distance).
+  @override
+  int? nearest(double lat, double lon, double maxKm) {
+    int? best;
+    var bestKm = maxKm;
+    for (final (j, site) in sites.indexed) {
+      final km = greatCircleKm(lat, lon, site.latDeg, site.lonDeg);
+      if (km <= bestKm) (best, bestKm) = (j, km);
+    }
+    return best;
+  }
+}
+
+/// The great-circle distance between two points, km.
+double greatCircleKm(double lat1, double lon1, double lat2, double lon2) {
+  double rad(double d) => d * math.pi / 180;
+  final a =
+      math.pow(math.sin(rad(lat2 - lat1) / 2), 2) +
+      math.cos(rad(lat1)) * math.cos(rad(lat2)) * math.pow(math.sin(rad(lon2 - lon1) / 2), 2);
+  return 2 * 6371 * math.asin(math.min(1, math.sqrt(a)));
 }
 
 /// `WSR-88D` or `TDWR`.

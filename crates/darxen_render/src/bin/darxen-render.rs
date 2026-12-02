@@ -5,6 +5,8 @@
 //! darxen-render <level3-file>... [-o out.png|out.gif] [options]
 //! darxen-render <directory> [-o out.gif] [options]
 //! darxen-render --live SITE [--product PRODUCT] [--frames N] [--cache-dir DIR] [options]
+//! darxen-render --archive EVENT_DIR [--site SITE] [--at TIME] [--product PRODUCT] [--frames N]
+//!               [--shot NAME] [--cache-dir DIR] [options]
 //!
 //! options: [--size WxH] [--zoom Z] [--center-km EAST,NORTH] [--overlays-dir DIR]
 //!          [--warnings FILE.json | --live-warnings] [--no-annotations] [--no-legend] [--sails] [--time utc|local|both]
@@ -20,6 +22,16 @@
 //! once a minute per product. `--frames N` keeps the newest N scans.
 //! `--product` takes an RPG directory (`DS.p94r0`) or an alias (`N0Q`,
 //! `N0U`, `TR0`, `TZL`, …; default `P94R0`).
+//!
+//! **Archived events.** `--archive archive/ian-2022` renders from an event
+//! fetched by `darxen-archive`, as `--live` would have at `--at` (default:
+//! the event's focus): the newest `--frames` scans at or before it, at
+//! `--site` (default: the event's first). `--product N0Q` is served from N0B
+//! when the event has only that (and N0U from N0G), so either era works.
+//! `--live-warnings` asks IEM for the warnings in effect at the loop's
+//! times. `--shot NAME` takes the product, time, site, size, zoom, centre,
+//! frame count, output and annotations from `[[shot]]` `NAME` in
+//! `EVENT_DIR/shots.toml`; options given on the command line win.
 //!
 //! **Output.** One frame writes a PNG. Several frames write an animated GIF
 //! (the default name is `<site>_<product>_<first>-<last>.gif`), each frame
@@ -48,6 +60,7 @@
 use std::{
     path::{Path, PathBuf},
     process::ExitCode,
+    sync::Arc,
     time::{Duration, Instant},
 };
 
@@ -62,9 +75,11 @@ use darxen_core::{
     },
 };
 use darxen_fetch::{
-    CacheConfig, ProductSpec, RadarCache, SourceId,
+    CacheConfig, ProductSpec, RadarCache, SourceId, archive,
     chrono::{DateTime, Local, TimeZone, Utc},
     default_cache_dir,
+    remote::{ArchiveRemote, RadarRemote},
+    replay::ReplayEvent,
 };
 use darxen_core::{
     overlay::{MapExtent, RadarProjection},
@@ -76,7 +91,8 @@ use darxen_render::{
 };
 
 const USAGE: &str = "usage: darxen-render (<level3-file>... | <directory> | --live SITE [--product PRODUCT] \
-[--frames N] [--cache-dir DIR]) [-o out.png|out.gif] [--size WxH] [--zoom Z] [--center-km EAST,NORTH] \
+[--frames N] [--cache-dir DIR] | --archive EVENT_DIR [--site SITE] [--at TIME] [--product PRODUCT] [--frames N] \
+[--shot NAME]) [-o out.png|out.gif] [--size WxH] [--zoom Z] [--center-km EAST,NORTH] \
 [--overlays-dir DIR] [--warnings FILE.json | --live-warnings] [--no-annotations] [--no-legend] [--sails] [--time utc|local|both] [--velocity-units kt|mps|mph] \
 [--frame-index I] [--delay MS] [--last-delay MS] [--speed X]";
 
@@ -86,6 +102,14 @@ enum Input {
     Paths(Vec<PathBuf>),
     Live {
         source: SourceId,
+        cache_dir: PathBuf,
+        frames: usize,
+    },
+    /// An archived event, as live at `at`.
+    Archive {
+        event: ReplayEvent,
+        source: SourceId,
+        at: DateTime<Utc>,
         cache_dir: PathBuf,
         frames: usize,
     },
@@ -128,6 +152,8 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
     let mut annotations = Some(());
     let mut config = AnnotationConfig::default();
     let (mut live, mut product, mut cache_dir, mut frames) = (None, None, None, None);
+    let (mut archive, mut at, mut site, mut shot) = (None::<PathBuf>, None, None, None);
+    let (mut size_set, mut zoom_set, mut center_set) = (false, false, false);
     let mut frame_index = None;
     let mut timing = UniformTiming::default();
     let mut speed = 1.0f32;
@@ -144,6 +170,7 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
                     .ok_or(format!("--size: expected WxH, got {v}"))?;
                 width = w.parse().map_err(|_| format!("--size: bad width {w}"))?;
                 height = h.parse().map_err(|_| format!("--size: bad height {h}"))?;
+                size_set = true;
             }
             "--zoom" => {
                 let v = value(&arg)?;
@@ -151,6 +178,7 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
                 if !(view.zoom.is_finite() && view.zoom > 0.0) {
                     return Err("--zoom must be positive".into());
                 }
+                zoom_set = true;
             }
             "--center-km" => {
                 let v = value(&arg)?;
@@ -165,6 +193,7 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
                         .parse()
                         .map_err(|_| format!("--center-km: bad number {y}"))?,
                 ];
+                center_set = true;
             }
             "--overlays-dir" => overlays_dir = Some(PathBuf::from(value(&arg)?)),
             "--warnings" | "--live-warnings" => {
@@ -177,6 +206,13 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
                 });
             }
             "--live" => live = Some(value(&arg)?),
+            "--archive" => archive = Some(PathBuf::from(value(&arg)?)),
+            "--at" => {
+                let v = value(&arg)?;
+                at = Some(archive::parse_time(&v).ok_or(format!("--at: bad time {v}, expected like 2022-09-28T19:05Z"))?);
+            }
+            "--site" => site = Some(value(&arg)?.to_ascii_uppercase()),
+            "--shot" => shot = Some(value(&arg)?),
             "--product" => {
                 product = Some(ProductSpec::parse(&value(&arg)?).map_err(|e| e.to_string())?)
             }
@@ -236,16 +272,62 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
             path => paths.push(PathBuf::from(path)),
         }
     }
-    let input = match (paths.is_empty(), live) {
-        (false, Some(_)) => return Err(format!("give files or --live, not both\n{USAGE}")),
-        (true, None) => return Err(USAGE.into()),
-        (false, None) => {
+    // A shot fills in what the command line left out.
+    match (&shot, &archive) {
+        (Some(_), None) => return Err("--shot takes its presets from an --archive event".into()),
+        (Some(name), Some(dir)) => {
+            let shot = archive::load_shot(dir, name).map_err(|e| e.to_string())?;
+            if !size_set && let Some((w, h)) = shot.size {
+                (width, height) = (w, h);
+            }
+            if !zoom_set && let Some(zoom) = shot.zoom {
+                view.zoom = zoom;
+            }
+            if !center_set && let Some(center) = shot.center_km {
+                view.center_km = center;
+            }
+            if product.is_none() && let Some(p) = &shot.product {
+                product = Some(ProductSpec::parse(p).map_err(|e| format!("shot {name}: {e}"))?);
+            }
+            at = at.or(shot.at);
+            site = site.or(shot.site);
+            frames = frames.or(shot.frames);
+            output = output.or(shot.output);
+            if shot.annotations == Some(false) {
+                annotations = None;
+            }
+        }
+        (None, _) => {}
+    }
+    if archive.is_none() && (at.is_some() || site.is_some()) {
+        return Err("--at and --site apply to --archive".into());
+    }
+    let input = match (paths.is_empty(), live, archive) {
+        (_, Some(_), Some(_)) => return Err(format!("give --live or --archive, not both\n{USAGE}")),
+        (false, _, Some(_)) => return Err(format!("give files or --archive, not both\n{USAGE}")),
+        (true, None, Some(dir)) => {
+            let event = ReplayEvent::load(&dir)?;
+            let site = site.unwrap_or_else(|| event.sites[0].clone());
+            if !event.has_site(&site) {
+                return Err(format!("{site}: not in archive event {} ({})", event.slug, event.sites.join(", ")));
+            }
+            Input::Archive {
+                source: SourceId::with_product(&site, product.unwrap_or_default()).map_err(|e| e.to_string())?,
+                at: at.unwrap_or(event.focus),
+                cache_dir: cache_dir.unwrap_or_else(default_cache_dir),
+                frames: frames.unwrap_or(1),
+                event,
+            }
+        }
+        (false, Some(_), None) => return Err(format!("give files or --live, not both\n{USAGE}")),
+        (true, None, None) => return Err(USAGE.into()),
+        (false, None, None) => {
             if product.is_some() || cache_dir.is_some() || frames.is_some() {
                 return Err("--product, --frames and --cache-dir only apply to --live".into());
             }
             Input::Paths(paths)
         }
-        (true, Some(site)) => Input::Live {
+        (true, Some(site), None) => Input::Live {
             source: SourceId::with_product(&site, product.unwrap_or_default())
                 .map_err(|e| e.to_string())?,
             cache_dir: cache_dir.unwrap_or_else(default_cache_dir),
@@ -353,48 +435,62 @@ fn resolve(input: &Input) -> Result<Resolved, String> {
             source,
             cache_dir,
             frames: wanted,
+        } => sync_frames(&RadarCache::nws(CacheConfig::new(cache_dir)), source, *wanted),
+        Input::Archive {
+            event,
+            source,
+            at,
+            cache_dir,
+            frames: wanted,
         } => {
-            let cache = RadarCache::nws(CacheConfig::new(cache_dir));
-            let report = cache
-                .sync(source, *wanted)
-                .map_err(|e| format!("{source}: {e}"))?;
-            for e in &report.errors {
-                eprintln!("warning: {source}: {e}");
-            }
-            let newest = report.frames.last().ok_or(format!("{source}: no frames"))?;
-            eprintln!(
-                "{source}: newest scan {} {}",
-                newest.scan_time.format("%Y-%m-%d %H:%M:%SZ"),
-                match (report.listed, report.downloaded) {
-                    (_, 0) if !report.errors.is_empty() => "from the cache (server unreachable)",
-                    (false, _) => "from the cache (checked under a minute ago)",
-                    (true, 0) => "from the cache (still the newest)",
-                    (true, _) => "downloaded",
-                }
-            );
-            if report.frames.len() < *wanted {
-                eprintln!(
-                    "warning: {source}: {} of {wanted} frames available",
-                    report.frames.len()
-                );
-            }
-            let frames = report
-                .frames
-                .iter()
-                .map(|f| InputFrame {
-                    path: f.path.clone(),
-                    scan_epoch: f.scan_time.timestamp(),
-                })
-                .collect();
-            let stem = format!("{}_{}", source.site(), source.product().name());
-            Ok(Resolved {
-                frames,
-                stem,
-                live: Some(source.clone()),
-                single_file: None,
-            })
+            // A cache of its own: replayed scans stay out of the live one.
+            let config = CacheConfig {
+                max_files_per_sync: (*wanted).max(15),
+                ..CacheConfig::new(cache_dir.join("archive").join(&event.slug))
+            };
+            let at = *at;
+            let cache = RadarCache::new(config, ArchiveRemote::new(event.clone())).with_clock(Arc::new(move || at));
+            eprintln!("{source}: {} at {}", event.title, at.format("%Y-%m-%d %H:%MZ"));
+            sync_frames(&cache, source, *wanted)
         }
     }
+}
+
+/// The newest `wanted` scans of `source` through `cache`.
+fn sync_frames<R: RadarRemote>(cache: &RadarCache<R>, source: &SourceId, wanted: usize) -> Result<Resolved, String> {
+    let report = cache.sync(source, wanted).map_err(|e| format!("{source}: {e}"))?;
+    for e in &report.errors {
+        eprintln!("warning: {source}: {e}");
+    }
+    let newest = report.frames.last().ok_or(format!("{source}: no frames"))?;
+    eprintln!(
+        "{source}: newest scan {} {}",
+        newest.scan_time.format("%Y-%m-%d %H:%M:%SZ"),
+        match (report.listed, report.downloaded) {
+            (_, 0) if !report.errors.is_empty() => "from the cache (server unreachable)",
+            (false, _) => "from the cache (checked under a minute ago)",
+            (true, 0) => "from the cache (still the newest)",
+            (true, _) => "downloaded",
+        }
+    );
+    if report.frames.len() < wanted {
+        eprintln!("warning: {source}: {} of {wanted} frames available", report.frames.len());
+    }
+    let frames = report
+        .frames
+        .iter()
+        .map(|f| InputFrame {
+            path: f.path.clone(),
+            scan_epoch: f.scan_time.timestamp(),
+        })
+        .collect();
+    let stem = format!("{}_{}", source.site(), source.product().name());
+    Ok(Resolved {
+        frames,
+        stem,
+        live: Some(source.clone()),
+        single_file: None,
+    })
 }
 
 fn read_head(path: &Path) -> std::io::Result<Vec<u8>> {
@@ -484,7 +580,7 @@ fn run(args: Args) -> Result<(), String> {
         .collect();
     let timeline = match &args.warnings {
         None => None,
-        Some(input) => Some(load_warnings(input, first, last)?),
+        Some(input) => Some(load_warnings(input, first, last, matches!(args.input, Input::Archive { .. }))?),
     };
     let frame_lines = |raster: &RadarRaster| timeline.as_ref().map_or_else(Vec::new, |t| warning_lines(t, raster));
     let mut drawn_warnings = 0;
@@ -592,8 +688,13 @@ fn run(args: Args) -> Result<(), String> {
 /// earlier can still be in effect.
 const WARNING_LEAD_SECS: i64 = 2 * 3600;
 
-/// The warning messages for a loop from `first` to `last` (scan times).
-fn load_warnings(input: &WarningInput, first: i64, last: i64) -> Result<WarningTimeline, String> {
+/// How often `--live-warnings` samples IEM across an archived loop.
+const IEM_SAMPLE_SECS: i64 = 600;
+
+/// The warning messages for a loop from `first` to `last` (scan times):
+/// from the NWS API, or for an archived event from IEM (the API keeps only
+/// about a week).
+fn load_warnings(input: &WarningInput, first: i64, last: i64, archived: bool) -> Result<WarningTimeline, String> {
     let messages = match input {
         WarningInput::File(path) => {
             let json = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -604,6 +705,15 @@ fn load_warnings(input: &WarningInput, first: i64, last: i64) -> Result<WarningT
                 warnings::parse_nws_alerts(&json).map(|(w, _)| w)
             };
             parsed.map_err(|e| format!("{}: {e}", path.display()))?
+        }
+        WarningInput::Live if archived => {
+            // Warnings in effect at each sample, the last scan included.
+            let times: Vec<DateTime<Utc>> = (first..last)
+                .step_by(IEM_SAMPLE_SECS as usize)
+                .chain([last])
+                .filter_map(|t| DateTime::from_timestamp(t, 0))
+                .collect();
+            darxen_fetch::warnings::fetch_iem_warnings(&times).map_err(|e| format!("--live-warnings (IEM): {e}"))?
         }
         WarningInput::Live => {
             let at = |t: i64| DateTime::from_timestamp(t, 0).ok_or(format!("scan time out of range: {t}"));
@@ -696,6 +806,47 @@ mod tests {
 
     fn args(list: &[&str]) -> Result<Args, String> {
         parse_args(list.iter().map(|s| s.to_string()))
+    }
+
+    #[test]
+    fn archive_sources_and_shots() {
+        let dir = std::env::temp_dir().join(format!("darxen-render-archive-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("event.json"),
+            r#"{"slug":"ian-2022","title":"Hurricane Ian landfall","sites":["KTBW"],
+               "start":"2022-09-28T15:00:00Z","end":"2022-09-28T21:00:00Z","focus":"2022-09-28T19:05:00Z"}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("shots.toml"),
+            "[[shot]]\nname = 'eye'\nproduct = 'N0B'\nat = '2022-09-28T19:20Z'\nsize = '1920x1080'\nzoom = 2\n\
+             center-km = [-60, -110]\nannotations = false\noutput = 'eye.png'\n",
+        )
+        .unwrap();
+        let d = dir.to_str().unwrap();
+        let at = |s: &str| archive::parse_time(s).unwrap();
+
+        let a = args(&["--archive", d, "--product", "N0Q"]).unwrap();
+        let Input::Archive { source, at: when, frames, .. } = &a.input else { panic!("not archive") };
+        assert_eq!((source.to_string(), *when, *frames), ("KTBW/DS.p94r0".to_owned(), at("2022-09-28T19:05Z"), 1), "the focus");
+
+        // The shot fills in; the command line wins.
+        let a = args(&["--archive", d, "--shot", "eye", "--zoom", "3"]).unwrap();
+        let Input::Archive { source, at: when, .. } = &a.input else { panic!("not archive") };
+        assert_eq!((source.product().name(), *when), ("00n0b", at("2022-09-28T19:20Z")));
+        assert_eq!((a.width, a.height, a.view.zoom, a.view.center_km), (1920, 1080, 3.0, [-60.0, -110.0]));
+        assert!(a.annotations.is_none());
+        assert_eq!(a.output, Some(PathBuf::from("eye.png")));
+
+        assert!(args(&["--archive", d, "--site", "KTLX"]).unwrap_err().contains("not in archive event ian-2022"));
+        assert!(args(&["--archive", d, "--shot", "nope"]).unwrap_err().contains("no shot"));
+        assert!(args(&["--archive", d, "--live", "KTBW"]).is_err());
+        assert!(args(&["--live", "KTBW", "--at", "2022-09-28T19:05Z"]).is_err(), "--at is for --archive");
+        assert!(args(&["--live", "KTBW", "--shot", "eye"]).is_err());
+        assert!(args(&["--archive", d, "--at", "noon"]).is_err());
+        assert!(args(&["--archive", "/nonexistent/event"]).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

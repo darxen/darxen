@@ -1,6 +1,6 @@
-import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../src/clock.dart';
 import '../src/site_status.dart';
 import 'radar_info_overlay.dart' show InfoBox, infoTextStyle, kInfoTextColor;
 

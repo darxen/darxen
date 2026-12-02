@@ -224,11 +224,19 @@ pub fn validate_frame_bytes(source: &SourceId, bytes: &[u8]) -> Result<DateTime<
         return Err(format!("truncated: {} of {} bytes", framed.message.len(), header.length));
     }
     if let Some(code) = source.product().product_code()
-        && description.product_code != code
+        && !codes_equivalent(code, description.product_code)
     {
         return Err(format!("product code {} where {} was expected", description.product_code, code));
     }
     description.volume_scan_timestamp().ok_or_else(|| "no volume scan time".to_owned())
+}
+
+/// Whether a file of product `actual` may stand in for `expected`: the same
+/// code, or the legacy and super-resolution base products (94 ↔ 153
+/// reflectivity, 99 ↔ 154 velocity), which archived events have one or the
+/// other of depending on the year.
+pub fn codes_equivalent(expected: i16, actual: i16) -> bool {
+    expected == actual || matches!((expected, actual), (94, 153) | (153, 94) | (99, 154) | (154, 99))
 }
 
 #[cfg(not(target_arch = "wasm32"))]

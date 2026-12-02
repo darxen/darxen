@@ -16,7 +16,7 @@ use darxen_core::radar::{self, RadarRaster, SweepGeometry};
 use super::annotation::FrameInfo;
 use darxen_fetch::LIVE_URI_SCHEME;
 #[cfg(not(target_arch = "wasm32"))]
-use darxen_fetch::{default_cache_dir, CacheConfig, RadarCache, SourceId};
+use darxen_fetch::{default_cache_dir, AnyRemote, CacheConfig, RadarCache, SourceId};
 
 /// Path prefix that makes [`parse_radar_file`] return a synthetic frame
 /// instead of reading a file (scaffolding and render tests).
@@ -59,14 +59,20 @@ pub fn retain_cached_frames(prefix: String, keep_paths: Vec<String>) -> u32 {
 }
 
 /// The process-wide live-data cache, created on first use at
-/// [`default_cache_dir`] unless [`set_radar_cache_dir`] chose another root.
+/// [`default_cache_dir`] unless [`set_radar_cache_dir`] chose another root,
+/// with the root it was asked for. In an archive replay it reads the event
+/// (and keeps its frames apart: see [`RadarCache::auto`]).
 #[cfg(not(target_arch = "wasm32"))]
-static LIVE_CACHE: Mutex<Option<Arc<RadarCache>>> = Mutex::new(None);
+static LIVE_CACHE: Mutex<Option<(PathBuf, Arc<RadarCache<AnyRemote>>)>> = Mutex::new(None);
 
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn live_cache() -> Arc<RadarCache> {
+pub(crate) fn live_cache() -> Arc<RadarCache<AnyRemote>> {
     let mut cache = LIVE_CACHE.lock().unwrap_or_else(PoisonError::into_inner);
-    Arc::clone(cache.get_or_insert_with(|| Arc::new(RadarCache::nws(CacheConfig::new(default_cache_dir())))))
+    let (_, cache) = cache.get_or_insert_with(|| {
+        let root = default_cache_dir();
+        (root.clone(), Arc::new(RadarCache::auto(CacheConfig::new(root))))
+    });
+    Arc::clone(cache)
 }
 
 /// One renderable radar frame: a polar sweep or a whole-volume grid.
@@ -150,9 +156,9 @@ pub fn set_radar_cache_dir(path: String) -> Result<(), String> {
             return Err(format!("cache directory must be absolute: {path}"));
         }
         let mut cache = LIVE_CACHE.lock().unwrap_or_else(PoisonError::into_inner);
-        if cache.as_ref().is_none_or(|c| c.config().root != root) {
+        if cache.as_ref().is_none_or(|(asked, _)| *asked != root) {
             // Shares the one tgftp connection with any previous cache.
-            *cache = Some(Arc::new(RadarCache::nws(CacheConfig::new(root))));
+            *cache = Some((root.clone(), Arc::new(RadarCache::auto(CacheConfig::new(root)))));
         }
         Ok(())
     }

@@ -135,7 +135,7 @@ struct SourceState {
 
 impl<P: RadarRemote, B: RadarRemote> FallbackRemote<P, B> {
     pub fn new(primary: P, backup: B, config: FallbackConfig) -> Self {
-        FallbackRemote { primary, backup, config, clock: Arc::new(Utc::now), state: Arc::default() }
+        FallbackRemote { primary, backup, config, clock: Arc::new(crate::replay::now), state: Arc::default() }
     }
 
     /// Uses `clock` instead of the system time (for the backoff).
