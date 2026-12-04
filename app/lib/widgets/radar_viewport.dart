@@ -795,6 +795,19 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
     }
   }
 
+  /// Centres the radar-relative point [eastKm], [northKm] at [zoom] (1:
+  /// the range fits the shorter side), as `darxen-render --zoom
+  /// --center-km` frames a picture. Before layout it does nothing.
+  void showKm(double zoom, double eastKm, double northKm) {
+    final size = _laidOutSize;
+    if (size == null) return;
+    _stopMotion();
+    final scale = zoom.clamp(_minScale, widget.maxScale);
+    final pxPerKm = scale * size.shortestSide / 2 / _maxRangeKm;
+    final centre = size.center(Offset.zero);
+    _setView(scale, centre - centre * scale - Offset(eastKm, -northKm) * pxPerKm);
+  }
+
   /// Fits the shown frame's range to the view, centred on the radar.
   void _resetView() {
     final size = context.size;

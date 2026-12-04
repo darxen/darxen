@@ -1,0 +1,182 @@
+# The screenshots in this directory, rebuilt by `tools/screenshots.py`.
+#
+# Each [[shot]] is drawn by darxen-render (`<name>.png`, `.gif` with
+# `frames`) and by the app replaying the event as live (`<name>-app.png`),
+# unless `views` says otherwise. Events come from ../archive/events.toml
+# (fetch them with darxen-archive); `input` draws a file instead.
+#
+# Fields (the [defaults] table fills in any of them):
+#   name         the output's name
+#   event        an archived event's slug, or
+#   input        a Level III file, relative to the repository (render only)
+#   site         ICAO id; the event's first radar by default
+#   product      the app's product code (N0Q, N0U, NET, …; N0B/N0G data
+#                stand in for them in newer archives)
+#   at           the time shown: the newest scan at or before it; the
+#                event's focus by default
+#   size         [width, height] in pixels
+#   zoom         1: the radar's range fits the shorter side (the app's
+#                radar view gets the same km per pixel as the render)
+#   center-km    [east, north] of the radar, the view's centre
+#   frames       a loop of this many scans (render: an animated GIF)
+#   warnings     false: no warning polygons (render; IEM's, at the time)
+#   annotations  false: no info boxes (render)
+#   legend       false: no colour legend (render)
+#   views        ["render", "app"] by default
+#   render-args  more darxen-render options
+
+[defaults]
+size = [1280, 800]
+
+# -- README examples -----------------------------------------------------------
+
+[[shot]]
+name = "sample"
+input = "crates/darxen_core/tests/fixtures/p94r0-sample.sn"
+size = [800, 800]
+warnings = false
+views = ["render"]
+
+[[shot]]
+name = "ian-loop"
+event = "ian-2022"
+at = "2022-09-28T19:05Z"
+frames = 12
+size = [640, 400]
+zoom = 1.6
+center-km = [-80, -110]
+views = ["render"]
+
+# -- Hurricanes ----------------------------------------------------------------
+
+[[shot]]
+name = "ian-eye"
+event = "ian-2022"
+at = "2022-09-28T19:05Z"
+zoom = 2.6
+center-km = [-75, -115]
+
+[[shot]]
+name = "ian-velocity"
+event = "ian-2022"
+product = "N0U"
+at = "2022-09-28T19:05Z"
+zoom = 2.6
+center-km = [-75, -115]
+
+[[shot]]
+name = "idalia-landfall"
+event = "idalia-2023"
+at = "2023-08-30T11:45Z"
+zoom = 2.6
+center-km = [75, -75]
+
+[[shot]]
+name = "helene-landfall"
+event = "helene-2024"
+at = "2024-09-27T03:10Z"
+zoom = 2.2
+center-km = [70, -50]
+
+[[shot]]
+name = "milton-fort-pierce"
+event = "milton-2024"
+site = "KMLB"
+at = "2024-10-09T21:10Z"
+zoom = 4
+center-km = [45, -95]
+
+[[shot]]
+name = "milton-landfall"
+event = "milton-2024"
+site = "KTBW"
+at = "2024-10-10T00:30Z"
+zoom = 2.4
+center-km = [-15, -60]
+
+# -- Tornadoes -----------------------------------------------------------------
+
+[[shot]]
+name = "moore"
+event = "moore-2013"
+at = "2013-05-20T20:20Z"
+zoom = 14
+center-km = [-22, 0]
+
+[[shot]]
+name = "moore-velocity"
+event = "moore-2013"
+product = "N0U"
+at = "2013-05-20T20:20Z"
+zoom = 14
+center-km = [-22, 0]
+
+[[shot]]
+name = "mayfield"
+event = "mayfield-2021"
+at = "2021-12-11T03:26Z"
+zoom = 8
+center-km = [15, -38]
+
+[[shot]]
+name = "mayfield-velocity"
+event = "mayfield-2021"
+product = "N0U"
+at = "2021-12-11T03:26Z"
+zoom = 8
+center-km = [15, -38]
+
+[[shot]]
+name = "rolling-fork"
+event = "rolling-fork-2023"
+at = "2023-03-25T01:07Z"
+zoom = 6
+center-km = [-80, 65]
+
+[[shot]]
+name = "rolling-fork-velocity"
+event = "rolling-fork-2023"
+product = "N0U"
+at = "2023-03-25T01:07Z"
+zoom = 6
+center-km = [-80, 65]
+
+[[shot]]
+name = "greenfield"
+event = "greenfield-2024"
+at = "2024-05-21T20:38Z"
+zoom = 8
+center-km = [-62, -45]
+
+[[shot]]
+name = "greenfield-velocity"
+event = "greenfield-2024"
+product = "N0U"
+at = "2024-05-21T20:38Z"
+zoom = 8
+center-km = [-62, -45]
+
+# -- Other storms --------------------------------------------------------------
+
+[[shot]]
+name = "derecho-des-moines"
+event = "derecho-2020"
+site = "KDMX"
+at = "2020-08-10T16:30Z"
+zoom = 1.3
+center-km = [30, 0]
+
+[[shot]]
+name = "derecho-cedar-rapids"
+event = "derecho-2020"
+site = "KDVN"
+at = "2020-08-10T17:40Z"
+zoom = 1.3
+center-km = [-60, 30]
+
+[[shot]]
+name = "buffalo-lake-effect"
+event = "buffalo-2022"
+at = "2022-11-18T03:00Z"
+zoom = 2.5
+center-km = [-40, -20]

@@ -28,6 +28,16 @@
 
 ---
 
+<p align="center">
+  <img src="docs/screenshots/ian-eye-app.png" alt="Hurricane Ian's eye at landfall in the desktop app, with an extreme wind warning" width="49%">
+  <img src="docs/screenshots/moore-app.png" alt="The Moore, Oklahoma tornado's hook echo in the desktop app" width="49%">
+  <br>
+  <img src="docs/screenshots/mayfield.png" alt="The Mayfield, Kentucky tornadic supercell, drawn by darxen-render" width="49%">
+  <img src="docs/screenshots/derecho-cedar-rapids-app.png" alt="The 2020 derecho approaching Cedar Rapids in the desktop app" width="49%">
+</p>
+
+<p align="center"><sub>Past storms replayed from the public archives: more in <a href="docs/screenshots"><code>docs/screenshots</code></a>.</sub></p>
+
 ## Features
 
 - **Live radar for every NEXRAD (WSR-88D) and TDWR site.** Darxen follows the newest scans in the background and polls about once per volume scan. The view updates itself, and a status chip counts down to the next scan.
@@ -163,7 +173,7 @@ cd app && flutter run -d linux \
   --dart-define=DARXEN_CLOCK=2024-10-09T21:10Z@10x
 ```
 
-`darxen-render --shot NAME` takes its framing from the event's `shots.toml`, so screenshots can be rebuilt from a list of commands.
+`tools/screenshots.py` draws the repository's screenshots from these events (see [Development](#development)).
 
 ### Build for the web
 
@@ -231,6 +241,14 @@ cargo clippy --workspace --all-targets
 (cd app && flutter test)                # unit and widget tests
 (cd app && flutter test integration_test/radar_render_test.dart -d linux)   # GPU render tests
 (cd web/cloudflare && npm test)         # tgftp proxy
+```
+
+The pictures in [`docs/screenshots`](docs/screenshots) are drawn from archived storms, both by `darxen-render` and by the app itself, as listed in [`docs/screenshots/shots.toml`](docs/screenshots/shots.toml). After a UI change, rebuild them with one command (the events must be fetched first: see [Replay a past storm](#replay-a-past-storm)):
+
+```bash
+tools/screenshots.py                    # every shot; about a minute per event for the app's
+tools/screenshots.py moore greenfield   # some events' (or shots by name)
+tools/screenshots.py --views render     # darxen-render's only
 ```
 
 After changing the bridge API in `app/rust/src/api/`, regenerate the Dart bindings with `flutter_rust_bridge_codegen generate` (from `app/`).

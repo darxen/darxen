@@ -449,7 +449,9 @@ fn resolve(input: &Input) -> Result<Resolved, String> {
                 ..CacheConfig::new(cache_dir.join("archive").join(&event.slug))
             };
             let at = *at;
-            let cache = RadarCache::new(config, ArchiveRemote::new(event.clone())).with_clock(Arc::new(move || at));
+            let cache = RadarCache::new(config, ArchiveRemote::new(event.clone()))
+                .with_clock(Arc::new(move || at))
+                .forgetting_future();
             eprintln!("{source}: {} at {}", event.title, at.format("%Y-%m-%d %H:%MZ"));
             sync_frames(&cache, source, *wanted)
         }

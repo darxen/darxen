@@ -183,6 +183,21 @@ impl DiskCache {
         Ok(excess)
     }
 
+    /// Deletes the frames of `source` scanned after `when`: a replay gone
+    /// back in time ([`crate::replay`]) mustn't show, or keep in place of
+    /// older ones, scans from its future. How many went.
+    pub fn forget_after(&self, source: &SourceId, when: DateTime<Utc>) -> Result<usize, FetchError> {
+        let mut removed = 0;
+        for frame in self.frames(source)?.iter().filter(|f| f.scan_time > when) {
+            match fs::remove_file(&frame.path) {
+                Ok(()) => removed += 1,
+                Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+                Err(e) => return Err(FetchError::io(&frame.path, e)),
+            }
+        }
+        Ok(removed)
+    }
+
     /// When `source` was last listed on the server, if ever.
     pub fn last_checked(&self, source: &SourceId) -> Option<DateTime<Utc>> {
         let text = fs::read_to_string(self.dir(source).join(CHECKED_FILE)).ok()?;

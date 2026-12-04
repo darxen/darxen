@@ -284,6 +284,58 @@ mod tests {
         assert_eq!(report.via.map(|v| v.transport), Some(Transport::Archive));
     }
 
+    /// The P94 sample with its volume scan time set to `scan`.
+    fn sweep_at(scan: DateTime<Utc>) -> Vec<u8> {
+        let mut bytes = fs::read(P94).unwrap();
+        let message = bytes.len() - darxen_core::radar::wmo::frame(&bytes).unwrap().message.len();
+        // PDB HW21 (days since 1969-12-31) and HW22–23 (seconds after midnight).
+        let days = scan.timestamp().div_euclid(86_400) + 1;
+        let seconds = scan.timestamp().rem_euclid(86_400);
+        bytes[message + 40..message + 42].copy_from_slice(&(days as u16).to_be_bytes());
+        bytes[message + 42..message + 46].copy_from_slice(&(seconds as u32).to_be_bytes());
+        bytes
+    }
+
+    #[test]
+    fn a_replay_gone_back_in_time_forgets_its_future() {
+        let dir = tempfile::tempdir().unwrap();
+        let d = dir.path().join("KTBW/N0Q");
+        fs::create_dir_all(&d).unwrap();
+        for i in 0..12 {
+            let t = at("2022-09-28T18:00Z") + chrono::Duration::minutes(5 * i);
+            fs::write(d.join(format!("KTBW_N0Q_{}.l3", t.format("%Y%m%d_%H%M%S"))), sweep_at(t)).unwrap();
+        }
+        let source = SourceId::new("KTBW", "N0Q").unwrap();
+        let cache_dir = tempfile::tempdir().unwrap();
+        let cache_at = |now: &'static str| {
+            let config = CacheConfig { max_frames_per_product: 6, ..CacheConfig::new(cache_dir.path()) };
+            RadarCache::new(config, ArchiveRemote::new(event(dir.path())))
+                .with_clock(Arc::new(move || at(now)))
+                .forgetting_future()
+        };
+        // A run that stopped at 18:55 keeps 18:30 … 18:55.
+        let late = cache_at("2022-09-28T18:56Z").sync(&source, 6).unwrap();
+        assert_eq!(late.frames.last().unwrap().scan_time, at("2022-09-28T18:55Z"));
+        // Stopped at 18:21 now, a minute later by the wall clock: 18:20 is
+        // the newest, not 18:55 (the recheck delay would have kept the cache),
+        // and pruning to six doesn't drop the scans just fetched.
+        let early = cache_at("2022-09-28T18:21Z").sync(&source, 4).unwrap();
+        let scans: Vec<_> = early.frames.iter().map(|f| f.scan_time.format("%H:%M").to_string()).collect();
+        assert_eq!(scans, ["18:05", "18:10", "18:15", "18:20"]);
+        assert!(early.frames.iter().all(|f| f.path.exists()));
+        // Without forgetting, a second run at 18:21 takes the cache's
+        // newest (checked under a minute ago): the later run's 18:55.
+        let plain_dir = tempfile::tempdir().unwrap();
+        let plain = |now: &'static str| {
+            RadarCache::new(CacheConfig::new(plain_dir.path()), ArchiveRemote::new(event(dir.path())))
+                .with_clock(Arc::new(move || at(now)))
+        };
+        plain("2022-09-28T18:56Z").sync(&source, 6).unwrap();
+        plain("2022-09-28T18:21Z").sync(&source, 4).unwrap();
+        assert_eq!(plain("2022-09-28T18:21Z").fetch_latest(&source).unwrap().scan_time, at("2022-09-28T18:55Z"));
+        assert_eq!(cache_at("2022-09-28T18:21Z").fetch_latest(&source).unwrap().scan_time, at("2022-09-28T18:20Z"));
+    }
+
     #[test]
     fn another_site_is_not_in_the_event() {
         let dir = tempfile::tempdir().unwrap();

@@ -77,6 +77,8 @@ pub struct RadarCache<R: RadarRemote = NwsRemote> {
     config: CacheConfig,
     remote: Mutex<R>,
     clock: Clock,
+    /// [`RadarCache::forgetting_future`].
+    forgets_future: bool,
 }
 
 /// Any remote, chosen at run time ([`RadarCache::auto`]).
@@ -90,7 +92,7 @@ impl RadarCache<AnyRemote> {
         match replay::event() {
             Some(event) => {
                 let root = config.root.join("archive").join(&event.slug);
-                Self::new(CacheConfig { root, ..config }, Box::new(ArchiveRemote::new(event.clone())))
+                Self::new(CacheConfig { root, ..config }, Box::new(ArchiveRemote::new(event.clone()))).forgetting_future()
             }
             None => Self::new(config, Box::new(NwsRemote::shared())),
         }
@@ -107,7 +109,20 @@ impl RadarCache<NwsRemote> {
 
 impl<R: RadarRemote> RadarCache<R> {
     pub fn new(config: CacheConfig, remote: R) -> Self {
-        RadarCache { disk: DiskCache::new(&config.root), config, remote: Mutex::new(remote), clock: Arc::new(replay::now) }
+        RadarCache {
+            disk: DiskCache::new(&config.root),
+            config,
+            remote: Mutex::new(remote),
+            clock: Arc::new(replay::now),
+            forgets_future: false,
+        }
+    }
+
+    /// Deletes cached frames scanned after the clock's now before each sync,
+    /// as a replay's cache must ([`RadarCache::auto`]).
+    pub fn forgetting_future(mut self) -> Self {
+        self.forgets_future = true;
+        self
     }
 
     /// Uses `clock` instead of the system time.
@@ -176,6 +191,11 @@ impl<R: RadarRemote> RadarCache<R> {
         let count = count.clamp(1, self.config.max_frames_per_product.max(1));
         let mut remote = self.remote.lock().unwrap_or_else(PoisonError::into_inner);
         let now = (self.clock)();
+        // A replay's cache can hold the event's later scans, from a run
+        // that stopped later on (live, nothing is newer than now).
+        if self.forgets_future {
+            self.disk.forget_after(source, now)?;
+        }
         let cached = self.disk.frames(source)?;
         let newest_cached = |n: usize| cached[cached.len().saturating_sub(n)..].to_vec();
 
