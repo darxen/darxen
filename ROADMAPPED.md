@@ -76,7 +76,13 @@
   - 10" tablet: `moore-velocity`, `derecho-cedar-rapids`.
   The zoom keeps the render's meaning, in logical pixels: the radar's range fits the shorter side divided by `dpr`.
 - **Unit test:** `python3 -m unittest tools/test_screenshots.py` (device choice).
-- **Found:** two layout bugs, now in Known issues: the 7" toolbar and loop bar, and long info-box lines on phones.
+- **Found:** two layout bugs, fixed right after:
+  - the toolbar's compact width is 640 dp and the loop bar's 760 dp, so a 7" tablet in portrait (600 dp) gets the phone layout;
+  - the top-left info box shares a row with the time box and wraps after a `·`, as the product line already did.
+- **Follow-ups.**
+  - **Archive tag hidden:** the `Archive · <event>` line is gone from the info box, so the store pictures look like live data. Archive viewing with a UI, where a label would come back, is a New features TODO.
+  - **Smaller pushes:** the script pushes only the scans each shot's loop can show: per product, the newest 14 at or before the shot's time, plus the files archived up to 10 minutes after it. For the store set that's 189 MB instead of about 690 MB.
+  - **Crash fix:** a window squeezed until the map is 0×0 no longer throws in `SegmentGrid.cellRangeFor`. A view with no scale maps its corners to infinity or NaN, and those now give no cells.
 
 ## Live site monitoring and frame history
 - **Goal**: A `live://` source keeps a rolling window of the newest N scans (default 12) synced in the background. It polls about once per volume scan, follows the NWS server rules, and the Flutter app refreshes itself to the newest frame with a small status chip. This is the data layer that animation, scrubbing and GIF export will build on.

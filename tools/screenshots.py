@@ -36,6 +36,7 @@ import tempfile
 import time
 import tomllib
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -313,9 +314,56 @@ def has_files_dir(device: str) -> bool:
     return subprocess.run(["adb", "-s", device, "shell", "test", "-d", DEVICE_FILES]).returncode == 0
 
 
-def push_event(device: str, event_dir: Path, dry_run: bool) -> int:
-    """Copies the event's files the phone doesn't have (by size) to
-    DEVICE_ARCHIVE/<slug>: how many it copied."""
+# A replay shows each product's scans up to the simulated now, and the loop
+# is 12 frames: a few more in case of a gap.
+FRAMES_PER_PRODUCT = 14
+# A file is named for when it was archived, a little after its scan started
+# (the time the replay goes by): take the files just after `at` too.
+ARCHIVE_LAG = timedelta(minutes=10)
+
+
+def parse_time(text: str) -> datetime:
+    """`2022-09-28T19:05Z` (or with seconds, or an offset) as UTC."""
+    return datetime.fromisoformat(text.replace("Z", "+00:00")).astimezone(timezone.utc)
+
+
+def archived_time(path: Path) -> datetime | None:
+    """`KTLX_N0Q_20130520_185100.l3`'s time."""
+    parts = path.stem.split("_")
+    try:
+        return datetime.strptime("_".join(parts[-2:]), "%Y%m%d_%H%M%S").replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
+
+def needed_files(event_dir: Path, times: list[datetime]) -> list[Path]:
+    """The event's files that replays at `times` can show: in each product's
+    directory, the newest FRAMES_PER_PRODUCT at or before each time and any
+    up to ARCHIVE_LAG after it, and every file that isn't a scan
+    (`event.json`)."""
+    wanted: set[Path] = set()
+    scans: dict[Path, list[tuple[datetime, Path]]] = {}
+    for path in event_dir.rglob("*"):
+        if not path.is_file():
+            continue
+        when = archived_time(path) if path.suffix == ".l3" else None
+        if when is None:
+            wanted.add(path)
+        else:
+            scans.setdefault(path.parent, []).append((when, path))
+    for files in scans.values():
+        files.sort()
+        for at in times:
+            before = [p for when, p in files if when <= at]
+            wanted.update(before[-FRAMES_PER_PRODUCT:])
+            wanted.update(p for when, p in files if at < when <= at + ARCHIVE_LAG)
+    return sorted(wanted)
+
+
+def push_event(device: str, event_dir: Path, times: list[datetime], dry_run: bool) -> int:
+    """Copies the files the replays at `times` need (needed_files) that the
+    phone doesn't have (by size) to DEVICE_ARCHIVE/<slug>: how many it
+    copied."""
     remote = f"{DEVICE_ARCHIVE}/{event_dir.name}"
     listing = adb(device, "shell", f"test -d {remote} && find {remote} -type f -exec stat -c '%s %n' {{}} + ; true")
     there = {}
@@ -324,11 +372,10 @@ def push_event(device: str, event_dir: Path, dry_run: bool) -> int:
         if name.startswith(remote + "/"):
             there[name[len(remote) + 1:]] = int(size)
     missing: dict[str, list[Path]] = {}
-    for path in sorted(event_dir.rglob("*")):
-        if path.is_file():
-            rel = path.relative_to(event_dir).as_posix()
-            if there.get(rel) != path.stat().st_size:
-                missing.setdefault(str(Path(rel).parent), []).append(path)
+    for path in needed_files(event_dir, times):
+        rel = path.relative_to(event_dir).as_posix()
+        if there.get(rel) != path.stat().st_size:
+            missing.setdefault(str(Path(rel).parent), []).append(path)
     count = sum(len(files) for files in missing.values())
     if not count:
         print(f"{event_dir.name}: already on {device}", flush=True)
@@ -353,7 +400,7 @@ def android_shots(
     if not dry_run:
         check_installed(device, flavor)
     for event in sorted({event for event, _ in groups}):
-        push_event(device, root / event, dry_run)
+        push_event(device, root / event, [parse_time(at) for e, at in groups if e == event], dry_run)
     made, failed = [], []
     flutter = shutil.which("flutter") or "flutter"
     for (event, at), group in groups.items():

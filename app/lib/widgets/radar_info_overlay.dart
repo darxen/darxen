@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../src/clock.dart';
-import '../src/replay.dart' show archiveTag;
 import '../src/rust/api/annotation.dart';
 import '../src/rust/api/live.dart';
 import '../src/rust/api/radar.dart';
@@ -460,10 +459,7 @@ class _RadarInfoOverlayState extends State<RadarInfoOverlay> {
     final cleared = widget.cleared;
     final warnings = widget.warnings;
     final siteLines = lines(Corner.topLeft);
-    final tag = archiveTag;
-    final topLeftLines = cleared
-        ? ['—', ?tag]
-        : [...?siteLines, ?warnings, ?tag];
+    final topLeftLines = cleared ? const ['—'] : [...?siteLines, ?warnings];
     final topLeft = topLeftLines.isEmpty ? null : topLeftLines;
     final topRight = cleared ? const ['—'] : lines(Corner.topRight);
     final bottomLeft = cleared ? null : lines(Corner.bottomLeft);
@@ -497,27 +493,39 @@ class _RadarInfoOverlayState extends State<RadarInfoOverlay> {
         return Stack(
           fit: StackFit.expand,
           children: [
-            if (topLeft != null || (legendBox != null && !compact))
+            // Side by side: a long site or warnings line wraps (after a
+            // `·`) rather than running under the top-right block.
+            if (topLeft != null || (legendBox != null && !compact) || topRight != null)
               Positioned(
                 left: left,
-                top: top,
-                child: IgnorePointer(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (topLeft != null) InfoBlock(lines: topLeft),
-                      if (!compact && topLeft != null && legendBox != null) const SizedBox(height: kInfoMargin),
-                      if (!compact && legendBox != null) legendBox,
-                    ],
-                  ),
-                ),
-              ),
-            if (topRight != null)
-              Positioned(
                 right: right,
                 top: top,
-                child: InfoBlock(lines: topRight),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.topLeft,
+                        child: IgnorePointer(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (topLeft != null) InfoBlock(lines: topLeft, wrap: true),
+                              if (!compact && topLeft != null && legendBox != null)
+                                const SizedBox(height: kInfoMargin),
+                              if (!compact && legendBox != null) legendBox,
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (topRight != null) ...[
+                      const SizedBox(width: kInfoMargin),
+                      InfoBlock(lines: topRight),
+                    ],
+                  ],
+                ),
               ),
             // The compact legend: the view's own left edge (see
             // [InfoInsets]).

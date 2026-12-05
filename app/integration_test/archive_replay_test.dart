@@ -64,13 +64,12 @@ void main() {
       () => home.sources?.activeSite == 'KMLB' && (home.sources?.active?.frames.length ?? 0) >= 6,
       'KMLB loop',
     );
-    // The info box (and its tag) comes with the first decoded frame, which
-    // takes real time: a cached archive lists the loop before that.
-    await waitFor(() => find.textContaining('Archive · Hurricane Milton').evaluate().isNotEmpty, 'the archive tag');
+    // The info box comes with the first decoded frame, which takes real
+    // time: a cached archive lists the loop before that.
+    await waitFor(() => find.textContaining('VCP').evaluate().isNotEmpty, 'the info box');
     final scan = DateTime.fromMillisecondsSinceEpoch(newestScan()! * 1000, isUtc: true);
     expect(scan.isAfter(_focus.subtract(const Duration(minutes: 10))), isTrue, reason: 'scans up to the focus: $scan');
     expect(scan.isBefore(clock.now()), isTrue, reason: 'none after the simulated now');
-    expect(find.textContaining('Archive · Hurricane Milton'), findsOneWidget);
     expect(find.textContaining('No recent scans'), findsNothing);
     await _save(tester, shot, 'build/archive_replay_kmlb.png');
 

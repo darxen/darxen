@@ -5,6 +5,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
+import '../test/radar_info_overlay_test.dart' show wrapped;
+
 const _p94Fixture = '../crates/darxen_core/tests/fixtures/p94r0-sample.sn';
 
 /// The overlay with Rust's real `annotate_frame` on decoded frames.
@@ -45,7 +47,7 @@ void main() {
       tester,
       () => find.byType(RadarInfoOverlay).evaluate().isNotEmpty,
     );
-    expect(find.text('MOCK\nVCP 215 · Precip'), findsOneWidget);
+    expect(find.text(wrapped('MOCK\nVCP 215 · Precip')), findsOneWidget);
     expect(find.text('VT 00:00:00Z\nPT 00:00:30Z\n1970-01-01'), findsOneWidget);
     expect(
       find.text(InfoBlock.breakOnlyAtSeparators('BR 0.5° · max 95 dBZ')),
@@ -62,7 +64,7 @@ void main() {
       tester,
       () => find.byType(RadarInfoOverlay).evaluate().isNotEmpty,
     );
-    final site = find.text('KTBW\nVCP 212 · Precip');
+    final site = find.text(wrapped('KTBW\nVCP 212 · Precip'));
     expect(site, findsOneWidget);
     expect(
       find.text(InfoBlock.breakOnlyAtSeparators('BR 0.5° · max 53 dBZ')),

@@ -137,6 +137,17 @@ void main() {
       expect(near, Float32List.fromList([0, 0, 1, 1]));
     });
 
+    test('a view with no scale (0×0) shows no cells, rather than throwing', () {
+      final grid = SegmentGrid(Float32List.fromList([0, 0, 1, 1]));
+      const nan = double.nan;
+      expect(grid.cellRangeFor(const Rect.fromLTRB(nan, nan, nan, nan)), CellRange.empty);
+      expect(
+        grid.cellRangeFor(const Rect.fromLTRB(double.negativeInfinity, -5, double.infinity, 5)),
+        CellRange.empty,
+      );
+      expect(grid.cellsOverlapping(const Rect.fromLTRB(-5, -5, 5, 5)), isNotEmpty);
+    });
+
     test('long segments are split so a crossing is never missed', () {
       // 400 km east-west line whose endpoints are far outside a 10 km window.
       final grid = SegmentGrid(Float32List.fromList([-200, 3, 200, 3]));

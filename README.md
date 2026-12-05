@@ -256,7 +256,7 @@ tools/screenshots.py --views render     # darxen-render's only
 tools/screenshots.py --views android    # the Play Store's, from the Android app on a USB phone
 ```
 
-The Play Store's phone and tablet pictures (`docs/screenshots/play/`) come from the Android app's profile build on a phone connected with `adb`. One phone draws every size, since the pictures are rendered offscreen at each shot's size and density. Install the phone build first (`cd app && flutter run --flavor phone --profile`, then quit it). The script copies the events into the app's own storage, skipping files already there, and runs `flutter drive` once per event and time. Pass `--device` (or set `$ANDROID_SERIAL`) when more than one device is connected.
+The Play Store's phone and tablet pictures (`docs/screenshots/play/`) come from the Android app's profile build on a phone connected with `adb`. One phone draws every size, since the pictures are rendered offscreen at each shot's size and density. Install the phone build first (`cd app && flutter run --flavor phone --profile`, then quit it). The script copies just the scans each shot's loop can show (the newest 14 of each product at its time) into the app's own storage, skipping files already there, and runs `flutter drive` once per event and time. Pass `--device` (or set `$ANDROID_SERIAL`) when more than one device is connected.
 
 After changing the bridge API in `app/rust/src/api/`, regenerate the Dart bindings with `flutter_rust_bridge_codegen generate` (from `app/`).
 

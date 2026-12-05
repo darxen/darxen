@@ -141,6 +141,10 @@ class FakeAnnotator {
 
 (int, String) est(int epochSeconds) => (-5 * 3600, 'EST');
 
+/// [text] as a wrapping [InfoBlock] shows it: line by line, breakable only
+/// at a ` · `.
+String wrapped(String text) => text.split('\n').map(InfoBlock.breakOnlyAtSeparators).join('\n');
+
 void main() {
   late FakeAnnotator annotator;
 
@@ -152,15 +156,18 @@ void main() {
     String? siteIcao,
     Widget? bottomRight,
     EdgeInsets insets = EdgeInsets.zero,
+    String? warnings,
+    double width = 800,
   }) => Directionality(
     textDirection: TextDirection.ltr,
     child: SizedBox(
-      width: 800,
+      width: width,
       height: 600,
       child: RadarInfoOverlay(
         frame: frame,
         config: config,
         siteIcao: siteIcao,
+        warnings: warnings,
         bottomRight: bottomRight,
         insets: insets,
         annotate: annotator.call,
@@ -173,10 +180,23 @@ void main() {
     find.ancestor(of: find.text(text), matching: find.byType(InfoBox)).first,
   );
 
+  testWidgets('a long warnings line wraps beside the time block on a phone', (tester) async {
+    const warnings = '⚠ 1 tornado · 1 extreme wind (IEM)';
+    final text = wrapped('MOCK\nVCP 215 · Precip\n$warnings');
+    await tester.pumpWidget(Center(child: overlay(mockFrame(), baseConfig, warnings: warnings)));
+    final oneLine = boxOf(tester, text).height;
+    await tester.pumpWidget(Center(child: overlay(mockFrame(), baseConfig, warnings: warnings, width: 380)));
+    final topLeft = boxOf(tester, text);
+    final topRight = boxOf(tester, 'VT both\ndate');
+    expect(topLeft.right, lessThanOrEqualTo(topRight.left - kInfoMargin), reason: 'no overlap');
+    expect(topLeft.top, topRight.top);
+    expect(topLeft.height, greaterThan(oneLine), reason: 'the warnings line broke after its `·`');
+  });
+
   testWidgets('puts each block in its corner', (tester) async {
     await tester.pumpWidget(overlay(mockFrame(), baseConfig));
     final screen = tester.getRect(find.byType(RadarInfoOverlay));
-    final topLeft = boxOf(tester, 'MOCK\nVCP 215 · Precip');
+    final topLeft = boxOf(tester, wrapped('MOCK\nVCP 215 · Precip'));
     final topRight = boxOf(tester, 'VT both\ndate');
     final bottomLeft = boxOf(
       tester,
@@ -346,7 +366,7 @@ void main() {
     await tester.pumpWidget(
       overlay(frame, baseConfig.copyWith(showLegend: false), siteIcao: 'TJUA'),
     );
-    expect(find.text('TJUA\nVCP 215 · Precip'), findsOneWidget);
+    expect(find.text(wrapped('TJUA\nVCP 215 · Precip')), findsOneWidget);
     await tester.pumpWidget(
       overlay(
         mockFrame(scanEpoch: 300),
@@ -383,7 +403,7 @@ void main() {
     await tester.pumpWidget(
       overlay(mockFrame(), baseConfig, insets: const EdgeInsets.fromLTRB(100, 30, 40, 10)),
     );
-    final topLeft = boxOf(tester, 'MOCK\nVCP 215 · Precip');
+    final topLeft = boxOf(tester, wrapped('MOCK\nVCP 215 · Precip'));
     final topRight = boxOf(tester, 'VT both\ndate');
     final bottomLeft = boxOf(tester, InfoBlock.breakOnlyAtSeparators('BR 0.5° · max 95 dBZ'));
     expect(topLeft.topLeft, const Offset(100 + kInfoMargin, 30 + kInfoMargin));

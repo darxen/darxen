@@ -3,29 +3,17 @@ import 'dart:convert';
 import 'package:clock/clock.dart' as pkg;
 import 'package:darxen/src/clock.dart';
 import 'package:darxen/src/replay.dart';
-import 'package:darxen/src/rust/api/replay.dart' show ReplayInfo;
 import 'package:darxen/src/warning_feed.dart';
-import 'package:darxen/widgets/radar_info_overlay.dart';
 import 'package:darxen/widgets/site_layer.dart';
-import 'package:flutter/widgets.dart';
-import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show PlatformInt64Util;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-import 'radar_info_overlay_test.dart' show FakeAnnotator, baseConfig, est, mockFrame;
 import 'site_layer_test.dart' show FakeSiteLookup, site;
 import 'warning_feed_test.dart' show FakeWarningStore;
 
 /// 2024-10-09T21:10Z: the Fort Pierce tornado.
 const focus = 1728508200;
-
-ReplayInfo milton() => ReplayInfo(
-  slug: 'milton-2024',
-  title: 'Hurricane Milton: Fort Pierce tornado and landfall',
-  sites: const ['KMLB', 'KTBW'],
-  focusEpoch: PlatformInt64Util.from(focus),
-);
 
 void main() {
   group('the app clock', () {
@@ -53,7 +41,7 @@ void main() {
 
   test('no replay without the defines; none on the web either', () {
     configureReplay(archive: '', clockSpec: '');
-    expect((replayEvent, archiveTag), (null, null));
+    expect(replayEvent, isNull);
   });
 
   test('the national map keeps the event\'s radars', () {
@@ -94,28 +82,5 @@ void main() {
     expect(asked, hasLength(4));
     await withClock(pkg.Clock.fixed(DateTime.fromMillisecondsSinceEpoch(focus * 1000)), feed.poll);
     expect(asked.last.queryParameters['ts'], '$focus');
-  });
-
-  testWidgets('the info box says a replay is a replay', (tester) async {
-    replayEventForTest = milton();
-    addTearDown(() => replayEventForTest = null);
-    expect(archiveTag, 'Archive · Hurricane Milton: Fort Pierce tornado and landfall');
-    await tester.pumpWidget(
-      Directionality(
-        textDirection: TextDirection.ltr,
-        child: SizedBox(
-          width: 800,
-          height: 600,
-          child: RadarInfoOverlay(
-            frame: mockFrame(scanEpoch: focus),
-            config: baseConfig,
-            siteIcao: 'KMLB',
-            annotate: FakeAnnotator().call,
-            localZone: est,
-          ),
-        ),
-      ),
-    );
-    expect(find.textContaining('Archive · Hurricane Milton'), findsOneWidget);
   });
 }

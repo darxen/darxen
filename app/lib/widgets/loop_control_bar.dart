@@ -15,8 +15,9 @@ const kLoopBarColor = Color(0xFF181C20);
 const kLoopBarDivider = Color(0xFF2A3038);
 
 /// Below this width the bar keeps play/pause and the timeline, and moves
-/// the rest into an overflow menu.
-const kLoopBarCompactWidth = 520.0;
+/// the rest into an overflow menu. The full bar's buttons, end labels and
+/// menus take about 590 dp, so this leaves its timeline at least 170.
+const kLoopBarCompactWidth = 760.0;
 
 const _iconColor = Color(0xFFD0D4D8);
 const _disabledColor = Color(0xFF4A5058);

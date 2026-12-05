@@ -365,9 +365,11 @@ class SegmentGrid {
   int _cell(double km) => (km / cellKm).floor();
 
   /// Cells that can hold segments intersecting [km], clipped to [bounds] so
-  /// that views larger than the data map to one stable range.
+  /// that views larger than the data map to one stable range. None for a
+  /// [km] that isn't finite: a view squeezed to 0×0 has no scale, so its
+  /// corners project to infinity or NaN (which `floor` can't take).
   CellRange cellRangeFor(Rect km) {
-    if (bounds.isEmpty) return CellRange.empty;
+    if (bounds.isEmpty || !km.isFinite) return CellRange.empty;
     final margin = cellKm / 2;
     final range = CellRange(
       math.max(_cell(km.left - margin), bounds.ix0),

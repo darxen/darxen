@@ -8,8 +8,10 @@ import 'storm_layers_menu.dart';
 
 const kProductBarHeight = 44.0;
 
-/// Below this width the toolbar is two dropdowns: product and tilt.
-const kProductBarCompactWidth = 520.0;
+/// Below this width the toolbar is two dropdowns: product and tilt. The
+/// chips, the More and Tilt menus and the storm layers need about 560 dp,
+/// so a 7" tablet in portrait (600 dp) gets the dropdowns too.
+const kProductBarCompactWidth = 640.0;
 
 /// The three everyday products: always a chip.
 const quickFamilies = [Family.reflectivity, Family.velocity, Family.stormRelativeVelocity];

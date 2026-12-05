@@ -15,14 +15,6 @@ const clockDefine = String.fromEnvironment('DARXEN_CLOCK');
 rust.ReplayInfo? get replayEvent => _event;
 rust.ReplayInfo? _event;
 
-/// The info box's tag: `Archive · Hurricane Ian landfall`, so replayed data
-/// can't pass for live.
-String? get archiveTag {
-  final event = _event;
-  if (event == null) return null;
-  return 'Archive · ${event.title.isEmpty ? event.slug : event.title}';
-}
-
 /// Sets the replay mode from the defines, in Rust (which fetches) and in
 /// the app's [clock]. Call after `RustLib.init`, before anything fetches.
 /// Nothing to do without them (and on the web, which has no replay yet).
@@ -38,7 +30,3 @@ void configureReplay({String archive = archiveDefine, String clockSpec = clockDe
     );
   }
 }
-
-/// For tests: a replayed event without Rust.
-@visibleForTesting
-set replayEventForTest(rust.ReplayInfo? event) => _event = event;
