@@ -3,6 +3,7 @@
 use shapefile::record::{traits::HasXY, GenericBBox};
 
 use super::{LineSegments, OverlayError};
+use crate::geo::LatLon;
 
 /// Mean Earth radius (IUGG), kilometres.
 pub const EARTH_RADIUS_KM: f64 = 6_371.008_8;
@@ -105,11 +106,11 @@ impl RadarProjection {
     }
 
     /// The inverse of [`project`](Self::project): radar-relative km back to
-    /// (`lon_deg`, `lat_deg`), longitude in [−180, 180]. The site at ρ = 0.
-    pub fn unproject(&self, dx_km: f64, dy_km: f64) -> (f64, f64) {
+    /// a position, longitude in [−180, 180]. The site at ρ = 0.
+    pub fn unproject(&self, dx_km: f64, dy_km: f64) -> LatLon {
         let rho = dx_km.hypot(dy_km);
         if rho == 0.0 {
-            return (self.lon0_deg, self.lat0.to_degrees());
+            return LatLon::new(self.lat0.to_degrees(), self.lon0_deg);
         }
         let c = rho / EARTH_RADIUS_KM;
         let theta = dx_km.atan2(dy_km);
@@ -117,7 +118,7 @@ impl RadarProjection {
         let lat = (self.sin_lat0 * cos_c + self.cos_lat0 * sin_c * theta.cos()).clamp(-1.0, 1.0).asin();
         let dlon = (theta.sin() * sin_c * self.cos_lat0).atan2(cos_c - self.sin_lat0 * lat.sin());
         let lon = (self.lon0_deg + dlon.to_degrees() + 180.0).rem_euclid(360.0) - 180.0;
-        (lon, lat.to_degrees())
+        LatLon::new(lat.to_degrees(), lon)
     }
 
     /// How far from the site geometry is kept.

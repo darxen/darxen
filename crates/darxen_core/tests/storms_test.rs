@@ -8,7 +8,7 @@
 
 use darxen_core::{
     radar::{self, graphic::GraphicPacket, symbology, Level3Product},
-    storms::{az_ran_nmi, StormProduct, StormScene},
+    storms::{MesoKind, Movement, Point, StormId, StormProduct, StormScene},
 };
 
 fn fixture(name: &str) -> Vec<u8> {
@@ -28,8 +28,8 @@ fn moore() -> StormScene {
     )
 }
 
-fn id(s: &str) -> [u8; 2] {
-    s.as_bytes().try_into().unwrap()
+fn id(s: &str) -> StormId {
+    StormId::parse(s).unwrap()
 }
 
 #[test]
@@ -39,15 +39,15 @@ fn sti_cells_and_tracks() {
     let symbology = sti.symbology.as_ref().unwrap();
     assert!(symbology.skipped_packets.is_empty());
     let scene = StormScene::from_products(Some(&sti), None, None, None);
-    assert_eq!(scene.volume.unwrap().to_rfc3339(), "2013-05-20T20:20:58+00:00");
-    assert_eq!(scene.cells.len(), 24);
+    assert_eq!(scene.volume().unwrap().to_rfc3339(), "2013-05-20T20:20:58+00:00");
+    assert_eq!(scene.cells().len(), 24);
 
     let y1 = scene.cell(id("Y1")).unwrap();
     assert_eq!(y1.past.len(), 3);
     assert_eq!(y1.forecast.len(), 4);
-    assert_eq!(y1.movement, Some((249.0, 21.0)));
+    assert_eq!(y1.movement, Some(Movement { from_deg: 249.0, speed_kt: 21.0 }));
     // The forecast runs away from the current position, 15 minutes apart.
-    let step = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).hypot(a.1 - b.1);
+    let step = |a: Point, b: Point| a.distance_km(b);
     assert!(step(y1.at, y1.forecast[0]) > 5.0);
     assert!(step(y1.forecast[0], y1.forecast[3]) > step(y1.at, y1.forecast[0]));
 
@@ -64,8 +64,8 @@ fn cell_positions_match_the_table() {
     let sti = load("ktlx-58sti.l3");
     let scene = StormScene::from_products(Some(&sti), None, None, None);
     let rows: Vec<String> = sti.tabular.as_ref().unwrap().lines().map(str::to_owned).collect();
-    for cell in &scene.cells {
-        let name = cell.id_str();
+    for cell in scene.cells() {
+        let name = cell.id.to_string();
         let row = rows
             .iter()
             .find(|l| l.split_whitespace().next() == Some(name.as_str()) && l.contains('/'))
@@ -73,7 +73,8 @@ fn cell_positions_match_the_table() {
         let az_ran = row.replace("/ ", "/").replace("/ ", "/");
         let (az, ran) = az_ran.split_whitespace().nth(1).unwrap().split_once('/').unwrap();
         let (az, ran): (f32, f32) = (az.parse().unwrap(), ran.parse().unwrap());
-        let (got_az, got_ran) = az_ran_nmi(cell.at);
+        let got = cell.at.az_ran();
+        let (got_az, got_ran) = (got.az_deg, got.range_nmi);
         let d_az = (got_az - az + 540.0).rem_euclid(360.0) - 180.0;
         assert!(d_az.abs() <= 1.0, "{name}: {got_az:.1}° where the table has {az}°");
         assert!((got_ran - ran).abs() <= 1.0, "{name}: {got_ran:.1} nmi where the table has {ran}");
@@ -101,21 +102,21 @@ fn hail() {
     // Beyond the algorithm's range (−999): unknown, as the table says.
     let e1 = scene.cell(id("E1")).unwrap().hail.unwrap();
     assert_eq!((e1.poh, e1.posh), (None, None));
-    assert!(scene.cells.iter().all(|c| c.hail.is_some()));
+    assert!(scene.cells().iter().all(|c| c.hail.is_some()));
 }
 
 #[test]
 fn mesocyclones() {
     let scene = moore();
-    let mesos: Vec<_> = scene.cells.iter().flat_map(|c| &c.mesos).chain(&scene.orphan_mesos).collect();
+    let mesos: Vec<_> = scene.mesos().collect();
     assert_eq!(mesos.len(), 4);
-    assert!(scene.orphan_mesos.is_empty());
+    assert!(scene.orphan_mesos().is_empty());
 
     let y1 = scene.cell(id("Y1")).unwrap();
     let ids: Vec<_> = y1.mesos.iter().map(|m| m.circ_id).collect();
     assert_eq!(ids, [Some(992), Some(61)]);
     let m992 = &y1.mesos[0];
-    assert_eq!((m992.kind, m992.rank, m992.radius_km), (9, Some(10), 3.75));
+    assert_eq!((m992.kind, m992.rank, m992.radius_km), (MesoKind::LowBased, Some(10), 3.75));
     assert!(m992.strong());
     assert_eq!(m992.past.len(), 9);
     assert_eq!(m992.forecast.len(), 6);
@@ -123,7 +124,7 @@ fn mesocyclones() {
     // Circulation 10: rank 7, elevated, in M0 (the Moore storm).
     let m0 = scene.cell(id("M0")).unwrap();
     assert_eq!(m0.mesos.len(), 1);
-    assert_eq!((m0.mesos[0].circ_id, m0.mesos[0].kind, m0.mesos[0].rank), (Some(10), 10, Some(7)));
+    assert_eq!((m0.mesos[0].circ_id, m0.mesos[0].kind, m0.mesos[0].rank), (Some(10), MesoKind::Elevated, Some(7)));
     assert!(!m0.mesos[0].strong());
 }
 
@@ -133,20 +134,20 @@ fn newer_md_ranks_with_low_level_marks() {
     let scene = StormScene::from_products(None, None, Some(&md), None);
     // No STI: every circulation is an orphan, still with the table's rank
     // and storm.
-    let m884 = scene.orphan_mesos.iter().find(|m| m.circ_id == Some(884)).unwrap();
+    let m884 = scene.orphan_mesos().iter().find(|m| m.circ_id == Some(884)).unwrap();
     assert_eq!(m884.rank, Some(9));
     assert_eq!(m884.storm_id, Some(id("V2")));
-    let m547 = scene.orphan_mesos.iter().find(|m| m.circ_id == Some(547)).unwrap();
+    let m547 = scene.orphan_mesos().iter().find(|m| m.circ_id == Some(547)).unwrap();
     assert_eq!((m547.rank, m547.storm_id), (Some(5), Some(id("S6"))));
 }
 
 #[test]
 fn tvs() {
     let scene = moore();
-    assert!(scene.orphan_tvs.is_empty());
+    assert!(scene.orphan_tvs().is_empty());
     assert_eq!(scene.cell(id("M0")).unwrap().tvs.len(), 2);
     assert_eq!(scene.cell(id("D0")).unwrap().tvs.len(), 1);
-    assert!(scene.cells.iter().flat_map(|c| &c.tvs).all(|t| !t.elevated));
+    assert!(scene.tvs().all(|t| !t.elevated));
 }
 
 /// A TVS product without detections has no symbology block at all.
@@ -156,13 +157,13 @@ fn no_tvs_is_no_symbology_block() {
     assert!(tvs.symbology.is_none());
     assert!(tvs.tabular.is_some());
     let scene = StormScene::from_products(None, None, None, Some(&tvs));
-    assert!(scene.orphan_tvs.is_empty());
+    assert!(scene.orphan_tvs().is_empty());
 }
 
 #[test]
 fn table_rows_for_a_storm() {
     let scene = moore();
-    let rows = scene.rows_for("M0");
+    let rows = scene.rows_for(id("M0"));
     let products: Vec<_> = rows.iter().map(|r| r.product).collect();
     assert_eq!(products, [StormProduct::Sti, StormProduct::Hail, StormProduct::Meso, StormProduct::Tvs]);
     let sti = &rows[0];
@@ -171,7 +172,7 @@ fn table_rows_for_a_storm() {
     assert!(sti.header[1].contains("AZRAN"));
     assert!(rows[2].rows[0].starts_with("  10  270/ 10  7  M0"));
     assert_eq!(rows[3].rows.len(), 2);
-    assert!(scene.rows_for("Z9").is_empty());
+    assert!(scene.rows_for(id("Z9")).is_empty());
 }
 
 #[test]
@@ -214,11 +215,11 @@ fn hand_made_packets() {
     assert_eq!(
         symbology.graphics,
         [
-            GraphicPacket::Tvs { at: (10.0, -2.0), elevated: true },
-            GraphicPacket::Tvs { at: (1.0, 1.0), elevated: false },
-            GraphicPacket::Tvs { at: (-1.0, -1.0), elevated: false },
-            GraphicPacket::Hail { at: (2.0, 2.0), poh: None, posh: None, max_size_in: None },
-            GraphicPacket::SpecialSymbol { at: (0.0, 0.0), symbol: "\"".to_owned() },
+            GraphicPacket::Tvs { at: Point::new(10.0, -2.0), elevated: true },
+            GraphicPacket::Tvs { at: Point::new(1.0, 1.0), elevated: false },
+            GraphicPacket::Tvs { at: Point::new(-1.0, -1.0), elevated: false },
+            GraphicPacket::Hail { at: Point::new(2.0, 2.0), poh: None, posh: None, max_size_in: None },
+            GraphicPacket::SpecialSymbol { at: Point::new(0.0, 0.0), symbol: "\"".to_owned() },
         ]
     );
 }
@@ -238,6 +239,16 @@ fn truncated_products_never_panic() {
             let _ = radar::parse(&damaged);
         }
     }
+}
+
+#[test]
+fn storm_ids() {
+    assert_eq!(id("C0").to_string(), "C0");
+    assert_eq!(StormId::parse("c0"), None);
+    assert_eq!(StormId::parse("C10"), None);
+    assert_eq!(MesoKind::from_point_feature(9), Some(MesoKind::LowBased));
+    assert_eq!(MesoKind::from_point_feature(3), Some(MesoKind::Legacy(3)));
+    assert_eq!(MesoKind::from_point_feature(5), None);
 }
 
 #[test]

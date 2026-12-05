@@ -9,7 +9,7 @@ import 'rust/api/sites.dart' show GeoPoint, RadarSiteInfo, SiteMatchInfo;
 export 'rust/api/overlay.dart' show CityMatch;
 export 'rust/api/sites.dart' show GeoPoint, RadarSiteInfo, SiteMatchInfo, SiteMatchReason, SiteNetwork;
 
-/// Great-circle distance on a 6371 km sphere, as `sites::haversine_km`.
+/// Great-circle distance on a 6371 km sphere, as `geo::LatLon::distance_km`.
 double distanceKm(double lat1, double lon1, double lat2, double lon2) {
   double rad(double d) => d * math.pi / 180;
   final dp = rad(lat2 - lat1);

@@ -6,8 +6,8 @@
 //! cache paths here (`webcache://` paths on the web).
 
 use darxen_core::{
-    radar::{self, graphic::Point},
-    storms::{az_ran_nmi, HailLevel, MesoInfo, StormProduct, StormScene, TvsInfo},
+    radar,
+    storms::{HailLevel, MesoInfo, Point, StormProduct, StormScene, TvsInfo},
 };
 
 use super::radar::read_frame_bytes;
@@ -125,29 +125,30 @@ pub fn parse_storm_scene(paths: Vec<String>) -> Result<StormSceneDto, String> {
 }
 
 fn flat(points: &[Point]) -> Vec<f32> {
-    points.iter().flat_map(|&(x, y)| [x, y]).collect()
-}
-
-fn id_text(id: [u8; 2]) -> String {
-    String::from_utf8_lossy(&id).into_owned()
+    points.iter().flat_map(|p| [p.x_km, p.y_km]).collect()
 }
 
 fn meso_dto(m: &MesoInfo) -> StormMesoDto {
     StormMesoDto {
-        x_km: m.at.0,
-        y_km: m.at.1,
+        x_km: m.at.x_km,
+        y_km: m.at.y_km,
         radius_km: m.radius_km,
         rank: m.rank,
         strong: m.strong(),
         circ_id: m.circ_id,
-        storm_id: m.storm_id.map(id_text),
+        storm_id: m.storm_id.map(|id| id.to_string()),
         past: flat(&m.past),
         forecast: flat(&m.forecast),
     }
 }
 
 fn tvs_dto(t: &TvsInfo) -> StormTvsDto {
-    StormTvsDto { x_km: t.at.0, y_km: t.at.1, elevated: t.elevated, storm_id: t.storm_id.map(id_text) }
+    StormTvsDto {
+        x_km: t.at.x_km,
+        y_km: t.at.y_km,
+        elevated: t.elevated,
+        storm_id: t.storm_id.map(|id| id.to_string()),
+    }
 }
 
 fn title(product: StormProduct) -> &'static str {
@@ -161,10 +162,10 @@ fn title(product: StormProduct) -> &'static str {
 
 fn scene_dto(scene: &StormScene) -> StormSceneDto {
     let cells = scene
-        .cells
+        .cells()
         .iter()
         .map(|c| {
-            let (azimuth_deg, range_nmi) = az_ran_nmi(c.at);
+            let az_ran = c.at.az_ran();
             let level = c.hail.and_then(|h| h.level());
             let severity = if !c.tvs.is_empty() {
                 "tvs"
@@ -177,22 +178,21 @@ fn scene_dto(scene: &StormScene) -> StormSceneDto {
                     None => "none",
                 }
             };
-            let id = c.id_str();
             StormCellDto {
                 tables: scene
-                    .rows_for(&id)
+                    .rows_for(c.id)
                     .into_iter()
                     .map(|t| StormTableDto { title: title(t.product).to_owned(), header: t.header, rows: t.rows })
                     .collect(),
-                id,
-                x_km: c.at.0,
-                y_km: c.at.1,
-                azimuth_deg,
-                range_nmi,
+                id: c.id.to_string(),
+                x_km: c.at.x_km,
+                y_km: c.at.y_km,
+                azimuth_deg: az_ran.az_deg,
+                range_nmi: az_ran.range_nmi,
                 past: flat(&c.past),
                 forecast: flat(&c.forecast),
-                movement_from_deg: c.movement.map(|m| m.0),
-                movement_kts: c.movement.map(|m| m.1),
+                movement_from_deg: c.movement.map(|m| m.from_deg),
+                movement_kts: c.movement.map(|m| m.speed_kt),
                 poh: c.hail.and_then(|h| h.poh),
                 posh: c.hail.and_then(|h| h.posh),
                 max_hail_in: c.hail.and_then(|h| h.max_size_in),
@@ -210,10 +210,10 @@ fn scene_dto(scene: &StormScene) -> StormSceneDto {
         })
         .collect();
     StormSceneDto {
-        volume_epoch: scene.volume.map(|v| v.timestamp()),
+        volume_epoch: scene.volume().map(|v| v.timestamp()),
         cells,
-        mesos: scene.cells.iter().flat_map(|c| &c.mesos).chain(&scene.orphan_mesos).map(meso_dto).collect(),
-        tvs: scene.cells.iter().flat_map(|c| &c.tvs).chain(&scene.orphan_tvs).map(tvs_dto).collect(),
+        mesos: scene.mesos().map(meso_dto).collect(),
+        tvs: scene.tvs().map(tvs_dto).collect(),
     }
 }
 

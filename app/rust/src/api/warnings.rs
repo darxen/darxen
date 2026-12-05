@@ -8,6 +8,7 @@
 
 use darxen_core::{
     overlay::{MapExtent, RadarProjection},
+    radar::graphic::Point,
     warnings::{self, Warning, WarningSource, WarningTimeline},
 };
 use darxen_fetch::chrono::DateTime;
@@ -147,7 +148,7 @@ impl WarningSet {
     ) -> Result<Option<WarningDetail>, String> {
         let projection = projection(site_lat, site_lon)?;
         let active = self.timeline.active_at(at(epoch_secs)?);
-        Ok(active.into_iter().rev().find(|w| w.contains_km(&projection, x_km, y_km)).map(detail))
+        Ok(active.into_iter().rev().find(|w| w.contains(&projection, Point::new(x_km, y_km))).map(detail))
     }
 }
 
@@ -162,7 +163,7 @@ fn shape(w: &Warning, projection: &RadarProjection) -> WarningShape {
         color: argb(style.color),
         width_px: style.width_px,
         fill_alpha: style.fill_alpha,
-        ring_km: w.project(projection).into_iter().flat_map(|(x, y)| [x, y]).collect(),
+        ring_km: w.project(projection).into_iter().flat_map(|p| [p.x_km, p.y_km]).collect(),
         headline: w.headline.clone(),
         expires_epoch: w.expires.timestamp(),
         source: source_name(w.source),

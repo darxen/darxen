@@ -7,7 +7,7 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `flat`, `id_text`, `meso_dto`, `scene_dto`, `title`, `tvs_dto`
+// These functions are ignored because they are not marked as `pub`: `flat`, `meso_dto`, `scene_dto`, `title`, `tvs_dto`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 
 /// Joins the storm products at `paths` (any of 58, 59, 141 and 61, from

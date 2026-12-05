@@ -6,6 +6,8 @@
 
 use thiserror::Error;
 
+use crate::geo::LatLon;
+
 use super::{
     pdb::{OperationalMode, ProductDescription},
     palette::palette,
@@ -115,9 +117,8 @@ pub struct RadarMetadata {
     pub mode: OperationalMode,
     /// Elevation angle (HW30 ÷ 10); `None` for the whole-volume grids.
     pub elevation_deg: Option<f32>,
-    /// The layer of a layer reflectivity product: bottom and top, kft
-    /// (HW48 / HW49).
-    pub layer_kft: Option<(u16, u16)>,
+    /// The layer of a layer reflectivity product (HW48 / HW49).
+    pub layer: Option<LayerKft>,
     /// Volume scan start, Unix seconds (UTC).
     pub volume_scan_epoch: i64,
     /// Product generation time, Unix seconds (UTC).
@@ -133,6 +134,13 @@ pub struct RadarMetadata {
     pub max_value: Option<MaxValue>,
     /// How levels map to values.
     pub value_scale: ValueScale,
+}
+
+/// The heights a layer product covers, thousands of feet above sea level.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LayerKft {
+    pub bottom_kft: u16,
+    pub top_kft: u16,
 }
 
 /// A product's maximum value (or range), from PDB HW47/HW48 (ICD Table V).
@@ -346,7 +354,7 @@ impl RadarRaster {
                 vcp: 215,
                 mode: OperationalMode::Precipitation,
                 elevation_deg: Some(0.5),
-                layer_kft: None,
+                layer: None,
                 volume_scan_epoch: 0,
                 generation_epoch: Some(30),
                 volume_scan_number: 1,
@@ -464,11 +472,11 @@ fn metadata(pdb: &ProductDescription, info: &ProductInfo, awips_site: &str, valu
     // The radar's own location names it, which also covers non-CONUS ids
     // (TJUA, PHKI, PGUA) the AWIPS id cannot; the K/T rule is the fallback
     // for radars missing from the site table.
-    let (lat, lon) = (pdb.latitude_deg(), pdb.longitude_deg());
+    let at = LatLon::new(pdb.latitude_deg(), pdb.longitude_deg());
     // The grids come from both networks: any listed radar there will do.
-    let listed = crate::sites::nearest_on(info.network, lat, lon, 3.0)
-        .or_else(|| info.is_grid().then(|| crate::sites::nearest(lat, lon, 3.0)).flatten())
-        .map(|(site, _)| site.icao.clone());
+    let listed = crate::sites::nearest_on(info.network, at, 3.0)
+        .or_else(|| info.is_grid().then(|| crate::sites::nearest(at, 3.0)).flatten())
+        .map(|n| n.site.icao.clone());
     let site_icao = match (listed, awips_site, info.network) {
         (Some(icao), _, _) => icao,
         (None, "UNKNOWN", _) => awips_site.to_owned(),
@@ -490,7 +498,8 @@ fn metadata(pdb: &ProductDescription, info: &ProductInfo, awips_site: &str, valu
         MaxField::Vil => Some(MaxValue::Vil { kg_per_m2: hw47 }),
     };
     // Layer reflectivity: HW48 / HW49 are the layer's bottom and top, kft.
-    let layer_kft = (info.family == ProductFamily::LayerReflectivity).then_some((pdb.p5, pdb.p6));
+    let layer = (info.family == ProductFamily::LayerReflectivity)
+        .then_some(LayerKft { bottom_kft: pdb.p5, top_kft: pdb.p6 });
     RadarMetadata {
         site_icao,
         product_code: pdb.product_code,
@@ -500,7 +509,7 @@ fn metadata(pdb: &ProductDescription, info: &ProductInfo, awips_site: &str, valu
         // (Figure 3-6), which every radial product in the table is. The
         // grids cover the whole volume.
         elevation_deg: (!info.is_grid()).then(|| f32::from(pdb.p3 as i16) / 10.0),
-        layer_kft,
+        layer,
         volume_scan_epoch: pdb.volume_scan_timestamp().map_or(0, |t| t.timestamp()),
         generation_epoch: pdb.generation_timestamp().map(|t| t.timestamp()),
         volume_scan_number: pdb.volume_scan_number,

@@ -1,6 +1,8 @@
 //! ZIP code centroids: the Census ZCTA gazetteer's internal points, embedded
 //! as `data/zcta.bin` (see `data/README.md`) and searched in place.
 
+use crate::geo::LatLon;
+
 /// The table: `DXZC`, `u16` version, `u32` count, then sorted 12-byte
 /// records (`u32` ZIP, `i32` lat × 1e5, `i32` lon × 1e5), little-endian.
 static TABLE: &[u8] = include_bytes!("../data/zcta.bin");
@@ -22,8 +24,8 @@ pub fn count() -> usize {
     records().len() / RECORD
 }
 
-/// The centroid of ZIP code `zip` (five digits), as (lat, lon) degrees.
-pub fn centroid(zip: &str) -> Option<(f64, f64)> {
+/// The centroid of ZIP code `zip` (five digits).
+pub fn centroid(zip: &str) -> Option<LatLon> {
     let zip = zip.trim();
     if zip.len() != 5 || !zip.bytes().all(|b| b.is_ascii_digit()) {
         return None;
@@ -39,7 +41,7 @@ pub fn centroid(zip: &str) -> Option<(f64, f64)> {
             std::cmp::Ordering::Greater => hi = mid,
             std::cmp::Ordering::Equal => {
                 let degrees = |at| f64::from(i32::from_le_bytes(word(record, at))) / 1e5;
-                return Some((degrees(4), degrees(8)));
+                return Some(LatLon::new(degrees(4), degrees(8)));
             }
         }
     }

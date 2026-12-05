@@ -42,7 +42,9 @@ use binrw::BinRead;
 pub use cuts::{classify_cuts, CutKey, CutKind};
 pub use error::ParseError;
 pub use product_info::{ProductFamily, Units};
-pub use raster::{Level, MaxValue, RadarMetadata, RadarRaster, RasterError, SweepGeometry, Threshold, ValueScale};
+pub use raster::{
+    LayerKft, Level, MaxValue, RadarMetadata, RadarRaster, RasterError, SweepGeometry, Threshold, ValueScale,
+};
 pub use summary::{
     list_frames, parse_summary, read_summary, FrameListing, FrameSummary, ListedFrame, SUMMARY_READ_BYTES,
 };
@@ -74,6 +76,13 @@ pub struct Level3Product {
     pub graphic: Option<GraphicBlock>,
     /// Tabular Alphanumeric Block, if the product has one.
     pub tabular: Option<TabularBlock>,
+}
+
+impl Level3Product {
+    /// The symbology block's graphic packets (none without one).
+    pub fn graphics(&self) -> &[graphic::GraphicPacket] {
+        self.symbology.as_ref().map_or(&[], |s| s.graphics.as_slice())
+    }
 }
 
 /// Reads the Message Header and PDB from a message that starts at HW1

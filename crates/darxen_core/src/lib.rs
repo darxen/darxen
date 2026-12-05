@@ -6,6 +6,7 @@
 //!   radar-centred kilometre frame as the sweep.
 //! * [`annotation`]: the text and colour legend displays draw over a sweep.
 //! * [`animation`]: how long each frame of a loop is shown.
+//! * [`geo`]: positions on the Earth ([`geo::LatLon`]).
 //! * [`sites`]: every WSR-88D and TDWR radar site, and searching them.
 //! * [`zip`]: ZIP code centroids.
 //! * [`warnings`]: NWS storm-based warning polygons, replayed by time.
@@ -28,6 +29,7 @@
 
 pub mod animation;
 pub mod annotation;
+pub mod geo;
 pub mod overlay;
 pub mod radar;
 pub mod sites;

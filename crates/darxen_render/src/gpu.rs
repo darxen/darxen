@@ -105,7 +105,7 @@ fn check_style(style: &crate::LineStyle) -> Result<(), RenderError> {
     {
         return Err(RenderError::InvalidStyle(format!("dash lengths must be positive, got {on}/{off}")));
     }
-    if let Some((_, width)) = style.casing
+    if let Some(width) = style.casing.map(|c| c.width_px)
         && !(width.is_finite() && width >= 0.0)
     {
         return Err(RenderError::InvalidStyle(format!("casing width must be non-negative, got {width}")));
@@ -387,7 +387,7 @@ impl Renderer {
                 None => LayerGeometry::Solid(self.segments(&coords).expect("checked non-empty")),
             };
             layers.push(SiteLayer {
-                casing: style.casing.map(|(color, width)| self.casing_style(style, color, width)),
+                casing: style.casing.map(|c| self.casing_style(style, c.color, c.width_px)),
                 style: self.line_style(style),
                 geometry,
             });
@@ -491,7 +491,7 @@ impl Renderer {
         for l in lines {
             check_style(&l.style)?;
             let Some(segments) = self.segments(&l.segments_km) else { continue };
-            let casing = l.style.casing.map(|(color, width)| self.casing_style(l.style, color, width));
+            let casing = l.style.casing.map(|c| self.casing_style(l.style, c.color, c.width_px));
             frame_lines.push((casing, self.line_style(l.style), segments));
         }
 

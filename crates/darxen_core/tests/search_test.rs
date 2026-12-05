@@ -2,7 +2,8 @@
 
 use darxen_core::{
     radar::product_info::Network,
-    sites::{self, haversine_km, MatchReason, NEARBY_COUNT},
+    geo::LatLon,
+    sites::{self, MatchReason, NEARBY_COUNT},
     zip,
 };
 
@@ -13,8 +14,8 @@ fn icaos(matches: &[sites::SiteMatch]) -> Vec<&str> {
 #[test]
 fn zip_centroids() {
     // The Tampa ZCTA's internal point in the 2026 gazetteer.
-    let (lat, lon) = zip::centroid("33612").expect("33612");
-    assert!(haversine_km(lat, lon, 28.050827, -82.449573) < 5.0, "({lat}, {lon})");
+    let c = zip::centroid("33612").expect("33612");
+    assert!(c.distance_km(LatLon::new(28.050827, -82.449573)) < 5.0, "{c:?}");
     assert_eq!(zip::centroid("00000"), None);
 }
 
@@ -62,7 +63,7 @@ fn ids_and_names() {
 #[test]
 fn exact_ids_come_first_then_prefixes_then_names_each_by_distance() {
     // Near Tampa, `tampa` names TTPA and KTBW's area; ordered by distance.
-    let near = Some((28.05, -82.45));
+    let near = Some(LatLon::new(28.05, -82.45));
     let tampa = sites::search("tampa", near, 10);
     let d: Vec<f64> = tampa.iter().map(|m| m.distance_km.unwrap()).collect();
     assert!(d.windows(2).all(|w| w[0] <= w[1]), "{d:?}");
@@ -73,7 +74,7 @@ fn exact_ids_come_first_then_prefixes_then_names_each_by_distance() {
 
 #[test]
 fn an_empty_query_near_a_point_lists_the_nearest() {
-    let near = (35.33, -97.28);
+    let near = LatLon::new(35.33, -97.28);
     let found = sites::search("", Some(near), 20);
     assert_eq!(found.len(), NEARBY_COUNT);
     assert_eq!(found[0].site.icao, "KTLX");
@@ -89,8 +90,8 @@ fn automatic_selection_prefers_wsr88d() {
     // Charlotte's TDWR is 131 km closer than any WSR-88D at its own site:
     // under 150, so the WSR-88D wins.
     let tclt = sites::by_icao("TCLT").unwrap();
-    let (site, _) = sites::nearest_preferring(tclt.lat_deg, tclt.lon_deg).unwrap();
+    let site = sites::nearest_preferring(tclt.location()).unwrap().site;
     assert_eq!(site.network, Network::Wsr88d, "{}", site.icao);
     // In Tampa, KTBW.
-    assert_eq!(sites::nearest_preferring(28.05, -82.45).unwrap().0.icao, "KTBW");
+    assert_eq!(sites::nearest_preferring(LatLon::new(28.05, -82.45)).unwrap().site.icao, "KTBW");
 }

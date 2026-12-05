@@ -513,7 +513,7 @@ fn load_storms(input: &Input, frames: usize) -> Result<Vec<(i64, StormScene)>, S
     eprintln!(
         "storms: {} volumes, {} cells in the newest",
         scenes.len(),
-        scenes.last().map_or(0, |(_, s)| s.cells.len())
+        scenes.last().map_or(0, |(_, s)| s.cells().len())
     );
     Ok(scenes)
 }

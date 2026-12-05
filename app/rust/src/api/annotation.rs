@@ -6,7 +6,7 @@
 
 use darxen_core::{
     annotation as shared,
-    radar::{CutKind, MaxValue, RadarMetadata, ValueScale, pdb::OperationalMode},
+    radar::{CutKind, LayerKft, MaxValue, RadarMetadata, ValueScale, pdb::OperationalMode},
 };
 
 /// What a frame is within its loop (`darxen_core::radar::CutKind`):
@@ -259,8 +259,8 @@ impl From<&RadarMetadata> for FrameInfo {
             max_zdr_db: None,
             max_echo_top_kft: None,
             max_vil_kg_per_m2: None,
-            layer_bottom_kft: m.layer_kft.map(|(bottom, _)| bottom),
-            layer_top_kft: m.layer_kft.map(|(_, top)| top),
+            layer_bottom_kft: m.layer.map(|l| l.bottom_kft),
+            layer_top_kft: m.layer.map(|l| l.top_kft),
             scale_kind: ScaleKind::Categorical,
             scale_a: 0.0,
             scale_b: 0.0,
@@ -336,7 +336,10 @@ impl From<FrameInfo> for RadarMetadata {
             vcp: i.vcp,
             mode: OperationalMode::from(i.operational_mode),
             elevation_deg: i.elevation_deg,
-            layer_kft: i.layer_bottom_kft.zip(i.layer_top_kft),
+            layer: i
+                .layer_bottom_kft
+                .zip(i.layer_top_kft)
+                .map(|(bottom_kft, top_kft)| LayerKft { bottom_kft, top_kft }),
             volume_scan_epoch: i.volume_scan_epoch,
             generation_epoch: i.generation_epoch,
             volume_scan_number: i.volume_scan_number,

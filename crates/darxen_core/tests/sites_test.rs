@@ -62,7 +62,8 @@ fn fixture_metadata_names_sites_from_the_table() {
         let bytes = std::fs::read(format!("{}/tests/fixtures/{file}", env!("CARGO_MANIFEST_DIR"))).unwrap();
         let raster = RadarRaster::from_product(&radar::parse(&bytes).unwrap()).unwrap();
         assert_eq!(raster.metadata.site_icao, icao, "{file}");
-        let (nearest, km) = sites::nearest(raster.site_lat, raster.site_lon, 3.0).unwrap();
+        let found = sites::nearest(darxen_core::geo::LatLon::new(raster.site_lat, raster.site_lon), 3.0).unwrap();
+        let (nearest, km) = (found.site, found.distance_km);
         assert_eq!(nearest.icao, icao, "{file}: {km} km from the listed site");
     }
 }

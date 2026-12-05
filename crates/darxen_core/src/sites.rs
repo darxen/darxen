@@ -6,6 +6,8 @@
 
 use std::sync::LazyLock;
 
+use crate::geo::LatLon;
+
 use crate::radar::product_info::Network;
 
 /// One radar site.
@@ -42,54 +44,54 @@ pub fn by_icao(id: &str) -> Option<&'static RadarSite> {
     }
 }
 
-/// The site closest to (`lat`, `lon`) within `max_km`, and its distance.
-pub fn nearest(lat: f64, lon: f64, max_km: f64) -> Option<(&'static RadarSite, f64)> {
-    nearest_where(lat, lon, max_km, |_| true)
+impl RadarSite {
+    /// Where the radar is.
+    pub fn location(&self) -> LatLon {
+        LatLon::new(self.lat_deg, self.lon_deg)
+    }
+}
+
+/// A site found near a position, and how far from it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct NearestSite {
+    pub site: &'static RadarSite,
+    pub distance_km: f64,
+}
+
+/// The site closest to `at` within `max_km`.
+pub fn nearest(at: LatLon, max_km: f64) -> Option<NearestSite> {
+    nearest_where(at, max_km, |_| true)
 }
 
 /// [`nearest`] among the sites of one network.
-pub fn nearest_on(network: Network, lat: f64, lon: f64, max_km: f64) -> Option<(&'static RadarSite, f64)> {
-    nearest_where(lat, lon, max_km, |s| s.network == network)
+pub fn nearest_on(network: Network, at: LatLon, max_km: f64) -> Option<NearestSite> {
+    nearest_where(at, max_km, |s| s.network == network)
 }
 
-fn nearest_where(
-    lat: f64,
-    lon: f64,
-    max_km: f64,
-    keep: impl Fn(&RadarSite) -> bool,
-) -> Option<(&'static RadarSite, f64)> {
+fn nearest_where(at: LatLon, max_km: f64, keep: impl Fn(&RadarSite) -> bool) -> Option<NearestSite> {
     all()
         .iter()
         .filter(|s| keep(s))
-        .map(|s| (s, haversine_km(lat, lon, s.lat_deg, s.lon_deg)))
-        .filter(|&(_, d)| d <= max_km)
-        .min_by(|a, b| a.1.total_cmp(&b.1))
-}
-
-/// Great-circle distance on a 6371 km sphere.
-pub fn haversine_km(lat1: f64, lon1: f64, lat2: f64, lon2: f64) -> f64 {
-    let (p1, p2) = (lat1.to_radians(), lat2.to_radians());
-    let dp = p2 - p1;
-    let dl = (lon2 - lon1).to_radians();
-    let a = (dp / 2.0).sin().powi(2) + p1.cos() * p2.cos() * (dl / 2.0).sin().powi(2);
-    2.0 * 6371.0 * a.sqrt().min(1.0).asin()
+        .map(|site| NearestSite { site, distance_km: at.distance_km(site.location()) })
+        .filter(|n| n.distance_km <= max_km)
+        .min_by(|a, b| a.distance_km.total_cmp(&b.distance_km))
 }
 
 /// How far closer a TDWR must be than the nearest WSR-88D for
 /// [`nearest_preferring`] to pick it.
 pub const TDWR_PREFERENCE_KM: f64 = 150.0;
 
-/// The radar to pick automatically for (`lat`, `lon`): the nearest WSR-88D,
+/// The radar to pick automatically for `at`: the nearest WSR-88D,
 /// unless a TDWR is more than [`TDWR_PREFERENCE_KM`] closer. TDWRs are
 /// short-range and lack dual-pol and storm-relative velocity.
-pub fn nearest_preferring(lat: f64, lon: f64) -> Option<(&'static RadarSite, f64)> {
-    prefer(nearest_on(Network::Wsr88d, lat, lon, f64::INFINITY), nearest_on(Network::Tdwr, lat, lon, f64::INFINITY))
+pub fn nearest_preferring(at: LatLon) -> Option<NearestSite> {
+    prefer(nearest_on(Network::Wsr88d, at, f64::INFINITY), nearest_on(Network::Tdwr, at, f64::INFINITY))
 }
 
 /// The rule of [`nearest_preferring`], given the nearest of each network.
-fn prefer<T>(wsr: Option<(T, f64)>, tdwr: Option<(T, f64)>) -> Option<(T, f64)> {
+fn prefer(wsr: Option<NearestSite>, tdwr: Option<NearestSite>) -> Option<NearestSite> {
     match (wsr, tdwr) {
-        (Some(w), Some(t)) if t.1 + TDWR_PREFERENCE_KM < w.1 => Some(t),
+        (Some(w), Some(t)) if t.distance_km + TDWR_PREFERENCE_KM < w.distance_km => Some(t),
         (Some(w), _) => Some(w),
         (None, t) => t,
     }
@@ -136,13 +138,13 @@ pub const NEARBY_COUNT: usize = 8;
 ///
 /// Case and surrounding space are ignored. Within each group, sites are
 /// ordered by distance from `near` when given, else by id.
-pub fn search(query: &str, near: Option<(f64, f64)>, limit: usize) -> Vec<SiteMatch> {
+pub fn search(query: &str, near: Option<LatLon>, limit: usize) -> Vec<SiteMatch> {
     let q = query.trim().to_ascii_uppercase();
-    let distance = |s: &RadarSite, from: Option<(f64, f64)>| from.map(|(lat, lon)| haversine_km(lat, lon, s.lat_deg, s.lon_deg));
-    let nearest_to = |(lat, lon): (f64, f64), reason: MatchReason| {
+    let distance = |s: &RadarSite, from: Option<LatLon>| from.map(|p| p.distance_km(s.location()));
+    let nearest_to = |p: LatLon, reason: MatchReason| {
         let mut all: Vec<SiteMatch> = all()
             .iter()
-            .map(|site| SiteMatch { site, reason: reason.clone(), distance_km: distance(site, Some((lat, lon))) })
+            .map(|site| SiteMatch { site, reason: reason.clone(), distance_km: distance(site, Some(p)) })
             .collect();
         all.sort_by(|a, b| a.distance_km.unwrap_or(0.0).total_cmp(&b.distance_km.unwrap_or(0.0)));
         all.truncate(NEARBY_COUNT.min(limit));
@@ -218,10 +220,12 @@ mod tests {
 
     #[test]
     fn a_tdwr_wins_only_when_much_closer() {
-        assert_eq!(prefer(Some(("W", 200.0)), Some(("T", 60.0))), Some(("W", 200.0)), "140 km closer");
-        assert_eq!(prefer(Some(("W", 200.0)), Some(("T", 40.0))), Some(("T", 40.0)), "160 km closer");
-        assert_eq!(prefer(None, Some(("T", 40.0))), Some(("T", 40.0)));
-        assert_eq!(prefer::<&str>(None, None), None);
+        let at = |icao, distance_km| Some(NearestSite { site: by_icao(icao).unwrap(), distance_km });
+        let (w, t) = ("KTBW", "TTPA");
+        assert_eq!(prefer(at(w, 200.0), at(t, 60.0)), at(w, 200.0), "140 km closer");
+        assert_eq!(prefer(at(w, 200.0), at(t, 40.0)), at(t, 40.0), "160 km closer");
+        assert_eq!(prefer(None, at(t, 40.0)), at(t, 40.0));
+        assert_eq!(prefer(None, None), None);
     }
 
     #[test]
@@ -254,16 +258,10 @@ mod tests {
     fn nearest_picks_the_closer_tampa_radar() {
         let ktbw = by_icao("KTBW").unwrap();
         let ttpa = by_icao("TTPA").unwrap();
-        let (s, d) = nearest(ktbw.lat_deg + 0.001, ktbw.lon_deg, 3.0).unwrap();
-        assert_eq!(s.icao, "KTBW");
-        assert!(d < 0.2);
-        assert_eq!(nearest(ttpa.lat_deg, ttpa.lon_deg - 0.001, 3.0).unwrap().0.icao, "TTPA");
-        assert!(nearest(0.0, 0.0, 100.0).is_none());
-    }
-
-    #[test]
-    fn haversine_matches_a_known_distance() {
-        // One degree of latitude ≈ 111.19 km on this sphere.
-        assert!((haversine_km(27.0, -82.0, 28.0, -82.0) - 111.19).abs() < 0.01);
+        let found = nearest(LatLon::new(ktbw.lat_deg + 0.001, ktbw.lon_deg), 3.0).unwrap();
+        assert_eq!(found.site.icao, "KTBW");
+        assert!(found.distance_km < 0.2);
+        assert_eq!(nearest(LatLon::new(ttpa.lat_deg, ttpa.lon_deg - 0.001), 3.0).unwrap().site.icao, "TTPA");
+        assert!(nearest(LatLon::new(0.0, 0.0), 100.0).is_none());
     }
 }

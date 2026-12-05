@@ -2,7 +2,11 @@
 
 use std::{fs::File, io::BufReader, path::Path};
 
-use darxen_core::overlay::{OverlayError, ParsedLayer};
+use darxen_core::{
+    overlay::{OverlayError, ParsedLayer},
+    radar::graphic::Point,
+    warnings::{Casing, WARNING_CASING},
+};
 
 /// How a line layer is stroked.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -13,9 +17,8 @@ pub struct LineStyle {
     pub width_px: f32,
     /// On/off dash lengths in pixels; `None` draws solid lines.
     pub dash_px: Option<[f32; 2]>,
-    /// A dark outline stroked under the line: its straight-alpha RGBA and
-    /// its width on each side of the line, in pixels. `None` draws none.
-    pub casing: Option<([u8; 4], f32)>,
+    /// A dark outline stroked under the line. `None` draws none.
+    pub casing: Option<Casing>,
 }
 
 /// Solid segments drawn over a single frame, above the map layers: a
@@ -29,12 +32,12 @@ pub struct FrameLines {
 
 impl FrameLines {
     /// A closed ring of (x, y) km as segments.
-    pub fn ring(ring: &[(f32, f32)], style: LineStyle) -> Self {
+    pub fn ring(ring: &[Point], style: LineStyle) -> Self {
         let segments_km = ring
             .iter()
             .zip(ring.iter().cycle().skip(1))
             .take(if ring.first() == ring.last() { ring.len().saturating_sub(1) } else { ring.len() })
-            .flat_map(|(&(x1, y1), &(x2, y2))| [x1, y1, x2, y2])
+            .flat_map(|(a, b)| [a.x_km, a.y_km, b.x_km, b.y_km])
             .collect();
         FrameLines { segments_km, style }
     }
@@ -64,7 +67,7 @@ pub const STANDARD_LAYERS: [(&str, LineStyle); 4] = [
             color: [0xD0, 0xB1, 0x28, 0xE6],
             width_px: 1.25,
             dash_px: None,
-            casing: Some(([0x10, 0x14, 0x18, 0x99], 1.0)),
+            casing: Some(WARNING_CASING),
         },
     ),
     ("states.shp", LineStyle { color: [0xFF, 0xFF, 0xFF, 0xE6], width_px: 1.5, dash_px: None, casing: None }),

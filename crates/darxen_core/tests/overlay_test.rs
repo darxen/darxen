@@ -1,5 +1,6 @@
 use std::io::Cursor;
 
+use darxen_core::geo::LatLon;
 use darxen_core::overlay::{
     LineSegments, MapExtent, OverlayError, ParsedLayer, RadarProjection, DEFAULT_LOD_TOLERANCES_KM, EARTH_RADIUS_KM,
 };
@@ -258,16 +259,17 @@ fn unproject_inverts_project() {
     };
     for (lat0, lon0) in [(0.0, 0.0), (27.0, -82.4), (61.0, -150.0), (13.45, 144.8)] {
         let p = RadarProjection::new(lat0, lon0, MapExtent::Hemisphere).unwrap();
-        assert_eq!(p.unproject(0.0, 0.0), (lon0, lat0), "ρ = 0 is the site");
+        assert_eq!(p.unproject(0.0, 0.0), LatLon::new(lat0, lon0), "ρ = 0 is the site");
         for _ in 0..2000 {
             let (bearing, distance) = (next() * std::f64::consts::TAU, next() * 9000.0);
             let (dx, dy) = (distance * bearing.sin(), distance * bearing.cos());
-            let (lon, lat) = p.unproject(dx, dy);
+            let LatLon { lat_deg: lat, lon_deg: lon } = p.unproject(dx, dy);
             assert!((-180.0..=180.0).contains(&lon) && (-90.0..=90.0).contains(&lat));
             let (x, y) = p.project(lon, lat);
             let back = p.unproject(x, y);
-            let dlon = ((back.0 - lon + 540.0) % 360.0 - 180.0).abs();
-            assert!(dlon < 1e-6 && (back.1 - lat).abs() < 1e-6, "site ({lat0}, {lon0}): {back:?} vs ({lon}, {lat})");
+            let dlon = ((back.lon_deg - lon + 540.0) % 360.0 - 180.0).abs();
+            let close = dlon < 1e-6 && (back.lat_deg - lat).abs() < 1e-6;
+            assert!(close, "site ({lat0}, {lon0}): {back:?} vs ({lon}, {lat})");
             assert!((x - dx).abs() < 1e-6 && (y - dy).abs() < 1e-6, "round trip in km");
         }
     }

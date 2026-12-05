@@ -307,7 +307,7 @@ fn product_line(meta: &RadarMetadata, config: &AnnotationConfig, cut: Option<Cut
 /// the composite's range (`124 nmi`) or the layer (`mid 24–33 kft`, the
 /// heights from the PDB); `None` for the rest.
 fn grid_variant(meta: &RadarMetadata) -> Option<String> {
-    let layer = |name: &str| meta.layer_kft.map(|(bottom, top)| format!("{name} {bottom}–{top} kft"));
+    let layer = |name: &str| meta.layer.map(|l| format!("{name} {}–{} kft", l.bottom_kft, l.top_kft));
     match meta.product_code {
         37 => Some("124 nmi".to_owned()),
         38 => Some("248 nmi".to_owned()),

@@ -15,18 +15,13 @@
 
 use chrono::{DateTime, Utc};
 
-use crate::radar::{
-    alphanumeric::TabularBlock,
-    graphic::{GraphicPacket, Point},
-    Level3Product,
-};
+pub use crate::radar::graphic::{AzRan, Point, StormId};
+use crate::radar::{alphanumeric::TabularBlock, graphic::GraphicPacket, Level3Product};
 
 /// Hail markers join the storm ID at the same position, to this many km.
 pub const HAIL_JOIN_KM: f32 = 0.5;
 /// Detections without a storm ID join the nearest cell this close (km).
 pub const NEAR_CELL_KM: f32 = 10.0;
-
-const KM_PER_NMI: f32 = 1.852;
 
 /// The four storm products.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -126,6 +121,41 @@ pub fn scene_for_volume(frame_volume: i64, scene_volumes: &[i64]) -> Option<usiz
         .map(|(i, _)| i)
 }
 
+/// What kind of circulation a mesocyclone is (its point feature type).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum MesoKind {
+    /// Type 9: MDA rank ≥ 5 with a low base, the one to watch for tornadoes.
+    LowBased,
+    /// Type 10: MDA rank ≥ 5, elevated.
+    Elevated,
+    /// Type 11: MDA rank < 5.
+    Weak,
+    /// Types 1–4: a legacy mesocyclone (the type as given).
+    Legacy(u8),
+}
+
+impl MesoKind {
+    /// The kind for a point feature of type `kind`; `None` for a type that
+    /// is no mesocyclone.
+    pub fn from_point_feature(kind: u16) -> Option<MesoKind> {
+        match kind {
+            9 => Some(MesoKind::LowBased),
+            10 => Some(MesoKind::Elevated),
+            11 => Some(MesoKind::Weak),
+            1..=4 => Some(MesoKind::Legacy(kind as u8)),
+            _ => None,
+        }
+    }
+}
+
+/// Where a storm moves from and how fast, from the STI table.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Movement {
+    /// The direction it moves *from*, degrees true.
+    pub from_deg: f32,
+    pub speed_kt: f32,
+}
+
 /// One mesocyclone (MDA circulation, or a legacy mesocyclone).
 #[derive(Debug, Clone, PartialEq)]
 pub struct MesoInfo {
@@ -135,11 +165,9 @@ pub struct MesoInfo {
     pub radius_km: f32,
     /// Strength rank from the table (1–25; `9` of `9L`).
     pub rank: Option<u8>,
-    /// Point feature type: 9 rank ≥ 5 low based, 10 rank ≥ 5 elevated,
-    /// 11 rank < 5; 1–4 legacy mesocyclones.
-    pub kind: u16,
+    pub kind: MesoKind,
     /// The storm the table puts it in.
-    pub storm_id: Option<[u8; 2]>,
+    pub storm_id: Option<StormId>,
     pub past: Vec<Point>,
     pub forecast: Vec<Point>,
 }
@@ -147,7 +175,7 @@ pub struct MesoInfo {
 impl MesoInfo {
     /// Rank ≥ 5 with a low base (type 9): the one to watch for tornadoes.
     pub fn strong(&self) -> bool {
-        self.kind == 9
+        self.kind == MesoKind::LowBased
     }
 }
 
@@ -156,39 +184,39 @@ impl MesoInfo {
 pub struct TvsInfo {
     pub at: Point,
     pub elevated: bool,
-    pub storm_id: Option<[u8; 2]>,
+    pub storm_id: Option<StormId>,
 }
 
 /// One storm cell and everything joined to it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StormCell {
-    /// Two characters: `C0`.
-    pub id: [u8; 2],
+    pub id: StormId,
     pub at: Point,
     /// Past positions, newest first.
     pub past: Vec<Point>,
     /// Forecast positions at 15-minute steps.
     pub forecast: Vec<Point>,
-    /// Where the storm moves from (degrees) and its speed (knots), from the
-    /// table; `None` for a new cell.
-    pub movement: Option<(f32, f32)>,
+    /// `None` for a new cell.
+    pub movement: Option<Movement>,
     pub hail: Option<HailInfo>,
     pub mesos: Vec<MesoInfo>,
     pub tvs: Vec<TvsInfo>,
 }
 
 impl StormCell {
-    /// The ID as text: `C0`.
-    pub fn id_str(&self) -> String {
-        String::from_utf8_lossy(&self.id).into_owned()
+    /// A cell at `at` with nothing joined yet.
+    pub fn new(id: StormId, at: Point) -> StormCell {
+        StormCell {
+            id,
+            at,
+            past: Vec::new(),
+            forecast: Vec::new(),
+            movement: None,
+            hail: None,
+            mesos: Vec::new(),
+            tvs: Vec::new(),
+        }
     }
-}
-
-/// Bearing (degrees clockwise from north) and range (nautical miles) of a
-/// position from the radar, as the tables give them.
-pub fn az_ran_nmi(at: Point) -> (f32, f32) {
-    let az = at.0.atan2(at.1).to_degrees().rem_euclid(360.0);
-    (az, at.0.hypot(at.1) / KM_PER_NMI)
 }
 
 /// A product's table, kept for [`StormScene::rows_for`].
@@ -209,13 +237,10 @@ pub struct TableRows {
 /// Every detection of one volume.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct StormScene {
-    /// The volume's start, from the first product given.
-    pub volume: Option<DateTime<Utc>>,
-    pub cells: Vec<StormCell>,
-    /// Mesocyclones in no known cell.
-    pub orphan_mesos: Vec<MesoInfo>,
-    /// TVSs in no known cell.
-    pub orphan_tvs: Vec<TvsInfo>,
+    volume: Option<DateTime<Utc>>,
+    cells: Vec<StormCell>,
+    orphan_mesos: Vec<MesoInfo>,
+    orphan_tvs: Vec<TvsInfo>,
     tables: Vec<Table>,
 }
 
@@ -239,24 +264,24 @@ impl StormScene {
             }
         }
         if let Some(sti) = sti {
-            scene.cells = sti_cells(graphics(sti));
-            let movement = sti_movement(scene.table(StormProduct::Sti));
+            scene.cells = sti_cells(sti.graphics());
+            let movement = scene.table(StormProduct::Sti).map(Table::sti_movement).unwrap_or_default();
             for cell in &mut scene.cells {
                 cell.movement = movement.iter().find(|(id, _)| *id == cell.id).and_then(|(_, m)| *m);
             }
         }
         if let Some(hail) = hail {
-            for packet in graphics(hail) {
+            for packet in hail.graphics() {
                 if let GraphicPacket::Hail { at, poh, posh, max_size_in } = *packet
-                    && let Some(cell) = scene.cells.iter_mut().find(|c| distance(c.at, at) <= HAIL_JOIN_KM)
+                    && let Some(cell) = scene.cells.iter_mut().find(|c| c.at.distance_km(at) <= HAIL_JOIN_KM)
                 {
                     cell.hail = Some(HailInfo { poh, posh, max_size_in });
                 }
             }
         }
         if let Some(meso) = meso {
-            let rows = md_rows(scene.table(StormProduct::Meso));
-            for mut m in md_circulations(graphics(meso)) {
+            let rows = scene.table(StormProduct::Meso).map(Table::md_rows).unwrap_or_default();
+            for mut m in md_circulations(meso.graphics()) {
                 if let Some(row) = m.circ_id.and_then(|id| rows.iter().find(|r| r.circ_id == id)) {
                     m.rank = m.rank.or(row.rank);
                     m.storm_id = row.storm_id;
@@ -268,7 +293,7 @@ impl StormScene {
             }
         }
         if let Some(tvs) = tvs {
-            for t in tvs_detections(graphics(tvs)) {
+            for t in tvs_detections(tvs.graphics()) {
                 match scene.cell_for(t.storm_id, t.at) {
                     Some(i) => scene.cells[i].tvs.push(t),
                     None => scene.orphan_tvs.push(t),
@@ -283,20 +308,50 @@ impl StormScene {
         StormScene { cells, ..StormScene::default() }
     }
 
+    /// The volume's start, from the first product given.
+    pub fn volume(&self) -> Option<DateTime<Utc>> {
+        self.volume
+    }
+
+    /// The storm cells, in the STI's order.
+    pub fn cells(&self) -> &[StormCell] {
+        &self.cells
+    }
+
+    /// Mesocyclones in no known cell.
+    pub fn orphan_mesos(&self) -> &[MesoInfo] {
+        &self.orphan_mesos
+    }
+
+    /// TVSs in no known cell.
+    pub fn orphan_tvs(&self) -> &[TvsInfo] {
+        &self.orphan_tvs
+    }
+
+    /// Every mesocyclone: the cells' in order, then the orphans.
+    pub fn mesos(&self) -> impl Iterator<Item = &MesoInfo> {
+        self.cells.iter().flat_map(|c| &c.mesos).chain(&self.orphan_mesos)
+    }
+
+    /// Every TVS: the cells' in order, then the orphans.
+    pub fn tvs(&self) -> impl Iterator<Item = &TvsInfo> {
+        self.cells.iter().flat_map(|c| &c.tvs).chain(&self.orphan_tvs)
+    }
+
     /// The cell with `id`.
-    pub fn cell(&self, id: [u8; 2]) -> Option<&StormCell> {
+    pub fn cell(&self, id: StormId) -> Option<&StormCell> {
         self.cells.iter().find(|c| c.id == id)
     }
 
     /// The cell named `id`, else the nearest within [`NEAR_CELL_KM`] of `at`.
-    fn cell_for(&self, id: Option<[u8; 2]>, at: Point) -> Option<usize> {
+    fn cell_for(&self, id: Option<StormId>, at: Point) -> Option<usize> {
         if let Some(i) = id.and_then(|id| self.cells.iter().position(|c| c.id == id)) {
             return Some(i);
         }
         self.cells
             .iter()
             .enumerate()
-            .map(|(i, c)| (i, distance(c.at, at)))
+            .map(|(i, c)| (i, c.at.distance_km(at)))
             .filter(|&(_, d)| d <= NEAR_CELL_KM)
             .min_by(|a, b| a.1.total_cmp(&b.1))
             .map(|(i, _)| i)
@@ -309,13 +364,14 @@ impl StormScene {
     /// Each product's table rows about storm `id`, verbatim, with the
     /// lines heading their columns: STI and HI rows that start with the
     /// ID, MD rows whose `STM ID` column is it, TVS rows naming it.
-    pub fn rows_for(&self, id: &str) -> Vec<TableRows> {
+    pub fn rows_for(&self, id: StormId) -> Vec<TableRows> {
+        let id = id.to_string();
+        let id = id.as_str();
         let mut out = Vec::new();
         for table in &self.tables {
             let stm_column = (table.product == StormProduct::Meso)
-                .then(|| table.pages.iter().flatten().find_map(|l| l.find(" STM ").map(|i| i + 1)))
+                .then(|| table.lines().find_map(|l| l.find(" STM ").map(|i| i + 1)))
                 .flatten();
-            let is_row = |line: &str| data_row(table.product, line);
             let matches = |line: &str| match table.product {
                 StormProduct::Sti | StormProduct::Hail => first_token(line) == Some(id),
                 StormProduct::Tvs => line.split_whitespace().nth(1) == Some(id),
@@ -325,9 +381,9 @@ impl StormScene {
             let mut rows = Vec::new();
             for page in &table.pages {
                 for (i, line) in page.iter().enumerate() {
-                    if is_row(line) && matches(line) {
+                    if table.product.is_data_row(line) && matches(line) {
                         if header.is_empty() {
-                            header = header_above(table.product, page, i);
+                            header = table.product.header_above(page, i);
                         }
                         rows.push(line.clone());
                     }
@@ -341,30 +397,13 @@ impl StormScene {
     }
 }
 
-fn graphics(product: &Level3Product) -> &[GraphicPacket] {
-    product.symbology.as_ref().map_or(&[], |s| s.graphics.as_slice())
-}
-
-fn distance(a: Point, b: Point) -> f32 {
-    (a.0 - b.0).hypot(a.1 - b.1)
-}
-
 /// STI: per cell a current-position symbol, the storm ID at the same place,
 /// then (unless new) its past and forecast tracks.
 fn sti_cells(packets: &[GraphicPacket]) -> Vec<StormCell> {
     let mut cells: Vec<StormCell> = Vec::new();
     for packet in packets {
         match packet {
-            GraphicPacket::StormId { at, id } => cells.push(StormCell {
-                id: *id,
-                at: *at,
-                past: Vec::new(),
-                forecast: Vec::new(),
-                movement: None,
-                hail: None,
-                mesos: Vec::new(),
-                tvs: Vec::new(),
-            }),
+            GraphicPacket::StormId { at, id } => cells.push(StormCell::new(*id, *at)),
             GraphicPacket::Track { forecast, packets } => {
                 if let Some(cell) = cells.last_mut() {
                     let points = track_points(packets, cell.at);
@@ -398,7 +437,7 @@ fn track_points(packets: &[GraphicPacket], from: Point) -> Vec<Point> {
             })
             .collect()
     });
-    if points.first().is_some_and(|&p| distance(p, from) < 0.5) {
+    if points.first().is_some_and(|&p| p.distance_km(from) < 0.5) {
         points.remove(0);
     }
     points
@@ -408,7 +447,7 @@ fn track_points(packets: &[GraphicPacket], from: Point) -> Vec<Point> {
 /// beside it, then its tracks.
 fn md_circulations(packets: &[GraphicPacket]) -> Vec<MesoInfo> {
     let mut mesos: Vec<MesoInfo> = Vec::new();
-    let new = |at: Point, radius_km: f32, kind: u16| MesoInfo {
+    let new = |at: Point, radius_km: f32, kind: MesoKind| MesoInfo {
         circ_id: None,
         at,
         radius_km,
@@ -420,11 +459,14 @@ fn md_circulations(packets: &[GraphicPacket]) -> Vec<MesoInfo> {
     };
     for packet in packets {
         match packet {
-            GraphicPacket::PointFeature { at, kind, attribute } if matches!(kind, 1..=4 | 9..=11) => {
-                mesos.push(new(*at, f32::from(*attribute) * 0.25, *kind));
+            GraphicPacket::PointFeature { at, kind, attribute } => {
+                if let Some(kind) = MesoKind::from_point_feature(*kind) {
+                    mesos.push(new(*at, f32::from(*attribute) * 0.25, kind));
+                }
             }
             GraphicPacket::Mesocyclone { at, radius_km, correlated_shear } => {
-                mesos.push(new(*at, *radius_km, if *correlated_shear { 11 } else { 3 }));
+                let kind = if *correlated_shear { MesoKind::Weak } else { MesoKind::Legacy(3) };
+                mesos.push(new(*at, *radius_km, kind));
             }
             GraphicPacket::Text { text, .. } => {
                 if let Some(m) = mesos.last_mut()
@@ -476,95 +518,91 @@ fn first_token(line: &str) -> Option<&str> {
     line.split_whitespace().next()
 }
 
-/// Whether `line` is one of `product`'s data rows (not a title or header).
-fn data_row(product: StormProduct, line: &str) -> bool {
-    let Some(first) = first_token(line) else { return false };
-    match product {
-        StormProduct::Sti => storm_id(first).is_some() && line.contains('/'),
-        // `Y1   100   100   2.75`: no slashes.
-        StormProduct::Hail => storm_id(first).is_some() && line.split_whitespace().count() >= 3,
-        StormProduct::Meso => first.parse::<u16>().is_ok() && line.contains('/'),
-        StormProduct::Tvs => first == "TVS" || first == "ETVS",
-    }
-}
-
-/// `C0` as a storm ID: a letter and a digit.
-fn storm_id(token: &str) -> Option<[u8; 2]> {
-    match token.as_bytes() {
-        &[a, b] if a.is_ascii_uppercase() && b.is_ascii_digit() => Some([a, b]),
-        _ => None,
-    }
-}
-
 /// `width` characters of `line` from `start` (blank past its end).
 fn column(line: &str, start: usize, width: usize) -> &str {
     let end = (start + width).min(line.len());
     line.get(start.min(end)..end).unwrap_or("")
 }
 
-/// The header lines above data row `row` of `page`: past the rows above
-/// it and the blank lines above them, the non-blank run before that.
-fn header_above(product: StormProduct, page: &[String], row: usize) -> Vec<String> {
-    let mut i = row;
-    while i > 0 && data_row(product, &page[i - 1]) {
-        i -= 1;
+impl StormProduct {
+    /// Whether `line` is one of this product's table rows (not a title or
+    /// header).
+    fn is_data_row(self, line: &str) -> bool {
+        let Some(first) = first_token(line) else { return false };
+        match self {
+            StormProduct::Sti => StormId::parse(first).is_some() && line.contains('/'),
+            // `Y1   100   100   2.75`: no slashes.
+            StormProduct::Hail => StormId::parse(first).is_some() && line.split_whitespace().count() >= 3,
+            StormProduct::Meso => first.parse::<u16>().is_ok() && line.contains('/'),
+            StormProduct::Tvs => first == "TVS" || first == "ETVS",
+        }
     }
-    while i > 0 && page[i - 1].trim().is_empty() {
-        i -= 1;
-    }
-    let end = i;
-    while i > 0 && !page[i - 1].trim().is_empty() {
-        i -= 1;
-    }
-    page[i..end].to_vec()
-}
 
-/// Where a storm moves from (degrees) and its speed (knots).
-type Movement = (f32, f32);
-
-/// STI's movement column: `(id, Some((from °, kts)))`, `None` for `NEW`.
-fn sti_movement(table: Option<&Table>) -> Vec<([u8; 2], Option<Movement>)> {
-    let Some(table) = table else { return Vec::new() };
-    table
-        .pages
-        .iter()
-        .flatten()
-        .filter(|l| data_row(StormProduct::Sti, l))
-        .filter_map(|line| {
-            // `Y1     214/ 90   249/ 21     212/ 86 …`: join `214/ 90`.
-            let joined = line.replace("/ ", "/").replace("/ ", "/");
-            let mut tokens = joined.split_whitespace();
-            let id = storm_id(tokens.next()?)?;
-            let _az_ran = tokens.next()?;
-            let movement = tokens.next()?.split_once('/').and_then(|(d, s)| Some((d.parse().ok()?, s.parse().ok()?)));
-            Some((id, movement))
-        })
-        .collect()
+    /// The header lines above data row `row` of `page`: past the rows
+    /// above it and the blank lines above them, the non-blank run before
+    /// that.
+    fn header_above(self, page: &[String], row: usize) -> Vec<String> {
+        let mut i = row;
+        while i > 0 && self.is_data_row(&page[i - 1]) {
+            i -= 1;
+        }
+        while i > 0 && page[i - 1].trim().is_empty() {
+            i -= 1;
+        }
+        let end = i;
+        while i > 0 && !page[i - 1].trim().is_empty() {
+            i -= 1;
+        }
+        page[i..end].to_vec()
+    }
 }
 
 /// One MD table row: circulation ID, strength rank, storm ID.
 struct MdRow {
     circ_id: u16,
     rank: Option<u8>,
-    storm_id: Option<[u8; 2]>,
+    storm_id: Option<StormId>,
 }
 
-/// MD's rows, read by the header's columns: `CIRC  AZRAN   SR STM`.
-fn md_rows(table: Option<&Table>) -> Vec<MdRow> {
-    let Some(table) = table else { return Vec::new() };
-    let lines: Vec<&String> = table.pages.iter().flatten().collect();
-    let Some(header) = lines.iter().find(|l| l.contains(" STM ") && l.contains(" SR ")) else { return Vec::new() };
-    // Right-aligned under `SR`, with an `L` (low-level) after it: ` 9L`, `10 `.
-    let sr = header.find(" SR ").unwrap_or(0);
-    let stm = header.find(" STM ").map(|i| i + 1).unwrap_or(0);
-    lines
-        .iter()
-        .filter(|l| data_row(StormProduct::Meso, l))
-        .filter_map(|line| {
-            let circ_id = first_token(line)?.parse().ok()?;
-            let rank = column(line, sr, 3).trim().trim_end_matches(|c: char| c.is_ascii_alphabetic()).parse().ok();
-            let storm_id = storm_id(column(line, stm, 3).trim());
-            Some(MdRow { circ_id, rank, storm_id })
-        })
-        .collect()
+impl Table {
+    fn lines(&self) -> impl Iterator<Item = &str> {
+        self.pages.iter().flatten().map(String::as_str)
+    }
+
+    /// STI's movement column: `(id, Some(movement))`, `None` for `NEW`.
+    fn sti_movement(&self) -> Vec<(StormId, Option<Movement>)> {
+        self.lines()
+            .filter(|l| StormProduct::Sti.is_data_row(l))
+            .filter_map(|line| {
+                // `Y1     214/ 90   249/ 21     212/ 86 …`: join `214/ 90`.
+                let joined = line.replace("/ ", "/").replace("/ ", "/");
+                let mut tokens = joined.split_whitespace();
+                let id = StormId::parse(tokens.next()?)?;
+                let _az_ran = tokens.next()?;
+                let movement = tokens.next()?.split_once('/').and_then(|(d, s)| {
+                    Some(Movement { from_deg: d.parse().ok()?, speed_kt: s.parse().ok()? })
+                });
+                Some((id, movement))
+            })
+            .collect()
+    }
+
+    /// MD's rows, read by the header's columns: `CIRC  AZRAN   SR STM`.
+    fn md_rows(&self) -> Vec<MdRow> {
+        let Some(header) = self.lines().find(|l| l.contains(" STM ") && l.contains(" SR ")) else {
+            return Vec::new();
+        };
+        // Right-aligned under `SR`, with an `L` (low-level) after it: ` 9L`, `10 `.
+        let sr = header.find(" SR ").unwrap_or(0);
+        let stm = header.find(" STM ").map(|i| i + 1).unwrap_or(0);
+        self.lines()
+            .filter(|l| StormProduct::Meso.is_data_row(l))
+            .filter_map(|line| {
+                let circ_id = first_token(line)?.parse().ok()?;
+                let rank = column(line, sr, 3).trim().trim_end_matches(|c: char| c.is_ascii_alphabetic()).parse().ok();
+                let storm_id = StormId::parse(column(line, stm, 3).trim());
+                Some(MdRow { circ_id, rank, storm_id })
+            })
+            .collect()
+    }
 }

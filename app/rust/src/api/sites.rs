@@ -3,6 +3,7 @@
 //! switches to one.
 
 use darxen_core::{
+    geo::LatLon,
     overlay::{MapExtent, RadarProjection},
     radar::product_info::Network,
     sites,
@@ -92,8 +93,8 @@ pub fn project_sites(site_lat: f64, site_lon: f64) -> Result<Vec<f32>, String> {
 /// (`site_lat`, `site_lon`) on the map's projection.
 #[frb(sync)]
 pub fn unproject(site_lat: f64, site_lon: f64, x_km: f64, y_km: f64) -> Result<GeoPoint, String> {
-    let (lon_deg, lat_deg) = hemisphere(site_lat, site_lon)?.unproject(x_km, y_km);
-    Ok(GeoPoint { lat_deg, lon_deg })
+    let at = hemisphere(site_lat, site_lon)?.unproject(x_km, y_km);
+    Ok(GeoPoint { lat_deg: at.lat_deg, lon_deg: at.lon_deg })
 }
 
 /// Where (`lat`, `lon`) falls on the map around the radar at
@@ -107,7 +108,7 @@ pub fn project_point(site_lat: f64, site_lon: f64, lat: f64, lon: f64) -> Result
 /// within `max_km`.
 #[frb(sync)]
 pub fn nearest_site(lat: f64, lon: f64, max_km: f64) -> Option<u32> {
-    let (site, _) = sites::nearest(lat, lon, max_km)?;
+    let site = sites::nearest(LatLon::new(lat, lon), max_km)?.site;
     sites::all().iter().position(|s| std::ptr::eq(s, site)).map(|i| i as u32)
 }
 
@@ -121,7 +122,7 @@ fn index_of(site: &sites::RadarSite) -> u32 {
 /// closer.
 #[frb(sync)]
 pub fn nearest_site_preferring(lat: f64, lon: f64) -> Option<u32> {
-    sites::nearest_preferring(lat, lon).map(|(site, _)| index_of(site))
+    sites::nearest_preferring(LatLon::new(lat, lon)).map(|n| index_of(n.site))
 }
 
 /// Why a site matched a search.
@@ -152,7 +153,7 @@ pub struct SiteMatchInfo {
 /// `limit`, best first. See `darxen_core::sites::search`.
 #[frb(sync)]
 pub fn search_sites(query: String, near_lat: Option<f64>, near_lon: Option<f64>, limit: u32) -> Vec<SiteMatchInfo> {
-    let near = near_lat.zip(near_lon);
+    let near = near_lat.zip(near_lon).map(|(lat, lon)| LatLon::new(lat, lon));
     sites::search(&query, near, limit as usize)
         .into_iter()
         .map(|m| {
@@ -172,7 +173,7 @@ pub fn search_sites(query: String, near_lat: Option<f64>, near_lon: Option<f64>,
 /// The centroid of ZIP code `zip`, if it is one.
 #[frb(sync)]
 pub fn zip_centroid(zip: String) -> Option<GeoPoint> {
-    darxen_core::zip::centroid(&zip).map(|(lat_deg, lon_deg)| GeoPoint { lat_deg, lon_deg })
+    darxen_core::zip::centroid(&zip).map(|c| GeoPoint { lat_deg: c.lat_deg, lon_deg: c.lon_deg })
 }
 
 /// The `live://` URI that shows site `icao` with the product closest to

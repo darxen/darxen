@@ -16,11 +16,13 @@
 
 use chrono::{DateTime, Utc};
 use darxen_core::{
+    geo::LatLon,
     overlay::{MapExtent, RadarProjection},
+    radar::graphic::Point,
     sites,
     warnings::{
         Phenomenon, StormMotion, VtecAction, Vtec, WarningKey, WarningSource, WarningTimeline, iem_sbw_url,
-        nws_active_url, nws_history_url, parse_iem_sbw, parse_nws_alerts, ring_contains,
+        nws_active_url, nws_history_url, parse_iem_sbw, parse_nws_alerts,
     },
 };
 
@@ -74,7 +76,7 @@ fn nws_messages_carry_key_action_times_and_polygon() {
     assert_eq!((new.issued, new.expires), (t("2026-11-30T00:23:00Z"), t("2026-11-30T01:00:00Z")));
     assert_eq!(warnings[1].issued, warnings[1].sent, "an update's VTEC has no begin time");
     assert_eq!(new.polygon.len(), 9);
-    assert_eq!(new.polygon[0], (-85.61, 30.37));
+    assert_eq!(new.polygon[0], LatLon::new(30.37, -85.61));
     assert_eq!(new.polygon.first(), new.polygon.last(), "closed");
     assert_eq!(new.office, "KTAE");
     assert_eq!(new.sender_name.as_deref(), Some("NWS Tallahassee FL"));
@@ -86,7 +88,7 @@ fn nws_messages_carry_key_action_times_and_polygon() {
     assert_eq!(new.style().color, [0xFF, 0x20, 0x20, 0xFF]);
     assert_eq!((new.style().width_px, new.style().fill_alpha), (2.5, 0.0));
     let motion = new.motion.as_ref().unwrap();
-    assert_eq!((motion.from_deg, motion.speed_kt, motion.points.clone()), (240, 32, vec![(30.12, -85.78)]));
+    assert_eq!((motion.from_deg, motion.speed_kt, motion.points.clone()), (240, 32, vec![LatLon::new(30.12, -85.78)]));
     assert_eq!(motion.describe(), "moving ENE at 37 mph", "from 240°: toward 60°");
 }
 
@@ -105,12 +107,14 @@ fn features_without_a_polygon_are_skipped() {
 fn the_timeline_replays_issue_update_and_expiry() {
     let (messages, _) = parse_nws_alerts(&fixture("nws_svr_ktbw_sequence.json")).unwrap();
     let timeline = WarningTimeline::from_messages(messages);
-    type Ring = Vec<(f64, f64)>;
+    type Ring = Vec<LatLon>;
     let polygons = |at: &str| -> Vec<(u16, usize, Ring)> {
         timeline.active_at(t(at)).iter().map(|w| (w.key.etn, w.polygon.len(), w.polygon.clone())).collect()
     };
-    let big = vec![(-82.5, 27.8), (-82.0, 27.8), (-82.0, 28.1), (-82.5, 28.1), (-82.5, 27.8)];
-    let small = vec![(-82.3, 27.85), (-82.0, 27.85), (-82.0, 28.05), (-82.3, 28.05), (-82.3, 27.85)];
+    // GeoJSON order, [lon, lat].
+    let ring = |points: &[(f64, f64)]| -> Ring { points.iter().map(|&(lon, lat)| LatLon::new(lat, lon)).collect() };
+    let big = ring(&[(-82.5, 27.8), (-82.0, 27.8), (-82.0, 28.1), (-82.5, 28.1), (-82.5, 27.8)]);
+    let small = ring(&[(-82.3, 27.85), (-82.0, 27.85), (-82.0, 28.05), (-82.3, 28.05), (-82.3, 27.85)]);
     assert!(polygons("2026-11-30T22:59:00Z").is_empty(), "before the issue");
     assert_eq!(polygons("2026-11-30T23:00:00Z"), [(101, 5, big.clone())], "issued at 23:00");
     let both = polygons("2026-11-30T23:15:00Z");
@@ -204,9 +208,10 @@ fn the_panama_city_polygon_projects_around_kevx() {
     let new = nws.iter().find(|w| w.action == VtecAction::New).unwrap();
     let ring = new.project(&projection);
     assert_eq!(ring.len(), new.polygon.len());
-    for (&(lon, lat), &(x, y)) in new.polygon.iter().zip(&ring) {
+    for (&p, &Point { x_km: x, y_km: y }) in new.polygon.iter().zip(&ring) {
+        let (lat, lon) = (p.lat_deg, p.lon_deg);
         // Range and bearing on the sphere, independently of the projection.
-        let range = sites::haversine_km(kevx.lat_deg, kevx.lon_deg, lat, lon);
+        let range = kevx.location().distance_km(p);
         let (p1, p2) = (kevx.lat_deg.to_radians(), lat.to_radians());
         let dl = (lon - kevx.lon_deg).to_radians();
         let bearing = (dl.sin() * p2.cos()).atan2(p1.cos() * p2.sin() - p1.sin() * p2.cos() * dl.cos());
@@ -214,12 +219,11 @@ fn the_panama_city_polygon_projects_around_kevx() {
         assert!((f64::from(x) - ex).hypot(f64::from(y) - ey) < 1.0, "({lon}, {lat}): ({x}, {y}) vs ({ex}, {ey})");
     }
     // Panama City is south-east of KEVX (Red Bay, inland of Fort Walton Beach).
-    let (cx, cy) = ring.iter().fold((0.0, 0.0), |(sx, sy), (x, y)| (sx + x, sy + y));
+    let (cx, cy) = ring.iter().fold((0.0, 0.0), |(sx, sy), p| (sx + p.x_km, sy + p.y_km));
     let (cx, cy) = (cx / ring.len() as f32, cy / ring.len() as f32);
     assert!(cx > 10.0 && cx < 60.0 && cy < -20.0 && cy > -70.0, "({cx}, {cy})");
-    assert!(ring_contains(&ring, cx, cy));
-    assert!(new.contains_km(&projection, cx, cy));
-    assert!(!ring_contains(&ring, cx + 100.0, cy));
+    assert!(new.contains(&projection, Point::new(cx, cy)));
+    assert!(!new.contains(&projection, Point::new(cx + 100.0, cy)));
 }
 
 #[test]

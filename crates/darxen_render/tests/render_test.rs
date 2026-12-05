@@ -314,7 +314,8 @@ fn a_cased_interstate_stays_visible_over_a_yellow_core() {
     raster.levels = vec![core; 16];
 
     let (_, highways) = darxen_render::STANDARD_LAYERS.into_iter().find(|(name, _)| *name == "highways.shp").unwrap();
-    let ([cr, cg, cb, ca], casing_px) = highways.casing.expect("interstates have a casing");
+    let casing = highways.casing.expect("interstates have a casing");
+    let ([cr, cg, cb, ca], casing_px) = (casing.color, casing.width_px);
     let layer = line_through_the_radar(&raster);
     let renderer = Renderer::new().expect("a GPU adapter is required for this test");
     // 3 px per km. Centred 1/6 km north of the radar, the line (along the

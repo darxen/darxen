@@ -9,11 +9,67 @@
 //! and J north**; [`GraphicPacket`] holds them in km. In the Graphic
 //! Alphanumeric Block they are screen pixels (x right, y down), also ÷ 4.
 
+use std::fmt;
+
 use super::{symbology::Reader, ParseError};
 
-/// A position: km east and north of the radar (or, in the GAB, screen
-/// pixels ÷ 4).
-pub type Point = (f32, f32);
+const KM_PER_NMI: f32 = 1.852;
+
+/// A position: km east (`x_km`) and north (`y_km`) of the radar (in the
+/// GAB, screen pixels ÷ 4, x right and y down).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Point {
+    pub x_km: f32,
+    pub y_km: f32,
+}
+
+/// Bearing and range of a position from the radar, as the storm tables
+/// give them.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AzRan {
+    /// Degrees clockwise from north.
+    pub az_deg: f32,
+    pub range_nmi: f32,
+}
+
+impl Point {
+    pub const fn new(x_km: f32, y_km: f32) -> Point {
+        Point { x_km, y_km }
+    }
+
+    /// Straight-line distance to `other`.
+    pub fn distance_km(self, other: Point) -> f32 {
+        (self.x_km - other.x_km).hypot(self.y_km - other.y_km)
+    }
+
+    /// Bearing and range from the radar.
+    pub fn az_ran(self) -> AzRan {
+        AzRan {
+            az_deg: self.x_km.atan2(self.y_km).to_degrees().rem_euclid(360.0),
+            range_nmi: self.x_km.hypot(self.y_km) / KM_PER_NMI,
+        }
+    }
+}
+
+/// A storm cell's two-character ID: a letter and a digit, `C0`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct StormId(pub [u8; 2]);
+
+impl StormId {
+    /// `C0` as a storm ID; `None` unless a capital letter and a digit.
+    pub fn parse(token: &str) -> Option<StormId> {
+        match token.as_bytes() {
+            &[a, b] if a.is_ascii_uppercase() && b.is_ascii_digit() => Some(StormId([a, b])),
+            _ => None,
+        }
+    }
+}
+
+impl fmt::Display for StormId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&String::from_utf8_lossy(&self.0))
+    }
+}
 
 /// One decoded graphic packet.
 #[derive(Debug, Clone, PartialEq)]
@@ -33,7 +89,7 @@ pub enum GraphicPacket {
     /// Packets 12 (TVS) and 26 (elevated TVS).
     Tvs { at: Point, elevated: bool },
     /// Packet 15: a storm's two-character ID (`C0`) at its position.
-    StormId { at: Point, id: [u8; 2] },
+    StormId { at: Point, id: StormId },
     /// Packet 19: a storm's hail probabilities (%) and maximum expected size
     /// (inches, as the packet gives it); `None` beyond the algorithm's range.
     Hail { at: Point, poh: Option<u8>, posh: Option<u8>, max_size_in: Option<u8> },
@@ -141,7 +197,7 @@ pub(crate) fn decode_packet(code: u16, r: &mut Reader<'_>, out: &mut Vec<Decoded
                     12 | 26 => GraphicPacket::Tvs { at, elevated: code == 26 },
                     15 => {
                         let id = b.bytes(2)?;
-                        GraphicPacket::StormId { at, id: [id[0], id[1]] }
+                        GraphicPacket::StormId { at, id: StormId([id[0], id[1]]) }
                     }
                     19 => GraphicPacket::Hail {
                         at,
@@ -166,7 +222,7 @@ pub(crate) fn decode_packet(code: u16, r: &mut Reader<'_>, out: &mut Vec<Decoded
 }
 
 fn point(r: &mut Reader<'_>) -> Result<Point, ParseError> {
-    Ok((f32::from(r.i16()?) * KM_PER_UNIT, f32::from(r.i16()?) * KM_PER_UNIT))
+    Ok(Point::new(f32::from(r.i16()?) * KM_PER_UNIT, f32::from(r.i16()?) * KM_PER_UNIT))
 }
 
 /// A percentage or size, `None` for −999 (or any other negative).

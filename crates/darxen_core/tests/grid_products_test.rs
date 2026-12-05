@@ -7,7 +7,7 @@
 
 use darxen_core::{
     annotation::{AnnotationConfig, Corner, Legend, annotate, legend},
-    radar::{self, Level, MaxValue, ProductFamily, RadarRaster, SweepGeometry, ValueScale, symbology},
+    radar::{self, LayerKft, Level, MaxValue, ProductFamily, RadarRaster, SweepGeometry, ValueScale, symbology},
 };
 
 fn product(name: &str) -> radar::Level3Product {
@@ -122,10 +122,10 @@ fn level_values() {
     assert_eq!(values, [5.0, 18.0, 30.0, 41.0, 46.0, 50.0, 57.0]);
     assert!((8..=15).all(|l| scale.classify(l) == Level::Empty), "levels 8–15 are blank");
     assert_eq!(scale.classify(0), Level::Empty, "ND");
-    assert_eq!(lrm.metadata.layer_kft, Some((24, 33)));
-    assert_eq!(raster("apr-67-sample.sn").metadata.layer_kft, Some((0, 24)));
-    assert_eq!(raster("lrm-90-sample.sn").metadata.layer_kft, Some((33, 60)));
-    assert_eq!(raster("cr-37-sample.sn").metadata.layer_kft, None);
+    assert_eq!(lrm.metadata.layer, Some(LayerKft { bottom_kft: 24, top_kft: 33 }));
+    assert_eq!(raster("apr-67-sample.sn").metadata.layer, Some(LayerKft { bottom_kft: 0, top_kft: 24 }));
+    assert_eq!(raster("lrm-90-sample.sn").metadata.layer, Some(LayerKft { bottom_kft: 33, top_kft: 60 }));
+    assert_eq!(raster("cr-37-sample.sn").metadata.layer, None);
 
     let et = raster("et-41-sample.sn");
     assert_eq!(et.value_of(1), Some(0.0), "ET level 1 is 0 kft");

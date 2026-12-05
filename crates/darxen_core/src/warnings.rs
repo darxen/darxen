@@ -19,7 +19,7 @@
 use chrono::{DateTime, NaiveDateTime, Utc};
 use serde_json::Value;
 
-use crate::overlay::RadarProjection;
+use crate::{geo::LatLon, overlay::RadarProjection, radar::graphic::Point};
 
 /// A VTEC phenomenon code.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -258,8 +258,8 @@ pub struct StormMotion {
     /// The direction the storm moves *from*, degrees true.
     pub from_deg: u16,
     pub speed_kt: u16,
-    /// The storm's position(s), (lat, lon).
-    pub points: Vec<(f64, f64)>,
+    /// The storm's position(s).
+    pub points: Vec<LatLon>,
 }
 
 impl StormMotion {
@@ -271,7 +271,7 @@ impl StormMotion {
             .split_whitespace()
             .filter_map(|p| {
                 let (lat, lon) = p.split_once(',')?;
-                Some((lat.parse().ok()?, lon.parse().ok()?))
+                Some(LatLon::new(lat.parse().ok()?, lon.parse().ok()?))
             })
             .collect();
         Some(StormMotion {
@@ -368,8 +368,8 @@ pub struct Warning {
     pub issued: DateTime<Utc>,
     /// When the event ends.
     pub expires: DateTime<Utc>,
-    /// The outer ring, (lon, lat), closed.
-    pub polygon: Vec<(f64, f64)>,
+    /// The outer ring, closed.
+    pub polygon: Vec<LatLon>,
     /// Issuing office: `KTAE`.
     pub office: String,
     /// The office's name when given: `NWS Tallahassee FL`.
@@ -386,13 +386,13 @@ pub struct Warning {
 }
 
 impl Warning {
-    /// Projects the ring around a radar: (x east, y north) km.
-    pub fn project(&self, projection: &RadarProjection) -> Vec<(f32, f32)> {
+    /// Projects the ring around a radar.
+    pub fn project(&self, projection: &RadarProjection) -> Vec<Point> {
         self.polygon
             .iter()
-            .map(|&(lon, lat)| {
-                let (x, y) = projection.project(lon, lat);
-                (x as f32, y as f32)
+            .map(|p| {
+                let (x_km, y_km) = projection.project(p.lon_deg, p.lat_deg);
+                Point::new(x_km as f32, y_km as f32)
             })
             .collect()
     }
@@ -416,9 +416,9 @@ impl Warning {
         }
     }
 
-    /// Whether (x, y) km lies inside the ring projected by `projection`.
-    pub fn contains_km(&self, projection: &RadarProjection, x: f32, y: f32) -> bool {
-        ring_contains(&self.project(projection), x, y)
+    /// Whether `at` lies inside the ring projected by `projection`.
+    pub fn contains(&self, projection: &RadarProjection, at: Point) -> bool {
+        ring_contains(&self.project(projection), at)
     }
 }
 
@@ -433,17 +433,26 @@ pub struct WarningStyle {
     pub fill_alpha: f32,
 }
 
-/// The dark outline drawn under every warning: its colour, and its width on
-/// each side, pixels (as the interstates').
-pub const WARNING_CASING: ([u8; 4], f32) = ([0x10, 0x14, 0x18, 0x99], 1.0);
+/// A dark outline drawn under a line.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Casing {
+    /// Straight-alpha RGBA.
+    pub color: [u8; 4],
+    /// Width on each side of the line, pixels.
+    pub width_px: f32,
+}
 
-/// Even–odd point-in-polygon test for a ring of (x, y).
-pub fn ring_contains(ring: &[(f32, f32)], x: f32, y: f32) -> bool {
+/// The casing drawn under every warning (as the interstates').
+pub const WARNING_CASING: Casing = Casing { color: [0x10, 0x14, 0x18, 0x99], width_px: 1.0 };
+
+/// Even–odd point-in-polygon test.
+fn ring_contains(ring: &[Point], at: Point) -> bool {
+    let (x, y) = (at.x_km, at.y_km);
     let mut inside = false;
     let n = ring.len();
     for i in 0..n {
-        let (xi, yi) = ring[i];
-        let (xj, yj) = ring[(i + n - 1) % n];
+        let (xi, yi) = (ring[i].x_km, ring[i].y_km);
+        let (xj, yj) = (ring[(i + n - 1) % n].x_km, ring[(i + n - 1) % n].y_km);
         if (yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi {
             inside = !inside;
         }
@@ -469,13 +478,14 @@ fn collection(json: &str) -> Result<(Value, Vec<Value>), WarningError> {
     Ok((root, features))
 }
 
-/// The outer rings of a GeoJSON `Polygon` or `MultiPolygon`, (lon, lat).
-fn rings(geometry: &Value) -> Vec<Vec<(f64, f64)>> {
-    let ring = |r: &Value| -> Option<Vec<(f64, f64)>> {
-        let points: Vec<(f64, f64)> = r
+/// The outer rings of a GeoJSON `Polygon` or `MultiPolygon` (whose
+/// positions are `[lon, lat]`).
+fn rings(geometry: &Value) -> Vec<Vec<LatLon>> {
+    let ring = |r: &Value| -> Option<Vec<LatLon>> {
+        let points: Vec<LatLon> = r
             .as_array()?
             .iter()
-            .filter_map(|p| Some((p.get(0)?.as_f64()?, p.get(1)?.as_f64()?)))
+            .filter_map(|p| Some(LatLon::new(p.get(1)?.as_f64()?, p.get(0)?.as_f64()?)))
             .collect();
         (points.len() >= 3).then_some(points)
     };
