@@ -73,7 +73,8 @@ tgftp's layout, such as `darxend`.
 ## Android Auto
 
 On Android Auto, Darxen is a weather app (`androidx.car.app.category.WEATHER`,
-`MapWithContentTemplate`). `android/.../car/DarxenCarAppService.kt` starts a
+`MapWithContentTemplate`), in the `auto` build flavour only (see Release
+builds). `android/app/src/auto/.../car/DarxenCarAppService.kt` starts a
 second Flutter engine on the `carMain` entry point (`lib/src/car_app.dart`)
 and renders it straight onto the car's surface: the phone's radar, map and
 overlay, without its toolbar and loop bar. The host draws the controls (an
@@ -89,9 +90,9 @@ Testing with Google's Desktop Head Unit (DHU) and a phone on USB:
 # system's (`pacman -S libc++` on Arch), or the NDK's on LD_LIBRARY_PATH.
 sdkmanager "extras;google;auto"
 
-# Build and install (arm64 phones)
+# Build and install (arm64 phones; `auto` is the default flavour)
 flutter build apk --debug --target-platform android-arm64
-adb install -r build/app/outputs/flutter-apk/app-debug.apk
+adb install -r build/app/outputs/flutter-apk/app-auto-debug.apk
 ```
 
 On the phone, once: open Android Auto's settings (Settings → Connected
@@ -110,3 +111,52 @@ Darxen is in the DHU's app launcher. `-c $ANDROID_HOME/extras/google/auto/config
 (or `touchpad.ini`) tries the other input modes. The weather category is in
 beta: Play distributes such apps on testing tracks only, and a sideloaded
 build needs **Unknown sources** in a real car too.
+
+## Release builds
+
+Android has two flavours of the same app (`org.darxen.darxen`):
+
+* **phone**: no Android Auto code, permissions or meta-data. It goes to
+  production without the car app quality review.
+* **auto**: the phone app plus the car service. It stays on the internal
+  testing track: Play reviews any release that declares Android Auto against
+  the car app quality guidelines, and rejects one that fails on open testing
+  or production. Once the car app passes, production can switch to `auto` and
+  `phone` can go.
+
+`auto` is the default, so `flutter run` and the DHU steps above need no
+`--flavor`. Releases always pass it.
+
+**Versions.** `pubspec.yaml`'s `version: <name>+N` gives both: phone has
+versionCode `N*10`, auto `N*10+1`, so each upload has its own and a track
+with both serves the auto build to the testers who get it. For each release,
+bump `N` (and the name when the change deserves it).
+
+**Upload key.** Play App Signing holds the app signing key; the bundles are
+signed with an upload key, which Play support can reset if it is lost. Once:
+
+```bash
+keytool -genkeypair -v -keystore ~/.android/darxen-upload.jks \
+  -keyalg RSA -keysize 4096 -validity 10000 -alias upload
+```
+
+and `android/key.properties` (gitignored):
+
+```properties
+storeFile=/home/you/.android/darxen-upload.jks
+storePassword=…
+keyAlias=upload
+keyPassword=…
+```
+
+Without it, release builds are signed with the debug key (so
+`flutter run --release` works) and Gradle warns that they can't be uploaded.
+
+```bash
+flutter build appbundle --release --flavor phone
+flutter build appbundle --release --flavor auto
+```
+
+The bundles are `build/app/outputs/bundle/phoneRelease/app-phone-release.aab`
+(production) and `build/app/outputs/bundle/autoRelease/app-auto-release.aab`
+(internal testing), each with `armeabi-v7a`, `arm64-v8a` and `x86_64`.

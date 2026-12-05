@@ -1,81 +1,6 @@
 
 # Ready to implement
 
-## Android release build: phone and Auto flavours, signing, versioning
-
-**Goal.** `flutter build appbundle` produces two signed bundles that Play will accept:
-- **phone**: no Android Auto code, permissions or metadata, so it can go to production without the car app review;
-- **auto**: today's app with the car service, kept on the internal testing track.
-
-This is the first step of the Play Store release path under Planning.
-
-**Why two builds.** Once a release declares Android Auto support, Play reviews it against the car app quality guidelines.
-- On internal testing this review doesn't hold the release back; on closed testing it's non-blocking. On open testing and production a failing review rejects the submission.
-- Weather car apps were also announced as a beta limited to testing tracks (see Planning). It's unclear whether that still applies.
-- Shipping the Auto bits in the production build would tie the phone app's release to the car review. A flavour keeps them apart until the car app passes. After that, production can switch to the auto flavour and the phone flavour can be dropped.
-
-**Files.**
-- `app/android/app/build.gradle.kts`: product flavours, versionCode, release signing.
-- `app/android/app/src/main/AndroidManifest.xml`: phone-only.
-- New `app/android/app/src/auto/`:
-  - `AndroidManifest.xml`: car permissions, `CarAppService`, `com.google.android.gms.car.application` and `minCarApiLevel` meta-data;
-  - `kotlin/org/darxen/darxen/car/DarxenCarAppService.kt`, moved from `main`;
-  - `res/xml/automotive_app_desc.xml` and `res/drawable/ic_car_*.xml`, moved from `main`.
-- `app/pubspec.yaml`: `flutter: default-flavor: auto`.
-- `app/README.md`: a "Release builds" section.
-- `.github/workflows/ci.yml`: a debug bundle build of each flavour.
-
-**Technical design.**
-- **Flavours.**
-  - `flavorDimensions += "car"`, with `productFlavors { create("phone") { dimension = "car" }; create("auto") { dimension = "car" } }`.
-  - The car library becomes `"autoImplementation"("androidx.car.app:app:1.7.0")`, so the phone build doesn't carry it.
-  - The Dart `carMain` entry point stays in both builds; nothing calls it in the phone build.
-  - `default-flavor: auto` keeps `flutter run` and the DHU steps working without `--flavor`. Releases always pass `--flavor` explicitly.
-- **Manifest split.** The `auto` manifest is merged over `main`, so `main` keeps only:
-  - `INTERNET` and `ACCESS_COARSE_LOCATION`;
-  - the activity;
-  - `flutterEmbedding`;
-  - the `PROCESS_TEXT` query.
-
-  The application label changes from `darxen` to `Darxen`.
-- **versionCode.** Every bundle uploaded to the app needs a versionCode it doesn't share with any other, and both flavours come from the same pubspec build number `N`.
-  - phone = `N * 10`; auto = `N * 10 + 1`. Set them in each flavour from `flutter.versionCode`.
-  - On a track that has both builds, Play serves each device the highest versionCode it's eligible for. So internal testers get the auto build and production users get the phone build.
-  - **Version.** Change pubspec's `1.0.0+1` to `0.1.0+1`: Darxen isn't 1.0 yet. Play shows the version name to users as is, and production allows a 0.x name. The first bundles are versionCode 10 (phone) and 11 (auto).
-  - **Releases.** For each release, bump the build number `N`, and the semver name when the change deserves it.
-- **Signing.**
-  - `signingConfigs.create("release")` reads `app/android/key.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`). That file is already gitignored, and the keystore lives outside the repo (e.g. `~/.android/darxen-upload.jks`).
-  - With the file present, the release build type uses it. Without it, release keeps debug signing so `flutter run --release` still works, and Gradle logs a warning that the bundle can't be uploaded.
-  - This key is the **upload key**: make a new RSA 4096 one.
-    - Play App Signing holds the app signing key. For a new app, Play creates it at the first upload, so a lost upload key can be reset through Play support.
-    - The 2012 key of `me.kevinwells.darxen` only signs that package's updates. It isn't reused for `org.darxen.darxen` (see the Play Store release path under Planning).
-- **Native libraries.** `flutter build appbundle` builds `armeabi-v7a`, `arm64-v8a` and `x86_64`.
-  - The last local release APK was arm64-only for `libdarxen_bridge.so`, `libflutter.so` and `libapp.so`.
-  - Check that cargokit builds the bridge for all three ABIs: the Rust targets `armv7-linux-androideabi`, `aarch64-linux-android` and `x86_64-linux-android`.
-  - If 32-bit ARM is not worth supporting, set `ndk { abiFilters += listOf("arm64-v8a", "x86_64") }` instead.
-- **README.** Document:
-  - creating the upload key (`keytool -genkeypair -v -keystore ~/.android/darxen-upload.jks -keyalg RSA -keysize 4096 -validity 10000 -alias upload`);
-  - the `key.properties` format;
-  - `flutter build appbundle --release --flavor phone` and `--flavor auto`, with the output paths `build/app/outputs/bundle/<flavor>Release/app-<flavor>-release.aab`;
-  - which track each flavour goes to.
-
-**Verification.**
-- **Manifest split.** `bundletool dump manifest --bundle app-phone-release.aab`:
-  - doesn't contain `androidx.car.app`, `CarAppService` or `com.google.android.gms.car.application`;
-  - lists exactly the permissions `INTERNET` and `ACCESS_COARSE_LOCATION`.
-
-  The auto bundle's manifest has all of them.
-- **Version codes.** The two bundles' `versionCode` values are `N*10` and `N*10+1`.
-- **Signing.** `jarsigner -verify -verbose -certs` (or `keytool -printcert -jarfile`) on each AAB shows the upload certificate, not `CN=Android Debug`.
-- **Native libraries.**
-  - Every ABI directory in each bundle holds `libdarxen_bridge.so`, `libflutter.so` and `libapp.so`.
-  - Every `.so` has `LOAD` alignment ≥ `0x4000`. Play requires 16 KB pages for targetSdk 35+; today's NDK 28 build is already `0x4000`/`0x10000`.
-- **Behaviour.**
-  - `flutter run --flavor phone` on a phone runs as before.
-  - With the phone build installed, Android Auto (DHU) doesn't list Darxen.
-  - `flutter run` (default `auto`) shows Darxen in the DHU as today.
-- **CI.** `flutter build appbundle --debug --flavor phone` and `--flavor auto` both succeed.
-
 ## Store screenshots from the Android app
 
 **Goal.** `tools/screenshots.py --views android` makes the Play Store's phone and tablet screenshots from the real Android app on a USB-connected phone, replaying the archived storms. It reuses `shots.toml` and `integration_test/screenshots_test.dart`.
@@ -193,9 +118,9 @@ TODO:
         - Publishing the rewrite as an update to it would keep its history and reviews, but would also keep the personal package name forever and mean importing the 2012 key into Play App Signing (PEPK export).
         - Recommended (not yet confirmed): a new listing under the darxen.org name. Keep the old key safe; it's only needed if the old listing is ever touched again.
       - **Signing.** Enroll in Play App Signing, with the upload key from the release-build spec.
-   2. **Release build.** The "Android release build: phone and Auto flavours, signing, versioning" spec in Ready to implement covers it.
+   2. **Release build.** Done (ROADMAPPED: "Android release build"): `phone` and `auto` flavours, versionCodes `N*10` / `N*10+1`, upload-key signing from `android/key.properties`. Left for release day: create the upload key and `key.properties` (app/README.md "Release builds").
       - **Target SDK.** It already targets API 36, which is required for new apps from 31 Aug 2026.
-      - **16 KB pages.** Native libs are 16 KB-aligned.
+      - **16 KB pages.** The 64-bit native libs are 16 KB-aligned; the 32-bit `armeabi-v7a` `libdarxen_bridge.so` is 4 KB, which Play allows (its 16 KB rule is for 64-bit code).
    3. **Must-haves before testers.**
       - The license notices item below: an About/Licenses screen.
       - The frame-load error UX from Known issues.

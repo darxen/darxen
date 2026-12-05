@@ -1,7 +1,9 @@
 name: darxen
 description: "Darxen NEXRAD Level III radar viewer."
 publish_to: 'none'
-version: 1.0.0+1
+# name+N: each release bumps the build number N, which gives the Android
+# bundles their versionCodes (phone N*10, auto N*10+1; build.gradle.kts).
+version: 0.1.0+1
 
 environment:
   sdk: ^3.15.0-118.1.beta
@@ -27,6 +29,9 @@ dev_dependencies:
     sdk: flutter
 
 flutter:
+  # Android: `flutter run` and the DHU get the car app; releases pass
+  # --flavor explicitly (README: "Release builds").
+  default-flavor: auto
   uses-material-design: true
   shaders:
     - shaders/radar.frag

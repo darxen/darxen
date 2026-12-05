@@ -1,0 +1,27 @@
+<!-- The `auto` flavour: Android Auto, merged over src/main. Play reviews a
+     release with these against the car app quality guidelines, so they stay
+     out of the `phone` flavour (build.gradle.kts). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Draw the radar map on the car's surface, under MapWithContentTemplate
+         (the weather category's map template). -->
+    <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
+    <uses-permission android:name="androidx.car.app.MAP_TEMPLATES" />
+    <application>
+        <!-- The weather radar on the car display (car/DarxenCarAppService.kt). -->
+        <service
+            android:name=".car.DarxenCarAppService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="androidx.car.app.CarAppService" />
+                <category android:name="androidx.car.app.category.WEATHER" />
+            </intent-filter>
+        </service>
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+        <!-- MapWithContentTemplate needs Car API level 7. -->
+        <meta-data
+            android:name="androidx.car.app.minCarApiLevel"
+            android:value="7" />
+    </application>
+</manifest>
