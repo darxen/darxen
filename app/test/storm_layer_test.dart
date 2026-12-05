@@ -79,10 +79,22 @@ void main() {
   });
 
   group('StormLayer', () {
+    test('is off by default, watching nothing until shown', () {
+      final watches = FakeWatches();
+      final layer = StormLayer(open: watches.open, parse: (_) async => scene(const []));
+      addTearDown(layer.dispose);
+      layer.follow(site: 'KTLX');
+      expect(layer.visible, isFalse);
+      expect(watches.opened, isEmpty);
+      layer.toggle();
+      expect(watches.opened, hasLength(4));
+    });
+
     test('watches the four products, joins each volume once, and gives frames their own scene', () async {
       final watches = FakeWatches();
       final parsed = <List<String>>[];
       final layer = StormLayer(
+        visible: true,
         open: watches.open,
         parse: (paths) async {
           parsed.add(paths);
@@ -118,7 +130,7 @@ void main() {
 
     test('K hides the group and stops watching; TDWRs have none', () async {
       final watches = FakeWatches();
-      final layer = StormLayer(open: watches.open, parse: (_) async => scene([cell('C0')]));
+      final layer = StormLayer(open: watches.open, parse: (_) async => scene([cell('C0')]), visible: true);
       addTearDown(layer.dispose);
       layer.follow(site: 'KTBW');
       watches.send('KTBW', 'NST', [1000]);
@@ -141,6 +153,7 @@ void main() {
     test('hit tests cells within 12 px, nearest first', () async {
       final watches = FakeWatches();
       final layer = StormLayer(
+        visible: true,
         open: watches.open,
         parse: (_) async => scene([cell('C0', x: 10, y: 10), cell('C1', x: 14, y: 10)]),
       );
@@ -234,7 +247,7 @@ void main() {
   });
 
   testWidgets('K and the toolbar menu switch the layers; a TDWR has no menu', (tester) async {
-    final layer = StormLayer(open: FakeWatches().open, parse: (_) async => scene(const []));
+    final layer = StormLayer(open: FakeWatches().open, parse: (_) async => scene(const []), visible: true);
     addTearDown(layer.dispose);
     layer.follow(site: 'KTBW');
     await tester.pumpWidget(

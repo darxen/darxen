@@ -76,7 +76,8 @@ Future<void> main() async {
   // Storm-based warnings from the NWS API, drawn over the radar (`W`); a
   // replay's from IEM, at its time.
   final warnings = WarningLayer(WarningFeed(store: RustWarningStore(), iemOnly: event != null));
-  // The RPG's storm cells, tracks, hail, mesocyclones and TVSs (`K`).
+  // The RPG's storm cells, tracks, hail, mesocyclones and TVSs: off until
+  // `K` or the toolbar's storm menu shows them (four more watches).
   final storms = StormLayer();
   if (event != null) {
     // The event's first radar at the default product, with choices kept in

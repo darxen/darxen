@@ -89,8 +89,7 @@ void main() {
       tester.view.physicalSize = Size(shot.size[0], shot.size[1]);
       tester.view.devicePixelRatio = 1;
       final warnings = WarningLayer(WarningFeed(store: RustWarningStore(), iemOnly: true));
-      final storms = StormLayer();
-      if (!shot.storms) storms.toggle();
+      final storms = StormLayer(visible: shot.storms);
       final key = GlobalKey();
       await tester.pumpWidget(
         RepaintBoundary(

@@ -60,7 +60,7 @@ void main() {
   setUpAll(() async => RustLib.init());
 
   testWidgets('the volume\'s storms draw over its frame, open on a tap, and hide with K', (tester) async {
-    final layer = StormLayer(open: _watch)..follow(site: 'KTLX');
+    final layer = StormLayer(open: _watch, visible: true)..follow(site: 'KTLX');
     addTearDown(layer.dispose);
     final controller = TransformationController();
     addTearDown(controller.dispose);

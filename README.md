@@ -61,7 +61,7 @@
 - **Storm cells:**
   - the radar's own storm tracking: each cell's past track and 15-minute forecasts, hail markers, mesocyclones and tornado vortex signatures;
   - every loop frame shows the detections of its own volume scan;
-  - tap a cell for its movement, the next town in its path, its hail and rotation, and the radar's table rows about it; `K` or the toolbar's storm menu hides the layer or its parts.
+  - tap a cell for its movement, the next town in its path, its hail and rotation, and the radar's table rows about it; `K` or the toolbar's storm menu shows the layer (it is off by default, saving the downloads) or picks its parts.
 - **Radar status and outage notices:**
   - each radar's own free text messages (planned maintenance, outages, back in service) and its general status (operate, standby, mode, VCP);
   - sites with a notice in the last day get a `!` badge on the map, and the site tooltip shows the notice and the scan mode;

@@ -75,18 +75,19 @@ class StormHit {
 /// into a [StormSceneDto] once, and gives each radar frame its volume's
 /// scene ([sceneFor]).
 ///
-/// `K` hides the whole group ([toggle]), which also stops the watches;
-/// [layers] picks the parts. TDWRs publish none of these products: there
+/// Off by default ([visible]): the four watches fetch on every volume, which
+/// is only worth it in severe weather. `K` shows and hides the whole group
+/// ([toggle]); hidden, nothing is watched. [layers] picks the parts. TDWRs publish none of these products: there
 /// [available] is false and nothing is watched.
 class StormLayer extends ChangeNotifier {
-  StormLayer({StormWatchFactory? open, StormSceneParser? parse})
+  StormLayer({StormWatchFactory? open, StormSceneParser? parse, this._visible = false})
     : _open = open ?? ((uri, n) => LiveRadarController.live(uri, frameCount: n)),
       _parse = parse ?? ((paths) => parseStormScene(paths: paths));
 
   final StormWatchFactory _open;
   final StormSceneParser _parse;
 
-  bool _visible = true;
+  bool _visible;
 
   /// Whether the group is shown (`K`).
   bool get visible => _visible;
