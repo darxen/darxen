@@ -19,6 +19,20 @@ This Cargo workspace (`resolver = "3"`, Rust 2024 edition for core crates) conta
 * **`crates/darxen_mapprep`**: Tooling to preprocess Census/NWS shapefiles into optimized `.dxm` map overlay assets (invoked via `tools/prepare-map-assets.sh`).
 * **`app/` & `app/rust` (`darxen_bridge`)**: Flutter desktop/mobile UI (`app/lib/`) bridged to Rust via `flutter_rust_bridge` v2 (`app/rust/src/api/`). Note: `darxen_core` and `darxen_bridge` compile with `opt-level = 3` even in dev profiles because FFI buffer decoding and projection loops are hot.
 
+## Code Style & API Design
+
+### Rust
+* **Domain types over bare tuples & magic numbers**: Model domain concepts with named structs, newtypes, or enums rather than bare tuples or raw integers explained only by comments (e.g., `struct Movement { from_deg: f32, speed_kt: f32 }` or `Degrees`/`Knots` newtypes, `struct StormId([u8; 2])` with `Display`, `enum MesoKind` rather than `kind: u16` or `Option<(f32, f32)>`).
+* **Units in names or types**: Always encode physical units in field names (`_km`, `_deg`, `_kt`, `_in`) or dedicated unit types (`Degrees`, `Knots`, `Km`)—never only in doc comments.
+* **Inherent methods on owned types**: Put operations as methods on the types we own (`product.graphics()`, `point.distance_to(other)`, `point.az_ran_nmi()`) rather than module-local free functions. Do not hesitate to add clean methods to existing structs in `darxen_core` instead of working around them locally.
+* **Intentional field visibility (`pub` vs private)**: Reserve `pub` fields for plain passive data / DTO / config structs that have no invariants to uphold. Keep fields private with constructors and read-only accessors on types that maintain invariants, own internal state, or represent validated domain objects.
+* **Use established crates over hand-rolled boilerplate**: It is encouraged to pull in well-maintained crates (e.g., `clap` for CLI argument parsing in `darxen-render` / `darxen-mapprep`) instead of hand-rolling parsers or utilities—provided they compile cleanly for our target platforms (including `wasm32-unknown-unknown` for crates used by `darxen_bridge`) and use permissive compatible licenses (MIT, Apache-2.0, BSD, Zlib, MPL-2.0).
+
+### Flutter / Dart
+* **Keep logic and geometry out of `build()`**: Put state machines, coordinate math, and formatting in plain testable Dart classes/functions (`ChangeNotifier`, pure helpers) rather than inside widget `build()` methods.
+* **Typed config over string maps**: Prefer immutable typed config/state classes (`@immutable`) over untyped `Map<String, dynamic>` bags, except right at platform-channel boundaries.
+* **Platform profiles, not scattered platform checks**: Express UI variations (like the compact car HUD) as typed configuration options with platform-specific default profiles rather than `if (isCar)` / `if (kIsWeb)` branches inside shared widgets.
+
 ## Reference Materials (Parent Directory & `doc/`)
 
 * `doc/*.pdf` and `../icd-product-specification.txt` / `../icd-rpg-to-class-1-user.txt`: Official WSR-88D NEXRAD ICD specifications for product codes, packet codes, and binary layouts.
