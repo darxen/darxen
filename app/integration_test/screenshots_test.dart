@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' show min;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:darxen/main.dart';
@@ -29,10 +30,19 @@ import 'package:material_ui/material_ui.dart';
 /// ```
 ///
 /// `shots.json` lists the shots: `{"shots": [{"name", "site", "product",
-/// "zoom", "center_km": [east, north], "size": [w, h], "output",
-/// "storms"}]}` (`storms`: draw the storm cells, by default).
-/// Without `DARXEN_SHOTS` the test is skipped.
+/// "zoom", "center_km": [east, north], "size": [w, h], "dpr", "insets":
+/// [top, bottom], "output", "storms"}]}`. `size` is in physical pixels,
+/// `dpr` the device pixel ratio (1 by default), `insets` the status and
+/// navigation bars in logical pixels (none by default), and `storms` whether
+/// to draw the storm cells (by default).
+///
+/// On Android, where the phone can't read the host's files, the script runs
+/// `flutter drive --driver test_driver/screenshots.dart` with the same JSON
+/// inline, base64-encoded, as `DARXEN_SHOTS_JSON`. The pictures go back to
+/// the host through `reportData`, and the driver writes them to `output`.
+/// Without either define the test is skipped.
 const _shotsFile = String.fromEnvironment('DARXEN_SHOTS');
+const _shotsJson = String.fromEnvironment('DARXEN_SHOTS_JSON');
 
 class _Shot {
   _Shot(Map<String, dynamic> json)
@@ -44,26 +54,34 @@ class _Shot {
         for (final v in (json['center_km'] as List?) ?? const [0, 0]) (v as num).toDouble(),
       ],
       size = [for (final v in json['size'] as List) (v as num).toDouble()],
+      dpr = (json['dpr'] as num?)?.toDouble() ?? 1,
+      insets = [
+        for (final v in (json['insets'] as List?) ?? const [0, 0]) (v as num).toDouble(),
+      ],
       output = json['output'] as String,
       storms = json['storms'] as bool? ?? true;
 
   final String name, site, product, output;
-  final double zoom;
-  final List<double> center, size;
+  final double zoom, dpr;
+  final List<double> center, size, insets;
   final bool storms;
 }
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  final shots = _shotsFile.isEmpty
+  final listing = _shotsJson.isNotEmpty
+      ? utf8.decode(base64Decode(_shotsJson))
+      : _shotsFile.isNotEmpty
+      ? File(_shotsFile).readAsStringSync()
+      : null;
+  final shots = listing == null
       ? const <_Shot>[]
-      : [
-          for (final s in (jsonDecode(File(_shotsFile).readAsStringSync()) as Map)['shots'] as List)
-            _Shot(s as Map<String, dynamic>),
-        ];
+      : [for (final s in (jsonDecode(listing) as Map)['shots'] as List) _Shot(s as Map<String, dynamic>)];
+  // Android: the pictures, by output path, for the driver to write.
+  final pictures = <String, String>{};
 
   testWidgets('screenshots of the replayed event', (tester) async {
-    // Tests run a debug build: no DEBUG ribbon in the pictures.
+    // Desktop runs are debug builds: no DEBUG ribbon in the pictures.
     WidgetsApp.debugAllowBannerOverride = false;
     addTearDown(() => WidgetsApp.debugAllowBannerOverride = true);
     await RustLib.init();
@@ -87,7 +105,11 @@ void main() {
 
     for (final shot in shots) {
       tester.view.physicalSize = Size(shot.size[0], shot.size[1]);
-      tester.view.devicePixelRatio = 1;
+      tester.view.devicePixelRatio = shot.dpr;
+      // The status and navigation bars, so `SafeArea` lays out as on a phone.
+      final bars = FakeViewPadding(top: shot.insets[0] * shot.dpr, bottom: shot.insets[1] * shot.dpr);
+      tester.view.padding = bars;
+      tester.view.viewPadding = bars;
       final warnings = WarningLayer(WarningFeed(store: RustWarningStore(), iemOnly: true));
       final storms = StormLayer(visible: shot.storms);
       final key = GlobalKey();
@@ -120,7 +142,7 @@ void main() {
       // recentring glide can move the view.
       // The same km per pixel as darxen-render's whole picture: the radar
       // view is the window less the toolbar and the loop's controls.
-      final zoom = shot.zoom * shot.size.reduce(min) / tester.getSize(radar).shortestSide;
+      final zoom = shot.zoom * shot.size.reduce(min) / shot.dpr / tester.getSize(radar).shortestSide;
       for (var i = 0; i < 2; i++) {
         tester.state<RadarViewportState>(radar).showKm(zoom, shot.center[0], shot.center[1]);
         await settle(const Duration(seconds: 1));
@@ -133,7 +155,15 @@ void main() {
         await settle(const Duration(milliseconds: 100));
       }
       await settle(const Duration(milliseconds: 500));
-      await _save(tester, key, shot.output);
+      final png = await _encode(tester, key, shot.dpr);
+      if (Platform.isAndroid) {
+        pictures[shot.output] = base64Encode(png);
+        IntegrationTestWidgetsFlutterBinding.instance.reportData = {'screenshots': pictures};
+      } else {
+        File(shot.output)
+          ..createSync(recursive: true)
+          ..writeAsBytesSync(png);
+      }
       // ignore: avoid_print
       print('${shot.name} → ${shot.output}');
       await tester.pumpWidget(const SizedBox());
@@ -143,18 +173,17 @@ void main() {
   }, skip: shots.isEmpty);
 }
 
-Future<void> _save(WidgetTester tester, GlobalKey key, String path) async {
+/// The picture under [key] as a PNG, at [dpr] physical pixels per logical one.
+Future<Uint8List> _encode(WidgetTester tester, GlobalKey key, double dpr) async {
   await tester.pump();
   final boundary = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
   final png = await tester.runAsync(() async {
-    final image = await boundary.toImage(pixelRatio: 1);
+    final image = await boundary.toImage(pixelRatio: dpr);
     try {
       return await image.toByteData(format: ui.ImageByteFormat.png);
     } finally {
       image.dispose();
     }
   });
-  File(path)
-    ..createSync(recursive: true)
-    ..writeAsBytesSync(png!.buffer.asUint8List());
+  return png!.buffer.asUint8List();
 }

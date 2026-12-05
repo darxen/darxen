@@ -1,71 +1,6 @@
 
 # Ready to implement
 
-## Store screenshots from the Android app
-
-**Goal.** `tools/screenshots.py --views android` makes the Play Store's phone and tablet screenshots from the real Android app on a USB-connected phone, replaying the archived storms. It reuses `shots.toml` and `integration_test/screenshots_test.dart`.
-
-**Why the Android app.**
-- Play wants screenshots that show the actual in-app experience, which for phone users means the phone layout.
-- Today's `-app.png` pictures come from the Linux desktop build at 1280×800, so they differ from the phone app in four ways:
-  - the desktop layout;
-  - the desktop platform's adaptations (mouse and hover);
-  - the system UI font instead of Android's Roboto;
-  - no system-bar insets.
-
-**Why a phone, not an emulator.**
-- The workstation is a QEMU guest without `/dev/kvm`, so the Android emulator would run in software only: too slow for Flutter and the radar shader.
-- `RepaintBoundary.toImage` (what `_save` uses) renders at whatever `tester.view` size the test sets, independent of the phone's own screen. So one phone produces phone, 7" and 10" tablet layouts, all drawn by the real Android engine.
-- An emulator stays an option on a host with KVM (or with nested virtualisation turned on for this VM). The command is the same, with `-d emulator-5554`.
-
-**Files.**
-- `app/integration_test/screenshots_test.dart`
-- New `app/test_driver/screenshots.dart`
-- `tools/screenshots.py`
-- `docs/screenshots/shots.toml`
-- `README.md`'s screenshot section
-
-**Technical design.**
-- **Shot fields.** New `shots.toml` fields per shot:
-  - `dpr` (device pixel ratio, default 1);
-  - `insets = [top, bottom]` in logical pixels (status and navigation bars, default `[0, 0]`; phone `[24, 48]`);
-  - a new view `android`, used only when listed in `views`, so the existing shots don't change.
-- **Store shots.** A `# -- Play Store` section with:
-  - **Phone:** 4–8 portrait shots at `size = [1080, 1920]`, `dpr = 2.625` (411×731 logical). 9:16 at 1080 px meets Play's size and aspect rules, and the bar for being featured.
-  - **7" tablet:** two or three shots at `[1200, 1920]`, `dpr = 2`.
-  - **10" tablet:** two or three at `[2560, 1600]`, `dpr = 2`.
-  - **Output:** these go to `docs/screenshots/play/<name>.png`.
-  - **Variety:** pick storms and products that differ: Ian's eye (reflectivity), Mayfield velocity couplet, Moore, the derecho line, Buffalo lake effect. Add CC from the dual-pol set if it's in the event.
-- **Getting data onto the phone.**
-  - For each event, `adb push` the event directory to `/sdcard/Android/data/org.darxen.darxen/files/archive/<slug>`. That's the app's own external directory: `adb shell` can write it, and the app reads it without a storage permission.
-  - Skip files that are already there with the same size.
-  - Pass `--dart-define=DARXEN_ARCHIVE=<that path>`.
-  - The shot list goes inline: `DARXEN_SHOTS_JSON=<base64 JSON>`, because the phone can't read the host's `shots.json`. The test accepts either define.
-- **Run.** `flutter drive --driver test_driver/screenshots.dart --target integration_test/screenshots_test.dart -d <device> --flavor phone --profile`.
-  - Use the profile build, not debug, so timing is realistic and there's no DEBUG banner.
-  - `flutter drive` reinstalls with `-r`, so the pushed archive survives. Uninstalling the app deletes it.
-- **Test changes.**
-  - **Size and density:** set `tester.view.devicePixelRatio = shot.dpr`, and `tester.view.padding`/`viewPadding` from `insets × dpr`, so `SafeArea` lays out as on a phone.
-  - **Saving on Android:** `_save` encodes the PNG as today. Where `Platform.isAndroid`, it sends the bytes to the host with `IntegrationTestWidgetsFlutterBinding.instance.reportData`, as base64 by name, instead of writing a file. The driver's `responseDataCallback` writes them to the output paths.
-  - **Desktop unchanged:** desktop runs keep writing files directly.
-- **Script.**
-  - `tools/screenshots.py --views android [--device ID]` picks the device:
-    - `--device`, else `$ANDROID_SERIAL`, else the only line of `adb devices`;
-    - it fails clearly when there's no device, or more than one.
-  - It groups shots by event and time, as the app view does.
-  - `--list` shows which `android` shots can be made.
-- **What gets committed.** Commit the store screenshots like the others. They're what the listing (`fastlane/metadata/android/en-US/images/phoneScreenshots/…`, see Planning) will copy.
-
-**Verification.**
-- **Sizes.** `tools/screenshots.py --views android ian-2022` on a USB phone writes `docs/screenshots/play/ian-eye-phone.png` at exactly 1080×1920, along with any tablet shots, each at its configured size.
-- **Phone shot content.**
-  - It shows the phone layout (the narrow toolbar), not the desktop one.
-  - The info box says "Archive · Hurricane Ian landfall".
-  - Text is in Roboto.
-  - The toolbar sits below a 24 dp gap.
-- **Desktop unaffected.** A second run with the events already pushed transfers no archive files, and the `--views app` pictures are unchanged.
-- **Unit test.** `tools/screenshots.py` has one for the device choice: zero, one or two lines of `adb devices` output.
-
 # Planning
 
 ## Known issues
@@ -76,6 +11,8 @@ Misc:
  * site names (and other map labels) can render under the product selector toolbar when they're near the top of the map view. Treat the toolbar (and the other overlay corners) as keep-out regions in label placement, or inset the label area.
  * Darxen's Android Auto app doesn't appear in a real car (tested with a Pioneer head unit), only on the Desktop Head Unit. Android Auto lists a templated Car App Library app only if it trusts how the app was installed: Play has to vouch for it, which means an account on the phone owns it in its Play library with a matching signing key. Android Auto's "Unknown sources" developer setting doesn't cover templated apps, and `adb install -i com.android.vending` doesn't help, because Android Auto reads the install's initiating package (`com.android.shell`), not the recorded installer. The DHU skips these checks. Fix: install through a Play internal testing track (see the Play Store item under New features).
  * the car screen can leave its "Darxen car" virtual displays behind: a bug report after several DHU and car sessions listed six of them still alive in SurfaceFlinger. Check that `DarxenCarScreen.release()` runs on every way a session ends (surface destroyed, session destroyed, process kept alive between connections), and release the display when the screen's lifecycle is destroyed.
+ * at 7" tablet width (600 dp, `docs/screenshots/play/*-tablet-7.png`) the app uses the desktop toolbar, which doesn't fit: the product chips clip ("Velocit…"), and the loop bar's start and end times overlap ("18:2819:04Z"). Use the phone toolbar and loop bar below the width where they fit, or let them shrink.
+ * on a phone (411 dp), long info-box lines run under the time box at the top right: "1 tornado · 1 extreme wind (IEM)" and event titles like "Buffalo lake-effect snow" (`docs/screenshots/play/ian-eye-phone.png`, `buffalo-lake-effect-phone.png`). Wrap or ellipsize the left box's lines to the space left of the time box.
  * once a remembered radar opens there's no way to opt back in to location: "Use my location" is only on the first-run welcome card, and `G` only recentres an existing fix. After saying no to the browser's prompt (the web asks once per load until the grant is permanent or refused), the user is stuck, and Firefox's site-permissions panel lists location only after the site has asked. Add a "My location" map button: with a fix it recentres (like `G`); without one it calls `request()` (opting back in) and shows the dot; when the browser has blocked the site it says so ("Location is blocked for this site; allow it from the address bar").
 
 ## New features
@@ -160,7 +97,7 @@ TODO:
      - The Play icon is a 512×512 32-bit PNG without its own rounding or shadow, since Play adds the mask.
      - Fine detail like the tick rings disappears at 48 dp, so check it at launcher size.
    - **Screenshots.**
-     - Store phone and tablet screenshots come from the Android app, through the "Store screenshots from the Android app" spec in Ready to implement. The desktop `-app.png` and `darxen-render` pictures stay for the README and darxen.org.
+     - Store phone and tablet screenshots come from the Android app, made by `tools/screenshots.py --views android` (ROADMAPPED: "Store screenshots from the Android app") into `docs/screenshots/play/`. The desktop `-app.png` and `darxen-render` pictures stay for the README and darxen.org.
      - Car (DHU) screenshots aren't part of a Play listing for Android Auto; only Automotive OS asks for them. Take them by hand with the DHU's `screenshot` command, for the README and darxen.org.
    - **Feature graphic.** 1024×500, no device frames. A wide crop of an archive render (Ian's eye, or Mayfield's hook) with the wordmark.
    - The unbounded frame history item can reuse the `ArchiveSource` for backfill.

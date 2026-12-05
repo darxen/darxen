@@ -23,7 +23,13 @@
 #   storms       false: no storm cells, tracks, hail, mesocyclones or TVSs
 #   annotations  false: no info boxes (render)
 #   legend       false: no colour legend (render)
-#   views        ["render", "app"] by default
+#   views        ["render", "app"] by default; "android" (only when listed)
+#                is the Play Store's, from the Android app on a USB phone,
+#                written to play/<name>.png
+#   dpr          the app's device pixel ratio: `size` is in physical pixels
+#                (1 by default)
+#   insets       [top, bottom] status and navigation bars, in logical pixels
+#                ([0, 0] by default)
 #   render-args  more darxen-render options
 
 [defaults]
@@ -181,3 +187,125 @@ event = "buffalo-2022"
 at = "2022-11-18T03:00Z"
 zoom = 2.5
 center-km = [-40, -20]
+
+# -- Play Store ----------------------------------------------------------------
+# Phone: 1080x1920 (9:16, 411x731 dp). 7" tablet: 1200x1920 (600x960 dp).
+# 10" tablet: 2560x1600 (1280x800 dp). Status bar 24 dp, navigation bar 48.
+
+[[shot]]
+name = "ian-eye-phone"
+event = "ian-2022"
+at = "2022-09-28T19:05Z"
+zoom = 2.6
+center-km = [-10, -120]
+storms = false
+size = [1080, 1920]
+dpr = 2.625
+insets = [24, 48]
+views = ["android"]
+
+[[shot]]
+name = "mayfield-velocity-phone"
+event = "mayfield-2021"
+product = "N0U"
+at = "2021-12-11T03:26Z"
+zoom = 5
+center-km = [15, -38]
+size = [1080, 1920]
+dpr = 2.625
+insets = [24, 48]
+views = ["android"]
+
+[[shot]]
+name = "moore-phone"
+event = "moore-2013"
+at = "2013-05-20T20:20Z"
+zoom = 14
+center-km = [-22, 0]
+size = [1080, 1920]
+dpr = 2.625
+insets = [24, 48]
+views = ["android"]
+
+# The tornado's debris: low correlation coefficient in the hook.
+[[shot]]
+name = "moore-cc-phone"
+event = "moore-2013"
+product = "N0C"
+at = "2013-05-20T20:20Z"
+zoom = 14
+center-km = [-22, 0]
+size = [1080, 1920]
+dpr = 2.625
+insets = [24, 48]
+views = ["android"]
+
+[[shot]]
+name = "derecho-phone"
+event = "derecho-2020"
+site = "KDMX"
+at = "2020-08-10T16:30Z"
+zoom = 2
+center-km = [40, 10]
+size = [1080, 1920]
+dpr = 2.625
+insets = [24, 48]
+views = ["android"]
+
+[[shot]]
+name = "buffalo-lake-effect-phone"
+event = "buffalo-2022"
+at = "2022-11-18T03:00Z"
+zoom = 2.5
+center-km = [-40, -20]
+size = [1080, 1920]
+dpr = 2.625
+insets = [24, 48]
+views = ["android"]
+
+[[shot]]
+name = "ian-eye-tablet-7"
+event = "ian-2022"
+at = "2022-09-28T19:05Z"
+zoom = 2.6
+center-km = [-10, -120]
+storms = false
+size = [1200, 1920]
+dpr = 2
+insets = [24, 48]
+views = ["android"]
+
+[[shot]]
+name = "mayfield-tablet-7"
+event = "mayfield-2021"
+at = "2021-12-11T03:26Z"
+zoom = 8
+center-km = [15, -38]
+size = [1200, 1920]
+dpr = 2
+insets = [24, 48]
+views = ["android"]
+
+[[shot]]
+name = "moore-velocity-tablet-10"
+event = "moore-2013"
+product = "N0U"
+at = "2013-05-20T20:20Z"
+zoom = 9
+center-km = [-22, 0]
+size = [2560, 1600]
+dpr = 2
+insets = [24, 48]
+views = ["android"]
+
+[[shot]]
+name = "derecho-cedar-rapids-tablet-10"
+event = "derecho-2020"
+site = "KDVN"
+at = "2020-08-10T17:40Z"
+zoom = 1.3
+center-km = [-60, 30]
+size = [2560, 1600]
+dpr = 2
+insets = [24, 48]
+views = ["android"]

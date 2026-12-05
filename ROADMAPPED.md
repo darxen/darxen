@@ -1,6 +1,83 @@
 
 # Completed
 
+## Store screenshots from the Android app
+
+**Goal.** `tools/screenshots.py --views android` makes the Play Store's phone and tablet screenshots from the real Android app on a USB-connected phone, replaying the archived storms. It reuses `shots.toml` and `integration_test/screenshots_test.dart`.
+
+**Why the Android app.**
+- Play wants screenshots that show the actual in-app experience, which for phone users means the phone layout.
+- Today's `-app.png` pictures come from the Linux desktop build at 1280×800, so they differ from the phone app in four ways:
+  - the desktop layout;
+  - the desktop platform's adaptations (mouse and hover);
+  - the system UI font instead of Android's Roboto;
+  - no system-bar insets.
+
+**Why a phone, not an emulator.**
+- The workstation is a QEMU guest without `/dev/kvm`, so the Android emulator would run in software only: too slow for Flutter and the radar shader.
+- `RepaintBoundary.toImage` (what `_save` uses) renders at whatever `tester.view` size the test sets, independent of the phone's own screen. So one phone produces phone, 7" and 10" tablet layouts, all drawn by the real Android engine.
+- An emulator stays an option on a host with KVM (or with nested virtualisation turned on for this VM). The command is the same, with `-d emulator-5554`.
+
+**Files.**
+- `app/integration_test/screenshots_test.dart`
+- New `app/test_driver/screenshots.dart`
+- `tools/screenshots.py`
+- `docs/screenshots/shots.toml`
+- `README.md`'s screenshot section
+
+**Technical design.**
+- **Shot fields.** New `shots.toml` fields per shot:
+  - `dpr` (device pixel ratio, default 1);
+  - `insets = [top, bottom]` in logical pixels (status and navigation bars, default `[0, 0]`; phone `[24, 48]`);
+  - a new view `android`, used only when listed in `views`, so the existing shots don't change.
+- **Store shots.** A `# -- Play Store` section with:
+  - **Phone:** 4–8 portrait shots at `size = [1080, 1920]`, `dpr = 2.625` (411×731 logical). 9:16 at 1080 px meets Play's size and aspect rules, and the bar for being featured.
+  - **7" tablet:** two or three shots at `[1200, 1920]`, `dpr = 2`.
+  - **10" tablet:** two or three at `[2560, 1600]`, `dpr = 2`.
+  - **Output:** these go to `docs/screenshots/play/<name>.png`.
+  - **Variety:** pick storms and products that differ: Ian's eye (reflectivity), Mayfield velocity couplet, Moore, the derecho line, Buffalo lake effect. Add CC from the dual-pol set if it's in the event.
+- **Getting data onto the phone.**
+  - For each event, `adb push` the event directory to `/sdcard/Android/data/org.darxen.darxen/files/archive/<slug>`. That's the app's own external directory: `adb shell` can write it, and the app reads it without a storage permission.
+  - Skip files that are already there with the same size.
+  - Pass `--dart-define=DARXEN_ARCHIVE=<that path>`.
+  - The shot list goes inline: `DARXEN_SHOTS_JSON=<base64 JSON>`, because the phone can't read the host's `shots.json`. The test accepts either define.
+- **Run.** `flutter drive --driver test_driver/screenshots.dart --target integration_test/screenshots_test.dart -d <device> --flavor phone --profile`.
+  - Use the profile build, not debug, so timing is realistic and there's no DEBUG banner.
+  - `flutter drive` reinstalls with `-r`, so the pushed archive survives. Uninstalling the app deletes it.
+- **Test changes.**
+  - **Size and density:** set `tester.view.devicePixelRatio = shot.dpr`, and `tester.view.padding`/`viewPadding` from `insets × dpr`, so `SafeArea` lays out as on a phone.
+  - **Saving on Android:** `_save` encodes the PNG as today. Where `Platform.isAndroid`, it sends the bytes to the host with `IntegrationTestWidgetsFlutterBinding.instance.reportData`, as base64 by name, instead of writing a file. The driver's `responseDataCallback` writes them to the output paths.
+  - **Desktop unchanged:** desktop runs keep writing files directly.
+- **Script.**
+  - `tools/screenshots.py --views android [--device ID]` picks the device:
+    - `--device`, else `$ANDROID_SERIAL`, else the only line of `adb devices`;
+    - it fails clearly when there's no device, or more than one.
+  - It groups shots by event and time, as the app view does.
+  - `--list` shows which `android` shots can be made.
+- **What gets committed.** Commit the store screenshots like the others. They're what the listing (`fastlane/metadata/android/en-US/images/phoneScreenshots/…`, see Planning) will copy.
+
+**Verification.**
+- **Sizes.** `tools/screenshots.py --views android ian-2022` on a USB phone writes `docs/screenshots/play/ian-eye-phone.png` at exactly 1080×1920, along with any tablet shots, each at its configured size.
+- **Phone shot content.**
+  - It shows the phone layout (the narrow toolbar), not the desktop one.
+  - The info box says "Archive · Hurricane Ian landfall".
+  - Text is in Roboto.
+  - The toolbar sits below a 24 dp gap.
+- **Desktop unaffected.** A second run with the events already pushed transfers no archive files, and the `--views app` pictures are unchanged.
+- **Unit test.** `tools/screenshots.py` has one for the device choice: zero, one or two lines of `adb devices` output.
+
+**As built.**
+- **`flutter drive` uninstalls the app when it finishes**, deleting the pushed events, unless it gets `--keep-app-running`. The script passes it and force-stops the app afterwards.
+- **The app must make its own external directory.** Made by `adb shell`, `Android/data/org.darxen.darxen` belongs to the shell and the app gets "Permission denied". `MainActivity.onCreate` now calls `getExternalFilesDir(null)`. Before pushing, the script starts the app once if the directory is missing. Subdirectories that `adb` makes inside it are readable by the app.
+- **Downgrades.** The script stops when the installed build's versionCode is newer than the one it would install (the `auto` debug build's `N*10+1` over the phone's `N*10`). Otherwise the failed install makes `flutter drive` uninstall the app, again deleting the pushed events. `--flavor auto` is the alternative to uninstalling.
+- **Shots.** The store set in `shots.toml`:
+  - phone (1080×1920): `ian-eye`, `mayfield-velocity`, `moore`, `moore-cc` (the debris signature), `derecho`, `buffalo-lake-effect`;
+  - 7" tablet: `ian-eye`, `mayfield`;
+  - 10" tablet: `moore-velocity`, `derecho-cedar-rapids`.
+  The zoom keeps the render's meaning, in logical pixels: the radar's range fits the shorter side divided by `dpr`.
+- **Unit test:** `python3 -m unittest tools/test_screenshots.py` (device choice).
+- **Found:** two layout bugs, now in Known issues: the 7" toolbar and loop bar, and long info-box lines on phones.
+
 ## Live site monitoring and frame history
 - **Goal**: A `live://` source keeps a rolling window of the newest N scans (default 12) synced in the background. It polls about once per volume scan, follows the NWS server rules, and the Flutter app refreshes itself to the newest frame with a small status chip. This is the data layer that animation, scrubbing and GIF export will build on.
 - **Crate / File Targets**:

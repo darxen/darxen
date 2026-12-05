@@ -6,19 +6,27 @@ Each [[shot]] is drawn by darxen-render (`<name>.png`, or `.gif` with
 replays the event as live), or both. Shots of archived events need the event
 fetched (`darxen-archive fetch <slug>`); those not fetched are skipped.
 
-    tools/screenshots.py                     # every shot, both views
+The `android` view (only for shots that list it) is the Play Store's: the
+same test in the Android app on a USB-connected phone, written to
+`play/<name>.png`. The events' files are pushed to the app's own external
+directory first (only those not already there), so the app must be
+installed.
+
+    tools/screenshots.py                     # every shot, render and app views
     tools/screenshots.py ian-2022 moore      # shots of these events, or with these names
     tools/screenshots.py --views render      # darxen-render only
+    tools/screenshots.py --views android     # the store's, from the phone
     tools/screenshots.py --list              # the shots, and which can be made
 
 The archive is --archive, else $DARXEN_ARCHIVE's root, else ../archive
 beside the repository. Needs Python 3.11+, cargo, and flutter on PATH for
-the app's shots (Linux desktop).
+the app's shots (Linux desktop), and adb for the phone's.
 """
 
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import os
 import shutil
@@ -32,7 +40,14 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 CONFIG = REPO / "docs" / "screenshots" / "shots.toml"
-VIEWS = ("render", "app")
+VIEWS = ("render", "app", "android")
+DEFAULT_VIEWS = ("render", "app")
+PACKAGE = "org.darxen.darxen"
+# The app's external files directory: `adb shell` can write it, and the app
+# reads it without a storage permission. The app makes it when it starts, so
+# that the app owns it; uninstalling the app deletes it.
+DEVICE_FILES = f"/storage/emulated/0/Android/data/{PACKAGE}/files"
+DEVICE_ARCHIVE = f"{DEVICE_FILES}/archive"
 
 
 @dataclass
@@ -44,6 +59,8 @@ class Shot:
     product: str = "N0Q"
     at: str | None = None
     size: tuple[int, int] = (1280, 800)
+    dpr: float = 1.0
+    insets: tuple[int, int] = (0, 0)
     zoom: float = 1.0
     center_km: tuple[float, float] = (0.0, 0.0)
     frames: int | None = None
@@ -51,7 +68,7 @@ class Shot:
     storms: bool = True
     annotations: bool = True
     legend: bool = True
-    views: list[str] = field(default_factory=lambda: list(VIEWS))
+    views: list[str] = field(default_factory=lambda: list(DEFAULT_VIEWS))
     render_args: list[str] = field(default_factory=list)
 
     def matches(self, wanted: list[str]) -> bool:
@@ -60,7 +77,7 @@ class Shot:
 
 KEYS = {
     "name", "event", "input", "site", "product", "at", "size", "zoom", "center-km",
-    "frames", "warnings", "storms", "annotations", "legend", "views", "render-args",
+    "frames", "warnings", "storms", "annotations", "legend", "views", "render-args", "dpr", "insets",
 }
 
 
@@ -75,12 +92,13 @@ def load_shots(path: Path) -> list[Shot]:
             sys.exit(f"{path}: shot {raw.get('name')}: unknown keys {sorted(unknown)}")
         if "name" not in table or ("event" in table) == ("input" in table):
             sys.exit(f"{path}: every shot needs a name and one of event or input: {raw}")
-        views = table.get("views", list(VIEWS))
+        views = table.get("views", list(DEFAULT_VIEWS))
         if not set(views) <= set(VIEWS):
             sys.exit(f"{path}: shot {table['name']}: views are {VIEWS}")
-        if "input" in table and "app" in views:
-            sys.exit(f"{path}: shot {table['name']}: the app's view needs an event")
+        if "input" in table and set(views) & {"app", "android"}:
+            sys.exit(f"{path}: shot {table['name']}: the app's views need an event")
         width, height = table.get("size", (1280, 800))
+        top, bottom = table.get("insets", (0, 0))
         shots.append(
             Shot(
                 name=table["name"],
@@ -90,6 +108,8 @@ def load_shots(path: Path) -> list[Shot]:
                 product=table.get("product", "N0Q").upper(),
                 at=table.get("at"),
                 size=(int(width), int(height)),
+                dpr=float(table.get("dpr", 1.0)),
+                insets=(int(top), int(bottom)),
                 zoom=float(table.get("zoom", 1.0)),
                 center_km=tuple(float(v) for v in table.get("center-km", (0, 0))),
                 frames=table.get("frames"),
@@ -173,33 +193,46 @@ def render(shot: Shot, root: Path, out: Path, renderer: Path, dry_run: bool) -> 
     return target if run(cmd, REPO, dry_run) else None
 
 
-def app_shots(shots: list[Shot], root: Path, out: Path, dry_run: bool) -> tuple[list[Path], list[str]]:
-    """One `flutter test` per event and time (the replay is set once per
-    process): the pictures made, and the shots that failed."""
+def by_replay(shots: list[Shot], root: Path) -> dict[tuple[str, str], list[Shot]]:
+    """The shots grouped by event and time: the replay is set once per
+    process, so each group is one run of the app."""
     groups: dict[tuple[str, str], list[Shot]] = {}
     for shot in shots:
         at = shot.at or event_focus(root / shot.event)
         groups.setdefault((shot.event, at), []).append(shot)
+    return groups
+
+
+def shot_listing(group: list[Shot], sites: list[str], output) -> dict:
+    """The integration test's shot list (see screenshots_test.dart)."""
+    return {
+        "shots": [
+            {
+                "name": s.name,
+                "site": (s.site or sites[0]).upper(),
+                "product": s.product,
+                "zoom": s.zoom,
+                "center_km": list(s.center_km),
+                "size": list(s.size),
+                "dpr": s.dpr,
+                "insets": list(s.insets),
+                "storms": s.storms,
+                "output": str(output(s)),
+            }
+            for s in group
+        ]
+    }
+
+
+def app_shots(shots: list[Shot], root: Path, out: Path, dry_run: bool) -> tuple[list[Path], list[str]]:
+    """One `flutter test` per event and time: the pictures made, and the
+    shots that failed."""
+    groups = by_replay(shots, root)
     made, failed = [], []
     flutter = shutil.which("flutter") or "flutter"
     with tempfile.TemporaryDirectory(prefix="darxen-shots-") as tmp:
         for i, ((event, at), group) in enumerate(groups.items()):
-            sites = event_sites(root / event)
-            listing = {
-                "shots": [
-                    {
-                        "name": s.name,
-                        "site": (s.site or sites[0]).upper(),
-                        "product": s.product,
-                        "zoom": s.zoom,
-                        "center_km": list(s.center_km),
-                        "size": list(s.size),
-                        "storms": s.storms,
-                        "output": str(out / f"{s.name}-app.png"),
-                    }
-                    for s in group
-                ]
-            }
+            listing = shot_listing(group, event_sites(root / event), lambda s: out / f"{s.name}-app.png")
             spec = Path(tmp) / f"shots-{i}.json"
             spec.write_text(json.dumps(listing, indent=2))
             ok = run(
@@ -220,10 +253,143 @@ def app_shots(shots: list[Shot], root: Path, out: Path, dry_run: bool) -> tuple[
     return made, failed
 
 
+def choose_device(wanted: str | None, adb_devices: str) -> str:
+    """The phone to use: `wanted` (--device or $ANDROID_SERIAL), else the
+    only one in `adb devices`' output. Exits with the reason when there's
+    none, or more than one."""
+    if wanted:
+        return wanted
+    ready, other = [], []
+    for line in adb_devices.splitlines()[1:]:
+        parts = line.split()
+        if len(parts) >= 2:
+            (ready if parts[1] == "device" else other).append(f"{parts[0]} ({parts[1]})")
+    if len(ready) == 1:
+        return ready[0].split()[0]
+    if not ready:
+        why = f"; not ready: {', '.join(other)}" if other else ""
+        sys.exit(f"no Android device connected (adb devices){why}")
+    sys.exit(f"more than one Android device: {', '.join(ready)}; pick one with --device or $ANDROID_SERIAL")
+
+
+def adb(device: str, *args: str, capture: bool = True) -> str:
+    result = subprocess.run(["adb", "-s", device, *args], capture_output=capture, text=True)
+    if result.returncode != 0:
+        sys.exit(f"adb {' '.join(args)} failed: {(result.stderr or result.stdout or '').strip()}")
+    return result.stdout if capture else ""
+
+
+def phone_version_code() -> int:
+    """The phone flavour's versionCode: ten times the pubspec's build number."""
+    for line in (REPO / "app" / "pubspec.yaml").read_text().splitlines():
+        if line.startswith("version:"):
+            return int(line.split("+", 1)[1]) * 10
+    sys.exit("app/pubspec.yaml has no version")
+
+
+def check_installed(device: str, flavor: str) -> None:
+    """Stops unless the app is installed and `flutter drive` can update it in
+    place: when an install fails it uninstalls, deleting the pushed events."""
+    dump = adb(device, "shell", "dumpsys", "package", PACKAGE)
+    codes = [int(w.split("=", 1)[1]) for w in dump.split() if w.startswith("versionCode=")]
+    if not codes:
+        sys.exit(f"{PACKAGE} isn't installed on {device}: install it first (cd app && flutter run --flavor {flavor})")
+    wanted = phone_version_code() + (1 if flavor == "auto" else 0)
+    if max(codes) > wanted:
+        sys.exit(
+            f"{device} has versionCode {max(codes)} installed, newer than the {flavor} build's {wanted}: "
+            f"flutter drive would uninstall it, deleting the pushed events. Uninstall it first "
+            f"(adb uninstall {PACKAGE}), or pass --flavor auto"
+        )
+    if not has_files_dir(device):
+        # Made by adb instead, it would belong to the shell, unreadable by the app.
+        adb(device, "shell", "am", "start", "-W", "-n", f"{PACKAGE}/.MainActivity")
+        adb(device, "shell", "am", "force-stop", PACKAGE)
+        if not has_files_dir(device):
+            sys.exit(f"{PACKAGE} didn't make {DEVICE_FILES} when started: is the installed build older than this checkout?")
+
+
+def has_files_dir(device: str) -> bool:
+    return subprocess.run(["adb", "-s", device, "shell", "test", "-d", DEVICE_FILES]).returncode == 0
+
+
+def push_event(device: str, event_dir: Path, dry_run: bool) -> int:
+    """Copies the event's files the phone doesn't have (by size) to
+    DEVICE_ARCHIVE/<slug>: how many it copied."""
+    remote = f"{DEVICE_ARCHIVE}/{event_dir.name}"
+    listing = adb(device, "shell", f"test -d {remote} && find {remote} -type f -exec stat -c '%s %n' {{}} + ; true")
+    there = {}
+    for line in listing.splitlines():
+        size, _, name = line.partition(" ")
+        if name.startswith(remote + "/"):
+            there[name[len(remote) + 1:]] = int(size)
+    missing: dict[str, list[Path]] = {}
+    for path in sorted(event_dir.rglob("*")):
+        if path.is_file():
+            rel = path.relative_to(event_dir).as_posix()
+            if there.get(rel) != path.stat().st_size:
+                missing.setdefault(str(Path(rel).parent), []).append(path)
+    count = sum(len(files) for files in missing.values())
+    if not count:
+        print(f"{event_dir.name}: already on {device}", flush=True)
+        return 0
+    print(f"{event_dir.name}: pushing {count} files to {remote}", flush=True)
+    if dry_run:
+        return count
+    dirs = [remote if d == "." else f"{remote}/{d}" for d in missing]
+    adb(device, "shell", "mkdir", "-p", *dirs)
+    for target, (_, files) in zip(dirs, missing.items()):
+        for i in range(0, len(files), 200):
+            adb(device, "push", *(str(f) for f in files[i:i + 200]), target + "/")
+    return count
+
+
+def android_shots(
+    shots: list[Shot], root: Path, out: Path, device: str, flavor: str, dry_run: bool
+) -> tuple[list[Path], list[str]]:
+    """One `flutter drive` on the phone per event and time: the pictures
+    made, and the shots that failed."""
+    groups = by_replay(shots, root)
+    if not dry_run:
+        check_installed(device, flavor)
+    for event in sorted({event for event, _ in groups}):
+        push_event(device, root / event, dry_run)
+    made, failed = [], []
+    flutter = shutil.which("flutter") or "flutter"
+    for (event, at), group in groups.items():
+        listing = shot_listing(group, event_sites(root / event), lambda s: out / "play" / f"{s.name}.png")
+        inline = base64.b64encode(json.dumps(listing).encode()).decode()
+        ok = run(
+            [
+                flutter, "drive",
+                "--driver", "test_driver/screenshots.dart",
+                "--target", "integration_test/screenshots_test.dart",
+                "-d", device, "--flavor", flavor, "--profile",
+                # Otherwise it uninstalls the app afterwards, deleting the pushed events.
+                "--keep-app-running",
+                f"--dart-define=DARXEN_ARCHIVE={DEVICE_ARCHIVE}/{event}",
+                f"--dart-define=DARXEN_CLOCK={at}",
+                f"--dart-define=DARXEN_SHOTS_JSON={inline}",
+            ],
+            REPO / "app",
+            dry_run,
+            tries=2,
+        )
+        if not dry_run:
+            adb(device, "shell", "am", "force-stop", PACKAGE)
+        if ok:
+            made += [Path(s["output"]) for s in listing["shots"]]
+        else:
+            failed += [f"{s['name']} (android)" for s in listing["shots"]]
+    return made, failed
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("only", nargs="*", help="shot names or event slugs (`moore` for moore-2013); all when none")
-    parser.add_argument("--views", default=",".join(VIEWS), help="render, app, or both (the default)")
+    parser.add_argument("--views", default=",".join(DEFAULT_VIEWS), help="render, app, android: default render,app")
+    parser.add_argument("--device", help="the Android device's serial: default $ANDROID_SERIAL, or the only one")
+    parser.add_argument("--flavor", choices=("phone", "auto"), default="phone", help="the Android build (phone)")
     parser.add_argument("--config", default=str(CONFIG), help=f"default {CONFIG.relative_to(REPO)}")
     parser.add_argument("--archive", help="the archive root (holding events.toml and the events)")
     parser.add_argument("--out", help="where the pictures go: default beside the config")
@@ -247,7 +413,7 @@ def main() -> int:
     if args.list:
         for s in shots:
             state = "" if fetched(s) else f"  (not fetched: darxen-archive fetch {s.event})"
-            print(f"{s.name:<24} {s.event or s.input:<28} {s.product:<5} {','.join(s.views)}{state}")
+            print(f"{s.name:<32} {s.event or s.input:<20} {s.product:<5} {','.join(s.views)}{state}")
         return 0
 
     missing = sorted({s.event for s in shots if not fetched(s)})
@@ -273,6 +439,15 @@ def main() -> int:
     in_app = [s for s in shots if "app" in views and "app" in s.views]
     if in_app:
         pictures, broken = app_shots(in_app, root, out, args.dry_run)
+        made += pictures
+        failed += broken
+
+    on_phone = [s for s in shots if "android" in views and "android" in s.views]
+    if on_phone:
+        wanted = args.device or os.environ.get("ANDROID_SERIAL", "").strip() or None
+        listed = "" if wanted else subprocess.run(["adb", "devices"], capture_output=True, text=True).stdout
+        device = choose_device(wanted, listed)
+        pictures, broken = android_shots(on_phone, root, out, device, args.flavor, args.dry_run)
         made += pictures
         failed += broken
 
