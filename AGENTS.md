@@ -62,6 +62,10 @@ flutter_rust_bridge_codegen generate
 # Run Flutter unit/widget tests
 flutter test
 
+# Check Dart formatting (120 columns, from analysis_options.yaml; the
+# generated lib/src/rust/ is left out). Drop -o none and the exit flag to fix.
+dart format -o none --set-exit-if-changed lib/main.dart lib/widgets lib/src/*.dart test integration_test test_driver
+
 # Run Linux desktop GPU integration test
 flutter test integration_test/radar_render_test.dart -d linux
 ```

@@ -1,0 +1,5 @@
+# Formatting-only commits, skipped by `git blame`
+# (git config blame.ignoreRevsFile .git-blame-ignore-revs).
+
+# Format all hand-written Dart at 120 columns
+aabdb9e49e9a06d33bc3256c4f8fe2684db0e24a
