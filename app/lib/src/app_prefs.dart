@@ -10,7 +10,8 @@ abstract interface class KeyValueStore {
 
 /// [KeyValueStore] over `SharedPreferencesAsync`.
 class SharedPreferencesStore implements KeyValueStore {
-  SharedPreferencesStore([SharedPreferencesAsync? prefs]) : _prefs = prefs ?? SharedPreferencesAsync();
+  SharedPreferencesStore([SharedPreferencesAsync? prefs])
+    : _prefs = prefs ?? SharedPreferencesAsync();
 
   final SharedPreferencesAsync _prefs;
 
@@ -18,7 +19,8 @@ class SharedPreferencesStore implements KeyValueStore {
   Future<String?> getString(String key) => _prefs.getString(key);
 
   @override
-  Future<void> setString(String key, String value) => _prefs.setString(key, value);
+  Future<void> setString(String key, String value) =>
+      _prefs.setString(key, value);
 
   @override
   Future<void> remove(String key) => _prefs.remove(key);
@@ -113,17 +115,28 @@ class AppPrefs {
     final site = (await read(_site))?.trim().toUpperCase();
     _siteValue = site != null && _isIcao(site) ? site : null;
     final product = (await read(_product))?.trim().toUpperCase();
-    _productValue = product != null && RegExp(r'^[A-Z0-9]{2,6}$').hasMatch(product) ? product : null;
-    _chosenBy = SiteChosenBy.values.asNameMap()[await read(_siteChosenBy)] ?? SiteChosenBy.manual;
+    _productValue =
+        product != null && RegExp(r'^[A-Z0-9]{2,6}$').hasMatch(product)
+        ? product
+        : null;
+    _chosenBy =
+        SiteChosenBy.values.asNameMap()[await read(_siteChosenBy)] ??
+        SiteChosenBy.manual;
     _chosenAt = _parseLatLon(await read(_siteChosenAt));
     _recent = [
       for (final s in (await read(_recentSites) ?? '').split(','))
         if (_isIcao(s.trim().toUpperCase())) s.trim().toUpperCase(),
     ].take(maxRecentSites).toList();
-    _optIn = LocationOptIn.values.asNameMap()[await read(_locationOptIn)] ?? LocationOptIn.unset;
+    _optIn =
+        LocationOptIn.values.asNameMap()[await read(_locationOptIn)] ??
+        LocationOptIn.unset;
     final dismissed = (await read(_dismissedSuggestion))?.split('|');
-    final at = dismissed != null && dismissed.length == 2 ? _parseLatLon(dismissed[1]) : null;
-    _dismissed = at != null && _isIcao(dismissed![0]) ? (icao: dismissed[0], at: at) : null;
+    final at = dismissed != null && dismissed.length == 2
+        ? _parseLatLon(dismissed[1])
+        : null;
+    _dismissed = at != null && _isIcao(dismissed![0])
+        ? (icao: dismissed[0], at: at)
+        : null;
   }
 
   static bool _isIcao(String s) => RegExp(r'^[A-Z]{4}$').hasMatch(s);
@@ -133,11 +146,13 @@ class AppPrefs {
     if (parts == null || parts.length != 2) return null;
     final lat = double.tryParse(parts[0]);
     final lon = double.tryParse(parts[1]);
-    if (lat == null || lon == null || lat.abs() > 90 || lon.abs() > 180) return null;
+    if (lat == null || lon == null || lat.abs() > 90 || lon.abs() > 180)
+      return null;
     return (lat: lat, lon: lon);
   }
 
-  static String _formatLatLon(LatLon p) => '${p.lat.toStringAsFixed(4)},${p.lon.toStringAsFixed(4)}';
+  static String _formatLatLon(LatLon p) =>
+      '${p.lat.toStringAsFixed(4)},${p.lon.toStringAsFixed(4)}';
 
   Future<void> _write(String key, String? value) async {
     try {
@@ -154,7 +169,12 @@ class AppPrefs {
   /// Remembers [site] showing [product], chosen [by], and moves it to the
   /// front of [recentSites]. [at] is where the user was for a location
   /// choice.
-  Future<void> setShown({required String site, required String product, SiteChosenBy? by, LatLon? at}) async {
+  Future<void> setShown({
+    required String site,
+    required String product,
+    SiteChosenBy? by,
+    LatLon? at,
+  }) async {
     site = site.toUpperCase();
     _siteValue = site;
     _productValue = product.toUpperCase();
@@ -164,9 +184,17 @@ class AppPrefs {
       _chosenAt = by == SiteChosenBy.location ? at : null;
       writes
         ..add(_write(_siteChosenBy, by.name))
-        ..add(_write(_siteChosenAt, _chosenAt == null ? null : _formatLatLon(_chosenAt!)));
+        ..add(
+          _write(
+            _siteChosenAt,
+            _chosenAt == null ? null : _formatLatLon(_chosenAt!),
+          ),
+        );
     }
-    _recent = [site, ..._recent.where((s) => s != site)].take(maxRecentSites).toList();
+    _recent = [
+      site,
+      ..._recent.where((s) => s != site),
+    ].take(maxRecentSites).toList();
     writes.add(_write(_recentSites, _recent.join(',')));
     await Future.wait(writes);
   }
@@ -177,7 +205,10 @@ class AppPrefs {
     _chosenAt = by == SiteChosenBy.location ? at : null;
     await Future.wait([
       _write(_siteChosenBy, by.name),
-      _write(_siteChosenAt, _chosenAt == null ? null : _formatLatLon(_chosenAt!)),
+      _write(
+        _siteChosenAt,
+        _chosenAt == null ? null : _formatLatLon(_chosenAt!),
+      ),
     ]);
   }
 
@@ -188,6 +219,9 @@ class AppPrefs {
 
   Future<void> setDismissedSuggestion(DismissedSuggestion? value) async {
     _dismissed = value;
-    await _write(_dismissedSuggestion, value == null ? null : '${value.icao}|${_formatLatLon(value.at)}');
+    await _write(
+      _dismissedSuggestion,
+      value == null ? null : '${value.icao}|${_formatLatLon(value.at)}',
+    );
   }
 }

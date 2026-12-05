@@ -29,12 +29,18 @@ class CacheStorageFrameStore implements BrowserFrameStore {
     }
   }();
 
-  String _url(String key) =>
-      Uri.base.resolve(_urlPath + (key.startsWith(_scheme) ? key.substring(_scheme.length) : key)).toString();
+  String _url(String key) => Uri.base
+      .resolve(
+        _urlPath +
+            (key.startsWith(_scheme) ? key.substring(_scheme.length) : key),
+      )
+      .toString();
 
   String? _key(String url) {
     final path = Uri.parse(url).path;
-    return path.startsWith(_urlPath) ? _scheme + path.substring(_urlPath.length) : null;
+    return path.startsWith(_urlPath)
+        ? _scheme + path.substring(_urlPath.length)
+        : null;
   }
 
   @override

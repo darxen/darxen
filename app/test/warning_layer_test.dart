@@ -47,14 +47,18 @@ WarningShape shape({
   source: 'NWS',
 );
 
-WarningDetail detail({String? motion = 'moving NE at 37 mph', int expires = 1796000000 + 23 * 60}) => WarningDetail(
+WarningDetail detail({
+  String? motion = 'moving NE at 37 mph',
+  int expires = 1796000000 + 23 * 60,
+}) => WarningDetail(
   key: 'KTAE.TO.W.0056.2026',
   phenomenon: 'TO',
   event: 'Tornado Warning',
   office: 'KTAE',
   senderName: 'NWS Tallahassee FL',
   headline: 'Tornado Warning issued November 29 at 6:23PM CST',
-  description: 'At 623 PM CST, a severe thunderstorm capable of producing a tornado…',
+  description:
+      'At 623 PM CST, a severe thunderstorm capable of producing a tornado…',
   instruction: 'TAKE COVER NOW!',
   vtec: '/O.NEW.KTAE.TO.W.0056.261130T0023Z-261130T0100Z/',
   action: 'NEW',
@@ -66,8 +70,12 @@ WarningDetail detail({String? motion = 'moving NE at 37 mph', int expires = 1796
   source: 'NWS',
 );
 
-WarningLayer layerWith(FakeWarningStore store) =>
-    WarningLayer(WarningFeed(store: store, client: MockClient((_) async => http.Response('{}', 200))));
+WarningLayer layerWith(FakeWarningStore store) => WarningLayer(
+  WarningFeed(
+    store: store,
+    client: MockClient((_) async => http.Response('{}', 200)),
+  ),
+);
 
 void main() {
   group('WarningPainter', () {
@@ -82,34 +90,61 @@ void main() {
         maxRangeKm: 200,
       ).paint(canvas, const Size(400, 400));
       final draws = [
-        for (final (_, p) in canvas.paths) (p.color.toARGB32(), p.style, p.strokeWidth),
+        for (final (_, p) in canvas.paths)
+          (p.color.toARGB32(), p.style, p.strokeWidth),
       ];
-      expect(draws, [
-        (0x99101418, PaintingStyle.stroke, closeToWidth(2.5 + 2)),
-        (0xFFFFD700, PaintingStyle.stroke, closeToWidth(2.5)),
-        // The emphasized tornado warning: a 20 % fill, then heavier lines.
-        (0x33FF2020, PaintingStyle.fill, anything),
-        (0x99101418, PaintingStyle.stroke, closeToWidth(3.5 + 2)),
-        (0xFFFF2020, PaintingStyle.stroke, closeToWidth(3.5)),
-      ].map((d) => _DrawMatcher(d.$1, d.$2, d.$3)).toList());
+      expect(
+        draws,
+        [
+          (0x99101418, PaintingStyle.stroke, closeToWidth(2.5 + 2)),
+          (0xFFFFD700, PaintingStyle.stroke, closeToWidth(2.5)),
+          // The emphasized tornado warning: a 20 % fill, then heavier lines.
+          (0x33FF2020, PaintingStyle.fill, anything),
+          (0x99101418, PaintingStyle.stroke, closeToWidth(3.5 + 2)),
+          (0xFFFF2020, PaintingStyle.stroke, closeToWidth(3.5)),
+        ].map((d) => _DrawMatcher(d.$1, d.$2, d.$3)).toList(),
+      );
       final bounds = canvas.paths.first.$1.getBounds();
-      expect(bounds, const Rect.fromLTRB(10, 10, 50, 40), reason: 'drawn in km');
+      expect(
+        bounds,
+        const Rect.fromLTRB(10, 10, 50, 40),
+        reason: 'drawn in km',
+      );
     });
 
     test('nothing to draw for no shapes or a degenerate ring', () {
       final canvas = RecordingCanvas();
-      WarningPainter(shapes: const [], maxRangeKm: 200).paint(canvas, const Size(400, 400));
-      WarningPainter(shapes: [shape(ring: const [0, 0, 1, 1])], maxRangeKm: 200).paint(canvas, const Size(400, 400));
+      WarningPainter(
+        shapes: const [],
+        maxRangeKm: 200,
+      ).paint(canvas, const Size(400, 400));
+      WarningPainter(
+        shapes: [
+          shape(ring: const [0, 0, 1, 1]),
+        ],
+        maxRangeKm: 200,
+      ).paint(canvas, const Size(400, 400));
       expect(canvas.paths, isEmpty);
     });
   });
 
   test('shapesInView keeps rings that reach the canvas', () {
-    final geometry = RadarGeometry.fromView(const Size(400, 400), 200, Matrix4.identity());
+    final geometry = RadarGeometry.fromView(
+      const Size(400, 400),
+      200,
+      Matrix4.identity(),
+    );
     final near = shape(key: 'near');
     final far = shape(key: 'far', ring: const [500, 500, 600, 500, 600, 600]);
     final edge = shape(key: 'edge', ring: const [190, 0, 400, 0, 400, 30]);
-    expect(shapesInView([near, far, edge], geometry, const Size(400, 400)).map((s) => s.key), ['near', 'edge']);
+    expect(
+      shapesInView(
+        [near, far, edge],
+        geometry,
+        const Size(400, 400),
+      ).map((s) => s.key),
+      ['near', 'edge'],
+    );
   });
 
   test('expiresIn', () {
@@ -127,13 +162,21 @@ void main() {
       layer.shapesAt(100, 27.7, -82.4);
       expect(store.asked, [(100, 27.7, -82.4)], reason: 'cached');
       layer.shapesAt(400, 27.7, -82.4);
-      expect(store.asked.last, (400, 27.7, -82.4), reason: 'another frame time');
+      expect(store.asked.last, (
+        400,
+        27.7,
+        -82.4,
+      ), reason: 'another frame time');
       var notified = 0;
       layer.addListener(() => notified++);
       (layer.feed.revision as ValueNotifier<int>).value++;
       expect(notified, 1);
       layer.shapesAt(400, 27.7, -82.4);
-      expect(store.asked, hasLength(3), reason: 'asked again after new warnings');
+      expect(
+        store.asked,
+        hasLength(3),
+        reason: 'asked again after new warnings',
+      );
     });
 
     test('a hidden layer hits nothing', () {
@@ -153,7 +196,10 @@ void main() {
     await tester.pumpWidget(
       WarningScope(
         layer: layer,
-        child: RadarInfoShortcuts(config: ValueNotifier(testAnnotationConfig), child: const SizedBox.expand()),
+        child: RadarInfoShortcuts(
+          config: ValueNotifier(testAnnotationConfig),
+          child: const SizedBox.expand(),
+        ),
       ),
     );
     await tester.sendKeyEvent(LogicalKeyboardKey.keyW);
@@ -162,19 +208,34 @@ void main() {
     expect(layer.visible, isTrue);
   });
 
-  testWidgets('the details sheet shows the headline, facts and selectable text', (tester) async {
-    await withClock(Clock.fixed(DateTime.fromMillisecondsSinceEpoch(1796000000 * 1000)), () async {
-      await tester.pumpWidget(MaterialApp(home: Scaffold(body: WarningDetailsSheet(detail: detail()))));
-    });
-    expect(find.text('Tornado Warning issued November 29 at 6:23PM CST'), findsOneWidget);
-    expect(find.text('Tornado Warning · NWS Tallahassee FL'), findsOneWidget);
-    expect(find.text('expires in 23 min'), findsOneWidget);
-    expect(find.text('moving NE at 37 mph'), findsOneWidget);
-    expect(find.text('Tornado: radar indicated'), findsOneWidget);
-    final text = tester.widget<SelectableText>(find.byType(SelectableText).first).data!;
-    expect(text, contains('capable of producing a tornado'));
-    expect(text, endsWith('TAKE COVER NOW!'));
-  });
+  testWidgets(
+    'the details sheet shows the headline, facts and selectable text',
+    (tester) async {
+      await withClock(
+        Clock.fixed(DateTime.fromMillisecondsSinceEpoch(1796000000 * 1000)),
+        () async {
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Scaffold(body: WarningDetailsSheet(detail: detail())),
+            ),
+          );
+        },
+      );
+      expect(
+        find.text('Tornado Warning issued November 29 at 6:23PM CST'),
+        findsOneWidget,
+      );
+      expect(find.text('Tornado Warning · NWS Tallahassee FL'), findsOneWidget);
+      expect(find.text('expires in 23 min'), findsOneWidget);
+      expect(find.text('moving NE at 37 mph'), findsOneWidget);
+      expect(find.text('Tornado: radar indicated'), findsOneWidget);
+      final text = tester
+          .widget<SelectableText>(find.byType(SelectableText).first)
+          .data!;
+      expect(text, contains('capable of producing a tornado'));
+      expect(text, endsWith('TAKE COVER NOW!'));
+    },
+  );
 }
 
 Matcher closeToWidth(double px) => closeTo(px, 1e-6);
@@ -195,6 +256,7 @@ class _DrawMatcher extends Matcher {
       width.matches(item.$3, matchState);
 
   @override
-  Description describe(Description description) =>
-      description.add('0x${argb.toRadixString(16)} $style ').addDescriptionOf(width);
+  Description describe(Description description) => description
+      .add('0x${argb.toRadixString(16)} $style ')
+      .addDescriptionOf(width);
 }

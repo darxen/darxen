@@ -1,6 +1,8 @@
 import 'dart:typed_data';
 
-import 'browser_frame_store_stub.dart' if (dart.library.js_interop) 'browser_frame_store_web.dart' as platform;
+import 'browser_frame_store_stub.dart'
+    if (dart.library.js_interop) 'browser_frame_store_web.dart'
+    as platform;
 
 /// Where the web live watcher ([WebLiveWatch]) keeps downloaded frames:
 /// bytes by `webcache://` key.

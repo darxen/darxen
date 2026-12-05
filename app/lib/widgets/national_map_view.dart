@@ -32,8 +32,17 @@ class NationalMapView extends StatelessWidget {
   final List<OverlayStyle> overlays;
 
   /// The handoff for a radar opening from [controller]'s view.
-  static MapViewHandoff handoffFrom(TransformationController controller, {Size? size, bool fit = false}) =>
-      MapViewHandoff(center: nationalMapCenter, view: controller.value.clone(), viewRangeKm: 460, size: size, fit: fit);
+  static MapViewHandoff handoffFrom(
+    TransformationController controller, {
+    Size? size,
+    bool fit = false,
+  }) => MapViewHandoff(
+    center: nationalMapCenter,
+    view: controller.value.clone(),
+    viewRangeKm: 460,
+    size: size,
+    fit: fit,
+  );
 
   @override
   Widget build(BuildContext context) {

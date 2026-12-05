@@ -53,7 +53,10 @@ const radarFile = String.fromEnvironment('RADAR_FILE');
 /// Times in the overlay: `--dart-define=TIME_DISPLAY=both|utc|local`
 /// (default both). The `T` key cycles them at run time and `L` toggles the
 /// colour legend.
-const timeDisplay = String.fromEnvironment('TIME_DISPLAY', defaultValue: 'both');
+const timeDisplay = String.fromEnvironment(
+  'TIME_DISPLAY',
+  defaultValue: 'both',
+);
 
 /// SAILS repeats labelled in the overlay and dotted on the timeline:
 /// `--dart-define=SHOW_SAILS=true` (default off).
@@ -75,7 +78,9 @@ Future<void> main() async {
   );
   // Storm-based warnings from the NWS API, drawn over the radar (`W`); a
   // replay's from IEM, at its time.
-  final warnings = WarningLayer(WarningFeed(store: RustWarningStore(), iemOnly: event != null));
+  final warnings = WarningLayer(
+    WarningFeed(store: RustWarningStore(), iemOnly: event != null),
+  );
   // The RPG's storm cells, tracks, hail, mesocyclones and TVSs: off until
   // `K` or the toolbar's storm menu shows them (four more watches).
   final storms = StormLayer();
@@ -95,8 +100,17 @@ Future<void> main() async {
     return;
   }
   // The radars' own outage notices and operating state.
-  final siteStatus = SiteStatusFeed(api: kIsWeb ? WebSiteStatusApi() : const NativeSiteStatusApi());
-  runApp(DarxenApp(config: config, warnings: warnings, storms: storms, siteStatus: siteStatus));
+  final siteStatus = SiteStatusFeed(
+    api: kIsWeb ? WebSiteStatusApi() : const NativeSiteStatusApi(),
+  );
+  runApp(
+    DarxenApp(
+      config: config,
+      warnings: warnings,
+      storms: storms,
+      siteStatus: siteStatus,
+    ),
+  );
 }
 
 /// The Android Auto display's entry point, run by the car session's own
@@ -268,7 +282,8 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
   final _nationalKey = GlobalKey();
 
   /// The national map's size, read while it is still laid out.
-  Size? get _nationalSize => (_nationalKey.currentContext?.findRenderObject() as RenderBox?)?.size;
+  Size? get _nationalSize =>
+      (_nationalKey.currentContext?.findRenderObject() as RenderBox?)?.size;
 
   /// The sources, once [StartupController.start] has created them.
   RadarSourceController? get sources => startup.sources;
@@ -313,7 +328,9 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
       case AppLifecycleState.resumed:
         widget.warnings?.feed.setForeground(true);
         widget.siteStatus?.setForeground(true);
-      case AppLifecycleState.hidden || AppLifecycleState.paused || AppLifecycleState.detached:
+      case AppLifecycleState.hidden ||
+          AppLifecycleState.paused ||
+          AppLifecycleState.detached:
         widget.warnings?.feed.setForeground(false);
         widget.siteStatus?.setForeground(false);
       case AppLifecycleState.inactive:
@@ -358,7 +375,8 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
     canRequestFocus: false,
     skipTraversal: true,
     onKeyEvent: (node, event) {
-      if (event is! KeyDownEvent || HardwareKeyboard.instance.isControlPressed) return KeyEventResult.ignored;
+      if (event is! KeyDownEvent || HardwareKeyboard.instance.isControlPressed)
+        return KeyEventResult.ignored;
       if (event.logicalKey == LogicalKeyboardKey.slash) {
         openChooser();
         return KeyEventResult.handled;
@@ -378,7 +396,8 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
     final storms = widget.storms;
     final siteStatus = widget.siteStatus;
     var home = _home(context);
-    if (siteStatus != null) home = SiteStatusScope(feed: siteStatus, child: home);
+    if (siteStatus != null)
+      home = SiteStatusScope(feed: siteStatus, child: home);
     if (storms != null) home = StormScope(layer: storms, child: home);
     return warnings == null ? home : WarningScope(layer: warnings, child: home);
   }
@@ -404,7 +423,11 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
                   if (_wasNational) {
                     // The first radar from the national map: start from its view.
                     _wasNational = false;
-                    _handoff = NationalMapView.handoffFrom(_nationalView, size: _nationalSize, fit: _fitFirst);
+                    _handoff = NationalMapView.handoffFrom(
+                      _nationalView,
+                      size: _nationalSize,
+                      fit: _fitFirst,
+                    );
                     _fitFirst = false;
                   }
                   final suggestion = startup.suggestion;
@@ -416,7 +439,10 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
                       controller: sources,
                       child: Column(
                         children: [
-                          ProductToolbar(controller: sources, onChooseRadar: chooser),
+                          ProductToolbar(
+                            controller: sources,
+                            onChooseRadar: chooser,
+                          ),
                           if (suggestion != null)
                             SiteSwitchBanner(
                               icao: suggestion.icao,
@@ -464,7 +490,8 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
                   return FileRadarHome(
                     path: path,
                     config: widget.config,
-                    status: (child) => SwitchStatusLine(controller: sources, child: child),
+                    status: (child) =>
+                        SwitchStatusLine(controller: sources, child: child),
                   );
                 }
                 if (startup.phase == StartupPhase.national) {
@@ -476,16 +503,21 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
                         autofocus: true,
                         child: Column(
                           children: [
-                            ProductToolbar(controller: sources, onChooseRadar: chooser),
+                            ProductToolbar(
+                              controller: sources,
+                              onChooseRadar: chooser,
+                            ),
                             Expanded(
                               child: NationalMapView(
                                 key: _nationalKey,
                                 controller: _nationalView,
-                                siteLookup: widget.siteLookup ?? const FfiSiteLookup(),
+                                siteLookup:
+                                    widget.siteLookup ?? const FfiSiteLookup(),
                                 children: [
                                   if (startup.showWelcome)
                                     WelcomeCard(
-                                      locationAvailable: startup.locationAvailable,
+                                      locationAvailable:
+                                          startup.locationAvailable,
                                       locating: startup.locating,
                                       message: startup.welcomeMessage,
                                       onUseLocation: _useMyLocation,
@@ -494,7 +526,10 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
                                   Positioned(
                                     right: kInfoMargin,
                                     bottom: kInfoMargin,
-                                    child: SwitchStatusLine(controller: sources, child: const SizedBox.shrink()),
+                                    child: SwitchStatusLine(
+                                      controller: sources,
+                                      child: const SizedBox.shrink(),
+                                    ),
                                   ),
                                 ],
                               ),
@@ -523,7 +558,12 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
 /// A file, or a directory played as a loop: asks Rust to list [path] as a
 /// directory first, and shows it as a single file if that fails.
 class FileRadarHome extends StatefulWidget {
-  const FileRadarHome({super.key, required this.path, required this.config, this.status});
+  const FileRadarHome({
+    super.key,
+    required this.path,
+    required this.config,
+    this.status,
+  });
 
   final String path;
   final ValueNotifier<AnnotationConfig> config;

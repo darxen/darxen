@@ -32,7 +32,8 @@ class RecordingCanvas implements Canvas {
   final strokes = <(Float32List, Paint)>[];
 
   @override
-  void drawRawPoints(ui.PointMode pointMode, Float32List points, Paint paint) => strokes.add((points, paint));
+  void drawRawPoints(ui.PointMode pointMode, Float32List points, Paint paint) =>
+      strokes.add((points, paint));
 
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
@@ -140,12 +141,20 @@ void main() {
     test('a view with no scale (0×0) shows no cells, rather than throwing', () {
       final grid = SegmentGrid(Float32List.fromList([0, 0, 1, 1]));
       const nan = double.nan;
-      expect(grid.cellRangeFor(const Rect.fromLTRB(nan, nan, nan, nan)), CellRange.empty);
       expect(
-        grid.cellRangeFor(const Rect.fromLTRB(double.negativeInfinity, -5, double.infinity, 5)),
+        grid.cellRangeFor(const Rect.fromLTRB(nan, nan, nan, nan)),
         CellRange.empty,
       );
-      expect(grid.cellsOverlapping(const Rect.fromLTRB(-5, -5, 5, 5)), isNotEmpty);
+      expect(
+        grid.cellRangeFor(
+          const Rect.fromLTRB(double.negativeInfinity, -5, double.infinity, 5),
+        ),
+        CellRange.empty,
+      );
+      expect(
+        grid.cellsOverlapping(const Rect.fromLTRB(-5, -5, 5, 5)),
+        isNotEmpty,
+      );
     });
 
     test('long segments are split so a crossing is never missed', () {
@@ -289,19 +298,19 @@ void main() {
       'the coarsest level under half a pixel is chosen, one per zoom octave',
       () {
         for (final (pxPerKm, level) in [
-        (4.0, 0),
-        (3.01, 0),
-        (3.0, 1), // 0.25 km = 0.75 px
-        (2.0, 1),
-        (1.0, 2),
-        (0.75, 3),
-        (0.51, 3), // the all-layers worst case: 1 km = 0.51 px
-        (0.375, 4),
-        (0.1875, 5),
-        (0.09375, 6),
-        (0.046875, 7),
-        (0.0001, 7),
-      ]) {
+          (4.0, 0),
+          (3.01, 0),
+          (3.0, 1), // 0.25 km = 0.75 px
+          (2.0, 1),
+          (1.0, 2),
+          (0.75, 3),
+          (0.51, 3), // the all-layers worst case: 1 km = 0.51 px
+          (0.375, 4),
+          (0.1875, 5),
+          (0.09375, 6),
+          (0.046875, 7),
+          (0.0001, 7),
+        ]) {
           expect(lodLevelFor(pxPerKm), level, reason: '$pxPerKm px/km');
         }
       },
@@ -562,46 +571,69 @@ void main() {
   });
 
   group('interstates', () {
-    final byAsset = {for (final s in standardMapOverlays) s.asset.split('/').last: s};
+    final byAsset = {
+      for (final s in standardMapOverlays) s.asset.split('/').last: s,
+    };
 
-    test('are drawn muted yellow with a dark casing, above the county dashes', () {
-      expect(standardMapOverlays.map((s) => s.asset.split('/').last), [
-        'rivers.shp',
-        'counties.shp',
-        'highways.shp',
-        'states.shp',
-      ]);
-      final highways = byAsset['highways.shp']!;
-      expect(highways.color, const Color(0xE6D0B128));
-      expect(highways.strokeWidth, 1.25);
-      expect(highways.casing, const Color(0x99101418));
-      expect(highways.casingWidth, 1.0);
-      for (final other in ['rivers.shp', 'counties.shp', 'states.shp']) {
-        expect(byAsset[other]!.casing, isNull, reason: other);
-      }
-      expect(
-        highways,
-        isNot(OverlayStyle(asset: highways.asset, color: highways.color, strokeWidth: 1.25, minPxPerKm: 0.4)),
-        reason: 'the casing is part of the style',
-      );
-    });
+    test(
+      'are drawn muted yellow with a dark casing, above the county dashes',
+      () {
+        expect(standardMapOverlays.map((s) => s.asset.split('/').last), [
+          'rivers.shp',
+          'counties.shp',
+          'highways.shp',
+          'states.shp',
+        ]);
+        final highways = byAsset['highways.shp']!;
+        expect(highways.color, const Color(0xE6D0B128));
+        expect(highways.strokeWidth, 1.25);
+        expect(highways.casing, const Color(0x99101418));
+        expect(highways.casingWidth, 1.0);
+        for (final other in ['rivers.shp', 'counties.shp', 'states.shp']) {
+          expect(byAsset[other]!.casing, isNull, reason: other);
+        }
+        expect(
+          highways,
+          isNot(
+            OverlayStyle(
+              asset: highways.asset,
+              color: highways.color,
+              strokeWidth: 1.25,
+              minPxPerKm: 0.4,
+            ),
+          ),
+          reason: 'the casing is part of the style',
+        );
+      },
+    );
 
     test('a cased layer strokes its outline first, wider, then the line', () {
       final segments = Float32List.fromList([-50, 0, 50, 0]);
       final cased = ProjectedOverlay(byAsset['highways.shp']!, segments);
-      final plain = ProjectedOverlay(const OverlayStyle(asset: 'x', color: Color(0xFFFFFFFF)), segments);
+      final plain = ProjectedOverlay(
+        const OverlayStyle(asset: 'x', color: Color(0xFFFFFFFF)),
+        segments,
+      );
       final canvas = RecordingCanvas();
       // 400 × 400 over 200 km: 1 px/km, so stroke widths are in pixels.
-      OverlayPainter(overlays: [cased, plain], maxRangeKm: 200).paint(canvas, const Size(400, 400));
+      OverlayPainter(
+        overlays: [cased, plain],
+        maxRangeKm: 200,
+      ).paint(canvas, const Size(400, 400));
 
       expect(canvas.strokes, hasLength(3));
-      final [(casingPts, casing), (linePts, line), (plainPts, plainPaint)] = canvas.strokes;
+      final [(casingPts, casing), (linePts, line), (plainPts, plainPaint)] =
+          canvas.strokes;
       expect(casing.color.toARGB32(), 0x99101418);
       expect(casing.strokeWidth, closeTo(1.25 + 2 * 1.0, 1e-9));
       expect(line.color.toARGB32(), 0xE6D0B128);
       expect(line.strokeWidth, closeTo(1.25, 1e-9));
       expect(casing.strokeCap, line.strokeCap);
-      expect(identical(casingPts, linePts), isTrue, reason: 'one segmentsFor result for both passes');
+      expect(
+        identical(casingPts, linePts),
+        isTrue,
+        reason: 'one segmentsFor result for both passes',
+      );
       expect(plainPaint.color.toARGB32(), 0xFFFFFFFF);
       expect(totalLength(plainPts), closeTo(100, 1e-3));
     });

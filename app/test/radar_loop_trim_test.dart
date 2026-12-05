@@ -18,7 +18,7 @@ void main() {
     final player = RadarLoopPlayer(
       source: source,
       preloader: preloader,
-        durations: testDurations,
+      durations: testDurations,
     );
     addTearDown(player.dispose);
     return player;
@@ -116,7 +116,7 @@ void main() {
     final player = RadarLoopPlayer(
       source: source,
       preloader: FakePreloader(),
-        durations: testDurations,
+      durations: testDurations,
     );
     addTearDown(player.dispose);
     player.setTrimStart(1);
@@ -143,7 +143,7 @@ void main() {
     final player = RadarLoopPlayer(
       source: source,
       preloader: preloader,
-        durations: testDurations,
+      durations: testDurations,
     );
     addTearDown(player.dispose);
     player.setTrimStart(1); // f5

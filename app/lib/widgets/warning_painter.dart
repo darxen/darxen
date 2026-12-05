@@ -17,7 +17,8 @@ const kWarningCasingWidth = 1.0;
 /// then its outline, over an optional faint fill. [shapes] come least
 /// severe first, so tornado warnings end up on top.
 class WarningPainter extends CustomPainter {
-  WarningPainter({required this.shapes, required this.maxRangeKm, this.view}) : super(repaint: view);
+  WarningPainter({required this.shapes, required this.maxRangeKm, this.view})
+    : super(repaint: view);
 
   final List<WarningShape> shapes;
   final double maxRangeKm;
@@ -26,7 +27,11 @@ class WarningPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (shapes.isEmpty) return;
-    final geometry = RadarGeometry.fromView(size, maxRangeKm, view?.value ?? Matrix4.identity());
+    final geometry = RadarGeometry.fromView(
+      size,
+      maxRangeKm,
+      view?.value ?? Matrix4.identity(),
+    );
     final pxPerKm = geometry.pxPerKm;
     canvas.save();
     canvas.clipRect(Offset.zero & size);
@@ -43,9 +48,15 @@ class WarningPainter extends CustomPainter {
         ..isAntiAlias = true;
       final color = Color(shape.color);
       if (shape.fillAlpha > 0) {
-        canvas.drawPath(path, Paint()..color = color.withValues(alpha: shape.fillAlpha));
+        canvas.drawPath(
+          path,
+          Paint()..color = color.withValues(alpha: shape.fillAlpha),
+        );
       }
-      canvas.drawPath(path, stroke(kWarningCasingColor, shape.widthPx + 2 * kWarningCasingWidth));
+      canvas.drawPath(
+        path,
+        stroke(kWarningCasingColor, shape.widthPx + 2 * kWarningCasingWidth),
+      );
       canvas.drawPath(path, stroke(color, shape.widthPx));
     }
     canvas.restore();
@@ -53,7 +64,9 @@ class WarningPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(WarningPainter oldDelegate) =>
-      !identical(oldDelegate.shapes, shapes) || oldDelegate.maxRangeKm != maxRangeKm || oldDelegate.view != view;
+      !identical(oldDelegate.shapes, shapes) ||
+      oldDelegate.maxRangeKm != maxRangeKm ||
+      oldDelegate.view != view;
 }
 
 /// A closed path through `[x0, y0, x1, y1, …]`; `null` with fewer than three
@@ -69,12 +82,21 @@ ui.Path? ringPath(List<double> ringKm) {
 
 /// The shapes whose polygon reaches into a [size] canvas under [geometry]
 /// (by bounding box).
-Iterable<WarningShape> shapesInView(List<WarningShape> shapes, RadarGeometry geometry, Size size) {
+Iterable<WarningShape> shapesInView(
+  List<WarningShape> shapes,
+  RadarGeometry geometry,
+  Size size,
+) {
   final (x0, y1) = geometry.screenToKm(Offset.zero);
   final (x1, y0) = geometry.screenToKm(size.bottomRight(Offset.zero));
   return shapes.where((s) {
     final ring = s.ringKm;
-    var (minX, minY, maxX, maxY) = (double.infinity, double.infinity, -double.infinity, -double.infinity);
+    var (minX, minY, maxX, maxY) = (
+      double.infinity,
+      double.infinity,
+      -double.infinity,
+      -double.infinity,
+    );
     for (var i = 0; i + 1 < ring.length; i += 2) {
       minX = math.min(minX, ring[i]);
       maxX = math.max(maxX, ring[i]);
@@ -89,7 +111,9 @@ Iterable<WarningShape> shapesInView(List<WarningShape> shapes, RadarGeometry geo
 String expiresIn(int expiresEpoch, int nowEpoch) {
   final minutes = ((expiresEpoch - nowEpoch) / 60).round();
   String span(int m) => m >= 60 ? '${m ~/ 60} h ${m % 60} min' : '$m min';
-  return minutes >= 0 ? 'expires in ${span(minutes)}' : 'expired ${span(-minutes)} ago';
+  return minutes >= 0
+      ? 'expires in ${span(minutes)}'
+      : 'expired ${span(-minutes)} ago';
 }
 
 /// A warning's headline, event, office, expiry, motion and tags, and the
@@ -110,7 +134,10 @@ class WarningDetailsSheet extends StatelessWidget {
       ...detail.tags,
       if (detail.source == 'IEM') 'Source: Iowa Environmental Mesonet',
     ];
-    final text = [detail.description, ?detail.instruction].where((t) => t.isNotEmpty).join('\n\n');
+    final text = [
+      detail.description,
+      ?detail.instruction,
+    ].where((t) => t.isNotEmpty).join('\n\n');
     final theme = Theme.of(context);
     return SafeArea(
       child: Padding(
@@ -121,12 +148,21 @@ class WarningDetailsSheet extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(detail.headline ?? detail.event, style: theme.textTheme.titleMedium),
+              Text(
+                detail.headline ?? detail.event,
+                style: theme.textTheme.titleMedium,
+              ),
               const SizedBox(height: 8),
-              for (final fact in facts) Text(fact, style: theme.textTheme.bodyMedium),
+              for (final fact in facts)
+                Text(fact, style: theme.textTheme.bodyMedium),
               if (text.isNotEmpty) ...[
                 const SizedBox(height: 12),
-                SelectableText(text, style: theme.textTheme.bodySmall?.copyWith(fontFamily: 'NotoSansMono')),
+                SelectableText(
+                  text,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontFamily: 'NotoSansMono',
+                  ),
+                ),
               ],
               const SizedBox(height: 8),
               SelectableText(detail.vtec, style: theme.textTheme.labelSmall),
@@ -140,14 +176,23 @@ class WarningDetailsSheet extends StatelessWidget {
 
 /// Opens [WarningDetailsSheet] (when there is a navigator: not on the car
 /// display).
-Future<void> showWarningDetails(BuildContext context, WarningDetail detail) async {
+Future<void> showWarningDetails(
+  BuildContext context,
+  WarningDetail detail,
+) async {
   if (Navigator.maybeOf(context) == null) return;
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: const Color(0xFF181C20),
-    constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.8, maxWidth: 640),
-    builder: (context) => Theme(data: ThemeData.dark(), child: WarningDetailsSheet(detail: detail)),
+    constraints: BoxConstraints(
+      maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+      maxWidth: 640,
+    ),
+    builder: (context) => Theme(
+      data: ThemeData.dark(),
+      child: WarningDetailsSheet(detail: detail),
+    ),
   );
 }

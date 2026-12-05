@@ -23,7 +23,11 @@ class StormLayersMenu extends StatelessWidget {
     return PopupMenuButton<_StormItem>(
       key: const Key('stormLayers'),
       tooltip: 'Storm cells (K)',
-      icon: Icon(Icons.thunderstorm_outlined, size: 20, color: on ? _onColor : _offColor),
+      icon: Icon(
+        Icons.thunderstorm_outlined,
+        size: 20,
+        color: on ? _onColor : _offColor,
+      ),
       onSelected: (item) => switch (item) {
         _StormItem.all => layer.toggle(),
         _StormItem.tracks => layer.layers = l.copyWith(tracks: !l.tracks),
@@ -32,12 +36,36 @@ class StormLayersMenu extends StatelessWidget {
         _StormItem.tvs => layer.layers = l.copyWith(tvs: !l.tvs),
       },
       itemBuilder: (context) => [
-        CheckedPopupMenuItem(value: _StormItem.all, checked: on, child: const Text('Storm cells (K)')),
+        CheckedPopupMenuItem(
+          value: _StormItem.all,
+          checked: on,
+          child: const Text('Storm cells (K)'),
+        ),
         const PopupMenuDivider(),
-        CheckedPopupMenuItem(value: _StormItem.tracks, checked: l.tracks, enabled: on, child: const Text('Tracks')),
-        CheckedPopupMenuItem(value: _StormItem.hail, checked: l.hail, enabled: on, child: const Text('Hail')),
-        CheckedPopupMenuItem(value: _StormItem.mesos, checked: l.mesos, enabled: on, child: const Text('Mesocyclones')),
-        CheckedPopupMenuItem(value: _StormItem.tvs, checked: l.tvs, enabled: on, child: const Text('TVS')),
+        CheckedPopupMenuItem(
+          value: _StormItem.tracks,
+          checked: l.tracks,
+          enabled: on,
+          child: const Text('Tracks'),
+        ),
+        CheckedPopupMenuItem(
+          value: _StormItem.hail,
+          checked: l.hail,
+          enabled: on,
+          child: const Text('Hail'),
+        ),
+        CheckedPopupMenuItem(
+          value: _StormItem.mesos,
+          checked: l.mesos,
+          enabled: on,
+          child: const Text('Mesocyclones'),
+        ),
+        CheckedPopupMenuItem(
+          value: _StormItem.tvs,
+          checked: l.tvs,
+          enabled: on,
+          child: const Text('TVS'),
+        ),
       ],
     );
   }

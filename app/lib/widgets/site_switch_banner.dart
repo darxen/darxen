@@ -33,10 +33,21 @@ class SiteSwitchBanner extends StatelessWidget {
             const Icon(Icons.near_me, size: 16, color: Color(0xFF4C9AFF)),
             const SizedBox(width: 8),
             Expanded(
-              child: Text("You're near $icao (${km.round()} km)", style: const TextStyle(color: _text)),
+              child: Text(
+                "You're near $icao (${km.round()} km)",
+                style: const TextStyle(color: _text),
+              ),
             ),
-            TextButton(key: const Key('bannerSwitch'), onPressed: onSwitch, child: const Text('Switch')),
-            TextButton(key: const Key('bannerNotNow'), onPressed: onDismiss, child: const Text('Not now')),
+            TextButton(
+              key: const Key('bannerSwitch'),
+              onPressed: onSwitch,
+              child: const Text('Switch'),
+            ),
+            TextButton(
+              key: const Key('bannerNotNow'),
+              onPressed: onDismiss,
+              child: const Text('Not now'),
+            ),
           ],
         ),
       ),
@@ -91,8 +102,15 @@ class _AutoSwitchToastState extends State<AutoSwitchToast> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('Switched to ${widget.icao}, the radar nearest you', style: const TextStyle(color: _text)),
-            TextButton(key: const Key('toastUndo'), onPressed: widget.onUndo, child: const Text('Undo')),
+            Text(
+              'Switched to ${widget.icao}, the radar nearest you',
+              style: const TextStyle(color: _text),
+            ),
+            TextButton(
+              key: const Key('toastUndo'),
+              onPressed: widget.onUndo,
+              child: const Text('Undo'),
+            ),
           ],
         ),
       ),

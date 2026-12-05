@@ -579,7 +579,11 @@ class _LoopTimelineState extends State<LoopTimeline>
   /// the ends stay inside the track's hit area.
   static const _inset = LoopTimeline.handleHitWidth / 2;
 
-  Widget _track(double outer, AnnotationConfig config, String Function(int) clock) {
+  Widget _track(
+    double outer,
+    AnnotationConfig config,
+    String Function(int) clock,
+  ) {
     final display = config.time;
     final n = player.length;
     final width = outer - 2 * _inset;
@@ -660,7 +664,8 @@ class _LoopTimelineState extends State<LoopTimeline>
                 lines: [
                   [
                     [
-                      if (config.showSails) ?sailsCutLabel(player.frames[hovered]),
+                      if (config.showSails)
+                        ?sailsCutLabel(player.frames[hovered]),
                       formatScanTime(
                         player.frames[hovered].scanTimeEpoch.toInt(),
                         display,

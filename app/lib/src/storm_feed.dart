@@ -22,7 +22,10 @@ const stormSceneMaxAgeSecs = 600;
 int? sceneForVolume(int frameVolume, Iterable<int> volumes) {
   int? best;
   for (final v in volumes) {
-    if (v <= frameVolume && frameVolume - v <= stormSceneMaxAgeSecs && (best == null || v > best)) best = v;
+    if (v <= frameVolume &&
+        frameVolume - v <= stormSceneMaxAgeSecs &&
+        (best == null || v > best))
+      best = v;
   }
   return best;
 }
@@ -30,7 +33,12 @@ int? sceneForVolume(int frameVolume, Iterable<int> volumes) {
 /// Which storm layers are drawn.
 @immutable
 class StormLayers {
-  const StormLayers({this.tracks = true, this.hail = true, this.mesos = true, this.tvs = true});
+  const StormLayers({
+    this.tracks = true,
+    this.hail = true,
+    this.mesos = true,
+    this.tvs = true,
+  });
 
   /// Past tracks and forecasts.
   final bool tracks;
@@ -40,23 +48,31 @@ class StormLayers {
   final bool mesos;
   final bool tvs;
 
-  StormLayers copyWith({bool? tracks, bool? hail, bool? mesos, bool? tvs}) => StormLayers(
-    tracks: tracks ?? this.tracks,
-    hail: hail ?? this.hail,
-    mesos: mesos ?? this.mesos,
-    tvs: tvs ?? this.tvs,
-  );
+  StormLayers copyWith({bool? tracks, bool? hail, bool? mesos, bool? tvs}) =>
+      StormLayers(
+        tracks: tracks ?? this.tracks,
+        hail: hail ?? this.hail,
+        mesos: mesos ?? this.mesos,
+        tvs: tvs ?? this.tvs,
+      );
 
   @override
   bool operator ==(Object other) =>
-      other is StormLayers && other.tracks == tracks && other.hail == hail && other.mesos == mesos && other.tvs == tvs;
+      other is StormLayers &&
+      other.tracks == tracks &&
+      other.hail == hail &&
+      other.mesos == mesos &&
+      other.tvs == tvs;
 
   @override
   int get hashCode => Object.hash(tracks, hail, mesos, tvs);
 }
 
 /// Opens a watch of one storm product (`live://KTBW/NST`); tests pass fakes.
-typedef StormWatchFactory = LiveRadarController Function(String uri, int frameCount);
+typedef StormWatchFactory = LiveRadarController Function(
+  String uri,
+  int frameCount,
+);
 
 /// Joins one volume's storm files (`api::storms::parse_storm_scene`).
 typedef StormSceneParser = Future<StormSceneDto> Function(List<String> paths);
@@ -80,9 +96,13 @@ class StormHit {
 /// ([toggle]); hidden, nothing is watched. [layers] picks the parts. TDWRs publish none of these products: there
 /// [available] is false and nothing is watched.
 class StormLayer extends ChangeNotifier {
-  StormLayer({StormWatchFactory? open, StormSceneParser? parse, this._visible = false})
-    : _open = open ?? ((uri, n) => LiveRadarController.live(uri, frameCount: n)),
-      _parse = parse ?? ((paths) => parseStormScene(paths: paths));
+  StormLayer({
+    StormWatchFactory? open,
+    StormSceneParser? parse,
+    this._visible = false,
+  }) : _open =
+           open ?? ((uri, n) => LiveRadarController.live(uri, frameCount: n)),
+       _parse = parse ?? ((paths) => parseStormScene(paths: paths));
 
   final StormWatchFactory _open;
   final StormSceneParser _parse;
@@ -144,7 +164,9 @@ class StormLayer extends ChangeNotifier {
       if (want == null) return;
       for (final product in stormProducts) {
         try {
-          _watches.add(_open('live://$want/$product', _frameCount)..addListener(_onWindow));
+          _watches.add(
+            _open('live://$want/$product', _frameCount)..addListener(_onWindow),
+          );
         } catch (error) {
           debugPrint('storms: $want $product: $error');
         }
@@ -190,7 +212,8 @@ class StormLayer extends ChangeNotifier {
     // window is (new watches start empty: kept scenes stay until then).
     if (_watches.every((w) => w.lastUpdate != null)) {
       var dropped = false;
-      for (final v in _scenes.keys.where((v) => !byVolume.containsKey(v)).toList()) {
+      for (final v
+          in _scenes.keys.where((v) => !byVolume.containsKey(v)).toList()) {
         _scenes.remove(v);
         dropped = true;
       }
@@ -210,7 +233,9 @@ class StormLayer extends ChangeNotifier {
           notifyListeners();
         },
         onError: (Object error) {
-          debugPrint('storms: $site ${DateTime.fromMillisecondsSinceEpoch(volume * 1000, isUtc: true)}: $error');
+          debugPrint(
+            'storms: $site ${DateTime.fromMillisecondsSinceEpoch(volume * 1000, isUtc: true)}: $error',
+          );
         },
       );
     }
@@ -226,10 +251,16 @@ class StormLayer extends ChangeNotifier {
 
   /// The cell or mesocyclone within [radiusPx] of screen [point], nearest
   /// first, in the scene for [frameVolume].
-  StormHit? hitTest(int frameVolume, RadarGeometry geometry, Offset point, {double radiusPx = 12}) {
+  StormHit? hitTest(
+    int frameVolume,
+    RadarGeometry geometry,
+    Offset point, {
+    double radiusPx = 12,
+  }) {
     final scene = sceneFor(frameVolume);
     if (scene == null) return null;
-    double distance(double x, double y) => (geometry.kmToScreen(x, y) - point).distance;
+    double distance(double x, double y) =>
+        (geometry.kmToScreen(x, y) - point).distance;
     StormHit? best;
     var bestPx = radiusPx;
     for (final c in scene.cells) {
@@ -243,7 +274,10 @@ class StormLayer extends ChangeNotifier {
         final d = distance(m.xKm, m.yKm);
         if (d <= bestPx) {
           final cell = scene.cells.where((c) => c.id == m.stormId).firstOrNull;
-          (best, bestPx) = (StormHit(cell: cell, meso: cell == null ? m : null), d);
+          (best, bestPx) = (
+            StormHit(cell: cell, meso: cell == null ? m : null),
+            d,
+          );
         }
       }
     }
@@ -260,12 +294,14 @@ class StormLayer extends ChangeNotifier {
 
 /// Makes a [StormLayer] available to the viewports below.
 class StormScope extends InheritedNotifier<StormLayer> {
-  const StormScope({super.key, required StormLayer layer, required super.child}) : super(notifier: layer);
+  const StormScope({super.key, required StormLayer layer, required super.child})
+    : super(notifier: layer);
 
   /// The layer, rebuilding [context] when it changes.
   static StormLayer? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<StormScope>()?.notifier;
 
   /// The layer, without a dependency.
-  static StormLayer? read(BuildContext context) => context.getInheritedWidgetOfExactType<StormScope>()?.notifier;
+  static StormLayer? read(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<StormScope>()?.notifier;
 }

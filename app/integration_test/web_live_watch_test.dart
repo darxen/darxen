@@ -41,49 +41,77 @@ void main() {
     return http.Response.bytes(files[seq]!, 200);
   });
 
-  testWidgets('a cold watch downloads, classifies and decodes through Rust memory', (tester) async {
-    final store = MemoryFrameStore();
-    final watch = WebLiveWatch('live://KRTX/N0Q', frameCount: 12, client: client, store: store, baseUrl: '/tgftp');
-    final updates = <LiveUpdate>[];
-    final subscription = watch.subscribe().listen(updates.add);
-    for (var i = 0; i < 200 && (updates.isEmpty || updates.last.frames.length < 2); i++) {
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
-    }
-    final last = updates.last;
-    expect(last.site, 'KRTX');
-    expect(last.product, 'N0Q');
-    expect(
-      [for (final f in last.frames) (f.seq, f.cut, f.sailsIndex)],
-      [(7, FrameCut.base, 0), (8, FrameCut.supplemental, 1)],
-    );
-    // `?m=` is the listed mtime: 2026-11-24 23:24Z for slot 8.
-    expect(requests, contains('/tgftp${dir}sn.0008?m=1795562640'));
-    expect(last.frames.first.path, startsWith('webcache://krtx/DS.p94r0/'));
+  testWidgets(
+    'a cold watch downloads, classifies and decodes through Rust memory',
+    (tester) async {
+      final store = MemoryFrameStore();
+      final watch = WebLiveWatch(
+        'live://KRTX/N0Q',
+        frameCount: 12,
+        client: client,
+        store: store,
+        baseUrl: '/tgftp',
+      );
+      final updates = <LiveUpdate>[];
+      final subscription = watch.subscribe().listen(updates.add);
+      for (
+        var i = 0;
+        i < 200 && (updates.isEmpty || updates.last.frames.length < 2);
+        i++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+      }
+      final last = updates.last;
+      expect(last.site, 'KRTX');
+      expect(last.product, 'N0Q');
+      expect(
+        [for (final f in last.frames) (f.seq, f.cut, f.sailsIndex)],
+        [(7, FrameCut.base, 0), (8, FrameCut.supplemental, 1)],
+      );
+      // `?m=` is the listed mtime: 2026-11-24 23:24Z for slot 8.
+      expect(requests, contains('/tgftp${dir}sn.0008?m=1795562640'));
+      expect(last.frames.first.path, startsWith('webcache://krtx/DS.p94r0/'));
 
-    final frame = await tester.runAsync(() => parseRadarFile(path: last.frames.last.path));
-    expect(frame!.info.elevationNumber, 7);
-    expect(frame.siteId, 'RTX');
+      final frame = await tester.runAsync(
+        () => parseRadarFile(path: last.frames.last.path),
+      );
+      expect(frame!.info.elevationNumber, 7);
+      expect(frame.siteId, 'RTX');
 
-    // A reload: the stored frames come back at once, classified again.
-    await subscription.cancel();
-    final reloaded = WebLiveWatch(
-      'live://KRTX/N0Q',
-      frameCount: 12,
-      client: MockClient((_) async => throw http.ClientException('offline')),
-      store: store,
-      baseUrl: '/tgftp',
-    );
-    final again = <LiveUpdate>[];
-    final second = reloaded.subscribe().listen(again.add);
-    for (var i = 0; i < 200 && again.length < 2; i++) {
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
-    }
-    expect(again.first.frames.map((f) => f.cut), [FrameCut.base, FrameCut.supplemental]);
-    expect(again.last.offline, isTrue);
-    await second.cancel();
-    final freed = await tester.runAsync(
-      () => parseRadarFile(path: last.frames.last.path).then((_) => 'decoded', onError: (Object e) => '$e'),
-    );
-    expect(freed, contains('not in the web cache'), reason: 'stopping freed the bytes');
-  });
+      // A reload: the stored frames come back at once, classified again.
+      await subscription.cancel();
+      final reloaded = WebLiveWatch(
+        'live://KRTX/N0Q',
+        frameCount: 12,
+        client: MockClient((_) async => throw http.ClientException('offline')),
+        store: store,
+        baseUrl: '/tgftp',
+      );
+      final again = <LiveUpdate>[];
+      final second = reloaded.subscribe().listen(again.add);
+      for (var i = 0; i < 200 && again.length < 2; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+      }
+      expect(again.first.frames.map((f) => f.cut), [
+        FrameCut.base,
+        FrameCut.supplemental,
+      ]);
+      expect(again.last.offline, isTrue);
+      await second.cancel();
+      final freed = await tester.runAsync(
+        () =>
+            parseRadarFile(path: last.frames.last.path)
+                .then((_) => 'decoded', onError: (Object e) => '$e'),
+      );
+      expect(
+        freed,
+        contains('not in the web cache'),
+        reason: 'stopping freed the bytes',
+      );
+    },
+  );
 }

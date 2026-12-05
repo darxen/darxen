@@ -137,8 +137,14 @@ void main() {
     // and the layers stay aligned.
     expect(painter<RadarPainter>().sweep.frame.maxRangeKm, lessThan(100));
     expect(painter<RadarPainter>().viewRangeKm, 460);
-    expect(painter<OverlayPainter>().maxRangeKm, painter<RadarPainter>().viewRangeKm);
-    expect(painter<CityPainter>().maxRangeKm, painter<RadarPainter>().viewRangeKm);
+    expect(
+      painter<OverlayPainter>().maxRangeKm,
+      painter<RadarPainter>().viewRangeKm,
+    );
+    expect(
+      painter<CityPainter>().maxRangeKm,
+      painter<RadarPainter>().viewRangeKm,
+    );
   });
 
   _mapExtentTests();

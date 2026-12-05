@@ -14,7 +14,11 @@ const kProductBarHeight = 44.0;
 const kProductBarCompactWidth = 640.0;
 
 /// The three everyday products: always a chip.
-const quickFamilies = [Family.reflectivity, Family.velocity, Family.stormRelativeVelocity];
+const quickFamilies = [
+  Family.reflectivity,
+  Family.velocity,
+  Family.stormRelativeVelocity,
+];
 
 /// The "More" menu: groups, in order, with a line on what each shows.
 const moreProductGroups = <(String, List<Family>)>[
@@ -28,7 +32,15 @@ const moreProductGroups = <(String, List<Family>)>[
     ],
   ),
   ('Doppler', [Family.spectrumWidth]),
-  ('Whole volume', [Family.compositeReflectivity, Family.layerReflectivity, Family.echoTops, Family.vil]),
+  (
+    'Whole volume',
+    [
+      Family.compositeReflectivity,
+      Family.layerReflectivity,
+      Family.echoTops,
+      Family.vil,
+    ],
+  ),
 ];
 
 /// Chip labels where the display name is too long.
@@ -36,14 +48,21 @@ const _chipLabels = {Family.stormRelativeVelocity: 'Storm-relative'};
 
 /// One line on what each less familiar product shows.
 const productDescriptions = {
-  Family.differentialReflectivity: 'ZDR: drop shape; large drops read high, hail and tumbling ice near zero',
-  Family.correlationCoefficient: 'CC: how alike the targets are; low values can mean debris or hail',
-  Family.specificDifferentialPhase: 'KDP: liquid water along the beam; high in heavy rain',
-  Family.hydrometeorClass: "HCA: the radar's best guess at what it sees: rain, hail, snow, birds…",
-  Family.spectrumWidth: 'SW: how varied the motion is in each bin; high in turbulence and shear',
+  Family.differentialReflectivity:
+      'ZDR: drop shape; large drops read high, hail and tumbling ice near zero',
+  Family.correlationCoefficient:
+      'CC: how alike the targets are; low values can mean debris or hail',
+  Family.specificDifferentialPhase:
+      'KDP: liquid water along the beam; high in heavy rain',
+  Family.hydrometeorClass:
+      "HCA: the radar's best guess at what it sees: rain, hail, snow, birds…",
+  Family.spectrumWidth:
+      'SW: how varied the motion is in each bin; high in turbulence and shear',
   Family.compositeReflectivity: 'CR: the strongest echo in any tilt: shows storms the lowest tilt overshoots',
-  Family.layerReflectivity: 'LRM: the strongest echo in a low, mid or high layer of the atmosphere',
-  Family.echoTops: 'ET: how high the echoes reach: tall tops mean strong updrafts',
+  Family.layerReflectivity:
+      'LRM: the strongest echo in a low, mid or high layer of the atmosphere',
+  Family.echoTops:
+      'ET: how high the echoes reach: tall tops mean strong updrafts',
   Family.vil: 'VIL: the water and ice in the column: high values mean heavy rain or hail',
 };
 
@@ -52,7 +71,8 @@ const _dimColor = Color(0xFF6A7178);
 const _accent = Color(0xFF3D7BD9);
 const _labelStyle = TextStyle(fontSize: 12.5, color: _textColor);
 
-String _networkName(RadarSourceController c) => c.selectedIsTdwr ? 'TDWR' : 'WSR-88D';
+String _networkName(RadarSourceController c) =>
+    c.selectedIsTdwr ? 'TDWR' : 'WSR-88D';
 
 /// The product toolbar, docked above the map: chips for the quick products,
 /// a [MoreProductsMenu], and a [TiltMenu]. Families the site's network lacks
@@ -63,7 +83,11 @@ String _networkName(RadarSourceController c) => c.selectedIsTdwr ? 'TDWR' : 'WSR
 /// quick products disabled. Otherwise it takes no space while no live site
 /// is shown (a file or `mock://`).
 class ProductToolbar extends StatelessWidget {
-  const ProductToolbar({super.key, required this.controller, this.onChooseRadar});
+  const ProductToolbar({
+    super.key,
+    required this.controller,
+    this.onChooseRadar,
+  });
 
   final RadarSourceController controller;
 
@@ -80,7 +104,10 @@ class ProductToolbar extends StatelessWidget {
         if (selected == null && choose == null) return const SizedBox.shrink();
         final radarChip = choose == null
             ? null
-            : RadarChip(label: '${controller.selectedSite ?? 'Choose radar'} ▾', onTap: choose);
+            : RadarChip(
+                label: '${controller.selectedSite ?? 'Choose radar'} ▾',
+                onTap: choose,
+              );
         if (selected == null) {
           // Nothing shown yet: the radar chip, and the products disabled.
           return Material(
@@ -94,7 +121,8 @@ class ProductToolbar extends StatelessWidget {
                   for (final family in quickFamilies)
                     ProductChip(
                       key: ValueKey('chip-${family.name}'),
-                      label: _chipLabels[family] ?? controller.familyName(family),
+                      label:
+                          _chipLabels[family] ?? controller.familyName(family),
                       selected: false,
                       enabled: false,
                       tooltip: 'Choose a radar first',
@@ -123,7 +151,9 @@ class ProductToolbar extends StatelessWidget {
                     ],
                   );
                 }
-                final extra = quickFamilies.contains(selected.family) ? null : selected.family;
+                final extra = quickFamilies.contains(selected.family)
+                    ? null
+                    : selected.family;
                 return Row(
                   children: [
                     ?radarChip,
@@ -135,8 +165,10 @@ class ProductToolbar extends StatelessWidget {
                         padding: const EdgeInsets.only(left: 6),
                         child: Row(
                           children: [
-                            for (final family in quickFamilies) _familyChip(family, selected.family),
-                            if (extra != null) _familyChip(extra, selected.family),
+                            for (final family in quickFamilies)
+                              _familyChip(family, selected.family),
+                            if (extra != null)
+                              _familyChip(extra, selected.family),
                           ],
                         ),
                       ),
@@ -187,7 +219,10 @@ class RadarChip extends StatelessWidget {
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-          child: Text(label, style: _labelStyle.copyWith(fontWeight: FontWeight.w600)),
+          child: Text(
+            label,
+            style: _labelStyle.copyWith(fontWeight: FontWeight.w600),
+          ),
         ),
       ),
     );
@@ -223,7 +258,11 @@ class ProductChip extends StatelessWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: selected ? _accent : null,
-              border: Border.all(color: selected ? _accent : (enabled ? _dimColor : kLoopBarDivider)),
+              border: Border.all(
+                color: selected
+                    ? _accent
+                    : (enabled ? _dimColor : kLoopBarDivider),
+              ),
               borderRadius: BorderRadius.circular(14),
             ),
             child: Padding(
@@ -266,7 +305,10 @@ class MoreProductsMenu extends StatelessWidget {
           PopupMenuItem<Family>(
             enabled: false,
             height: 28,
-            child: Text(group, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+            child: Text(
+              group,
+              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+            ),
           ),
           for (final family in families)
             CheckedPopupMenuItem<Family>(
@@ -310,20 +352,29 @@ class TiltMenu extends StatelessWidget {
     final selected = controller.selectedProduct;
     if (selected == null) return const SizedBox.shrink();
     final tilts = controller.tiltsOf(selected.family);
-    if (tilts.length == 1 && tilts.single.id == 'v') return const SizedBox.shrink();
+    if (tilts.length == 1 && tilts.single.id == 'v')
+      return const SizedBox.shrink();
     final current = tilts.where((t) => t.id == selected.tiltId).firstOrNull;
     final grid = current != null && isWholeVolume(current);
-    final label = current == null ? selected.tiltId : controller.labelOfTilt(selected.family, current);
+    final label = current == null
+        ? selected.tiltId
+        : controller.labelOfTilt(selected.family, current);
     String entry(int i, TiltInfo t) {
       final stale = controller.isStale(selected.family, t.id);
       if (isSubHalfDegree(t)) {
         final real = controller.realAngle(selected.family, t.id);
         final angle = real == null ? null : angleLabel(real);
         final parts = [
-          if (real == null) 'Below 0.5° (${t.id})' else if (i == 0) 'Lowest ($angle)' else angle!,
+          if (real == null)
+            'Below 0.5° (${t.id})'
+          else if (i == 0)
+            'Lowest ($angle)'
+          else
+            angle!,
           if (stale) 'no recent scans',
         ];
-        return parts.first + (parts.length > 1 ? ' (${parts.skip(1).join(', ')})' : '');
+        return parts.first +
+            (parts.length > 1 ? ' (${parts.skip(1).join(', ')})' : '');
       }
       final lowest = i == 0 && !isLongRange(t) && !isWholeVolume(t);
       final parts = [
@@ -332,12 +383,15 @@ class TiltMenu extends StatelessWidget {
         if (isLongRange(t)) ?t.label,
         if (stale) 'no recent scans',
       ];
-      return parts.first + (parts.length > 1 ? ' (${parts.skip(1).join(', ')})' : '');
+      return parts.first +
+          (parts.length > 1 ? ' (${parts.skip(1).join(', ')})' : '');
     }
 
     return PopupMenuButton<String>(
       key: const Key('tiltMenu'),
-      tooltip: grid ? 'Range or layer (PageUp / PageDown)' : 'Tilt (PageUp / PageDown)',
+      tooltip: grid
+          ? 'Range or layer (PageUp / PageDown)'
+          : 'Tilt (PageUp / PageDown)',
       enabled: tilts.length > 1,
       initialValue: selected.tiltId,
       onSelected: controller.selectTilt,
@@ -347,7 +401,9 @@ class TiltMenu extends StatelessWidget {
             value: t.id,
             child: Text(
               entry(i, t),
-              style: controller.isStale(selected.family, t.id) ? const TextStyle(color: _dimColor) : null,
+              style: controller.isStale(selected.family, t.id)
+                  ? const TextStyle(color: _dimColor)
+                  : null,
             ),
           ),
       ],
@@ -406,7 +462,11 @@ class ProductMenu extends StatelessWidget {
 /// Storm-relative, Spectrum width, ZDR, CC, KDP, HCA), PageUp / PageDown the
 /// next tilt up / down, and `` ` `` the previous product.
 class ProductShortcuts extends StatelessWidget {
-  const ProductShortcuts({super.key, required this.controller, required this.child});
+  const ProductShortcuts({
+    super.key,
+    required this.controller,
+    required this.child,
+  });
 
   final RadarSourceController controller;
   final Widget child;
@@ -428,7 +488,8 @@ class ProductShortcuts extends StatelessWidget {
       canRequestFocus: false,
       skipTraversal: true,
       onKeyEvent: (node, event) {
-        if (event is! KeyDownEvent || HardwareKeyboard.instance.isControlPressed) {
+        if (event is! KeyDownEvent ||
+            HardwareKeyboard.instance.isControlPressed) {
           return KeyEventResult.ignored;
         }
         final key = event.logicalKey;

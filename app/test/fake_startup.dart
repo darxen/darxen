@@ -41,8 +41,22 @@ class FakeLocationService implements LocationService {
   }
 }
 
-RadarSiteInfo _site(String icao, SiteNetwork network, String name, String state, double lat, double lon) =>
-    RadarSiteInfo(icao: icao, network: network, name: name, state: state, latDeg: lat, lonDeg: lon, elevationFt: 0);
+RadarSiteInfo _site(
+  String icao,
+  SiteNetwork network,
+  String name,
+  String state,
+  double lat,
+  double lon,
+) => RadarSiteInfo(
+  icao: icao,
+  network: network,
+  name: name,
+  state: state,
+  latDeg: lat,
+  lonDeg: lon,
+  elevationFt: 0,
+);
 
 /// A few real sites, searched the way `sites::search` does.
 class FakeSiteDirectory implements SiteDirectory {
@@ -57,33 +71,63 @@ class FakeSiteDirectory implements SiteDirectory {
     _site('TTPA', SiteNetwork.tdwr, 'Tampa', 'FL', 27.86, -82.518),
   ];
 
-  static const zips = {'33612': (28.050827, -82.449573), '73069': (35.255972, -97.466786)};
+  static const zips = {
+    '33612': (28.050827, -82.449573),
+    '73069': (35.255972, -97.466786),
+  };
 
   @override
-  RadarSiteInfo? byIcao(String icao) => sites.where((s) => s.icao == icao.toUpperCase()).firstOrNull;
+  RadarSiteInfo? byIcao(String icao) =>
+      sites.where((s) => s.icao == icao.toUpperCase()).firstOrNull;
 
-  double _d(RadarSiteInfo s, double lat, double lon) => distanceKm(lat, lon, s.latDeg, s.lonDeg);
+  double _d(RadarSiteInfo s, double lat, double lon) =>
+      distanceKm(lat, lon, s.latDeg, s.lonDeg);
 
-  RadarSiteInfo? _nearestOf(Iterable<RadarSiteInfo> of, double lat, double lon) =>
-      of.isEmpty ? null : of.reduce((a, b) => _d(a, lat, lon) <= _d(b, lat, lon) ? a : b);
+  RadarSiteInfo? _nearestOf(
+    Iterable<RadarSiteInfo> of,
+    double lat,
+    double lon,
+  ) => of.isEmpty
+      ? null
+      : of.reduce((a, b) => _d(a, lat, lon) <= _d(b, lat, lon) ? a : b);
 
   @override
   RadarSiteInfo? nearest(double lat, double lon) => _nearestOf(sites, lat, lon);
 
   @override
   RadarSiteInfo? nearestPreferring(double lat, double lon) {
-    final w = _nearestOf(sites.where((s) => s.network == SiteNetwork.wsr88D), lat, lon);
-    final t = _nearestOf(sites.where((s) => s.network == SiteNetwork.tdwr), lat, lon);
+    final w = _nearestOf(
+      sites.where((s) => s.network == SiteNetwork.wsr88D),
+      lat,
+      lon,
+    );
+    final t = _nearestOf(
+      sites.where((s) => s.network == SiteNetwork.tdwr),
+      lat,
+      lon,
+    );
     if (w == null) return t;
     if (t != null && _d(t, lat, lon) + 150 < _d(w, lat, lon)) return t;
     return w;
   }
 
-  List<SiteMatchInfo> _nearby(double lat, double lon, SiteMatchReason reason, String detail, int limit) {
-    final order = [...sites]..sort((a, b) => _d(a, lat, lon).compareTo(_d(b, lat, lon)));
+  List<SiteMatchInfo> _nearby(
+    double lat,
+    double lon,
+    SiteMatchReason reason,
+    String detail,
+    int limit,
+  ) {
+    final order = [...sites]
+      ..sort((a, b) => _d(a, lat, lon).compareTo(_d(b, lat, lon)));
     return [
       for (final s in order.take(limit < 8 ? limit : 8))
-        SiteMatchInfo(index: sites.indexOf(s), reason: reason, detail: detail, distanceKm: _d(s, lat, lon)),
+        SiteMatchInfo(
+          index: sites.indexOf(s),
+          reason: reason,
+          detail: detail,
+          distanceKm: _d(s, lat, lon),
+        ),
     ];
   }
 
@@ -91,23 +135,43 @@ class FakeSiteDirectory implements SiteDirectory {
   List<SiteMatchInfo> search(String query, {GeoPoint? near, int limit = 20}) {
     final q = query.trim().toUpperCase();
     if (q.isEmpty) {
-      return near == null ? const [] : _nearby(near.latDeg, near.lonDeg, SiteMatchReason.nearby, '', limit);
+      return near == null
+          ? const []
+          : _nearby(
+              near.latDeg,
+              near.lonDeg,
+              SiteMatchReason.nearby,
+              '',
+              limit,
+            );
     }
     if (RegExp(r'^\d{5}$').hasMatch(q)) {
       final z = zips[q];
-      return z == null ? const [] : _nearby(z.$1, z.$2, SiteMatchReason.zip, q, limit);
+      return z == null
+          ? const []
+          : _nearby(z.$1, z.$2, SiteMatchReason.zip, q, limit);
     }
-    double? km(RadarSiteInfo s) => near == null ? null : _d(s, near.latDeg, near.lonDeg);
-    SiteMatchInfo m(RadarSiteInfo s, SiteMatchReason r) =>
-        SiteMatchInfo(index: sites.indexOf(s), reason: r, detail: '', distanceKm: km(s));
+    double? km(RadarSiteInfo s) =>
+        near == null ? null : _d(s, near.latDeg, near.lonDeg);
+    SiteMatchInfo m(RadarSiteInfo s, SiteMatchReason r) => SiteMatchInfo(
+      index: sites.indexOf(s),
+      reason: r,
+      detail: '',
+      distanceKm: km(s),
+    );
     if (q.length == 2 && sites.any((s) => s.state == q)) {
-      return [for (final s in sites.where((s) => s.state == q)) m(s, SiteMatchReason.state)].take(limit).toList();
+      return [
+        for (final s in sites.where((s) => s.state == q))
+          m(s, SiteMatchReason.state),
+      ].take(limit).toList();
     }
     return [
       for (final s in sites)
-        if (s.icao == q || s.icao == 'K$q' || s.icao.startsWith(q)) m(s, SiteMatchReason.icao),
+        if (s.icao == q || s.icao == 'K$q' || s.icao.startsWith(q))
+          m(s, SiteMatchReason.icao),
       for (final s in sites)
-        if (!(s.icao == q || s.icao == 'K$q' || s.icao.startsWith(q)) && s.name.toUpperCase().contains(q))
+        if (!(s.icao == q || s.icao == 'K$q' || s.icao.startsWith(q)) &&
+            s.name.toUpperCase().contains(q))
           m(s, SiteMatchReason.name),
     ].take(limit).toList();
   }
@@ -115,12 +179,30 @@ class FakeSiteDirectory implements SiteDirectory {
   @override
   Future<List<CityMatch>> findCities(String prefix, {int limit = 5}) async {
     const cities = [
-      CityMatch(name: 'Springfield', latDeg: 37.2090, lonDeg: -93.2923, population: 167000),
-      CityMatch(name: 'Springfield', latDeg: 39.7817, lonDeg: -89.6501, population: 114000),
-      CityMatch(name: 'Tampa', latDeg: 27.9506, lonDeg: -82.4572, population: 384000),
+      CityMatch(
+        name: 'Springfield',
+        latDeg: 37.2090,
+        lonDeg: -93.2923,
+        population: 167000,
+      ),
+      CityMatch(
+        name: 'Springfield',
+        latDeg: 39.7817,
+        lonDeg: -89.6501,
+        population: 114000,
+      ),
+      CityMatch(
+        name: 'Tampa',
+        latDeg: 27.9506,
+        lonDeg: -82.4572,
+        population: 384000,
+      ),
     ];
     final p = prefix.trim().toLowerCase();
     if (p.length < 3) return const [];
-    return cities.where((c) => c.name.toLowerCase().startsWith(p)).take(limit).toList();
+    return cities
+        .where((c) => c.name.toLowerCase().startsWith(p))
+        .take(limit)
+        .toList();
   }
 }

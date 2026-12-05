@@ -25,10 +25,13 @@ class ChooserRow {
   /// Replaces the usual `KTBW · Tampa, FL` (city rows).
   final String? title;
 
-  String get label => title ?? '${site.icao} · ${_place(site)}${detail.isEmpty ? '' : ' · $detail'}';
+  String get label =>
+      title ??
+      '${site.icao} · ${_place(site)}${detail.isEmpty ? '' : ' · $detail'}';
 }
 
-String _place(RadarSiteInfo s) => s.state.isEmpty ? s.name : '${s.name}, ${s.state}';
+String _place(RadarSiteInfo s) =>
+    s.state.isEmpty ? s.name : '${s.name}, ${s.state}';
 
 String _km(double? km) => km == null ? '' : '${km.round()} km';
 
@@ -117,7 +120,16 @@ class RadarChooserPanelState extends State<RadarChooserPanel> {
           if (directory.byIcao(icao) case final site?)
             ChooserRow(
               site: site,
-              detail: near == null ? '' : _km(distanceKm(near.latDeg, near.lonDeg, site.latDeg, site.lonDeg)),
+              detail: near == null
+                  ? ''
+                  : _km(
+                      distanceKm(
+                        near.latDeg,
+                        near.lonDeg,
+                        site.latDeg,
+                        site.lonDeg,
+                      ),
+                    ),
             ),
       ];
       if (recent.isNotEmpty) next.add(('Recent', recent));
@@ -127,7 +139,8 @@ class RadarChooserPanelState extends State<RadarChooserPanel> {
       }
     } else {
       final matches = directory.search(query, near: near, limit: 20);
-      if (matches.isNotEmpty) next.add(('Matches', [for (final m in matches) _row(m)]));
+      if (matches.isNotEmpty)
+        next.add(('Matches', [for (final m in matches) _row(m)]));
     }
     _apply(generation, query, next);
     if (query.length >= 3 && !RegExp(r'^\d+$').hasMatch(query)) {
@@ -148,7 +161,11 @@ class RadarChooserPanelState extends State<RadarChooserPanel> {
     }
   }
 
-  void _apply(int generation, String query, List<(String, List<ChooserRow>)> next) {
+  void _apply(
+    int generation,
+    String query,
+    List<(String, List<ChooserRow>)> next,
+  ) {
     if (!mounted || generation != _generation) return;
     setState(() {
       sections = next;
@@ -160,21 +177,25 @@ class RadarChooserPanelState extends State<RadarChooserPanel> {
   ChooserRow _row(SiteMatchInfo m) {
     final site = widget.directory.sites[m.index];
     final km = _km(m.distanceKm);
-    final detail = m.reason == SiteMatchReason.zip && km.isNotEmpty ? '$km from ${m.detail}' : km;
+    final detail = m.reason == SiteMatchReason.zip && km.isNotEmpty
+        ? '$km from ${m.detail}'
+        : km;
     return ChooserRow(site: site, detail: detail);
   }
 
   void _pick(ChooserRow row) => widget.onSelected(row.site.icao);
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent && event is! KeyRepeatEvent) return KeyEventResult.ignored;
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent)
+      return KeyEventResult.ignored;
     final rows = _rows;
     switch (event.logicalKey) {
       case LogicalKeyboardKey.arrowDown when rows.isNotEmpty:
         setState(() => _highlight = (_highlight + 1).clamp(0, rows.length - 1));
       case LogicalKeyboardKey.arrowUp when rows.isNotEmpty:
         setState(() => _highlight = (_highlight - 1).clamp(0, rows.length - 1));
-      case LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter when rows.isNotEmpty:
+      case LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter
+          when rows.isNotEmpty:
         _pick(rows[_highlight.clamp(0, rows.length - 1)]);
       case LogicalKeyboardKey.escape:
         if (widget.dismissible) widget.onClose?.call();
@@ -228,7 +249,11 @@ class RadarChooserPanelState extends State<RadarChooserPanel> {
                           padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
                           child: Text(
                             title,
-                            style: const TextStyle(color: _dim, fontSize: 11.5, fontWeight: FontWeight.w700),
+                            style: const TextStyle(
+                              color: _dim,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                         for (final row in rows) _tile(row, i++),
@@ -253,7 +278,10 @@ class RadarChooserPanelState extends State<RadarChooserPanel> {
           child: Row(
             children: [
               Expanded(
-                child: Text(row.label, style: const TextStyle(color: _text, fontSize: 13.5)),
+                child: Text(
+                  row.label,
+                  style: const TextStyle(color: _text, fontSize: 13.5),
+                ),
               ),
               const SizedBox(width: 8),
               _NetworkBadge(network: row.site.network),
@@ -281,7 +309,10 @@ class _NetworkBadge extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
         child: Text(
           networkName(network),
-          style: TextStyle(fontSize: 10.5, color: network == SiteNetwork.tdwr ? _dim : _accent),
+          style: TextStyle(
+            fontSize: 10.5,
+            color: network == SiteNetwork.tdwr ? _dim : _accent,
+          ),
         ),
       ),
     );
@@ -316,7 +347,10 @@ Future<String?> showRadarChooser(
       backgroundColor: const Color(0xFF181C20),
       builder: (context) => Theme(
         data: theme,
-        child: SizedBox(height: MediaQuery.sizeOf(context).height * 0.9, child: panel(context)),
+        child: SizedBox(
+          height: MediaQuery.sizeOf(context).height * 0.9,
+          child: panel(context),
+        ),
       ),
     );
   }

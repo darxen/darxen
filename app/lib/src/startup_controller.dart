@@ -113,7 +113,9 @@ class StartupController extends ChangeNotifier {
   String? _shownUri;
 
   /// The user's location, for the map's dot; `null` without a fix.
-  final fix = ValueNotifier<({double lat, double lon, double accuracyM})?>(null);
+  final fix = ValueNotifier<({double lat, double lon, double accuracyM})?>(
+    null,
+  );
 
   /// Bumped to centre the map on the location (`G`).
   final recenterRequests = ValueNotifier<int>(0);
@@ -134,12 +136,19 @@ class StartupController extends ChangeNotifier {
   /// The welcome card shows on the national map until a radar opens (or one
   /// is being switched to).
   bool get showWelcome =>
-      _phase == StartupPhase.national && (_sources?.isEmpty ?? true) && _sources?.switchingTo == null;
+      _phase == StartupPhase.national &&
+      (_sources?.isEmpty ?? true) &&
+      _sources?.switchingTo == null;
   SiteSuggestion? get suggestion => _suggestion;
   AutoSwitch? get autoSwitched => _autoSwitched;
 
   RadarSourceController _makeSources(String initial) {
-    final sources = RadarSourceController(initial, open: open, uriForSite: uriForSite, catalog: catalog);
+    final sources = RadarSourceController(
+      initial,
+      open: open,
+      uriForSite: uriForSite,
+      catalog: catalog,
+    );
     sources.addListener(_onSources);
     return sources;
   }
@@ -148,7 +157,12 @@ class StartupController extends ChangeNotifier {
   Future<void> start() async {
     final override = sourceOverride;
     if (override != null && override.isNotEmpty) {
-      _sources = RadarSourceController(override, open: open, uriForSite: uriForSite, catalog: catalog);
+      _sources = RadarSourceController(
+        override,
+        open: open,
+        uriForSite: uriForSite,
+        catalog: catalog,
+      );
       _phase = StartupPhase.radar;
       notifyListeners();
       return;
@@ -158,11 +172,14 @@ class StartupController extends ChangeNotifier {
     if (_disposed) return;
     final site = prefs.site;
     if (site != null && directory.byIcao(site) != null) {
-      _sources = _makeSources('live://$site/${prefs.product ?? defaultProduct}');
+      _sources = _makeSources(
+        'live://$site/${prefs.product ?? defaultProduct}',
+      );
       _phase = StartupPhase.radar;
       _onSources();
       notifyListeners();
-      if (prefs.locationOptIn == LocationOptIn.yes) unawaited(_locateAtLaunch());
+      if (prefs.locationOptIn == LocationOptIn.yes)
+        unawaited(_locateAtLaunch());
     } else {
       _sources = _makeSources('');
       _phase = StartupPhase.national;
@@ -175,11 +192,23 @@ class StartupController extends ChangeNotifier {
     final sources = _sources;
     final uri = sources?.activeUri;
     final site = sources?.activeSite;
-    if (sources == null || sources.active == null || uri == null || site == null || uri == _shownUri) return;
+    if (sources == null ||
+        sources.active == null ||
+        uri == null ||
+        site == null ||
+        uri == _shownUri)
+      return;
     _shownUri = uri;
     final siteChanged = site != prefs.site;
     final by = _nextChosenBy ?? (siteChanged ? SiteChosenBy.manual : null);
-    unawaited(prefs.setShown(site: site, product: sources.activeProduct, by: by, at: _nextChosenAt));
+    unawaited(
+      prefs.setShown(
+        site: site,
+        product: sources.activeProduct,
+        by: by,
+        at: _nextChosenAt,
+      ),
+    );
     _nextChosenBy = null;
     _nextChosenAt = null;
     if (_suggestion?.icao == site) _suggestion = null;
@@ -192,7 +221,9 @@ class StartupController extends ChangeNotifier {
     if (sources == null) return;
     icao = icao.toUpperCase();
     final f = fix.value;
-    final at = by == SiteChosenBy.location && f != null ? (lat: f.lat, lon: f.lon) : null;
+    final at = by == SiteChosenBy.location && f != null
+        ? (lat: f.lat, lon: f.lon)
+        : null;
     if (icao == sources.activeSite && sources.active != null) {
       // Already shown: who chose it changes, nothing else.
       unawaited(prefs.setChosenBy(by, at: at));
@@ -213,7 +244,8 @@ class StartupController extends ChangeNotifier {
     notifyListeners();
     final status = _status = await location.request();
     if (status != LocationStatus.granted) {
-      if (status == LocationStatus.denied || status == LocationStatus.deniedForever) {
+      if (status == LocationStatus.denied ||
+          status == LocationStatus.deniedForever) {
         await prefs.setLocationOptIn(LocationOptIn.no);
       }
       _fail();
@@ -287,7 +319,8 @@ class StartupController extends ChangeNotifier {
   Future<void> refreshFix() async {
     if (prefs.locationOptIn != LocationOptIn.yes) return;
     var status = await location.status();
-    if (status == LocationStatus.denied && _grantedThisLoad) status = LocationStatus.granted;
+    if (status == LocationStatus.denied && _grantedThisLoad)
+      status = LocationStatus.granted;
     _status = status;
     if (_disposed || status != LocationStatus.granted) return;
     final f = await location.current();
@@ -300,7 +333,8 @@ class StartupController extends ChangeNotifier {
   /// [resumeAfter].
   void onResumed() {
     final last = _lastFixAt;
-    if (last == null || clock.now().difference(last) > resumeAfter) unawaited(refreshFix());
+    if (last == null || clock.now().difference(last) > resumeAfter)
+      unawaited(refreshFix());
   }
 
   void _startRefresh() {
@@ -314,9 +348,15 @@ class StartupController extends ChangeNotifier {
     if (sources == null || shown == null || sources.switchingTo != null) return;
     final current = directory.byIcao(shown);
     final candidate = directory.nearestPreferring(f.lat, f.lon);
-    if (current == null || candidate == null || candidate.icao == current.icao) return;
+    if (current == null || candidate == null || candidate.icao == current.icao)
+      return;
     final toCurrent = distanceKm(f.lat, f.lon, current.latDeg, current.lonDeg);
-    final toCandidate = distanceKm(f.lat, f.lon, candidate.latDeg, candidate.lonDeg);
+    final toCandidate = distanceKm(
+      f.lat,
+      f.lon,
+      candidate.latDeg,
+      candidate.lonDeg,
+    );
     if (toCurrent - toCandidate <= movedKm) return;
     if (prefs.siteChosenBy == SiteChosenBy.location) {
       _autoSwitched = (to: candidate.icao, from: current.icao);
@@ -326,7 +366,8 @@ class StartupController extends ChangeNotifier {
       final dismissed = prefs.dismissedSuggestion;
       if (dismissed != null &&
           dismissed.icao == candidate.icao &&
-          distanceKm(f.lat, f.lon, dismissed.at.lat, dismissed.at.lon) <= dismissMovedKm) {
+          distanceKm(f.lat, f.lon, dismissed.at.lat, dismissed.at.lon) <=
+              dismissMovedKm) {
         return;
       }
       _suggestion = (icao: candidate.icao, km: toCandidate);
@@ -367,7 +408,13 @@ class StartupController extends ChangeNotifier {
     final f = fix.value;
     if (s == null) return;
     _suggestion = null;
-    if (f != null) unawaited(prefs.setDismissedSuggestion((icao: s.icao, at: (lat: f.lat, lon: f.lon))));
+    if (f != null)
+      unawaited(
+        prefs.setDismissedSuggestion((
+          icao: s.icao,
+          at: (lat: f.lat, lon: f.lon),
+        )),
+      );
     notifyListeners();
   }
 

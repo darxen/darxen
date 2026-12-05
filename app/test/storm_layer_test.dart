@@ -45,8 +45,10 @@ StormCellDto cell(
   tables: tables,
 );
 
-StormSceneDto scene(List<StormCellDto> cells, {List<StormMesoDto> mesos = const []}) =>
-    StormSceneDto(cells: cells, mesos: mesos, tvs: const []);
+StormSceneDto scene(
+  List<StormCellDto> cells, {
+  List<StormMesoDto> mesos = const [],
+}) => StormSceneDto(cells: cells, mesos: mesos, tvs: const []);
 
 /// The four storm watches of a test, by URI, each fed by hand.
 class FakeWatches {
@@ -56,32 +58,54 @@ class FakeWatches {
   LiveRadarController open(String uri, int frameCount) {
     opened.add(uri);
     final updates = streams[uri] = StreamController<LiveUpdate>();
-    return LiveRadarController(updates.stream, frameCount: frameCount, onDispose: () => streams.remove(uri));
+    return LiveRadarController(
+      updates.stream,
+      frameCount: frameCount,
+      onDispose: () => streams.remove(uri),
+    );
   }
 
   /// Gives product [product] files of [volumes] (Unix seconds).
-  void send(String site, String product, List<int> volumes) => streams['live://$site/$product']!.add(
-    update([
-      for (final v in volumes)
-        LiveFrameInfo(path: '/cache/$product/$v', scanTimeEpoch: v, seq: 0, cut: FrameCut.unknown, sailsIndex: 0),
-    ]),
-  );
+  void send(String site, String product, List<int> volumes) =>
+      streams['live://$site/$product']!.add(
+        update([
+          for (final v in volumes)
+            LiveFrameInfo(
+              path: '/cache/$product/$v',
+              scanTimeEpoch: v,
+              seq: 0,
+              cut: FrameCut.unknown,
+              sailsIndex: 0,
+            ),
+        ]),
+      );
 }
 
 void main() {
   test('scenes match frames by volume', () {
     const volumes = [1000, 1300, 1600];
     expect(sceneForVolume(1300, volumes), 1300);
-    expect(sceneForVolume(1450, volumes), 1300, reason: 'a SAILS cut of that volume');
+    expect(
+      sceneForVolume(1450, volumes),
+      1300,
+      reason: 'a SAILS cut of that volume',
+    );
     expect(sceneForVolume(2200, volumes), 1600);
-    expect(sceneForVolume(2201, volumes), isNull, reason: 'over ten minutes old');
+    expect(
+      sceneForVolume(2201, volumes),
+      isNull,
+      reason: 'over ten minutes old',
+    );
     expect(sceneForVolume(900, volumes), isNull);
   });
 
   group('StormLayer', () {
     test('is off by default, watching nothing until shown', () {
       final watches = FakeWatches();
-      final layer = StormLayer(open: watches.open, parse: (_) async => scene(const []));
+      final layer = StormLayer(
+        open: watches.open,
+        parse: (_) async => scene(const []),
+      );
       addTearDown(layer.dispose);
       layer.follow(site: 'KTLX');
       expect(layer.visible, isFalse);
@@ -103,7 +127,12 @@ void main() {
       );
       addTearDown(layer.dispose);
       layer.follow(site: 'KTLX', frameCount: 6);
-      expect(watches.opened, ['live://KTLX/NST', 'live://KTLX/NHI', 'live://KTLX/NMD', 'live://KTLX/NTV']);
+      expect(watches.opened, [
+        'live://KTLX/NST',
+        'live://KTLX/NHI',
+        'live://KTLX/NMD',
+        'live://KTLX/NTV',
+      ]);
       watches.send('KTLX', 'NST', [1000, 1300]);
       watches.send('KTLX', 'NHI', [1000, 1300]);
       // No circulations or TVSs: their windows are empty.
@@ -130,7 +159,11 @@ void main() {
 
     test('K hides the group and stops watching; TDWRs have none', () async {
       final watches = FakeWatches();
-      final layer = StormLayer(open: watches.open, parse: (_) async => scene([cell('C0')]), visible: true);
+      final layer = StormLayer(
+        open: watches.open,
+        parse: (_) async => scene([cell('C0')]),
+        visible: true,
+      );
       addTearDown(layer.dispose);
       layer.follow(site: 'KTBW');
       watches.send('KTBW', 'NST', [1000]);
@@ -155,14 +188,19 @@ void main() {
       final layer = StormLayer(
         visible: true,
         open: watches.open,
-        parse: (_) async => scene([cell('C0', x: 10, y: 10), cell('C1', x: 14, y: 10)]),
+        parse: (_) async =>
+            scene([cell('C0', x: 10, y: 10), cell('C1', x: 14, y: 10)]),
       );
       addTearDown(layer.dispose);
       layer.follow(site: 'KTBW');
       watches.send('KTBW', 'NST', [1000]);
       await pumpEventQueue();
       // 400 × 400 over 200 km: 1 px per km.
-      final geometry = RadarGeometry.fromView(const Size(400, 400), 200, Matrix4.identity());
+      final geometry = RadarGeometry.fromView(
+        const Size(400, 400),
+        200,
+        Matrix4.identity(),
+      );
       Offset at(double x, double y) => geometry.kmToScreen(x, y);
       expect(layer.hitTest(1000, geometry, at(11, 10))?.cell?.id, 'C0');
       expect(layer.hitTest(1000, geometry, at(13.5, 10))?.cell?.id, 'C1');
@@ -171,25 +209,31 @@ void main() {
   });
 
   group('StormPainter', () {
-    test('one marker per cell, a forecast line only for cells with a forecast', () {
-      final painter = StormPainter(
-        scene: scene([
-          cell('C0', forecast: const [5, 5, 10, 10]),
-          cell('L1'),
-          cell('W5', x: 20, forecast: const [25, 5], hail: 'large'),
-        ]),
-        layers: const StormLayers(),
-        maxRangeKm: 200,
-      );
-      painter.paint(_NullCanvas(), const Size(400, 400));
-      expect(painter.cellMarkers, 3);
-      expect(painter.forecastLines, 2);
+    test(
+      'one marker per cell, a forecast line only for cells with a forecast',
+      () {
+        final painter = StormPainter(
+          scene: scene([
+            cell('C0', forecast: const [5, 5, 10, 10]),
+            cell('L1'),
+            cell('W5', x: 20, forecast: const [25, 5], hail: 'large'),
+          ]),
+          layers: const StormLayers(),
+          maxRangeKm: 200,
+        );
+        painter.paint(_NullCanvas(), const Size(400, 400));
+        expect(painter.cellMarkers, 3);
+        expect(painter.forecastLines, 2);
 
-      final noTracks = StormPainter(scene: painter.scene, layers: const StormLayers(tracks: false), maxRangeKm: 200)
-        ..paint(_NullCanvas(), const Size(400, 400));
-      expect(noTracks.forecastLines, 0);
-      expect(noTracks.cellMarkers, 3);
-    });
+        final noTracks = StormPainter(
+          scene: painter.scene,
+          layers: const StormLayers(tracks: false),
+          maxRangeKm: 200,
+        )..paint(_NullCanvas(), const Size(400, 400));
+        expect(noTracks.forecastLines, 0);
+        expect(noTracks.cellMarkers, 3);
+      },
+    );
 
     test('hail colours', () {
       expect(hailColor('none'), isNull);
@@ -214,18 +258,27 @@ void main() {
 
     test('facts', () {
       expect(compassPoint(69), 'ENE');
-      final facts = stormFacts(cell('C0', forecast: const [5, 5]), site: 'KTBW');
+      final facts = stormFacts(
+        cell('C0', forecast: const [5, 5]),
+        site: 'KTBW',
+      );
       expect(facts, contains('Moving NE (45°) at 30 kt'));
       expect(facts, contains('Hail 100 % · severe 40 % · up to 1 in'));
       expect(stormFacts(cell('L1')), contains('New cell: no track yet'));
     });
 
-    testWidgets('the sheet shows the facts and the table rows, selectable', (tester) async {
+    testWidgets('the sheet shows the facts and the table rows, selectable', (
+      tester,
+    ) async {
       final c0 = cell(
         'C0',
         forecast: const [5, 5],
         tables: const [
-          StormTableDto(title: 'Storm tracking', header: [' STORM', '  ID     AZRAN'], rows: ['  C0     202/149']),
+          StormTableDto(
+            title: 'Storm tracking',
+            header: [' STORM', '  ID     AZRAN'],
+            rows: ['  C0     202/149'],
+          ),
         ],
       );
       await tester.pumpWidget(
@@ -241,13 +294,21 @@ void main() {
       expect(find.text('Storm C0'), findsOneWidget);
       expect(find.text('0° / 0 nmi from KTBW'), findsOneWidget);
       expect(find.text('Storm tracking'), findsOneWidget);
-      final table = tester.widget<SelectableText>(find.byType(SelectableText)).data!;
+      final table = tester
+          .widget<SelectableText>(find.byType(SelectableText))
+          .data!;
       expect(table.split('\n').last, '  C0     202/149');
     });
   });
 
-  testWidgets('K and the toolbar menu switch the layers; a TDWR has no menu', (tester) async {
-    final layer = StormLayer(open: FakeWatches().open, parse: (_) async => scene(const []), visible: true);
+  testWidgets('K and the toolbar menu switch the layers; a TDWR has no menu', (
+    tester,
+  ) async {
+    final layer = StormLayer(
+      open: FakeWatches().open,
+      parse: (_) async => scene(const []),
+      visible: true,
+    );
     addTearDown(layer.dispose);
     layer.follow(site: 'KTBW');
     await tester.pumpWidget(
@@ -257,7 +318,10 @@ void main() {
             layer: layer,
             child: RadarInfoShortcuts(
               config: ValueNotifier(testAnnotationConfig),
-              child: const Align(alignment: Alignment.topRight, child: StormLayersMenu()),
+              child: const Align(
+                alignment: Alignment.topRight,
+                child: StormLayersMenu(),
+              ),
             ),
           ),
         ),
@@ -286,8 +350,12 @@ void main() {
 }
 
 /// The menu item labelled [label].
-Finder menuItem(String label) =>
-    find.ancestor(of: find.text(label), matching: find.byWidgetPredicate((w) => w is CheckedPopupMenuItem)).first;
+Finder menuItem(String label) => find
+    .ancestor(
+      of: find.text(label),
+      matching: find.byWidgetPredicate((w) => w is CheckedPopupMenuItem),
+    )
+    .first;
 
 /// A canvas that draws nothing.
 class _NullCanvas implements Canvas {

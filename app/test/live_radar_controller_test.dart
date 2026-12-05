@@ -19,7 +19,11 @@ List<LiveFrameInfo> window(int first, int last) => [
     ),
 ];
 
-LiveUpdate update(List<LiveFrameInfo> frames, {bool offline = false, String? error}) => LiveUpdate(
+LiveUpdate update(
+  List<LiveFrameInfo> frames, {
+  bool offline = false,
+  String? error,
+}) => LiveUpdate(
   noFrames: false,
   site: 'KTBW',
   product: 'N0Q',
@@ -52,8 +56,11 @@ void main() {
     updates = StreamController<LiveUpdate>();
     disposed = 0;
     notifications = 0;
-    controller = LiveRadarController(updates.stream, label: 'KTBW N0Q', onDispose: () => disposed++)
-      ..addListener(() => notifications++);
+    controller = LiveRadarController(
+      updates.stream,
+      label: 'KTBW N0Q',
+      onDispose: () => disposed++,
+    )..addListener(() => notifications++);
   });
 
   /// Delivers [u] and lets the stream listener run.
@@ -75,31 +82,45 @@ void main() {
     expect(notifications, 2);
   });
 
-  test('a pinned frame survives updates while it stays in the window', () async {
-    await send(update(window(0, 4)));
-    controller.select(2);
-    expect(controller.followLatest, isFalse);
-    expect(controller.selectedPath, '/cache/f2.sn');
+  test(
+    'a pinned frame survives updates while it stays in the window',
+    () async {
+      await send(update(window(0, 4)));
+      controller.select(2);
+      expect(controller.followLatest, isFalse);
+      expect(controller.selectedPath, '/cache/f2.sn');
 
-    await send(update(window(1, 5)));
-    expect(controller.selectedPath, '/cache/f2.sn', reason: 'same frame, new index');
-    expect(controller.selectedIndex, 1);
-    expect(controller.followLatest, isFalse);
+      await send(update(window(1, 5)));
+      expect(
+        controller.selectedPath,
+        '/cache/f2.sn',
+        reason: 'same frame, new index',
+      );
+      expect(controller.selectedIndex, 1);
+      expect(controller.followLatest, isFalse);
 
-    controller.select(4);
-    expect(controller.followLatest, isTrue, reason: 'selecting the newest resumes following');
-    await send(update(window(2, 6)));
-    expect(controller.selectedPath, '/cache/f6.sn');
-  });
+      controller.select(4);
+      expect(
+        controller.followLatest,
+        isTrue,
+        reason: 'selecting the newest resumes following',
+      );
+      await send(update(window(2, 6)));
+      expect(controller.selectedPath, '/cache/f6.sn');
+    },
+  );
 
-  test('a pinned frame that drops out of the window falls back to the oldest', () async {
-    await send(update(window(0, 4)));
-    controller.select(0);
-    await send(update(window(3, 7)));
-    expect(controller.selectedIndex, 0);
-    expect(controller.selectedPath, '/cache/f3.sn');
-    expect(controller.followLatest, isFalse);
-  });
+  test(
+    'a pinned frame that drops out of the window falls back to the oldest',
+    () async {
+      await send(update(window(0, 4)));
+      controller.select(0);
+      await send(update(window(3, 7)));
+      expect(controller.selectedIndex, 0);
+      expect(controller.selectedPath, '/cache/f3.sn');
+      expect(controller.followLatest, isFalse);
+    },
+  );
 
   test('select clamps and ignores an empty window', () async {
     controller.select(3);
@@ -123,7 +144,9 @@ void main() {
   });
 
   group('LiveRadarViewport', () {
-    testWidgets('shows loading, then the error when nothing is cached', (tester) async {
+    testWidgets('shows loading, then the error when nothing is cached', (
+      tester,
+    ) async {
       // The control bar is docked from the start: it needs a MaterialApp.
       await tester.pumpWidget(
         MaterialApp(
@@ -134,7 +157,11 @@ void main() {
         ),
       );
       expect(find.text('Loading KTBW N0Q…'), findsOneWidget);
-      expect(find.byType(LoopControlBar), findsOneWidget, reason: 'the bar is there before any frame');
+      expect(
+        find.byType(LoopControlBar),
+        findsOneWidget,
+        reason: 'the bar is there before any frame',
+      );
 
       updates.add(update(const [], error: 'LIST: connection refused'));
       await tester.pump();

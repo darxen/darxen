@@ -53,7 +53,9 @@ class FakeSources {
         newFrames: frames.length,
         // A listed update (the server was just checked) unless [listed] is
         // false: then a cache-only first update, as a new watch sends.
-        listedAtEpoch: listed ? clock.now().millisecondsSinceEpoch ~/ 1000 : null,
+        listedAtEpoch: listed
+            ? clock.now().millisecondsSinceEpoch ~/ 1000
+            : null,
         nextCheckEpoch: 0,
         transport: 'HTTPS',
         transportFallback: false,
@@ -81,7 +83,9 @@ void main() {
   });
   tearDown(() => sources.dispose());
 
-  testWidgets('the old source stays on screen until the new one has frames', (tester) async {
+  testWidgets('the old source stays on screen until the new one has frames', (
+    tester,
+  ) async {
     await fakes.send(tester, 'live://KTBW/N0Q', window(0, 3));
     final ktbw = sources.active!;
     expect((sources.activeSite, sources.selectedSite), ('KTBW', 'KTBW'));
@@ -99,20 +103,27 @@ void main() {
     expect(sources.active, isNot(same(ktbw)));
     expect(sources.activeSite, 'KTLX');
     expect(sources.switchingTo, isNull);
-    expect(fakes.disposed, ['live://KTBW/N0Q'], reason: 'the old watch stops once replaced');
+    expect(fakes.disposed, [
+      'live://KTBW/N0Q',
+    ], reason: 'the old watch stops once replaced');
   });
 
-  testWidgets('a TDWR gets the TDWR product, and the frame count carries over', (tester) async {
-    await fakes.send(tester, 'live://KTBW/N0Q', window(0, 3));
-    sources.active!.setFrameCount(20);
-    sources.selectSite('TTPA');
-    expect(fakes.opened.last, ('live://TTPA/TZL', 20));
-    await fakes.send(tester, 'live://TTPA/TZL', window(0, 1));
-    sources.selectSite('KTBW');
-    expect(fakes.opened.last, ('live://KTBW/N0Q', 20));
-  });
+  testWidgets(
+    'a TDWR gets the TDWR product, and the frame count carries over',
+    (tester) async {
+      await fakes.send(tester, 'live://KTBW/N0Q', window(0, 3));
+      sources.active!.setFrameCount(20);
+      sources.selectSite('TTPA');
+      expect(fakes.opened.last, ('live://TTPA/TZL', 20));
+      await fakes.send(tester, 'live://TTPA/TZL', window(0, 1));
+      sources.selectSite('KTBW');
+      expect(fakes.opened.last, ('live://KTBW/N0Q', 20));
+    },
+  );
 
-  testWidgets('a new player keeps speed and play state; the trim is cleared', (tester) async {
+  testWidgets('a new player keeps speed and play state; the trim is cleared', (
+    tester,
+  ) async {
     final preloader = FakePreloader();
     final old = RadarLoopPlayer(
       source: StaticLoopSource(window(0, 5)),
@@ -131,12 +142,17 @@ void main() {
     next.pause();
   });
 
-  testWidgets('the status line says which site is loading, or why it failed', (tester) async {
+  testWidgets('the status line says which site is loading, or why it failed', (
+    tester,
+  ) async {
     await fakes.send(tester, 'live://KTBW/N0Q', window(0, 3));
     await tester.pumpWidget(
       Directionality(
         textDirection: TextDirection.ltr,
-        child: SwitchStatusLine(controller: sources, child: const Text('next update')),
+        child: SwitchStatusLine(
+          controller: sources,
+          child: const Text('next update'),
+        ),
       ),
     );
     expect(find.text('next update'), findsOneWidget);
@@ -145,10 +161,20 @@ void main() {
     await tester.pump();
     expect(find.text('Switching to KJAX…'), findsOneWidget);
 
-    await fakes.send(tester, 'live://KJAX/N0Q', [], error: 'no such directory', offline: true);
+    await fakes.send(
+      tester,
+      'live://KJAX/N0Q',
+      [],
+      error: 'no such directory',
+      offline: true,
+    );
     expect(find.text('KJAX: no such directory'), findsOneWidget);
     expect(sources.activeSite, 'KTBW', reason: 'the old picture stays');
-    expect(sources.selectedSite, 'KJAX', reason: 'the failed site stays selected');
+    expect(
+      sources.selectedSite,
+      'KJAX',
+      reason: 'the failed site stays selected',
+    );
 
     // Clicking the shown site again gives up on the switch.
     sources.selectSite('KTBW');
@@ -163,7 +189,9 @@ void main() {
     expect(find.text('next update'), findsOneWidget);
   });
 
-  testWidgets('switching from a file goes live; the sites toggle', (tester) async {
+  testWidgets('switching from a file goes live; the sites toggle', (
+    tester,
+  ) async {
     final fromFile = RadarSourceController(
       'mock://',
       open: fakes.open,
@@ -171,7 +199,10 @@ void main() {
       catalog: FakeCatalog(),
     );
     addTearDown(fromFile.dispose);
-    expect((fromFile.active, fromFile.filePath, fromFile.selectedSite), (null, 'mock://', null));
+    expect(
+      (fromFile.active, fromFile.filePath, fromFile.selectedSite),
+      (null, 'mock://', null),
+    );
     fromFile.selectSite('KTLX');
     await fakes.send(tester, 'live://KTLX/N0Q', window(0, 1));
     expect(fromFile.activeUri, 'live://KTLX/N0Q');
@@ -212,14 +243,17 @@ void main() {
       await tester.pumpWidget(
         Directionality(
           textDirection: TextDirection.ltr,
-          child: RadarViewport(filePath: 'unused', controller: view, sites: null),
+          child: RadarViewport(
+            filePath: 'unused',
+            controller: view,
+            sites: null,
+          ),
         ),
       );
       final target = viewMatrix(1.5, const Offset(-40, 25));
-      tester.state<RadarViewportState>(find.byType(RadarViewport)).animateTo(
-        target,
-        duration: const Duration(milliseconds: 300),
-      );
+      tester
+          .state<RadarViewportState>(find.byType(RadarViewport))
+          .animateTo(target, duration: const Duration(milliseconds: 300));
       await tester.pump(); // the animation's first frame
       await tester.pump(const Duration(milliseconds: 150));
       final mid = view.value.entry(0, 0);

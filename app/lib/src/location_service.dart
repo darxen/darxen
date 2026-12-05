@@ -22,7 +22,12 @@ enum LocationStatus {
 
 /// A location fix: city-level accuracy is all the app needs.
 class Fix {
-  const Fix({required this.lat, required this.lon, this.accuracyM = 0, this.time});
+  const Fix({
+    required this.lat,
+    required this.lon,
+    this.accuracyM = 0,
+    this.time,
+  });
 
   final double lat;
   final double lon;
@@ -61,7 +66,8 @@ class GeolocatorLocationService implements LocationService {
   const GeolocatorLocationService();
 
   static LocationStatus _of(LocationPermission p) => switch (p) {
-    LocationPermission.always || LocationPermission.whileInUse => LocationStatus.granted,
+    LocationPermission.always ||
+    LocationPermission.whileInUse => LocationStatus.granted,
     LocationPermission.denied => LocationStatus.denied,
     LocationPermission.deniedForever => LocationStatus.deniedForever,
     // Linux: no permission API; GeoClue (and its desktop agent, which may
@@ -72,7 +78,8 @@ class GeolocatorLocationService implements LocationService {
   @override
   Future<LocationStatus> status() async {
     try {
-      if (!await Geolocator.isLocationServiceEnabled()) return LocationStatus.servicesOff;
+      if (!await Geolocator.isLocationServiceEnabled())
+        return LocationStatus.servicesOff;
       return _of(await Geolocator.checkPermission());
     } catch (_) {
       return LocationStatus.unsupported;
@@ -82,16 +89,23 @@ class GeolocatorLocationService implements LocationService {
   @override
   Future<LocationStatus> request() async {
     try {
-      if (!await Geolocator.isLocationServiceEnabled()) return LocationStatus.servicesOff;
+      if (!await Geolocator.isLocationServiceEnabled())
+        return LocationStatus.servicesOff;
       final now = await Geolocator.checkPermission();
-      if (now == LocationPermission.denied) return _of(await Geolocator.requestPermission());
+      if (now == LocationPermission.denied)
+        return _of(await Geolocator.requestPermission());
       return _of(now);
     } catch (_) {
       return LocationStatus.unsupported;
     }
   }
 
-  static Fix _fix(Position p) => Fix(lat: p.latitude, lon: p.longitude, accuracyM: p.accuracy, time: p.timestamp);
+  static Fix _fix(Position p) => Fix(
+    lat: p.latitude,
+    lon: p.longitude,
+    accuracyM: p.accuracy,
+    time: p.timestamp,
+  );
 
   @override
   Future<Fix?> lastKnown() async {
@@ -107,7 +121,10 @@ class GeolocatorLocationService implements LocationService {
   Future<Fix?> current() async {
     try {
       final p = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(accuracy: LocationAccuracy.low, timeLimit: fixTimeout),
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.low,
+          timeLimit: fixTimeout,
+        ),
       ).timeout(fixTimeout + const Duration(seconds: 1));
       return _fix(p);
     } catch (_) {

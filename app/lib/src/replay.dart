@@ -18,15 +18,23 @@ rust.ReplayInfo? _event;
 /// Sets the replay mode from the defines, in Rust (which fetches) and in
 /// the app's [clock]. Call after `RustLib.init`, before anything fetches.
 /// Nothing to do without them (and on the web, which has no replay yet).
-void configureReplay({String archive = archiveDefine, String clockSpec = clockDefine}) {
+void configureReplay({
+  String archive = archiveDefine,
+  String clockSpec = clockDefine,
+}) {
   if (archive.isEmpty && clockSpec.isEmpty) return;
-  if (kIsWeb) throw UnsupportedError('archive replay is not available on the web');
+  if (kIsWeb)
+    throw UnsupportedError('archive replay is not available on the web');
   final mode = rust.configureReplay(archive: archive, clock: clockSpec);
   _event = mode.event;
   final sim = mode.clock;
   if (sim != null) {
     setAppClock(
-      simulatedClock(anchorMs: sim.anchorMs.toInt(), realAnchorMs: sim.realAnchorMs.toInt(), speed: sim.speed),
+      simulatedClock(
+        anchorMs: sim.anchorMs.toInt(),
+        realAnchorMs: sim.realAnchorMs.toInt(),
+        speed: sim.speed,
+      ),
     );
   }
 }

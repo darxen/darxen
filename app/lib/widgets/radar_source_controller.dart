@@ -16,7 +16,10 @@ import 'site_notice.dart';
 
 /// Opens a live source: `LiveRadarController.live` in the app, a fake in
 /// tests.
-typedef LiveControllerFactory = LiveRadarController Function(String uri, int frameCount);
+typedef LiveControllerFactory = LiveRadarController Function(
+  String uri,
+  int frameCount,
+);
 
 /// The `live://` URI for site `icao` with the product closest to
 /// `currentProduct` on that site's network (`liveUriForSite`).
@@ -67,7 +70,8 @@ class FfiProductCatalog implements ProductCatalog {
 }
 
 /// `availableProducts` from the bridge (named apart from the interface's).
-List<ProductChoiceInfo> availableProductsFor(String icao) => availableProducts(icao: icao);
+List<ProductChoiceInfo> availableProductsFor(String icao) =>
+    availableProducts(icao: icao);
 
 /// TDWR's long-range scan.
 bool isLongRange(TiltInfo tilt) => tilt.id == 'lr';
@@ -96,29 +100,41 @@ String tiltLabel(TiltInfo tilt, double? realDeg) {
 }
 
 /// `0.5°`, `−0.2°` (a real minus sign).
-String angleLabel(double deg) => '${deg.toStringAsFixed(1).replaceFirst('-', '\u2212')}°';
+String angleLabel(double deg) =>
+    '${deg.toStringAsFixed(1).replaceFirst('-', '\u2212')}°';
 
 /// A tilt below 0.5°, which only a few sites have.
-bool isSubHalfDegree(TiltInfo tilt) => tilt.nominalDeg == null && !isLongRange(tilt) && !isWholeVolume(tilt);
+bool isSubHalfDegree(TiltInfo tilt) =>
+    tilt.nominalDeg == null && !isLongRange(tilt) && !isWholeVolume(tilt);
 
 /// The scan cadence of [frames] (oldest first), in seconds: the median gap
 /// between the newest [window] scans, clamped to 1–12 min; 5 min with fewer
 /// than two. The same rule as the Rust `PollSchedule::cadence`.
 int scanCadenceSeconds(List<LiveFrameInfo> frames, {int window = 6}) {
-  final recent = frames.sublist((frames.length - window).clamp(0, frames.length));
+  final recent = frames.sublist(
+    (frames.length - window).clamp(0, frames.length),
+  );
   final gaps = [
-    for (var i = 1; i < recent.length; i++) (recent[i].scanTimeEpoch - recent[i - 1].scanTimeEpoch).toInt(),
+    for (var i = 1; i < recent.length; i++)
+      (recent[i].scanTimeEpoch - recent[i - 1].scanTimeEpoch).toInt(),
   ].where((g) => g > 0).toList()..sort();
   if (gaps.isEmpty) return 5 * 60;
   final mid = gaps.length ~/ 2;
-  final median = gaps.length.isOdd ? gaps[mid] : (gaps[mid - 1] + gaps[mid]) ~/ 2;
+  final median = gaps.length.isOdd
+      ? gaps[mid]
+      : (gaps[mid - 1] + gaps[mid]) ~/ 2;
   return median.clamp(60, 12 * 60);
 }
 
 /// Holds back a newly opened source's cached frames while they are much
 /// older than what was on screen, until its first listing (or a timeout).
 class _FreshGate {
-  _FreshGate({required this.refEpoch, required this.cadence, required this.started, required this.onTimeout});
+  _FreshGate({
+    required this.refEpoch,
+    required this.cadence,
+    required this.started,
+    required this.onTimeout,
+  });
 
   /// Scans at least this new are fresh (see [RadarSourceController.freshScans]).
   int get freshFrom => refEpoch - RadarSourceController.freshScans * cadence;
@@ -135,11 +151,15 @@ class _FreshGate {
   final VoidCallback onTimeout;
   Timer? _timer;
 
-  bool get timedOut => !clock.now().isBefore(started.add(RadarSourceController.pendingFreshTimeout));
+  bool get timedOut => !clock.now().isBefore(
+    started.add(RadarSourceController.pendingFreshTimeout),
+  );
 
   void arm() {
     if (_timer != null) return;
-    final remaining = started.add(RadarSourceController.pendingFreshTimeout).difference(clock.now());
+    final remaining = started
+        .add(RadarSourceController.pendingFreshTimeout)
+        .difference(clock.now());
     _timer = Timer(remaining.isNegative ? Duration.zero : remaining, onTimeout);
   }
 
@@ -181,8 +201,11 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
     ProductCatalog? catalog,
     this.defaultFrameCount = 12,
     this.warmFor = const Duration(minutes: 5),
-  }) : _open = open ?? ((uri, n) => LiveRadarController.live(uri, frameCount: n)),
-       _uriForSite = uriForSite ?? ((icao, p) => liveUriForSite(icao: icao, currentProduct: p)),
+  }) : _open =
+           open ?? ((uri, n) => LiveRadarController.live(uri, frameCount: n)),
+       _uriForSite =
+           uriForSite ??
+           ((icao, p) => liveUriForSite(icao: icao, currentProduct: p)),
        catalog = catalog ?? const FfiProductCatalog(),
        filePath = isLiveUri(initial) || initial.isEmpty ? null : initial {
     if (isLiveUri(initial)) {
@@ -347,11 +370,18 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
   List<FamilyInfo> get families => _families;
 
   /// The display name of [family]: `Storm-relative velocity`.
-  String familyName(Family family) =>
-      _families.firstWhere((f) => f.family == family, orElse: () => _fallbackFamily(family)).displayName;
+  String familyName(Family family) => _families
+      .firstWhere(
+        (f) => f.family == family,
+        orElse: () => _fallbackFamily(family),
+      )
+      .displayName;
 
-  FamilyInfo _fallbackFamily(Family family) =>
-      FamilyInfo(family: family, displayName: family.name, short: family.name.toUpperCase());
+  FamilyInfo _fallbackFamily(Family family) => FamilyInfo(
+    family: family,
+    displayName: family.name,
+    short: family.name.toUpperCase(),
+  );
 
   /// What [selectedSite] offers; empty while a file is shown.
   List<ProductChoiceInfo> get availableProducts {
@@ -365,12 +395,17 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
   /// empty, unless it has shown frames this session (`y`/`z` exist at four
   /// sites but are rarely filled).
   List<TiltInfo> tiltsOf(Family family) {
-    final tilts = availableProducts.where((p) => p.family == family).firstOrNull?.tilts ?? const <TiltInfo>[];
+    final tilts =
+        availableProducts.where((p) => p.family == family).firstOrNull?.tilts ??
+        const <TiltInfo>[];
     final site = selectedSite;
     if (site == null || _empty.isEmpty) return tilts;
     return [
       for (final (i, t) in tilts.indexed)
-        if (i == 0 || !isSubHalfDegree(t) || !_isEmpty(_key(site, family, t.id))) t,
+        if (i == 0 ||
+            !isSubHalfDegree(t) ||
+            !_isEmpty(_key(site, family, t.id)))
+          t,
     ];
   }
 
@@ -403,7 +438,8 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
   /// Whether [selectedSite] is a TDWR.
   bool get selectedIsTdwr => selectedProduct?.tdwr ?? false;
 
-  String _key(String site, Family family, String tiltId) => '$site/${family.name}/$tiltId';
+  String _key(String site, Family family, String tiltId) =>
+      '$site/${family.name}/$tiltId';
 
   /// The real elevation of [tiltId] for [family] at [selectedSite], once a
   /// frame of it has been shown.
@@ -413,7 +449,8 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
   }
 
   /// [tiltLabel] for [tilt] of [family] at the selected site.
-  String labelOfTilt(Family family, TiltInfo tilt) => tiltLabel(tilt, realAngle(family, tilt.id));
+  String labelOfTilt(Family family, TiltInfo tilt) =>
+      tiltLabel(tilt, realAngle(family, tilt.id));
 
   /// Whether [tiltId] of [family] was found stale at the selected site.
   bool isStale(Family family, String tiltId) {
@@ -426,7 +463,9 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
   String productLabel(ProductRef p) {
     final tilt = tiltsOf(p.family).where((t) => t.id == p.tiltId).firstOrNull;
     final angle = tilt == null ? p.tiltId : labelOfTilt(p.family, tilt);
-    return angle.isEmpty ? familyName(p.family) : '${familyName(p.family)} $angle';
+    return angle.isEmpty
+        ? familyName(p.family)
+        : '${familyName(p.family)} $angle';
   }
 
   /// Shows [family] at [tiltId], or at the current tilt if it has one,
@@ -438,23 +477,32 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
     final tilts = tiltsOf(family);
     if (site == null || tilts.isEmpty) return;
     final current = selectedProduct;
-    if (current != null && !isWholeVolumeId(current.tiltId)) _lastRadialTiltId = current.tiltId;
+    if (current != null && !isWholeVolumeId(current.tiltId))
+      _lastRadialTiltId = current.tiltId;
     String pick() {
       if (tiltId != null && tilts.any((t) => t.id == tiltId)) return tiltId;
       if (current == null) return tilts.first.id;
       if (tilts.any((t) => t.id == current.tiltId)) return current.tiltId;
       if (isWholeVolume(tilts.first)) return tilts.first.id;
-      final from = tiltsOf(current.family).where((t) => t.id == current.tiltId).firstOrNull;
+      final from = tiltsOf(current.family)
+          .where((t) => t.id == current.tiltId)
+          .firstOrNull;
       if (from != null && isWholeVolume(from)) {
         final last = _lastRadialTiltId;
-        return last != null && tilts.any((t) => t.id == last) ? last : tilts.first.id;
+        return last != null && tilts.any((t) => t.id == last)
+            ? last
+            : tilts.first.id;
       }
       if (from == null || isLongRange(from)) return tilts.first.id;
       final candidates = tilts.where((t) => !isLongRange(t)).toList();
       if (candidates.isEmpty) return tilts.first.id;
       // Below 0.5° counts as 0.5° here.
       double angle(TiltInfo t) => t.nominalDeg ?? 0.5;
-      candidates.sort((a, b) => (angle(a) - angle(from)).abs().compareTo((angle(b) - angle(from)).abs()));
+      candidates.sort(
+        (a, b) => (angle(a) - angle(from)).abs().compareTo(
+          (angle(b) - angle(from)).abs(),
+        ),
+      );
       return candidates.first.id;
     }
 
@@ -515,7 +563,9 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
   /// than the newest seen at the site.
   bool get activeIsStale {
     final p = selectedProduct;
-    return _pending == null && p != null && _stale.contains(_key(p.site, p.family, p.tiltId));
+    return _pending == null &&
+        p != null &&
+        _stale.contains(_key(p.site, p.family, p.tiltId));
   }
 
   /// Whether the active product's newest scan is [staleAfterSeconds] older
@@ -537,12 +587,19 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
       final name = _pendingIsProduct ? _pendingProductName() : site;
       final error = _switchError;
       if (error != null) return (text: '$name: $error', error: true);
-      return (text: _pendingIsProduct ? 'Loading $name…' : 'Switching to $site…', error: false);
+      return (
+        text: _pendingIsProduct ? 'Loading $name…' : 'Switching to $site…',
+        error: false,
+      );
     }
     if (_activeHeld) {
       final uri = _activeUri;
       final p = uri == null ? null : catalog.productOf(uri);
-      return (text: 'Loading ${p == null ? liveSourceLabel(uri ?? '') : '${p.site} ${productLabel(p)}'}…', error: false);
+      return (
+        text:
+            'Loading ${p == null ? liveSourceLabel(uri ?? '') : '${p.site} ${productLabel(p)}'}…',
+        error: false,
+      );
     }
     if (activeIsStale) {
       final vcp = _vcp == null ? '' : ' (VCP $_vcp)';
@@ -643,7 +700,9 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
     final error =
         pending.streamError ??
         update?.error ??
-        (update != null && update.offline ? 'the server could not be reached' : null);
+        (update != null && update.offline
+            ? 'the server could not be reached'
+            : null);
     if (error != _switchError || emptyChanged) {
       _switchError = error;
       notifyListeners();
@@ -716,7 +775,9 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
   /// and cadence, or the time now and 5 min with nothing shown.
   _FreshGate _startGate(VoidCallback onTimeout) {
     final now = clock.now().millisecondsSinceEpoch ~/ 1000;
-    final frames = _activeHeld ? const <LiveFrameInfo>[] : _active?.frames ?? const <LiveFrameInfo>[];
+    final frames = _activeHeld
+        ? const <LiveFrameInfo>[]
+        : _active?.frames ?? const <LiveFrameInfo>[];
     return _FreshGate(
       refEpoch: frames.isEmpty ? now : frames.last.scanTimeEpoch.toInt(),
       cadence: scanCadenceSeconds(frames),
@@ -728,9 +789,15 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
   /// Whether [source]'s frames (not empty) may be shown: fresh, or there is
   /// nothing better to wait for.
   bool _passes(_FreshGate gate, LiveRadarController source) {
-    if (source.frames.last.scanTimeEpoch.toInt() >= gate.freshFrom || gate.timedOut) return true;
+    if (source.frames.last.scanTimeEpoch.toInt() >= gate.freshFrom ||
+        gate.timedOut)
+      return true;
     final update = source.lastUpdate;
-    if (source.streamError != null || update == null || update.offline || update.error != null) return true;
+    if (source.streamError != null ||
+        update == null ||
+        update.offline ||
+        update.error != null)
+      return true;
     final listed = update.listedAtEpoch?.toInt();
     return listed != null && listed >= gate.startEpoch - recentListingSeconds;
   }
@@ -755,9 +822,13 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
   /// Updates each site's newest scan and whether the active product is
   /// stale; true if that changed.
   bool _checkStale() {
-    for (final (controller, uri) in [(_active, _activeUri), (_warm, _warmUri)]) {
+    for (final (controller, uri) in [
+      (_active, _activeUri),
+      (_warm, _warmUri),
+    ]) {
       final site = _siteOf(uri);
-      if (controller == null || site == null || controller.frames.isEmpty) continue;
+      if (controller == null || site == null || controller.frames.isEmpty)
+        continue;
       final newest = controller.frames.last.scanTimeEpoch.toInt();
       if (newest > (_siteNewest[site] ?? 0)) _siteNewest[site] = newest;
     }
@@ -765,10 +836,12 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
     final active = _active;
     final emptyChanged = _noteYield(uri, active);
     final product = uri == null ? null : catalog.productOf(uri);
-    if (product == null || active == null || active.frames.isEmpty) return emptyChanged;
+    if (product == null || active == null || active.frames.isEmpty)
+      return emptyChanged;
     final key = _key(product.site, product.family, product.tiltId);
     final newest = active.frames.last.scanTimeEpoch.toInt();
-    final stale = (_siteNewest[product.site] ?? newest) - newest > staleAfterSeconds;
+    final stale =
+        (_siteNewest[product.site] ?? newest) - newest > staleAfterSeconds;
     return (stale ? _stale.add(key) : _stale.remove(key)) | emptyChanged;
   }
 
@@ -808,7 +881,11 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
 /// opens the full text); and whenever its status says it is not operating,
 /// that (`KTBW radar in standby (status 19:00Z)`).
 class SwitchStatusLine extends StatefulWidget {
-  const SwitchStatusLine({super.key, required this.controller, required this.child});
+  const SwitchStatusLine({
+    super.key,
+    required this.controller,
+    required this.child,
+  });
 
   final RadarSourceController controller;
   final Widget child;
@@ -851,16 +928,23 @@ class _SwitchStatusLineState extends State<SwitchStatusLine> {
         final switching = controller.switchingTo;
         final failed = switching != null && controller.switchError != null;
         final site = failed ? switching : controller.activeSite;
-        final quietByClock = switching == null && controller.activeHasNoRecentScans(now);
-        final quiet = failed || (switching == null && controller.activeIsStale) || quietByClock;
+        final quietByClock =
+            switching == null && controller.activeHasNoRecentScans(now);
+        final quiet =
+            failed ||
+            (switching == null && controller.activeIsStale) ||
+            quietByClock;
         _reportQuiet(feed, quiet ? site : null);
 
         var status = controller.status;
-        if (status == null && quietByClock) status = (text: 'No recent scans', error: false);
+        if (status == null && quietByClock)
+          status = (text: 'No recent scans', error: false);
         final siteStatus = site == null ? null : feed?.statusOf(site);
         final note = statusNote(siteStatus, quiet: quiet, now: now);
 
-        if (note != null && siteStatus != null && (status == null || !status.error || failed)) {
+        if (note != null &&
+            siteStatus != null &&
+            (status == null || !status.error || failed)) {
           final text = status == null ? note : '${status.text} · $note';
           final line = NoticeLine(
             text: text,
@@ -875,13 +959,18 @@ class _SwitchStatusLineState extends State<SwitchStatusLine> {
           );
         }
         if (status == null) return child;
-        if (status.error) return InfoBlock(lines: [status.text], color: kInfoErrorColor);
+        if (status.error)
+          return InfoBlock(lines: [status.text], color: kInfoErrorColor);
         if (switching != null) return InfoBlock(lines: [status.text]);
         // A stale tilt: the note sits above the usual line.
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.end,
-          children: [InfoBlock(lines: [status.text]), const SizedBox(height: 4), child],
+          children: [
+            InfoBlock(lines: [status.text]),
+            const SizedBox(height: 4),
+            child,
+          ],
         );
       },
     );

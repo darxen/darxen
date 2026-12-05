@@ -12,7 +12,12 @@ const kNoticeLineMaxWidth = 520.0;
 /// is underlined: a tap or click opens the full text with its line breaks
 /// ([showSiteNotice]).
 class NoticeLine extends StatelessWidget {
-  const NoticeLine({super.key, required this.text, required this.status, this.color = kInfoTextColor});
+  const NoticeLine({
+    super.key,
+    required this.text,
+    required this.status,
+    this.color = kInfoTextColor,
+  });
 
   final String text;
   final SiteStatusDto status;
@@ -34,7 +39,11 @@ class NoticeLine extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textDirection: TextDirection.ltr,
-              style: infoTextStyle.copyWith(color: color, decoration: TextDecoration.underline, decorationColor: color),
+              style: infoTextStyle.copyWith(
+                color: color,
+                decoration: TextDecoration.underline,
+                decorationColor: color,
+              ),
             ),
           ),
         ),
@@ -71,13 +80,19 @@ class SiteNoticeSheet extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('${status.site} radar notice', style: theme.textTheme.titleMedium),
+              Text(
+                '${status.site} radar notice',
+                style: theme.textTheme.titleMedium,
+              ),
               const SizedBox(height: 8),
-              for (final fact in facts) Text(fact, style: theme.textTheme.bodyMedium),
+              for (final fact in facts)
+                Text(fact, style: theme.textTheme.bodyMedium),
               const SizedBox(height: 12),
               SelectableText(
                 ftm?.text ?? 'No notice from this radar.',
-                style: theme.textTheme.bodySmall?.copyWith(fontFamily: 'NotoSansMono'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontFamily: 'NotoSansMono',
+                ),
               ),
             ],
           ),
@@ -101,7 +116,10 @@ Future<void> showSiteNotice(BuildContext context, SiteStatusDto status) async {
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: const Color(0xFF181C20),
-    constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.8, maxWidth: 640),
+    constraints: BoxConstraints(
+      maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+      maxWidth: 640,
+    ),
     builder: (context) => Theme(
       data: ThemeData.dark(),
       child: SiteNoticeSheet(status: status),

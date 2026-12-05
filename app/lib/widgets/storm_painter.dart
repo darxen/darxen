@@ -30,7 +30,12 @@ const kStormLabelMinPxPerKm = 1.0;
 /// tracks and forecasts, cell markers with their IDs, hail triangles and
 /// TVS triangles, each with a dark casing like the interstates'.
 class StormPainter extends CustomPainter {
-  StormPainter({required this.scene, required this.layers, required this.maxRangeKm, this.view}) : super(repaint: view);
+  StormPainter({
+    required this.scene,
+    required this.layers,
+    required this.maxRangeKm,
+    this.view,
+  }) : super(repaint: view);
 
   final StormSceneDto scene;
   final StormLayers layers;
@@ -55,13 +60,19 @@ class StormPainter extends CustomPainter {
 
   /// Strokes [path] over its casing.
   static void _cased(Canvas canvas, ui.Path path, Color color, double width) {
-    canvas.drawPath(path, _stroke(kWarningCasingColor, width + 2 * kWarningCasingWidth));
+    canvas.drawPath(
+      path,
+      _stroke(kWarningCasingColor, width + 2 * kWarningCasingWidth),
+    );
     canvas.drawPath(path, _stroke(color, width));
   }
 
   /// Fills [path] over its casing.
   static void _filled(Canvas canvas, ui.Path path, Color color) {
-    canvas.drawPath(path, _stroke(kWarningCasingColor, 2 * kWarningCasingWidth + 1));
+    canvas.drawPath(
+      path,
+      _stroke(kWarningCasingColor, 2 * kWarningCasingWidth + 1),
+    );
     canvas.drawPath(path, Paint()..color = color);
   }
 
@@ -80,9 +91,15 @@ class StormPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     cellMarkers = 0;
     forecastLines = 0;
-    final geometry = RadarGeometry.fromView(size, maxRangeKm, view?.value ?? Matrix4.identity());
+    final geometry = RadarGeometry.fromView(
+      size,
+      maxRangeKm,
+      view?.value ?? Matrix4.identity(),
+    );
     Offset at(double x, double y) => geometry.kmToScreen(x, y);
-    List<Offset> points(Float32List flat) => [for (var i = 0; i + 1 < flat.length; i += 2) at(flat[i], flat[i + 1])];
+    List<Offset> points(Float32List flat) => [
+      for (var i = 0; i + 1 < flat.length; i += 2) at(flat[i], flat[i + 1]),
+    ];
     ui.Path line(Offset from, List<Offset> to) {
       final path = ui.Path()..moveTo(from.dx, from.dy);
       for (final p in to) {
@@ -101,10 +118,27 @@ class StormPainter extends CustomPainter {
         if (layers.tracks) {
           final past = points(m.past);
           final forecast = points(m.forecast);
-          if (past.isNotEmpty) _cased(canvas, line(c, past), kStormMesoYellow.withValues(alpha: 0.45), 1);
-          if (forecast.isNotEmpty) _cased(canvas, line(c, forecast), kStormMesoYellow.withValues(alpha: 0.6), 1);
+          if (past.isNotEmpty)
+            _cased(
+              canvas,
+              line(c, past),
+              kStormMesoYellow.withValues(alpha: 0.45),
+              1,
+            );
+          if (forecast.isNotEmpty)
+            _cased(
+              canvas,
+              line(c, forecast),
+              kStormMesoYellow.withValues(alpha: 0.6),
+              1,
+            );
         }
-        _cased(canvas, ui.Path()..addOval(Rect.fromCircle(center: c, radius: r)), kStormMesoYellow, m.strong ? 3 : 1.5);
+        _cased(
+          canvas,
+          ui.Path()..addOval(Rect.fromCircle(center: c, radius: r)),
+          kStormMesoYellow,
+          m.strong ? 3 : 1.5,
+        );
       }
     }
 
@@ -148,9 +182,15 @@ class StormPainter extends CustomPainter {
         }
       }
       cellMarkers++;
-      _cased(canvas, ui.Path()..addOval(Rect.fromCircle(center: c, radius: 3.5)), kStormWhite, 1.5);
+      _cased(
+        canvas,
+        ui.Path()..addOval(Rect.fromCircle(center: c, radius: 3.5)),
+        kStormWhite,
+        1.5,
+      );
       final hail = layers.hail ? hailColor(cell.hailLevel) : null;
-      if (hail != null) _filled(canvas, _triangle(c.translate(0, -11), 5), hail);
+      if (hail != null)
+        _filled(canvas, _triangle(c.translate(0, -11), 5), hail);
       if (geometry.pxPerKm >= kStormLabelMinPxPerKm) {
         final label = TextPainter(
           text: TextSpan(

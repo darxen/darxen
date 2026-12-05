@@ -26,7 +26,8 @@ final _redLine = ProjectedOverlay(
 );
 
 Matrix4 _view(double scale, double tx, double ty) =>
-    Matrix4.translationValues(tx, ty, 0)..multiply(Matrix4.diagonal3Values(scale, scale, 1));
+    Matrix4.translationValues(tx, ty, 0)
+      ..multiply(Matrix4.diagonal3Values(scale, scale, 1));
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -41,29 +42,51 @@ void main() {
         final controller = TransformationController(matrix);
         final key = await _pumpStack(tester, controller);
         final px = await _capture(tester, key);
-        final g = RadarGeometry.fromView(const Size(_side, _side), _mockRangeKm, matrix);
+        final g = RadarGeometry.fromView(
+          const Size(_side, _side),
+          _mockRangeKm,
+          matrix,
+        );
 
         // Shader: the purple marker ring 105 km due south.
         final south = g.kmToScreen(0, -105);
-        expect(_at(px, south), _near([0x98, 0x54, 0xC6, 0xFF]), reason: 'ring at $south');
+        expect(
+          _at(px, south),
+          _near([0x98, 0x54, 0xC6, 0xFF]),
+          reason: 'ring at $south',
+        );
 
         // Overlay: red line 105 km due east, exactly where the geometry says.
         final east = g.kmToScreen(105, 0);
-        expect(_at(px, east), _near([0xFF, 0x00, 0x00, 0xFF]), reason: 'line at $east');
+        expect(
+          _at(px, east),
+          _near([0xFF, 0x00, 0x00, 0xFF]),
+          reason: 'line at $east',
+        );
 
         // Beside the line, still on the ring: r ≈ 103.1 km, azimuth ≈ 112.8°.
         final ringBeside = g.kmToScreen(95, -40);
-        expect(_at(px, ringBeside), _near([0x98, 0x54, 0xC6, 0xFF]), reason: 'ring at $ringBeside');
+        expect(
+          _at(px, ringBeside),
+          _near([0x98, 0x54, 0xC6, 0xFF]),
+          reason: 'ring at $ringBeside',
+        );
       });
     }
 
-    testWidgets('overlay line width is constant in screen pixels', (tester) async {
+    testWidgets('overlay line width is constant in screen pixels', (
+      tester,
+    ) async {
       Future<int> widthAt(Matrix4 matrix) async {
         final controller = TransformationController(matrix);
         // Overlay only: the mock radar has red 50–60 dBZ bands of its own.
         final key = await _pumpStack(tester, controller, radar: false);
         final px = await _capture(tester, key);
-        final g = RadarGeometry.fromView(const Size(_side, _side), _mockRangeKm, matrix);
+        final g = RadarGeometry.fromView(
+          const Size(_side, _side),
+          _mockRangeKm,
+          matrix,
+        );
         final row = g.kmToScreen(105, 10).dy.round();
         var red = 0;
         for (var x = 0; x < _side; x++) {
@@ -95,7 +118,9 @@ void main() {
       expect(t.y, greaterThan(15));
     });
 
-    testWidgets('pinch zooms and is clamped to [6000 km across, 100]', (tester) async {
+    testWidgets('pinch zooms and is clamped to [6000 km across, 100]', (
+      tester,
+    ) async {
       final controller = await _pumpViewport(tester);
 
       // The recognizer re-bases its span after the touch slop, so a 100 → 300 px
@@ -106,7 +131,11 @@ void main() {
       for (var i = 0; i < 4; i++) {
         await _pinch(tester, from: 10, to: 390);
       }
-      expect(controller.value.getMaxScaleOnAxis(), closeTo(100, 1e-6), reason: 'max scale');
+      expect(
+        controller.value.getMaxScaleOnAxis(),
+        closeTo(100, 1e-6),
+        reason: 'max scale',
+      );
 
       for (var i = 0; i < 4; i++) {
         await _pinch(tester, from: 390, to: 10);
@@ -130,7 +159,11 @@ void main() {
 
     testWidgets('a fast drag keeps gliding after release', (tester) async {
       final controller = await _pumpViewport(tester);
-      await tester.fling(find.byType(RadarViewport), const Offset(120, 0), 1500);
+      await tester.fling(
+        find.byType(RadarViewport),
+        const Offset(120, 0),
+        1500,
+      );
       final atRelease = controller.value.getTranslation().x;
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pump(const Duration(milliseconds: 100));
@@ -140,10 +173,16 @@ void main() {
 
     // Regression: InteractiveViewer's fling kept overwriting the translation
     // after a wheel zoom, so the zoom did not stay anchored at the cursor.
-    testWidgets('wheel zoom during a fling stays anchored at the cursor', (tester) async {
+    testWidgets('wheel zoom during a fling stays anchored at the cursor', (
+      tester,
+    ) async {
       final controller = await _pumpViewport(tester);
       final origin = tester.getTopLeft(find.byType(RadarViewport));
-      await tester.fling(find.byType(RadarViewport), const Offset(150, 60), 2000);
+      await tester.fling(
+        find.byType(RadarViewport),
+        const Offset(150, 60),
+        2000,
+      );
       await tester.pump(const Duration(milliseconds: 16));
 
       const cursor = Offset(300, 120); // viewport-local
@@ -168,81 +207,119 @@ void main() {
       await tester.pumpAndSettle();
       final after = sceneUnderCursor();
       expect(controller.value.getMaxScaleOnAxis(), zoomed);
-      expect((after - before).distance, lessThan(1e-6),
-          reason: 'scene point under cursor moved from $before to $after');
+      expect(
+        (after - before).distance,
+        lessThan(1e-6),
+        reason: 'scene point under cursor moved from $before to $after',
+      );
     });
 
-    testWidgets('double-tap animates back to the full-range view', (tester) async {
+    testWidgets('double-tap animates back to the full-range view', (
+      tester,
+    ) async {
       // A long reset so intermediate frames exist even at a low frame rate.
-      final controller = await _pumpViewport(tester, resetDuration: const Duration(seconds: 3));
+      final controller = await _pumpViewport(
+        tester,
+        resetDuration: const Duration(seconds: 3),
+      );
       controller.value = _view(6, -900, -500);
       await tester.pump();
 
       final scales = <double>[];
-      controller.addListener(() => scales.add(controller.value.getMaxScaleOnAxis()));
+      controller.addListener(
+        () => scales.add(controller.value.getMaxScaleOnAxis()),
+      );
 
       // Wait real time between the taps without pumping a frame: the
       // double-tap window is a wall-clock 300 ms, and a frame can take far
       // longer when the display is off (no vsync).
       final centre = tester.getCenter(find.byType(RadarViewport));
       await tester.tapAt(centre);
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 80)),
+      );
       await tester.tapAt(centre);
       await tester.pumpAndSettle();
 
       expect(controller.value, Matrix4.identity());
-      final intermediate = scales.where((s) => s > 1.0 + 1e-6 && s < 6.0 - 1e-6);
-      expect(intermediate, isNotEmpty, reason: 'reset should animate, got $scales');
+      final intermediate = scales.where(
+        (s) => s > 1.0 + 1e-6 && s < 6.0 - 1e-6,
+      );
+      expect(
+        intermediate,
+        isNotEmpty,
+        reason: 'reset should animate, got $scales',
+      );
     });
   });
 
-  testWidgets('rotating keeps the map point at the centre and the scale; rotating back restores the view', (
+  testWidgets(
+    'rotating keeps the map point at the centre and the scale; rotating back restores the view',
+    (tester) async {
+      final controller = TransformationController();
+      final size = ValueNotifier(const Size(300, 520));
+      await tester.pumpWidget(
+        Align(
+          alignment: Alignment.topLeft,
+          child: ValueListenableBuilder(
+            valueListenable: size,
+            builder: (context, s, child) =>
+                SizedBox.fromSize(size: s, child: child),
+            child: RadarViewport(filePath: 'mock://', controller: controller),
+          ),
+        ),
+      );
+      await _waitForRadar(tester);
+      // Zoomed in and panned off the radar.
+      controller.value = viewMatrix(3, const Offset(-420, -610));
+      await tester.pump();
+      final portraitView = controller.value.clone();
+
+      (double, double) centreKm() {
+        final s = size.value;
+        return RadarGeometry.fromView(
+          s,
+          _mockRangeKm,
+          controller.value,
+        ).screenToKm(s.center(Offset.zero));
+      }
+
+      double pxPerKm() => RadarGeometry.fromView(
+        size.value,
+        _mockRangeKm,
+        controller.value,
+      ).pxPerKm;
+      final (x0, y0) = centreKm();
+      final scale0 = pxPerKm();
+
+      size.value = const Size(520, 300);
+      await tester.pump();
+      final (x1, y1) = centreKm();
+      expect(pxPerKm(), closeTo(scale0, 1e-9));
+      expect(
+        (x1 - x0).abs() + (y1 - y0).abs(),
+        lessThan(1e-6),
+        reason: 'the same place at the centre',
+      );
+
+      size.value = const Size(300, 520);
+      await tester.pump();
+      for (var i = 0; i < 16; i++) {
+        expect(
+          controller.value.storage[i],
+          closeTo(portraitView.storage[i], 1e-6),
+        );
+      }
+    },
+  );
+
+  testWidgets('swapping controllers moves gestures to the new one', (
     tester,
   ) async {
-    final controller = TransformationController();
-    final size = ValueNotifier(const Size(300, 520));
-    await tester.pumpWidget(
-      Align(
-        alignment: Alignment.topLeft,
-        child: ValueListenableBuilder(
-          valueListenable: size,
-          builder: (context, s, child) => SizedBox.fromSize(size: s, child: child),
-          child: RadarViewport(filePath: 'mock://', controller: controller),
-        ),
-      ),
-    );
-    await _waitForRadar(tester);
-    // Zoomed in and panned off the radar.
-    controller.value = viewMatrix(3, const Offset(-420, -610));
-    await tester.pump();
-    final portraitView = controller.value.clone();
-
-    (double, double) centreKm() {
-      final s = size.value;
-      return RadarGeometry.fromView(s, _mockRangeKm, controller.value).screenToKm(s.center(Offset.zero));
-    }
-
-    double pxPerKm() => RadarGeometry.fromView(size.value, _mockRangeKm, controller.value).pxPerKm;
-    final (x0, y0) = centreKm();
-    final scale0 = pxPerKm();
-
-    size.value = const Size(520, 300);
-    await tester.pump();
-    final (x1, y1) = centreKm();
-    expect(pxPerKm(), closeTo(scale0, 1e-9));
-    expect((x1 - x0).abs() + (y1 - y0).abs(), lessThan(1e-6), reason: 'the same place at the centre');
-
-    size.value = const Size(300, 520);
-    await tester.pump();
-    for (var i = 0; i < 16; i++) {
-      expect(controller.value.storage[i], closeTo(portraitView.storage[i], 1e-6));
-    }
-  });
-
-  testWidgets('swapping controllers moves gestures to the new one', (tester) async {
     final first = TransformationController();
     final second = TransformationController();
-    Future<void> show(TransformationController? controller) => tester.pumpWidget(
+    Future<void> show(TransformationController? controller) =>
+        tester.pumpWidget(
           Center(
             child: SizedBox(
               width: _side,
@@ -265,7 +342,11 @@ void main() {
     await tester.drag(find.byType(RadarViewport), const Offset(40, 30));
     await tester.pumpAndSettle();
     expect(first.value, frozen);
-    expect(second.value.getTranslation().x, isNot(0.0), reason: 'gestures drive the new controller');
+    expect(
+      second.value.getTranslation().x,
+      isNot(0.0),
+      reason: 'gestures drive the new controller',
+    );
 
     // Internal controller, then back to an external one: no leaks or errors.
     await show(null);
@@ -279,9 +360,15 @@ void main() {
     final file = File(_p94Fixture).absolute;
     final key = GlobalKey();
     // 5× on the storms south-east of Tampa (~ +170 km E, −200 km S).
-    final g0 = RadarGeometry.fromView(const Size(600, 600), _mockRangeKm, Matrix4.identity());
+    final g0 = RadarGeometry.fromView(
+      const Size(600, 600),
+      _mockRangeKm,
+      Matrix4.identity(),
+    );
     final target = g0.kmToScreen(170, -200);
-    final controller = TransformationController(_view(5, 300 - 5 * target.dx, 300 - 5 * target.dy));
+    final controller = TransformationController(
+      _view(5, 300 - 5 * target.dx, 300 - 5 * target.dy),
+    );
     await tester.pumpWidget(
       Center(
         child: RepaintBoundary(
@@ -385,7 +472,11 @@ Future<TransformationController> _pumpViewport(
 
 /// Two-finger horizontal pinch about the viewport centre, finger spacing
 /// [from] → [to] logical pixels.
-Future<void> _pinch(WidgetTester tester, {required double from, required double to}) async {
+Future<void> _pinch(
+  WidgetTester tester, {
+  required double from,
+  required double to,
+}) async {
   final c = tester.getCenter(find.byType(RadarViewport));
   final a = await tester.startGesture(c - Offset(from / 2, 0), pointer: 11);
   final b = await tester.startGesture(c + Offset(from / 2, 0), pointer: 12);
@@ -396,16 +487,22 @@ Future<void> _pinch(WidgetTester tester, {required double from, required double 
     await b.moveBy(step, timeStamp: Duration(milliseconds: 16 * i));
     await tester.pump(const Duration(milliseconds: 16));
   }
-  await tester.pump(const Duration(milliseconds: 200)); // come to rest: no fling
+  await tester.pump(
+    const Duration(milliseconds: 200),
+  ); // come to rest: no fling
   await a.up();
   await b.up();
   await tester.pumpAndSettle();
 }
 
 Future<void> _waitForRadar(WidgetTester tester) async {
-  final painted = find.byWidgetPredicate((w) => w is CustomPaint && w.painter is RadarPainter);
+  final painted = find.byWidgetPredicate(
+    (w) => w is CustomPaint && w.painter is RadarPainter,
+  );
   for (var i = 0; i < 400 && painted.evaluate().isEmpty; i++) {
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 25)),
+    );
     await tester.pump();
   }
   expect(painted, findsOneWidget, reason: 'radar layer never loaded');
@@ -417,7 +514,8 @@ Future<ByteData> _capture(
   GlobalKey key, [
   ui.ImageByteFormat format = ui.ImageByteFormat.rawStraightRgba,
 ]) async {
-  final boundary = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+  final boundary =
+      key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
   final data = await tester.runAsync(() async {
     final image = await boundary.toImage(pixelRatio: 1);
     try {
@@ -435,6 +533,6 @@ List<int> _at(ByteData data, Offset p) {
 }
 
 Matcher _near(List<int> rgba) => predicate<List<int>>(
-      (p) => List.generate(4, (i) => (p[i] - rgba[i]).abs() <= 3).every((ok) => ok),
-      'within ±3 of $rgba',
-    );
+  (p) => List.generate(4, (i) => (p[i] - rgba[i]).abs() <= 3).every((ok) => ok),
+  'within ±3 of $rgba',
+);

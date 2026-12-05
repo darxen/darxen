@@ -51,14 +51,14 @@ class CityStyle {
 
   @override
   int get hashCode => Object.hash(
-        shpAsset,
-        dbfAsset,
-        markerColor,
-        markerOutline,
-        markerDiameter,
-        labelStyle,
-        labelGap,
-      );
+    shpAsset,
+    dbfAsset,
+    markerColor,
+    markerOutline,
+    markerDiameter,
+    labelStyle,
+    labelGap,
+  );
 }
 
 /// Below this scale (logical pixels per km, a multi-state view) only the
@@ -154,7 +154,8 @@ class RectGrid {
   }
 
   bool overlapsAny(Rect r) =>
-      _keys(r).any((k) => _cells[k]?.any((placed) => placed.overlaps(r)) ?? false);
+      _keys(r)
+          .any((k) => _cells[k]?.any((placed) => placed.overlaps(r)) ?? false);
 
   void add(Rect r) {
     for (final k in _keys(r)) {
@@ -175,13 +176,13 @@ class CityLayer {
   final Map<int, TextPainter> _labels = {};
 
   TextPainter label(int index) => _labels.putIfAbsent(
-        index,
-        () => TextPainter(
-          text: TextSpan(text: cities[index].name, style: style.labelStyle),
-          textDirection: TextDirection.ltr,
-          maxLines: 1,
-        )..layout(),
-      );
+    index,
+    () => TextPainter(
+      text: TextSpan(text: cities[index].name, style: style.labelStyle),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout(),
+  );
 
   void dispose() {
     for (final painter in _labels.values) {
@@ -196,8 +197,15 @@ class CityLayer {
     required double siteLon,
     AssetBundle? bundle,
   }) async {
-    final source = await MapSources.points(style.shpAsset, style.dbfAsset, bundle: bundle);
-    final cities = await source.projectCities(siteLat: siteLat, siteLon: siteLon);
+    final source = await MapSources.points(
+      style.shpAsset,
+      style.dbfAsset,
+      bundle: bundle,
+    );
+    final cities = await source.projectCities(
+      siteLat: siteLat,
+      siteLon: siteLon,
+    );
     return CityLayer(style, cities);
   }
 }
@@ -206,8 +214,12 @@ class CityLayer {
 ///
 /// With [sites], city labels keep clear of the radar sites' pips and labels.
 class CityPainter extends CustomPainter {
-  CityPainter({required this.layer, required this.maxRangeKm, this.view, this.sites})
-      : super(repaint: view);
+  CityPainter({
+    required this.layer,
+    required this.maxRangeKm,
+    this.view,
+    this.sites,
+  }) : super(repaint: view);
 
   final CityLayer layer;
   final double maxRangeKm;
@@ -221,8 +233,11 @@ class CityPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     paintCount++;
-    final geometry =
-        RadarGeometry.fromView(size, maxRangeKm, view?.value ?? Matrix4.identity());
+    final geometry = RadarGeometry.fromView(
+      size,
+      maxRangeKm,
+      view?.value ?? Matrix4.identity(),
+    );
     final style = layer.style;
     final placements = placeCities(
       cities: layer.cities,

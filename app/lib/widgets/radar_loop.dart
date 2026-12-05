@@ -495,8 +495,11 @@ class RadarLoopPlayer extends ChangeNotifier {
   /// schedule and speed, and playing if this one is. The trim range stays
   /// behind (it names the old source's frames). Dispose this one after.
   RadarLoopPlayer successor(LoopSource next) {
-    final player = RadarLoopPlayer(source: next, preloader: preloader, durations: durations)
-      .._speedIndex = _speedIndex;
+    final player = RadarLoopPlayer(
+      source: next,
+      preloader: preloader,
+      durations: durations,
+    ).._speedIndex = _speedIndex;
     if (_playing) player.play();
     return player;
   }
@@ -718,7 +721,9 @@ class RadarLoopViewState extends State<RadarLoopView> {
   }
 
   void _onWarm({bool release = true}) {
-    final paths = {for (final f in widget.warm?.frames ?? const <LiveFrameInfo>[]) f.path};
+    final paths = {
+      for (final f in widget.warm?.frames ?? const <LiveFrameInfo>[]) f.path,
+    };
     if (paths.length != sweeps.warm.length || !paths.containsAll(sweeps.warm)) {
       sweeps.setWarm(paths, release: release);
     }
@@ -785,7 +790,12 @@ class RadarLoopViewState extends State<RadarLoopView> {
                 },
               ),
             ),
-            if (widget.showControls) LoopControlBar(player: player, config: widget.config, enabled: widget.showSweep),
+            if (widget.showControls)
+              LoopControlBar(
+                player: player,
+                config: widget.config,
+                enabled: widget.showSweep,
+              ),
           ],
         ),
       ),

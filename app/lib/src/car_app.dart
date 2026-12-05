@@ -50,7 +50,8 @@ const carFamilies = {
 };
 
 /// Shown on the car display when there is no radar to show yet.
-const carNoRadarMessage = 'Open Darxen on your phone to grant location or pick a radar';
+const carNoRadarMessage =
+    'Open Darxen on your phone to grant location or pick a radar';
 
 /// Zoom factor of the car's `+` button (`−` is its inverse).
 const carZoomStep = 1.4;
@@ -82,8 +83,11 @@ AnnotationConfig carAnnotationConfig(AnnotationConfig base) => base.copyWith(
 /// until the car has moved [carManualPickHoldKm] from where it was picked,
 /// or the location button is pressed.
 class CarController extends ChangeNotifier {
-  CarController({required this.startup, MethodChannel? channel, this.localZone = systemZoneAt})
-    : channel = channel ?? carChannel;
+  CarController({
+    required this.startup,
+    MethodChannel? channel,
+    this.localZone = systemZoneAt,
+  }) : channel = channel ?? carChannel;
 
   final StartupController startup;
   final MethodChannel channel;
@@ -142,7 +146,9 @@ class CarController extends ChangeNotifier {
         await startup.useMyLocation();
       }
       if (_disposed) return;
-      if (startup.sources?.active == null && startup.sources?.switchingTo == null) _message = carNoRadarMessage;
+      if (startup.sources?.active == null &&
+          startup.sources?.switchingTo == null)
+        _message = carNoRadarMessage;
     }
     _changed();
   }
@@ -158,7 +164,8 @@ class CarController extends ChangeNotifier {
     _watchSources();
     // Along the way, a nearer radar is switched to (not just suggested).
     if (startup.suggestion != null && !_holdsPick()) startup.acceptSuggestion();
-    if (startup.sources?.switchingTo != null || startup.sources?.active != null) _message = null;
+    if (startup.sources?.switchingTo != null || startup.sources?.active != null)
+      _message = null;
     _changed();
   }
 
@@ -181,7 +188,8 @@ class CarController extends ChangeNotifier {
       _pickedAt = (lat: f.lat, lon: f.lon);
       return true;
     }
-    if (distanceKm(f.lat, f.lon, at.lat, at.lon) < carManualPickHoldKm) return true;
+    if (distanceKm(f.lat, f.lon, at.lat, at.lon) < carManualPickHoldKm)
+      return true;
     _pickedByHand = false;
     _pickedAt = null;
     return false;
@@ -192,12 +200,21 @@ class CarController extends ChangeNotifier {
     final uri = startup.sources?.activeUri;
     if (uri == null) return;
     final newest = _newest;
-    if (newest != null && newest.$1 == uri && newest.$2.volumeScanEpoch.toInt() > info.volumeScanEpoch.toInt()) return;
+    if (newest != null &&
+        newest.$1 == uri &&
+        newest.$2.volumeScanEpoch.toInt() > info.volumeScanEpoch.toInt())
+      return;
     _newest = (uri, info);
     _send();
   }
 
-  double get _dpr => WidgetsBinding.instance.platformDispatcher.implicitView?.devicePixelRatio ?? 1.0;
+  double get _dpr =>
+      WidgetsBinding
+          .instance
+          .platformDispatcher
+          .implicitView
+          ?.devicePixelRatio ??
+      1.0;
 
   /// The playing loop's player, once the radar is shown.
   RadarLoopPlayer? get player => loopKey.currentState?.player;
@@ -207,12 +224,21 @@ class CarController extends ChangeNotifier {
     final sources = startup.sources;
     final family = sources?.selectedProduct?.family;
     final site = sources?.selectedSite;
-    final name = family == null ? null : carFamilies[family] ?? sources!.familyName(family);
+    final name = family == null
+        ? null
+        : carFamilies[family] ?? sources!.familyName(family);
     // The header of the scan shown, once it is the active source's.
     final newest = _newest;
-    final info = newest != null && newest.$1 == sources?.activeUri && sources?.switchingTo == null ? newest.$2 : null;
+    final info =
+        newest != null &&
+            newest.$1 == sources?.activeUri &&
+            sources?.switchingTo == null
+        ? newest.$2
+        : null;
     final tilt = info?.elevationDeg;
-    final latest = sources?.active?.frames.lastOrNull?.scanTimeEpoch.toInt() ?? info?.volumeScanEpoch.toInt();
+    final latest =
+        sources?.active?.frames.lastOrNull?.scanTimeEpoch.toInt() ??
+        info?.volumeScanEpoch.toInt();
     return {
       'site': site,
       'product': name,
@@ -220,10 +246,17 @@ class CarController extends ChangeNotifier {
       'message': _message,
       'summary': site == null
           ? null
-          : [site, if (name != null) tilt == null ? name : '$name ${tilt.toStringAsFixed(1)}°'].join(' · '),
+          : [
+              site,
+              if (name != null)
+                tilt == null ? name : '$name ${tilt.toStringAsFixed(1)}°',
+            ].join(' · '),
       'detail': latest == null
           ? null
-          : [scanClock(latest, TimeDisplay.local, localZone: localZone), ?_maxLabel(info)].join(' · '),
+          : [
+              scanClock(latest, TimeDisplay.local, localZone: localZone),
+              ?_maxLabel(info),
+            ].join(' · '),
     };
   }
 
@@ -256,22 +289,33 @@ class CarController extends ChangeNotifier {
     final state = this.state;
     if (_sent != null && mapEquals(_sent, state)) return;
     _sent = state;
-    unawaited(channel.invokeMethod<void>('state', state).catchError((Object _) {}));
+    unawaited(
+      channel.invokeMethod<void>('state', state).catchError((Object _) {}),
+    );
   }
 
   Future<Object?> _handle(MethodCall call) async {
     final args = (call.arguments as Map?)?.cast<String, Object?>() ?? const {};
-    double arg(String name, [double fallback = 0]) => (args[name] as num?)?.toDouble() ?? fallback;
+    double arg(String name, [double fallback = 0]) =>
+        (args[name] as num?)?.toDouble() ?? fallback;
     final dpr = _dpr;
     switch (call.method) {
       case 'onVisibleAreaChanged':
-        _visibleArea = Rect.fromLTRB(arg('left'), arg('top'), arg('right'), arg('bottom'));
+        _visibleArea = Rect.fromLTRB(
+          arg('left'),
+          arg('top'),
+          arg('right'),
+          arg('bottom'),
+        );
       case 'onScroll':
         map.panBy(Offset(-arg('dx'), -arg('dy')) / dpr);
       case 'onScale':
         final x = arg('focusX', -1);
         final y = arg('focusY', -1);
-        map.zoomBy(arg('scaleFactor', 1), focalPoint: x < 0 || y < 0 ? _visibleCentre() : Offset(x, y) / dpr);
+        map.zoomBy(
+          arg('scaleFactor', 1),
+          focalPoint: x < 0 || y < 0 ? _visibleCentre() : Offset(x, y) / dpr,
+        );
       case 'onClick':
         _tap(Offset(arg('x'), arg('y')) / dpr);
       case 'zoomBy':
@@ -300,8 +344,12 @@ class CarController extends ChangeNotifier {
   void _tap(Offset position) {
     const pointer = 0x0a17;
     final binding = GestureBinding.instance;
-    binding.handlePointerEvent(PointerDownEvent(pointer: pointer, position: position));
-    binding.handlePointerEvent(PointerUpEvent(pointer: pointer, position: position));
+    binding.handlePointerEvent(
+      PointerDownEvent(pointer: pointer, position: position),
+    );
+    binding.handlePointerEvent(
+      PointerUpEvent(pointer: pointer, position: position),
+    );
   }
 
   /// The next of [carFamilies] the radar offers.
@@ -335,7 +383,9 @@ class CarController extends ChangeNotifier {
     _pickedAt = null;
     if (startup.fix.value == null) {
       await startup.useMyLocation();
-      if (startup.sources?.active == null && startup.sources?.switchingTo == null) _message = carNoRadarMessage;
+      if (startup.sources?.active == null &&
+          startup.sources?.switchingTo == null)
+        _message = carNoRadarMessage;
     } else {
       await startup.refreshFix();
     }
@@ -358,7 +408,11 @@ class CarController extends ChangeNotifier {
 /// left out (the host draws its own controls over the map), and the
 /// overlay's corners keep inside [CarController.visibleArea].
 class CarRadarApp extends StatelessWidget {
-  const CarRadarApp({super.key, required this.controller, required this.config});
+  const CarRadarApp({
+    super.key,
+    required this.controller,
+    required this.config,
+  });
 
   final CarController controller;
   final ValueNotifier<AnnotationConfig> config;
@@ -372,7 +426,10 @@ class CarRadarApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       home: ColoredBox(
         color: background,
-        child: ListenableBuilder(listenable: controller, builder: (context, _) => _body(context)),
+        child: ListenableBuilder(
+          listenable: controller,
+          builder: (context, _) => _body(context),
+        ),
       ),
     );
   }
@@ -383,7 +440,10 @@ class CarRadarApp extends StatelessWidget {
     final active = sources?.active;
     final insets = _insets(context);
     if (sources == null || active == null) {
-      final text = controller.message ?? startup.welcomeMessage ?? (startup.locating ? 'Finding your location…' : '');
+      final text =
+          controller.message ??
+          startup.welcomeMessage ??
+          (startup.locating ? 'Finding your location…' : '');
       return Padding(
         padding: insets,
         child: Center(

@@ -2,7 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show PlatformInt64Util;
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
+    show PlatformInt64Util;
 import 'package:http/http.dart' as http;
 
 import '../widgets/site_layer.dart' show SiteNotices;
@@ -11,7 +12,8 @@ import 'rust/api/status.dart' as rust;
 import 'rust/api/web_live.dart' as web_live;
 import 'web_live_watch.dart' show defaultHttpsBase;
 
-export 'rust/api/status.dart' show FreeTextDto, GeneralStatusDto, OutageDto, SiteStatusDto;
+export 'rust/api/status.dart'
+    show FreeTextDto, GeneralStatusDto, OutageDto, SiteStatusDto;
 
 /// A notice issued within this long is recent: it shows in the tooltip, and
 /// in the status line while the radar has no recent scans.
@@ -37,7 +39,8 @@ class NativeSiteStatusApi implements SiteStatusApi {
   };
 
   @override
-  Future<rust.SiteStatusDto> siteStatus(String site) => rust.fetchSiteStatus(site: site);
+  Future<rust.SiteStatusDto> siteStatus(String site) =>
+      rust.fetchSiteStatus(site: site);
 }
 
 /// [SiteStatusApi] for the browser: the files through `/tgftp`, parsed by
@@ -59,32 +62,45 @@ class WebSiteStatusApi implements SiteStatusApi {
 
   Future<http.Response> _get(String path) async {
     final response = await _client.get(_url(path)).timeout(_timeout);
-    if (response.statusCode != 200) throw StateError('GET $path: HTTP ${response.statusCode}');
+    if (response.statusCode != 200)
+      throw StateError('GET $path: HTTP ${response.statusCode}');
     return response;
   }
 
   @override
   Future<Map<String, int>> outageIndex() async {
     final html = (await _get(rust.outageIndexDir())).body;
-    return {for (final o in rust.parseOutageIndex(html: html)) o.site: o.mtimeEpoch.toInt()};
+    return {
+      for (final o in rust.parseOutageIndex(html: html))
+        o.site: o.mtimeEpoch.toInt(),
+    };
   }
 
   @override
   Future<rust.SiteStatusDto> siteStatus(String site) async {
     final dirs = rust.siteStatusDirs(site: site);
-    String file(String dir, int seq, int mtime) => '${dir}sn.${seq.toString().padLeft(4, '0')}?m=$mtime';
+    String file(String dir, int seq, int mtime) =>
+        '${dir}sn.${seq.toString().padLeft(4, '0')}?m=$mtime';
     Future<rust.FreeTextDto?> ftm() async {
       final slot = rust.newestFtmSlot(html: (await _get(dirs.ftmDir)).body);
       if (slot == null) return null;
       final mtime = slot.mtimeEpoch.toInt();
       final bytes = (await _get(file(dirs.ftmDir, slot.seq, mtime))).bodyBytes;
-      return rust.parseFtmDto(site: site, bytes: bytes, listedEpoch: PlatformInt64Util.from(mtime));
+      return rust.parseFtmDto(
+        site: site,
+        bytes: bytes,
+        listedEpoch: PlatformInt64Util.from(mtime),
+      );
     }
 
     Future<rust.GeneralStatusDto?> gsm() async {
-      final slots = web_live.parseRingIndexHtml(html: (await _get(dirs.gsmDir)).body);
+      final slots = web_live.parseRingIndexHtml(
+        html: (await _get(dirs.gsmDir)).body,
+      );
       if (slots.isEmpty) return null;
-      final bytes = (await _get(file(dirs.gsmDir, slots.first.seq, slots.first.mtimeEpoch.toInt()))).bodyBytes;
+      final bytes = (await _get(
+        file(dirs.gsmDir, slots.first.seq, slots.first.mtimeEpoch.toInt()),
+      )).bodyBytes;
       return rust.parseGsmDto(site: site, bytes: bytes);
     }
 
@@ -94,7 +110,9 @@ class WebSiteStatusApi implements SiteStatusApi {
     return rust.combineSiteStatus(site: site, ftm: n.value, gsm: s.value);
   }
 
-  static Future<({T? value, Object? error})> _attempt<T>(Future<T?> future) async {
+  static Future<({T? value, Object? error})> _attempt<T>(
+    Future<T?> future,
+  ) async {
     try {
       return (value: await future, error: null);
     } catch (e) {
@@ -160,7 +178,9 @@ class SiteStatusFeed extends ChangeNotifier implements SiteNotices {
 
   void _schedule() {
     _timer?.cancel();
-    _timer = _started && _foreground && !_disposed ? Timer.periodic(interval, (_) => _tick()) : null;
+    _timer = _started && _foreground && !_disposed
+        ? Timer.periodic(interval, (_) => _tick())
+        : null;
   }
 
   void _tick() {
@@ -206,7 +226,8 @@ class SiteStatusFeed extends ChangeNotifier implements SiteNotices {
   void ensure(String site) {
     site = site.toUpperCase();
     final at = _fetchedAt[site];
-    if (at == null || clock.now().difference(at) >= interval) unawaited(fetch(site));
+    if (at == null || clock.now().difference(at) >= interval)
+      unawaited(fetch(site));
   }
 
   Future<void> refreshIndex() async {
@@ -226,7 +247,8 @@ class SiteStatusFeed extends ChangeNotifier implements SiteNotices {
     final running = _inFlight[site];
     if (running != null) return running;
     final at = _fetchedAt[site];
-    if (!force && at != null && clock.now().difference(at) < minRefetch) return Future.value();
+    if (!force && at != null && clock.now().difference(at) < minRefetch)
+      return Future.value();
     final future = () async {
       try {
         final status = await api.siteStatus(site);
@@ -246,7 +268,8 @@ class SiteStatusFeed extends ChangeNotifier implements SiteNotices {
   }
 
   /// [site]'s status, if fetched.
-  rust.SiteStatusDto? statusOf(String site) => _statuses.value[site.toUpperCase()];
+  rust.SiteStatusDto? statusOf(String site) =>
+      _statuses.value[site.toUpperCase()];
 
   /// Whether [site]'s newest notice is under 24 h old, by the outage
   /// index (or its fetched status, if newer).
@@ -255,7 +278,10 @@ class SiteStatusFeed extends ChangeNotifier implements SiteNotices {
     site = site.toUpperCase();
     final listed = _outages.value[site];
     final issued = _statuses.value[site]?.ftm?.issuedEpoch.toInt();
-    final newest = [?listed, ?issued].fold<int?>(null, (a, b) => a == null || b > a ? b : a);
+    final newest = [
+      ?listed,
+      ?issued,
+    ].fold<int?>(null, (a, b) => a == null || b > a ? b : a);
     return newest != null && isRecentNotice(newest, now);
   }
 
@@ -272,7 +298,8 @@ class SiteStatusFeed extends ChangeNotifier implements SiteNotices {
 
 /// Whether a notice issued at [issuedEpoch] is recent at [now]: within a
 /// day (or a little in the future, for clock skew).
-bool isRecentNotice(int issuedEpoch, int now) => now - issuedEpoch < noticeRecentSeconds;
+bool isRecentNotice(int issuedEpoch, int now) =>
+    now - issuedEpoch < noticeRecentSeconds;
 
 /// `just now`, `12 min ago`, `2 h ago`, `3 days ago`.
 String noticeAge(int issuedEpoch, int now) {
@@ -284,7 +311,20 @@ String noticeAge(int issuedEpoch, int now) {
   return '${hours ~/ 24} days ago';
 }
 
-const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const _months = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
 
 /// `Nov 5` (UTC).
 String noticeDate(int epoch) {
@@ -297,7 +337,11 @@ String noticeDate(int epoch) {
 /// recent scans, or a switch failed), its notice: a recent one with its
 /// age, `KTBW: "WILL BE OFFLINE …" (2 h ago)`, an older one with its date,
 /// `TJFK last notice, Nov 30: "…"`. `null` for nothing to add.
-String? statusNote(rust.SiteStatusDto? status, {required bool quiet, required int now}) {
+String? statusNote(
+  rust.SiteStatusDto? status, {
+  required bool quiet,
+  required int now,
+}) {
   if (status == null) return null;
   final ftm = status.ftm;
   final parts = [
@@ -314,7 +358,12 @@ String? statusNote(rust.SiteStatusDto? status, {required bool quiet, required in
 /// a recent notice (`Notice 2 h ago: …`), or the last one with its date
 /// while the radar is [quiet] (`Last notice, Nov 5: …`). A badged site
 /// whose notice is still loading reads `Notice 2 h ago`.
-List<String> tooltipStatusLines(SiteStatusFeed? feed, String site, {required bool quiet, required int now}) {
+List<String> tooltipStatusLines(
+  SiteStatusFeed? feed,
+  String site, {
+  required bool quiet,
+  required int now,
+}) {
   if (feed == null) return const [];
   final status = feed.statusOf(site);
   final summary = status?.gsm?.summary ?? '';
@@ -337,7 +386,11 @@ List<String> tooltipStatusLines(SiteStatusFeed? feed, String site, {required boo
 /// Makes a [SiteStatusFeed] available below: the status line, the site
 /// tooltip and the pips' badges read it.
 class SiteStatusScope extends InheritedNotifier<SiteStatusFeed> {
-  const SiteStatusScope({super.key, required SiteStatusFeed feed, required super.child}) : super(notifier: feed);
+  const SiteStatusScope({
+    super.key,
+    required SiteStatusFeed feed,
+    required super.child,
+  }) : super(notifier: feed);
 
   /// The feed, rebuilding [context] when it changes.
   static SiteStatusFeed? maybeOf(BuildContext context) =>

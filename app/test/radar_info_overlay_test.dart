@@ -143,7 +143,8 @@ class FakeAnnotator {
 
 /// [text] as a wrapping [InfoBlock] shows it: line by line, breakable only
 /// at a ` · `.
-String wrapped(String text) => text.split('\n').map(InfoBlock.breakOnlyAtSeparators).join('\n');
+String wrapped(String text) =>
+    text.split('\n').map(InfoBlock.breakOnlyAtSeparators).join('\n');
 
 void main() {
   late FakeAnnotator annotator;
@@ -180,17 +181,33 @@ void main() {
     find.ancestor(of: find.text(text), matching: find.byType(InfoBox)).first,
   );
 
-  testWidgets('a long warnings line wraps beside the time block on a phone', (tester) async {
+  testWidgets('a long warnings line wraps beside the time block on a phone', (
+    tester,
+  ) async {
     const warnings = '⚠ 1 tornado · 1 extreme wind (IEM)';
     final text = wrapped('MOCK\nVCP 215 · Precip\n$warnings');
-    await tester.pumpWidget(Center(child: overlay(mockFrame(), baseConfig, warnings: warnings)));
+    await tester.pumpWidget(
+      Center(child: overlay(mockFrame(), baseConfig, warnings: warnings)),
+    );
     final oneLine = boxOf(tester, text).height;
-    await tester.pumpWidget(Center(child: overlay(mockFrame(), baseConfig, warnings: warnings, width: 380)));
+    await tester.pumpWidget(
+      Center(
+        child: overlay(mockFrame(), baseConfig, warnings: warnings, width: 380),
+      ),
+    );
     final topLeft = boxOf(tester, text);
     final topRight = boxOf(tester, 'VT both\ndate');
-    expect(topLeft.right, lessThanOrEqualTo(topRight.left - kInfoMargin), reason: 'no overlap');
+    expect(
+      topLeft.right,
+      lessThanOrEqualTo(topRight.left - kInfoMargin),
+      reason: 'no overlap',
+    );
     expect(topLeft.top, topRight.top);
-    expect(topLeft.height, greaterThan(oneLine), reason: 'the warnings line broke after its `·`');
+    expect(
+      topLeft.height,
+      greaterThan(oneLine),
+      reason: 'the warnings line broke after its `·`',
+    );
   });
 
   testWidgets('puts each block in its corner', (tester) async {
@@ -274,7 +291,9 @@ void main() {
         .last
         .data!;
 
-    testWidgets('a repeat is labelled at the end; others are not', (tester) async {
+    testWidgets('a repeat is labelled at the end; others are not', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         sails(800, cut: FrameCut.supplemental, sailsIndex: 1, reserve: 1),
       );
@@ -298,11 +317,19 @@ void main() {
       }
     });
 
-    testWidgets('off (the default): no label, nothing reserved', (tester) async {
+    testWidgets('off (the default): no label, nothing reserved', (
+      tester,
+    ) async {
       await tester.pumpWidget(sails(800, cut: FrameCut.base, show: false));
       final plain = tester.getRect(product);
       await tester.pumpWidget(
-        sails(800, cut: FrameCut.supplemental, sailsIndex: 1, reserve: 1, show: false),
+        sails(
+          800,
+          cut: FrameCut.supplemental,
+          sailsIndex: 1,
+          reserve: 1,
+          show: false,
+        ),
       );
       expect(
         text(tester),
@@ -399,21 +426,40 @@ void main() {
     expect(infoTextStyle.decoration, TextDecoration.none);
   });
 
-  testWidgets('insets move every block inside the visible area', (tester) async {
+  testWidgets('insets move every block inside the visible area', (
+    tester,
+  ) async {
     await tester.pumpWidget(
-      overlay(mockFrame(), baseConfig, insets: const EdgeInsets.fromLTRB(100, 30, 40, 10)),
+      overlay(
+        mockFrame(),
+        baseConfig,
+        insets: const EdgeInsets.fromLTRB(100, 30, 40, 10),
+      ),
     );
     final topLeft = boxOf(tester, wrapped('MOCK\nVCP 215 · Precip'));
     final topRight = boxOf(tester, 'VT both\ndate');
-    final bottomLeft = boxOf(tester, InfoBlock.breakOnlyAtSeparators('BR 0.5° · max 95 dBZ'));
+    final bottomLeft = boxOf(
+      tester,
+      InfoBlock.breakOnlyAtSeparators('BR 0.5° · max 95 dBZ'),
+    );
     expect(topLeft.topLeft, const Offset(100 + kInfoMargin, 30 + kInfoMargin));
-    expect(topRight.topRight, const Offset(800 - 40 - kInfoMargin, 30 + kInfoMargin));
-    expect(bottomLeft.bottomLeft, const Offset(100 + kInfoMargin, 600 - 10 - kInfoMargin));
+    expect(
+      topRight.topRight,
+      const Offset(800 - 40 - kInfoMargin, 30 + kInfoMargin),
+    );
+    expect(
+      bottomLeft.bottomLeft,
+      const Offset(100 + kInfoMargin, 600 - 10 - kInfoMargin),
+    );
     expect(tester.getRect(find.byType(RadarLegend)).left, 100 + kInfoMargin);
   });
 
   group('compact HUD', () {
-    final compact = baseConfig.copyWith(showSite: false, showTimes: false, showProduct: false);
+    final compact = baseConfig.copyWith(
+      showSite: false,
+      showTimes: false,
+      showProduct: false,
+    );
 
     test('is chosen by hiding the site and product blocks', () {
       expect(compact.compactHud, isTrue);
@@ -421,26 +467,44 @@ void main() {
       expect(baseConfig.copyWith(showSite: false).compactHud, isFalse);
     });
 
-    testWidgets('the legend at the left edge, the status at the bottom right', (tester) async {
+    testWidgets('the legend at the left edge, the status at the bottom right', (
+      tester,
+    ) async {
       // A card in the top-left corner insets the whole left edge.
       await tester.pumpWidget(
         overlay(
           mockFrame(),
           compact,
           insets: const EdgeInsets.fromLTRB(400, 30, 60, 10),
-          bottomRight: const SizedBox(key: Key('status'), width: 50, height: 20),
+          bottomRight: const SizedBox(
+            key: Key('status'),
+            width: 50,
+            height: 20,
+          ),
         ),
       );
-      expect(find.byType(InfoBlock), findsNothing, reason: 'no corner text blocks');
+      expect(
+        find.byType(InfoBlock),
+        findsNothing,
+        reason: 'no corner text blocks',
+      );
       final legend = tester.getRect(find.byType(RadarLegend));
       expect(legend.left, kInfoMargin, reason: 'not the inset left edge');
       expect(legend.bottom, 600 - 10 - kInfoMargin);
       // 600 − 170 is over the 160 px maximum.
       const line = kInfoFontSize * kInfoLineHeight;
-      final bar = tester.getSize(find.descendant(of: find.byType(RadarLegend), matching: find.byType(CustomPaint)));
+      final bar = tester.getSize(
+        find.descendant(
+          of: find.byType(RadarLegend),
+          matching: find.byType(CustomPaint),
+        ),
+      );
       expect(bar.height, kCompactLegendBarMaxHeight + line / 2);
       final status = tester.getRect(find.byKey(const Key('status')));
-      expect(status.bottomRight, const Offset(800 - 60 - kInfoMargin, 600 - 10 - kInfoMargin));
+      expect(
+        status.bottomRight,
+        const Offset(800 - 60 - kInfoMargin, 600 - 10 - kInfoMargin),
+      );
     });
 
     testWidgets('a short view: the bar keeps clear of the top', (tester) async {
@@ -451,13 +515,23 @@ void main() {
             child: SizedBox(
               width: 800,
               height: 300,
-              child: RadarInfoOverlay(frame: mockFrame(), config: compact, annotate: annotator.call, localZone: est),
+              child: RadarInfoOverlay(
+                frame: mockFrame(),
+                config: compact,
+                annotate: annotator.call,
+                localZone: est,
+              ),
             ),
           ),
         ),
       );
       const line = kInfoFontSize * kInfoLineHeight;
-      final bar = tester.getSize(find.descendant(of: find.byType(RadarLegend), matching: find.byType(CustomPaint)));
+      final bar = tester.getSize(
+        find.descendant(
+          of: find.byType(RadarLegend),
+          matching: find.byType(CustomPaint),
+        ),
+      );
       expect(bar.height, 300 - kCompactLegendTopClearance + line / 2);
     });
   });
@@ -467,9 +541,18 @@ void main() {
     const epoch = 1794946680 - 3600;
     expect(scanClock(epoch, TimeDisplay.local, localZone: est), '2:18 PM');
     expect(scanClock(epoch, TimeDisplay.utc, localZone: est), '19:18Z');
-    expect(scanClock(epoch, TimeDisplay.both, localZone: est), '2:18 PM · 19:18Z');
-    expect(scanClock(epoch - 14 * 3600, TimeDisplay.local, localZone: est), '12:18 AM');
-    expect(scanClock(epoch - 2 * 3600, TimeDisplay.local, localZone: est), '12:18 PM');
+    expect(
+      scanClock(epoch, TimeDisplay.both, localZone: est),
+      '2:18 PM · 19:18Z',
+    );
+    expect(
+      scanClock(epoch - 14 * 3600, TimeDisplay.local, localZone: est),
+      '12:18 AM',
+    );
+    expect(
+      scanClock(epoch - 2 * 3600, TimeDisplay.local, localZone: est),
+      '12:18 PM',
+    );
   });
 
   group('NextUpdateLine', () {
@@ -553,14 +636,27 @@ void main() {
       },
     );
 
-    testWidgets('compact: the scan clock on one line, no countdown', (tester) async {
+    testWidgets('compact: the scan clock on one line, no countdown', (
+      tester,
+    ) async {
       final config = ValueNotifier(
-        baseConfig.copyWith(showSite: false, showTimes: false, showProduct: false, time: TimeDisplay.local),
+        baseConfig.copyWith(
+          showSite: false,
+          showTimes: false,
+          showProduct: false,
+          time: TimeDisplay.local,
+        ),
       );
       await tester.pumpWidget(
         Directionality(
           textDirection: TextDirection.ltr,
-          child: Center(child: NextUpdateLine(controller: controller, config: config, localZone: est)),
+          child: Center(
+            child: NextUpdateLine(
+              controller: controller,
+              config: config,
+              localZone: est,
+            ),
+          ),
         ),
       );
       final now = clock.now().millisecondsSinceEpoch ~/ 1000;
@@ -657,22 +753,25 @@ void main() {
     });
   });
 
-  test('zone names are shortened; unknown long ones fall back to the offset', () {
-    for (final (name, short) in [
-      ('Eastern Standard Time', 'EST'),
-      ('Central Daylight Time', 'CDT'),
-      ('Hawaii-Aleutian Standard Time', 'HST'),
-      ('Central European Summer Time', 'CEST'),
-      ('Coordinated Universal Time', 'UTC'),
-      ('EST', 'EST'),
-      ('AKDT', 'AKDT'),
-      ('UTC', 'UTC'),
-      ('GMT-5', ''),
-      ('GMT+05:30', ''),
-      ('Some Unlisted Standard Time', ''),
-      ('', ''),
-    ]) {
-      expect(shortZoneName(name), short, reason: name);
-    }
-  });
+  test(
+    'zone names are shortened; unknown long ones fall back to the offset',
+    () {
+      for (final (name, short) in [
+        ('Eastern Standard Time', 'EST'),
+        ('Central Daylight Time', 'CDT'),
+        ('Hawaii-Aleutian Standard Time', 'HST'),
+        ('Central European Summer Time', 'CEST'),
+        ('Coordinated Universal Time', 'UTC'),
+        ('EST', 'EST'),
+        ('AKDT', 'AKDT'),
+        ('UTC', 'UTC'),
+        ('GMT-5', ''),
+        ('GMT+05:30', ''),
+        ('Some Unlisted Standard Time', ''),
+        ('', ''),
+      ]) {
+        expect(shortZoneName(name), short, reason: name);
+      }
+    },
+  );
 }

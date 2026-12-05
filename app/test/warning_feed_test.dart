@@ -20,7 +20,8 @@ class FakeWarningStore implements WarningStore {
   final asked = <(int, double, double)>[];
 
   @override
-  String historyUrl(int startEpoch, int endEpoch) => 'https://nws.test/alerts?start=$startEpoch&end=$endEpoch';
+  String historyUrl(int startEpoch, int endEpoch) =>
+      'https://nws.test/alerts?start=$startEpoch&end=$endEpoch';
 
   @override
   String activeUrl() => 'https://nws.test/alerts/active';
@@ -47,7 +48,13 @@ class FakeWarningStore implements WarningStore {
   }
 
   @override
-  WarningDetail? hitTest(int epoch, double siteLat, double siteLon, double xKm, double yKm) => detail;
+  WarningDetail? hitTest(
+    int epoch,
+    double siteLat,
+    double siteLon,
+    double xKm,
+    double yKm,
+  ) => detail;
 }
 
 const now = 1796000000;
@@ -58,13 +65,15 @@ void main() {
   late List<Map<String, String>> headers;
 
   /// Answers NWS with [nws] (status, body) per request, IEM with 200.
-  MockClient server(Iterable<(int, String)> Function(Uri url) nws) => MockClient((request) async {
-    requested.add(request.url);
-    headers.add(request.headers);
-    if (request.url.host == 'iem.test') return http.Response('{"iem": true}', 200);
-    final (status, body) = nws(request.url).first;
-    return http.Response(body, status);
-  });
+  MockClient server(Iterable<(int, String)> Function(Uri url) nws) =>
+      MockClient((request) async {
+        requested.add(request.url);
+        headers.add(request.headers);
+        if (request.url.host == 'iem.test')
+          return http.Response('{"iem": true}', 200);
+        final (status, body) = nws(request.url).first;
+        return http.Response(body, status);
+      });
 
   setUp(() {
     store = FakeWarningStore();
@@ -79,16 +88,22 @@ void main() {
         final page = url.queryParameters['page'];
         return [
           switch (page) {
-            null => (200, '{"id": 1, "next": "https://nws.test/alerts?page=2"}'),
+            null => (
+              200,
+              '{"id": 1, "next": "https://nws.test/alerts?page=2"}',
+            ),
             '2' => (200, '{"id": 2, "next": "https://nws.test/alerts?page=3"}'),
             _ => (200, '{"id": 3}'),
           },
         ];
       }),
     );
-    await withClock(Clock.fixed(DateTime.fromMillisecondsSinceEpoch(now * 1000)), () async {
-      await feed.cover(oldestEpoch: now - 3600, newestEpoch: now - 60);
-    });
+    await withClock(
+      Clock.fixed(DateTime.fromMillisecondsSinceEpoch(now * 1000)),
+      () async {
+        await feed.cover(oldestEpoch: now - 3600, newestEpoch: now - 60);
+      },
+    );
     expect(requested.map((u) => u.toString()), [
       // Two hours before the oldest frame, so warnings issued earlier and
       // still in effect are included.
@@ -97,7 +112,9 @@ void main() {
       'https://nws.test/alerts?page=3',
     ]);
     expect(store.nws.map((j) => jsonDecode(j)['id']), [1, 2, 3]);
-    expect(store.pruned, [now - 3600], reason: 'events that ended before the oldest frame');
+    expect(store.pruned, [
+      now - 3600,
+    ], reason: 'events that ended before the oldest frame');
     expect(feed.revision.value, 1);
     expect(headers.first['User-Agent'], warningUserAgent);
     expect(headers.first['Accept'], 'application/geo+json');
@@ -106,40 +123,55 @@ void main() {
     await feed.cover(oldestEpoch: now - 3000, newestEpoch: now);
     expect(requested, hasLength(3));
     // Further back: the history again, from there.
-    await withClock(Clock.fixed(DateTime.fromMillisecondsSinceEpoch(now * 1000)), () async {
-      await feed.cover(oldestEpoch: now - 5400, newestEpoch: now);
-    });
+    await withClock(
+      Clock.fixed(DateTime.fromMillisecondsSinceEpoch(now * 1000)),
+      () async {
+        await feed.cover(oldestEpoch: now - 5400, newestEpoch: now);
+      },
+    );
     expect(requested[3].queryParameters['start'], '${now - 5400 - 7200}');
     feed.dispose();
   });
 
-  test('falls back to IEM after two NWS failures, then tries NWS again', () async {
-    var up = false;
-    final feed = WarningFeed(store: store, client: server((_) => [up ? (200, '{}') : (503, 'down')]));
-    await feed.cover(oldestEpoch: now - 3600, newestEpoch: now - 120); // history: failure 1
-    expect(feed.failures, 1);
-    expect(store.iem, isEmpty);
-    await feed.poll(); // failure 2: IEM for the newest frame
-    expect(feed.failures, 2);
-    expect(requested.last.toString(), 'https://iem.test/sbw?ts=${now - 120}');
-    expect(store.iem, ['{"iem": true}']);
-    expect(feed.source, 'IEM');
-    expect(feed.revision.value, 1);
-    up = true;
-    await feed.poll(); // NWS again, and it answers
-    expect(requested.last.toString(), 'https://nws.test/alerts/active');
-    expect((feed.failures, feed.source), (0, 'NWS'));
-    expect(store.nws, ['{}']);
-    expect(store.pruned.last, now - 3600);
-    up = false;
-    await feed.poll(); // one failure alone stays on NWS
-    expect((feed.failures, store.iem.length), (1, 1));
-    feed.dispose();
-  });
+  test(
+    'falls back to IEM after two NWS failures, then tries NWS again',
+    () async {
+      var up = false;
+      final feed = WarningFeed(
+        store: store,
+        client: server((_) => [up ? (200, '{}') : (503, 'down')]),
+      );
+      await feed.cover(
+        oldestEpoch: now - 3600,
+        newestEpoch: now - 120,
+      ); // history: failure 1
+      expect(feed.failures, 1);
+      expect(store.iem, isEmpty);
+      await feed.poll(); // failure 2: IEM for the newest frame
+      expect(feed.failures, 2);
+      expect(requested.last.toString(), 'https://iem.test/sbw?ts=${now - 120}');
+      expect(store.iem, ['{"iem": true}']);
+      expect(feed.source, 'IEM');
+      expect(feed.revision.value, 1);
+      up = true;
+      await feed.poll(); // NWS again, and it answers
+      expect(requested.last.toString(), 'https://nws.test/alerts/active');
+      expect((feed.failures, feed.source), (0, 'NWS'));
+      expect(store.nws, ['{}']);
+      expect(store.pruned.last, now - 3600);
+      up = false;
+      await feed.poll(); // one failure alone stays on NWS
+      expect((feed.failures, store.iem.length), (1, 1));
+      feed.dispose();
+    },
+  );
 
   testWidgets('polls every minute only in the foreground', (tester) async {
     // Fake time: the feed's timer runs on the test's clock.
-    final feed = WarningFeed(store: store, client: server((_) => [(200, '{}')]));
+    final feed = WarningFeed(
+      store: store,
+      client: server((_) => [(200, '{}')]),
+    );
     expect(feed.polling, isFalse, reason: 'nothing to cover yet');
     feed.cover(oldestEpoch: now - 600, newestEpoch: now);
     await tester.pump();
@@ -167,7 +199,12 @@ void main() {
   });
 
   test('the summary counts each event once, most severe first', () {
-    WarningShape shape(String key, String short, int severity, {String source = 'NWS'}) => WarningShape(
+    WarningShape shape(
+      String key,
+      String short,
+      int severity, {
+      String source = 'NWS',
+    }) => WarningShape(
       key: key,
       phenomenon: '',
       event: '',
@@ -192,6 +229,9 @@ void main() {
       ]),
       '2 tornado · 2 severe · 1 flash flood',
     );
-    expect(warningSummary([shape('a', 'severe', 4, source: 'IEM')]), '1 severe (IEM)');
+    expect(
+      warningSummary([shape('a', 'severe', 4, source: 'IEM')]),
+      '1 severe (IEM)',
+    );
   });
 }

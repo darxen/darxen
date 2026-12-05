@@ -4,10 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 /// A store that fails every call, as unavailable storage would.
 class BrokenStore implements KeyValueStore {
   @override
-  Future<String?> getString(String key) => Future.error(StateError('no storage'));
+  Future<String?> getString(String key) =>
+      Future.error(StateError('no storage'));
 
   @override
-  Future<void> setString(String key, String value) => Future.error(StateError('no storage'));
+  Future<void> setString(String key, String value) =>
+      Future.error(StateError('no storage'));
 
   @override
   Future<void> remove(String key) => Future.error(StateError('no storage'));
@@ -18,26 +20,47 @@ void main() {
     final store = MemoryStore();
     final prefs = AppPrefs(store);
     await prefs.load();
-    await prefs.setShown(site: 'ktbw', product: 'n0u', by: SiteChosenBy.location, at: (lat: 28.05, lon: -82.45));
+    await prefs.setShown(
+      site: 'ktbw',
+      product: 'n0u',
+      by: SiteChosenBy.location,
+      at: (lat: 28.05, lon: -82.45),
+    );
     await prefs.setShown(site: 'KJAX', product: 'N0Q');
     await prefs.setShown(site: 'KTBW', product: 'N0S');
     await prefs.setLocationOptIn(LocationOptIn.yes);
-    await prefs.setDismissedSuggestion((icao: 'KMLB', at: (lat: 28.0, lon: -82.0)));
+    await prefs.setDismissedSuggestion((
+      icao: 'KMLB',
+      at: (lat: 28.0, lon: -82.0),
+    ));
     expect(store.values.keys, everyElement(startsWith('v1.')));
 
     final again = AppPrefs(store);
     await again.load();
     expect((again.site, again.product), ('KTBW', 'N0S'));
-    expect(again.siteChosenBy, SiteChosenBy.location, reason: 'only an explicit choice changes it');
+    expect(
+      again.siteChosenBy,
+      SiteChosenBy.location,
+      reason: 'only an explicit choice changes it',
+    );
     expect(again.siteChosenAt, (lat: 28.05, lon: -82.45));
-    expect(again.recentSites, ['KTBW', 'KJAX'], reason: 'most recent first, no duplicates');
+    expect(again.recentSites, [
+      'KTBW',
+      'KJAX',
+    ], reason: 'most recent first, no duplicates');
     expect(again.locationOptIn, LocationOptIn.yes);
-    expect(again.dismissedSuggestion, (icao: 'KMLB', at: (lat: 28.0, lon: -82.0)));
+    expect(again.dismissedSuggestion, (
+      icao: 'KMLB',
+      at: (lat: 28.0, lon: -82.0),
+    ));
 
     await again.setChosenBy(SiteChosenBy.manual);
     final third = AppPrefs(store);
     await third.load();
-    expect((third.siteChosenBy, third.siteChosenAt), (SiteChosenBy.manual, null));
+    expect(
+      (third.siteChosenBy, third.siteChosenAt),
+      (SiteChosenBy.manual, null),
+    );
   });
 
   test('recent sites keep five', () async {

@@ -28,7 +28,9 @@ class RadarGeometry {
   /// produces); rotation and skew are rejected in debug builds.
   factory RadarGeometry.fromView(Size size, double maxRangeKm, Matrix4 view) {
     assert(
-      view.entry(0, 1) == 0 && view.entry(1, 0) == 0 && view.entry(0, 0) == view.entry(1, 1),
+      view.entry(0, 1) == 0 &&
+          view.entry(1, 0) == 0 &&
+          view.entry(0, 0) == view.entry(1, 1),
       'RadarGeometry supports uniform scale + translation only: $view',
     );
     final scale = view.entry(0, 0);

@@ -7,14 +7,17 @@ import 'rust/api/sites.dart' as bridge;
 import 'rust/api/sites.dart' show GeoPoint, RadarSiteInfo, SiteMatchInfo;
 
 export 'rust/api/overlay.dart' show CityMatch;
-export 'rust/api/sites.dart' show GeoPoint, RadarSiteInfo, SiteMatchInfo, SiteMatchReason, SiteNetwork;
+export 'rust/api/sites.dart'
+    show GeoPoint, RadarSiteInfo, SiteMatchInfo, SiteMatchReason, SiteNetwork;
 
 /// Great-circle distance on a 6371 km sphere, as `geo::LatLon::distance_km`.
 double distanceKm(double lat1, double lon1, double lat2, double lon2) {
   double rad(double d) => d * math.pi / 180;
   final dp = rad(lat2 - lat1);
   final dl = rad(lon2 - lon1);
-  final a = math.pow(math.sin(dp / 2), 2) + math.cos(rad(lat1)) * math.cos(rad(lat2)) * math.pow(math.sin(dl / 2), 2);
+  final a =
+      math.pow(math.sin(dp / 2), 2) +
+      math.cos(rad(lat1)) * math.cos(rad(lat2)) * math.pow(math.sin(dl / 2), 2);
   return 2 * 6371 * math.asin(math.min(1, math.sqrt(a)));
 }
 
@@ -49,7 +52,8 @@ class FfiSiteDirectory implements SiteDirectory {
   static List<RadarSiteInfo>? _sites;
 
   @override
-  List<RadarSiteInfo> get sites => _sites ??= List.unmodifiable(bridge.radarSites());
+  List<RadarSiteInfo> get sites =>
+      _sites ??= List.unmodifiable(bridge.radarSites());
 
   @override
   RadarSiteInfo? byIcao(String icao) {
@@ -71,12 +75,20 @@ class FfiSiteDirectory implements SiteDirectory {
 
   @override
   List<SiteMatchInfo> search(String query, {GeoPoint? near, int limit = 20}) =>
-      bridge.searchSites(query: query, nearLat: near?.latDeg, nearLon: near?.lonDeg, limit: limit);
+      bridge.searchSites(
+        query: query,
+        nearLat: near?.latDeg,
+        nearLon: near?.lonDeg,
+        limit: limit,
+      );
 
   @override
   Future<List<CityMatch>> findCities(String prefix, {int limit = 5}) async {
     if (prefix.trim().length < 3) return const [];
-    final source = await MapSources.points(standardCities.shpAsset, standardCities.dbfAsset);
+    final source = await MapSources.points(
+      standardCities.shpAsset,
+      standardCities.dbfAsset,
+    );
     return source.findCities(prefix: prefix, limit: limit);
   }
 }

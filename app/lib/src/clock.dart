@@ -23,8 +23,14 @@ void setAppClock(pkg.Clock clock) => _app = clock;
 
 /// A clock reading [anchorMs] at the real time [realAnchorMs] and advancing
 /// [speed] times as fast (0: stopped).
-pkg.Clock simulatedClock({required int anchorMs, required int realAnchorMs, required double speed}) => pkg.Clock(
+pkg.Clock simulatedClock({
+  required int anchorMs,
+  required int realAnchorMs,
+  required double speed,
+}) => pkg.Clock(
   () => DateTime.fromMillisecondsSinceEpoch(
-    anchorMs + ((DateTime.now().millisecondsSinceEpoch - realAnchorMs) * speed).round(),
+    anchorMs +
+        ((DateTime.now().millisecondsSinceEpoch - realAnchorMs) * speed)
+            .round(),
   ),
 );

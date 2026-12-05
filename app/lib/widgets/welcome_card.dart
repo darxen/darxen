@@ -47,7 +47,11 @@ class WelcomeCard extends StatelessWidget {
                 children: [
                   const Text(
                     'Pick a radar to start',
-                    style: TextStyle(color: _text, fontSize: 18, fontWeight: FontWeight.w600),
+                    style: TextStyle(
+                      color: _text,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   const SizedBox(height: 16),
                   if (locationAvailable) ...[
@@ -55,7 +59,10 @@ class WelcomeCard extends StatelessWidget {
                       key: const Key('useMyLocation'),
                       onPressed: locating ? null : onUseLocation,
                       icon: locating
-                          ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                          ? const SizedBox.square(
+                              dimension: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
                           : const Icon(Icons.my_location),
                       label: const Text('Use my location'),
                     ),

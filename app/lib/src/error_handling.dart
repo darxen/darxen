@@ -1,9 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:material_ui/material_ui.dart' show MaterialLocalizations, SelectionArea;
+import 'package:material_ui/material_ui.dart'
+    show MaterialLocalizations, SelectionArea;
 
-import '../widgets/radar_info_overlay.dart' show InfoBox, infoTextStyle, kInfoErrorColor, kInfoTextColor;
+import '../widgets/radar_info_overlay.dart'
+    show InfoBox, infoTextStyle, kInfoErrorColor, kInfoTextColor;
 
 /// Where [installErrorHandling] writes: `debugPrint` by default, which
 /// reaches stdout on desktop, the console on the web and logcat on Android
@@ -30,7 +32,10 @@ void installErrorHandling({ErrorLog? log}) {
       return;
     }
     last = summary;
-    write('Darxen error:\n${details.toString().trimRight()}\n${details.stack ?? ''}'.trimRight());
+    write(
+      'Darxen error:\n${details.toString().trimRight()}\n${details.stack ?? ''}'
+          .trimRight(),
+    );
   };
   PlatformDispatcher.instance.onError = (error, stack) {
     write('Darxen uncaught error: $error\n$stack'.trimRight());
@@ -51,7 +56,8 @@ class CopyableErrorWidget extends StatelessWidget {
   final FlutterErrorDetails details;
 
   /// What Copy puts on the clipboard.
-  String get report => '${details.exceptionAsString()}\n\n${details.stack ?? ''}'.trimRight();
+  String get report =>
+      '${details.exceptionAsString()}\n\n${details.stack ?? ''}'.trimRight();
 
   /// The longest message shown; Copy has it all.
   static const maxLines = 8;
@@ -62,7 +68,11 @@ class CopyableErrorWidget extends StatelessWidget {
   Widget _selectable(BuildContext context, Widget text) =>
       Overlay.maybeOf(context) == null ||
           MediaQuery.maybeOf(context) == null ||
-          Localizations.of<MaterialLocalizations>(context, MaterialLocalizations) == null
+          Localizations.of<MaterialLocalizations>(
+                context,
+                MaterialLocalizations,
+              ) ==
+              null
       ? text
       : SelectionArea(child: text);
 
@@ -91,7 +101,10 @@ class CopyableErrorWidget extends StatelessWidget {
                 onTap: () => Clipboard.setData(ClipboardData(text: report)),
                 child: Text(
                   'Copy',
-                  style: infoTextStyle.copyWith(color: kInfoTextColor, decoration: TextDecoration.underline),
+                  style: infoTextStyle.copyWith(
+                    color: kInfoTextColor,
+                    decoration: TextDecoration.underline,
+                  ),
                 ),
               ),
             ],

@@ -191,9 +191,16 @@ TimeDisplay parseTimeDisplay(
 
 /// A scan's clock time: `2:18 PM` (local), `18:18Z` (UTC), or with both
 /// `2:18 PM · 18:18Z`.
-String scanClock(int epochSeconds, TimeDisplay time, {LocalZoneAt localZone = systemZoneAt}) {
+String scanClock(
+  int epochSeconds,
+  TimeDisplay time, {
+  LocalZoneAt localZone = systemZoneAt,
+}) {
   String two(int n) => n.toString().padLeft(2, '0');
-  final utc = DateTime.fromMillisecondsSinceEpoch(epochSeconds * 1000, isUtc: true);
+  final utc = DateTime.fromMillisecondsSinceEpoch(
+    epochSeconds * 1000,
+    isUtc: true,
+  );
   final z = '${two(utc.hour)}:${two(utc.minute)}Z';
   if (time == TimeDisplay.utc) return z;
   final (offset, _) = localZone(epochSeconds);
@@ -265,9 +272,13 @@ class _AnnotatedRadarViewportState extends State<AnnotatedRadarViewport> {
     final feed = WarningScope.read(context)?.feed;
     if (feed == null) return;
     final times = [for (final f in widget.loop) f.scanTimeEpoch.toInt()];
-    if (times.isEmpty && frame != null) times.add(frame.info.volumeScanEpoch.toInt());
+    if (times.isEmpty && frame != null)
+      times.add(frame.info.volumeScanEpoch.toInt());
     if (times.isEmpty) return;
-    feed.cover(oldestEpoch: times.reduce(math.min), newestEpoch: times.reduce(math.max));
+    feed.cover(
+      oldestEpoch: times.reduce(math.min),
+      newestEpoch: times.reduce(math.max),
+    );
   }
 
   /// The file [_frame] was decoded from.
@@ -281,7 +292,10 @@ class _AnnotatedRadarViewportState extends State<AnnotatedRadarViewport> {
     if (ready != null) _framePath = widget.filePath;
     final frame = _frame = ready ?? _frame;
     final shown = widget.loop.where((f) => f.path == _framePath).firstOrNull;
-    final reserve = widget.loop.fold(0, (most, f) => math.max(most, f.sailsIndex));
+    final reserve = widget.loop.fold(
+      0,
+      (most, f) => math.max(most, f.sailsIndex),
+    );
     _coverWarnings(frame);
     return Stack(
       fit: StackFit.expand,
@@ -291,7 +305,8 @@ class _AnnotatedRadarViewportState extends State<AnnotatedRadarViewport> {
           sweeps: widget.sweeps,
           showSweep: widget.showSweep,
           onWarningSummary: (summary) {
-            if (mounted && summary != _warnings) setState(() => _warnings = summary);
+            if (mounted && summary != _warnings)
+              setState(() => _warnings = summary);
           },
           onFrame: (frame) {
             if (mounted && !identical(frame, _frame)) {
@@ -341,7 +356,8 @@ class InfoInsets extends InheritedWidget {
 
   /// The insets above [context]; none by default.
   static EdgeInsets of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<InfoInsets>()?.insets ?? EdgeInsets.zero;
+      context.dependOnInheritedWidgetOfExactType<InfoInsets>()?.insets ??
+      EdgeInsets.zero;
 
   @override
   bool updateShouldNotify(InfoInsets oldWidget) => insets != oldWidget.insets;
@@ -430,9 +446,15 @@ class _RadarInfoOverlayState extends State<RadarInfoOverlay> {
     _config = config;
     _siteIcao = widget.siteIcao;
     _cut = cut;
-    Annotations annotate(FrameCut cut, int sailsIndex, {required bool legend}) => widget.annotate(
+    Annotations annotate(
+      FrameCut cut,
+      int sailsIndex, {
+      required bool legend,
+    }) => widget.annotate(
       info: info,
-      paletteRgba: legend && config.showLegend ? widget.frame.paletteRgba : null,
+      paletteRgba: legend && config.showLegend
+          ? widget.frame.paletteRgba
+          : null,
       config: config,
       siteIcao: widget.siteIcao,
       localOffsetSeconds: offset,
@@ -442,11 +464,10 @@ class _RadarInfoOverlayState extends State<RadarInfoOverlay> {
     );
     final reserve = widget.reserveSailsIndex;
     _reserve = reserve > 0 && config.showProduct && config.showSails
-        ? annotate(
-            FrameCut.supplemental,
-            reserve,
-            legend: false,
-          ).blocks.where((b) => b.corner == Corner.bottomLeft).firstOrNull?.lines
+        ? annotate(FrameCut.supplemental, reserve, legend: false).blocks
+              .where((b) => b.corner == Corner.bottomLeft)
+              .firstOrNull
+              ?.lines
         : null;
     return _annotations = annotate(widget.cut, widget.sailsIndex, legend: true);
   }
@@ -480,12 +501,19 @@ class _RadarInfoOverlayState extends State<RadarInfoOverlay> {
         final barHeight = compact
             ? math.max(
                 kCompactLegendBarMinHeight,
-                math.min(kCompactLegendBarMaxHeight, constraints.maxHeight - kCompactLegendTopClearance),
+                math.min(
+                  kCompactLegendBarMaxHeight,
+                  constraints.maxHeight - kCompactLegendTopClearance,
+                ),
               )
             : math.min(kLegendBarMaxHeight, height * kLegendBarHeightFraction);
         final legendBox = legend == null
             ? null
-            : RadarLegend(legend: legend, paletteRgba: widget.frame.paletteRgba, barHeight: barHeight);
+            : RadarLegend(
+                legend: legend,
+                paletteRgba: widget.frame.paletteRgba,
+                barHeight: barHeight,
+              );
         final left = insets.left + kInfoMargin;
         final right = insets.right + kInfoMargin;
         final top = insets.top + kInfoMargin;
@@ -495,7 +523,9 @@ class _RadarInfoOverlayState extends State<RadarInfoOverlay> {
           children: [
             // Side by side: a long site or warnings line wraps (after a
             // `·`) rather than running under the top-right block.
-            if (topLeft != null || (legendBox != null && !compact) || topRight != null)
+            if (topLeft != null ||
+                (legendBox != null && !compact) ||
+                topRight != null)
               Positioned(
                 left: left,
                 right: right,
@@ -511,8 +541,11 @@ class _RadarInfoOverlayState extends State<RadarInfoOverlay> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              if (topLeft != null) InfoBlock(lines: topLeft, wrap: true),
-                              if (!compact && topLeft != null && legendBox != null)
+                              if (topLeft != null)
+                                InfoBlock(lines: topLeft, wrap: true),
+                              if (!compact &&
+                                  topLeft != null &&
+                                  legendBox != null)
                                 const SizedBox(height: kInfoMargin),
                               if (!compact && legendBox != null) legendBox,
                             ],
@@ -601,8 +634,10 @@ class InfoBlock extends StatelessWidget {
   final bool wrap;
 
   /// [line] with the spaces inside each ` · ` part made non-breaking.
-  static String breakOnlyAtSeparators(String line) =>
-      line.split(' · ').map((part) => part.replaceAll(' ', '\u00A0')).join('\u00A0· ');
+  static String breakOnlyAtSeparators(String line) => line
+      .split(' · ')
+      .map((part) => part.replaceAll(' ', '\u00A0'))
+      .join('\u00A0· ');
 
   Text _text(List<String> lines) => Text(
     (wrap ? lines.map(breakOnlyAtSeparators) : lines).join('\n'),
@@ -744,7 +779,12 @@ class _RadarLegendState extends State<RadarLegend> {
       Color colorOf(int level) {
         final i = level * 4;
         if (i + 3 >= paletteRgba.length) return const Color(0x00000000);
-        return Color.fromARGB(paletteRgba[i + 3], paletteRgba[i], paletteRgba[i + 1], paletteRgba[i + 2]);
+        return Color.fromARGB(
+          paletteRgba[i + 3],
+          paletteRgba[i],
+          paletteRgba[i + 1],
+          paletteRgba[i + 2],
+        );
       }
 
       return RepaintBoundary(
@@ -754,7 +794,11 @@ class _RadarLegendState extends State<RadarLegend> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(legend.units, textDirection: TextDirection.ltr, style: infoTextStyle),
+              Text(
+                legend.units,
+                textDirection: TextDirection.ltr,
+                style: infoTextStyle,
+              ),
               for (final c in legend.categories)
                 SizedBox(
                   height: line,
@@ -762,9 +806,17 @@ class _RadarLegendState extends State<RadarLegend> {
                     mainAxisSize: MainAxisSize.min,
                     textDirection: TextDirection.ltr,
                     children: [
-                      Container(width: kLegendBarWidth, height: line - 4, color: colorOf(c.level)),
+                      Container(
+                        width: kLegendBarWidth,
+                        height: line - 4,
+                        color: colorOf(c.level),
+                      ),
                       const SizedBox(width: kLegendLabelGap),
-                      Text(c.short, textDirection: TextDirection.ltr, style: infoTextStyle),
+                      Text(
+                        c.short,
+                        textDirection: TextDirection.ltr,
+                        style: infoTextStyle,
+                      ),
                     ],
                   ),
                 ),
@@ -934,7 +986,11 @@ class _NextUpdateLineState extends State<NextUpdateLine> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([widget.controller, ?widget.player, ?widget.config]),
+      listenable: Listenable.merge([
+        widget.controller,
+        ?widget.player,
+        ?widget.config,
+      ]),
       builder: (context, _) {
         final controller = widget.controller;
         final player = widget.player;
@@ -954,7 +1010,12 @@ class _NextUpdateLineState extends State<NextUpdateLine> {
             lines: [
               [
                 if (player != null) ?compactLoopLabel(player),
-                if (shown != null) scanClock(shown.scanTimeEpoch.toInt(), config.time, localZone: widget.localZone),
+                if (shown != null)
+                  scanClock(
+                    shown.scanTimeEpoch.toInt(),
+                    config.time,
+                    localZone: widget.localZone,
+                  ),
                 if (update.offline) 'offline',
               ].join(' · '),
             ],
@@ -1025,9 +1086,11 @@ class RadarInfoShortcuts extends StatelessWidget {
         } else if (key == LogicalKeyboardKey.keyS &&
             SitePickerScope.read(context) != null) {
           SitePickerScope.read(context)!.toggleSites();
-        } else if (key == LogicalKeyboardKey.keyW && WarningScope.read(context) != null) {
+        } else if (key == LogicalKeyboardKey.keyW &&
+            WarningScope.read(context) != null) {
           WarningScope.read(context)!.toggle();
-        } else if (key == LogicalKeyboardKey.keyK && StormScope.read(context) != null) {
+        } else if (key == LogicalKeyboardKey.keyK &&
+            StormScope.read(context) != null) {
           StormScope.read(context)!.toggle();
         } else {
           return KeyEventResult.ignored;

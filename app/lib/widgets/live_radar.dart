@@ -119,7 +119,8 @@ class LiveRadarController extends ChangeNotifier implements LoopSource {
   /// An error the update stream itself reported (not a poll error).
   Object? get streamError => _streamError;
 
-  LiveFrameInfo? get selectedFrame => _frames.isEmpty ? null : _frames[_selectedIndex];
+  LiveFrameInfo? get selectedFrame =>
+      _frames.isEmpty ? null : _frames[_selectedIndex];
 
   /// Cache path of the frame shown, for `RadarViewport(filePath: …)`.
   String? get selectedPath => selectedFrame?.path;
@@ -165,7 +166,12 @@ class LiveRadarController extends ChangeNotifier implements LoopSource {
 String liveSourceLabel(String uri) {
   final scheme = uri.indexOf('://');
   final rest = scheme < 0 ? uri : uri.substring(scheme + 3);
-  return rest.split('/').where((part) => part.isNotEmpty).take(2).join(' ').toUpperCase();
+  return rest
+      .split('/')
+      .where((part) => part.isNotEmpty)
+      .take(2)
+      .join(' ')
+      .toUpperCase();
 }
 
 /// A [RadarLoopView] over a [LiveRadarController]'s window: the site from
@@ -207,23 +213,29 @@ class LiveRadarViewport extends StatelessWidget {
     // the map's size never changes; before the first frame the message is
     // drawn over the empty map.
     final view = RadarLoopView(
-        key: loopKey,
-        source: controller,
-        showControls: showControls,
-        config: config,
-        warm: sourceController?.warm,
-        showSweep: !(sourceController?.radarCleared ?? false),
-        onFrame: sourceController == null && onFrame == null
-            ? null
-            : (frame) {
-                sourceController?.noteFrame(frame.info);
-                onFrame?.call(frame);
-              },
-        bottomRight: (player) {
-          final line = NextUpdateLine(controller: controller, player: player, config: config);
-          final switching = sourceController;
-          return switching == null ? line : SwitchStatusLine(controller: switching, child: line);
-        },
+      key: loopKey,
+      source: controller,
+      showControls: showControls,
+      config: config,
+      warm: sourceController?.warm,
+      showSweep: !(sourceController?.radarCleared ?? false),
+      onFrame: sourceController == null && onFrame == null
+          ? null
+          : (frame) {
+              sourceController?.noteFrame(frame.info);
+              onFrame?.call(frame);
+            },
+      bottomRight: (player) {
+        final line = NextUpdateLine(
+          controller: controller,
+          player: player,
+          config: config,
+        );
+        final switching = sourceController;
+        return switching == null
+            ? line
+            : SwitchStatusLine(controller: switching, child: line);
+      },
     );
     return Stack(
       fit: StackFit.expand,
@@ -250,11 +262,15 @@ class _LiveMessage extends StatelessWidget {
   Widget build(BuildContext context) {
     final update = controller.lastUpdate;
     final error = controller.streamError ?? update?.error;
-    final name = update == null ? controller.label : '${update.site} ${update.product}';
+    final name = update == null
+        ? controller.label
+        : '${update.site} ${update.product}';
     return Text(
       error == null ? 'Loading $name…' : '$name: $error',
       textDirection: TextDirection.ltr,
-      style: infoTextStyle.copyWith(color: error == null ? kInfoTextColor : kInfoErrorColor),
+      style: infoTextStyle.copyWith(
+        color: error == null ? kInfoTextColor : kInfoErrorColor,
+      ),
     );
   }
 }

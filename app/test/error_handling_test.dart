@@ -9,7 +9,8 @@ class _Throws extends StatelessWidget {
   const _Throws();
 
   @override
-  Widget build(BuildContext context) => throw StateError('A LiveRadarController was used after being disposed');
+  Widget build(BuildContext context) =>
+      throw StateError('A LiveRadarController was used after being disposed');
 }
 
 void main() {
@@ -30,14 +31,25 @@ void main() {
     });
   }
 
-  testWidgets('a widget that throws: logged, and shown with a Copy button', (tester) async {
+  testWidgets('a widget that throws: logged, and shown with a Copy button', (
+    tester,
+  ) async {
     install(tester);
     String? copied;
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
-      if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String;
-      return null;
-    });
-    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData')
+          copied = (call.arguments as Map)['text'] as String;
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
 
     await tester.pumpWidget(const Center(child: _Throws()));
     expect(logged, hasLength(1));
@@ -47,7 +59,12 @@ void main() {
     expect(find.byType(CopyableErrorWidget), findsOneWidget);
     expect(find.textContaining('used after being disposed'), findsOneWidget);
     await tester.tap(find.byKey(const Key('copyError')));
-    expect(copied, startsWith('Bad state: A LiveRadarController was used after being disposed'));
+    expect(
+      copied,
+      startsWith(
+        'Bad state: A LiveRadarController was used after being disposed',
+      ),
+    );
     expect(copied, contains('_Throws.build'), reason: 'with the stack');
 
     // The same error again (a rebuild while still broken): one line.
@@ -58,7 +75,10 @@ void main() {
 
   testWidgets('uncaught async errors are logged and handled', (tester) async {
     install(tester);
-    final handled = PlatformDispatcher.instance.onError!(StateError('late'), StackTrace.current);
+    final handled = PlatformDispatcher.instance.onError!(
+      StateError('late'),
+      StackTrace.current,
+    );
     expect(handled, isTrue);
     expect(logged.single, startsWith('Darxen uncaught error: Bad state: late'));
   });
@@ -70,7 +90,9 @@ void main() {
     expect(find.byType(SelectableRegion), findsOneWidget);
   });
 
-  testWidgets('plain text outside an app (no localizations above)', (tester) async {
+  testWidgets('plain text outside an app (no localizations above)', (
+    tester,
+  ) async {
     install(tester);
     await tester.pumpWidget(
       MediaQuery(
@@ -78,7 +100,9 @@ void main() {
         child: Directionality(
           textDirection: TextDirection.ltr,
           child: Overlay(
-            initialEntries: [OverlayEntry(builder: (_) => const Center(child: _Throws()))],
+            initialEntries: [
+              OverlayEntry(builder: (_) => const Center(child: _Throws())),
+            ],
           ),
         ),
       ),

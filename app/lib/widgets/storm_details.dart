@@ -15,7 +15,24 @@ const kArrivalHorizonMin = 60;
 
 /// `NE`, `SSW`, …: the 16-point compass name of a bearing.
 String compassPoint(double deg) {
-  const names = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+  const names = [
+    'N',
+    'NNE',
+    'NE',
+    'ENE',
+    'E',
+    'ESE',
+    'SE',
+    'SSE',
+    'S',
+    'SSW',
+    'SW',
+    'WSW',
+    'W',
+    'WNW',
+    'NW',
+    'NNW',
+  ];
   return names[((deg % 360) / 22.5).round() % 16];
 }
 
@@ -23,22 +40,39 @@ String compassPoint(double deg) {
 /// of, in the next [kArrivalHorizonMin] minutes, and when (minutes from
 /// the scan; 0: over it now). Positions are 15 minutes apart; the largest
 /// city wins when several are as close in time.
-(String, int)? arrivalNear(double xKm, double yKm, Float32List forecast, List<CityPoint> cities) {
+(String, int)? arrivalNear(
+  double xKm,
+  double yKm,
+  Float32List forecast,
+  List<CityPoint> cities,
+) {
   if (cities.isEmpty) return null;
-  final track = [(xKm, yKm), for (var i = 0; i + 1 < forecast.length; i += 2) (forecast[i], forecast[i + 1])];
+  final track = [
+    (xKm, yKm),
+    for (var i = 0; i + 1 < forecast.length; i += 2)
+      (forecast[i], forecast[i + 1]),
+  ];
   final last = math.min(kArrivalHorizonMin, (track.length - 1) * 15);
   for (var minute = 0; minute <= last; minute++) {
     final step = math.min(minute ~/ 15, track.length - 2);
     final (x, y) = track.length == 1
         ? track[0]
         : (
-            track[step].$1 + (track[step + 1].$1 - track[step].$1) * (minute - step * 15) / 15,
-            track[step].$2 + (track[step + 1].$2 - track[step].$2) * (minute - step * 15) / 15,
+            track[step].$1 +
+                (track[step + 1].$1 - track[step].$1) *
+                    (minute - step * 15) /
+                    15,
+            track[step].$2 +
+                (track[step + 1].$2 - track[step].$2) *
+                    (minute - step * 15) /
+                    15,
           );
     CityPoint? best;
     for (final c in cities) {
       final d = math.sqrt(math.pow(c.dxKm - x, 2) + math.pow(c.dyKm - y, 2));
-      if (d <= kArrivalRadiusKm && (best == null || c.population > best.population)) best = c;
+      if (d <= kArrivalRadiusKm &&
+          (best == null || c.population > best.population))
+        best = c;
     }
     if (best != null) return (best.name, minute);
   }
@@ -46,28 +80,44 @@ String compassPoint(double deg) {
 }
 
 /// The facts about a storm: where it is and goes, hail, rotation.
-List<String> stormFacts(StormCellDto cell, {String? site, List<CityPoint> cities = const []}) {
+List<String> stormFacts(
+  StormCellDto cell, {
+  String? site,
+  List<CityPoint> cities = const [],
+}) {
   final from = site == null ? '' : ' from $site';
-  final facts = ['${cell.azimuthDeg.round()}° / ${cell.rangeNmi.round()} nmi$from'];
+  final facts = [
+    '${cell.azimuthDeg.round()}° / ${cell.rangeNmi.round()} nmi$from',
+  ];
   final (dir, kts) = (cell.movementFromDeg, cell.movementKts);
   if (dir != null && kts != null) {
     final toward = (dir + 180) % 360;
-    facts.add('Moving ${compassPoint(toward)} (${toward.round()}°) at ${kts.round()} kt');
+    facts.add(
+      'Moving ${compassPoint(toward)} (${toward.round()}°) at ${kts.round()} kt',
+    );
   } else {
     facts.add('New cell: no track yet');
   }
   final arrival = arrivalNear(cell.xKm, cell.yKm, cell.forecast, cities);
   if (arrival != null) {
     final (city, minutes) = arrival;
-    facts.add(minutes == 0 ? 'Over $city now' : 'Arrives near $city in $minutes min');
+    facts.add(
+      minutes == 0 ? 'Over $city now' : 'Arrives near $city in $minutes min',
+    );
   }
   String pct(int? p) => p == null ? 'unknown' : '$p %';
   if (cell.poh != null || cell.posh != null) {
     final size = cell.maxHailIn;
-    facts.add('Hail ${pct(cell.poh)} · severe ${pct(cell.posh)}${size != null && size > 0 ? ' · up to $size in' : ''}');
+    facts.add(
+      'Hail ${pct(cell.poh)} · severe ${pct(cell.posh)}${size != null && size > 0 ? ' · up to $size in' : ''}',
+    );
   }
   facts.addAll(cell.mesos.map(mesoFact));
-  facts.addAll(cell.tvs.map((t) => t.elevated ? 'Elevated TVS' : 'Tornado vortex signature (TVS)'));
+  facts.addAll(
+    cell.tvs.map(
+      (t) => t.elevated ? 'Elevated TVS' : 'Tornado vortex signature (TVS)',
+    ),
+  );
   return facts;
 }
 
@@ -92,7 +142,10 @@ Future<void> showStormDetails(
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: const Color(0xFF181C20),
-    constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.8, maxWidth: 720),
+    constraints: BoxConstraints(
+      maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+      maxWidth: 720,
+    ),
     builder: (context) => Theme(
       data: ThemeData.dark(),
       child: StormDetailsSheet(hit: hit, site: site, cities: cities),
@@ -104,7 +157,12 @@ Future<void> showStormDetails(
 /// rotation, then each product's table rows about it, verbatim and
 /// selectable. A mesocyclone in no cell shows what is known of it.
 class StormDetailsSheet extends StatelessWidget {
-  const StormDetailsSheet({super.key, required this.hit, this.site, this.cities = const []});
+  const StormDetailsSheet({
+    super.key,
+    required this.hit,
+    this.site,
+    this.cities = const [],
+  });
 
   final StormHit hit;
   final String? site;
@@ -115,9 +173,16 @@ class StormDetailsSheet extends StatelessWidget {
     final theme = Theme.of(context);
     final cell = hit.cell;
     final meso = hit.meso;
-    final title = cell != null ? 'Storm ${cell.id}' : 'Mesocyclone ${meso?.circId ?? ''}'.trim();
-    final facts = cell != null ? stormFacts(cell, site: site, cities: cities) : [if (meso != null) mesoFact(meso)];
-    final mono = theme.textTheme.bodySmall?.copyWith(fontFamily: 'NotoSansMono', fontSize: 11);
+    final title = cell != null
+        ? 'Storm ${cell.id}'
+        : 'Mesocyclone ${meso?.circId ?? ''}'.trim();
+    final facts = cell != null
+        ? stormFacts(cell, site: site, cities: cities)
+        : [if (meso != null) mesoFact(meso)];
+    final mono = theme.textTheme.bodySmall?.copyWith(
+      fontFamily: 'NotoSansMono',
+      fontSize: 11,
+    );
     return SafeArea(
       child: Padding(
         key: const Key('stormDetails'),
@@ -129,14 +194,18 @@ class StormDetailsSheet extends StatelessWidget {
             children: [
               Text(title, style: theme.textTheme.titleMedium),
               const SizedBox(height: 8),
-              for (final fact in facts) Text(fact, style: theme.textTheme.bodyMedium),
+              for (final fact in facts)
+                Text(fact, style: theme.textTheme.bodyMedium),
               for (final table in cell?.tables ?? const <StormTableDto>[]) ...[
                 const SizedBox(height: 12),
                 Text(table.title, style: theme.textTheme.labelLarge),
                 const SizedBox(height: 4),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
-                  child: SelectableText([...table.header, ...table.rows].join('\n'), style: mono),
+                  child: SelectableText(
+                    [...table.header, ...table.rows].join('\n'),
+                    style: mono,
+                  ),
                 ),
               ],
             ],

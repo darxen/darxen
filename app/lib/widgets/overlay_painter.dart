@@ -12,8 +12,8 @@ import 'radar_geometry.dart';
 @immutable
 class DashPattern {
   const DashPattern(this.onPx, this.offPx)
-      : assert(onPx > 0),
-        assert(offPx > 0);
+    : assert(onPx > 0),
+      assert(offPx > 0);
 
   final double onPx;
   final double offPx;
@@ -75,7 +75,15 @@ class OverlayStyle {
       other.casingWidth == casingWidth;
 
   @override
-  int get hashCode => Object.hash(asset, color, strokeWidth, dash, minPxPerKm, casing, casingWidth);
+  int get hashCode => Object.hash(
+    asset,
+    color,
+    strokeWidth,
+    dash,
+    minPxPerKm,
+    casing,
+    casingWidth,
+  );
 }
 
 /// Douglas–Peucker tolerances (km) of the detail levels lines are projected
@@ -128,7 +136,9 @@ class ProjectedOverlay {
 
   /// One level per tolerance (km, ascending, the first 0).
   ProjectedOverlay.levels(this.style, this.levelSegments, this.tolerancesKm)
-    : assert(levelSegments.length == tolerancesKm.length && levelSegments.isNotEmpty),
+    : assert(
+        levelSegments.length == tolerancesKm.length && levelSegments.isNotEmpty,
+      ),
       grids = [
         for (var i = 0; i < levelSegments.length; i++)
           SegmentGrid(levelSegments[i], cellKm: lodCellKm(tolerancesKm[i])),
@@ -180,7 +190,8 @@ class ProjectedOverlay {
 
   /// Whether this layer is dashed at [pxPerKm] (dashed styles go solid
   /// below [minDashPxPerKm]).
-  bool isDashedAt(double pxPerKm) => style.dash != null && pxPerKm >= minDashPxPerKm;
+  bool isDashedAt(double pxPerKm) =>
+      style.dash != null && pxPerKm >= minDashPxPerKm;
 
   /// Dash caches are keyed by level and octave.
   static int _dashKey(int level, int octave) => (octave + 64) * 16 + level;
@@ -198,12 +209,14 @@ class ProjectedOverlay {
     final grid = grids[level];
     final (x0, y0) = geometry.screenToKm(Offset.zero);
     final (x1, y1) = geometry.screenToKm(canvasSize.bottomRight(Offset.zero));
-    final range = grid.cellRangeFor(Rect.fromLTRB(
-      math.min(x0, x1),
-      math.min(y0, y1),
-      math.max(x0, x1),
-      math.max(y0, y1),
-    ));
+    final range = grid.cellRangeFor(
+      Rect.fromLTRB(
+        math.min(x0, x1),
+        math.min(y0, y1),
+        math.max(x0, x1),
+        math.max(y0, y1),
+      ),
+    );
 
     final dash = isDashedAt(geometry.pxPerKm) ? style.dash : null;
     int? octave;
@@ -213,9 +226,10 @@ class ProjectedOverlay {
         _dashedBasePxPerKm = geometry.basePxPerKm;
         _visible = null;
       }
-      octave = (math.log(geometry.zoom) / math.ln2)
-          .floor()
-          .clamp(minDashOctave, maxDashOctave);
+      octave = (math.log(geometry.zoom) / math.ln2).floor().clamp(
+        minDashOctave,
+        maxDashOctave,
+      );
     }
 
     final cached = _visible;
@@ -237,7 +251,11 @@ class ProjectedOverlay {
         cells,
         (cell) => perCell.putIfAbsent(
           cell,
-          () => dashSegments(grid.segmentsIn(cell), dash.onPx / pxPerKm, dash.offPx / pxPerKm),
+          () => dashSegments(
+            grid.segmentsIn(cell),
+            dash.onPx / pxPerKm,
+            dash.offPx / pxPerKm,
+          ),
         ),
       );
     }
@@ -283,7 +301,8 @@ class ProjectedOverlay {
 /// The key fits in 32 bits and is unpacked with unsigned shifts only, so it
 /// round-trips identically on the VM (64-bit ints) and on the web, where
 /// bitwise operators work on 32-bit values.
-int packCell(int ix, int iy) => (((ix + 0x8000) & 0xFFFF) << 16) | ((iy + 0x8000) & 0xFFFF);
+int packCell(int ix, int iy) =>
+    (((ix + 0x8000) & 0xFFFF) << 16) | ((iy + 0x8000) & 0xFFFF);
 
 /// Column index of a [packCell] key.
 int cellColumn(int key) => (key >>> 16) - 0x8000;
@@ -303,19 +322,24 @@ class CellRange {
   bool get isEmpty => ix1 < ix0 || iy1 < iy0;
   int get cellCount => isEmpty ? 0 : (ix1 - ix0 + 1) * (iy1 - iy0 + 1);
 
-  bool contains(int ix, int iy) => ix >= ix0 && ix <= ix1 && iy >= iy0 && iy <= iy1;
+  bool contains(int ix, int iy) =>
+      ix >= ix0 && ix <= ix1 && iy >= iy0 && iy <= iy1;
 
   @override
   bool operator ==(Object other) =>
       other is CellRange &&
       (isEmpty && other.isEmpty ||
-          other.ix0 == ix0 && other.iy0 == iy0 && other.ix1 == ix1 && other.iy1 == iy1);
+          other.ix0 == ix0 &&
+              other.iy0 == iy0 &&
+              other.ix1 == ix1 &&
+              other.iy1 == iy1);
 
   @override
   int get hashCode => isEmpty ? 0 : Object.hash(ix0, iy0, ix1, iy1);
 
   @override
-  String toString() => isEmpty ? 'CellRange.empty' : 'CellRange([$ix0, $iy0]..[$ix1, $iy1])';
+  String toString() =>
+      isEmpty ? 'CellRange.empty' : 'CellRange([$ix0, $iy0]..[$ix1, $iy1])';
 }
 
 /// Uniform grid of km-space segments, for drawing only what is on screen.
@@ -334,8 +358,10 @@ class SegmentGrid {
       final length = math.sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1));
       final pieces = math.max(1, (length / cellKm).ceil());
       for (var p = 0; p < pieces; p++) {
-        final ax = x1 + (x2 - x1) * p / pieces, ay = y1 + (y2 - y1) * p / pieces;
-        final bx = x1 + (x2 - x1) * (p + 1) / pieces, by = y1 + (y2 - y1) * (p + 1) / pieces;
+        final ax = x1 + (x2 - x1) * p / pieces,
+            ay = y1 + (y2 - y1) * p / pieces;
+        final bx = x1 + (x2 - x1) * (p + 1) / pieces,
+            by = y1 + (y2 - y1) * (p + 1) / pieces;
         final ix = _cell((ax + bx) / 2), iy = _cell((ay + by) / 2);
         bounds = bounds.isEmpty
             ? CellRange(ix, iy, ix, iy)
@@ -420,7 +446,8 @@ class SegmentGrid {
 
 /// Growable `float32` buffer: unboxed storage, amortised doubling.
 class Float32Builder {
-  Float32Builder([int initialCapacity = 64]) : _data = Float32List(math.max(4, initialCapacity));
+  Float32Builder([int initialCapacity = 64])
+    : _data = Float32List(math.max(4, initialCapacity));
 
   Float32List _data;
   int _length = 0;
@@ -474,7 +501,12 @@ Float32List dashSegments(Float32List segments, double on, double off) {
       final drawing = phase < on;
       final step = math.min(length - t, drawing ? on - phase : period - phase);
       if (drawing) {
-        out.add4(x1 + ux * t, y1 + uy * t, x1 + ux * (t + step), y1 + uy * (t + step));
+        out.add4(
+          x1 + ux * t,
+          y1 + uy * t,
+          x1 + ux * (t + step),
+          y1 + uy * (t + step),
+        );
       }
       t += step;
       phase += step;
@@ -496,7 +528,7 @@ Float32List dashSegments(Float32List segments, double on, double off) {
 /// [OverlayStyle.minPxPerKm] are skipped.
 class OverlayPainter extends CustomPainter {
   OverlayPainter({required this.overlays, required this.maxRangeKm, this.view})
-      : super(repaint: view);
+    : super(repaint: view);
 
   final List<ProjectedOverlay> overlays;
   final double maxRangeKm;
@@ -509,8 +541,11 @@ class OverlayPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     paintCount++;
-    final geometry =
-        RadarGeometry.fromView(size, maxRangeKm, view?.value ?? Matrix4.identity());
+    final geometry = RadarGeometry.fromView(
+      size,
+      maxRangeKm,
+      view?.value ?? Matrix4.identity(),
+    );
     final pxPerKm = geometry.pxPerKm;
 
     canvas.save();
@@ -539,7 +574,11 @@ class OverlayPainter extends CustomPainter {
           stroke(casing, style.strokeWidth + 2 * style.casingWidth),
         );
       }
-      canvas.drawRawPoints(ui.PointMode.lines, segments, stroke(style.color, style.strokeWidth));
+      canvas.drawRawPoints(
+        ui.PointMode.lines,
+        segments,
+        stroke(style.color, style.strokeWidth),
+      );
     }
     canvas.restore();
   }

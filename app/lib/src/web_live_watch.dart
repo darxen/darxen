@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show PlatformInt64Util;
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
+    show PlatformInt64Util;
 import 'package:http/http.dart' as http;
 
 import 'browser_frame_store.dart';
@@ -41,25 +42,54 @@ class WebLiveApi {
   final List<rust.RingSlotDto> Function(String html) parseIndex;
 
   /// Validates a download of slot `seq` (listed at `mtime`); throws why not.
-  final rust.WebFrameMeta Function(String uri, int seq, int mtime, Uint8List bytes) inspect;
+  final rust.WebFrameMeta Function(
+    String uri,
+    int seq,
+    int mtime,
+    Uint8List bytes,
+  )
+  inspect;
   final List<LiveFrameInfo> Function(List<rust.WebFrameMeta> window) classify;
-  final int Function(int now, List<rust.WebFrameMeta> window, int errors, bool backfill) nextDelaySecs;
+  final int Function(
+    int now,
+    List<rust.WebFrameMeta> window,
+    int errors,
+    bool backfill,
+  )
+  nextDelaySecs;
   final void Function(String path, Uint8List bytes) putFrame;
   final void Function(String prefix, List<String> keep) retainFrames;
 
-  static rust.LiveSourceSpec _parseSource(String uri) => rust.parseLiveSource(uri: uri);
-  static List<rust.RingSlotDto> _parseIndex(String html) => rust.parseRingIndexHtml(html: html);
-  static rust.WebFrameMeta _inspect(String uri, int seq, int mtime, Uint8List bytes) =>
-      rust.inspectFrameBytes(sourceUri: uri, seq: seq, mtimeEpoch: PlatformInt64Util.from(mtime), bytes: bytes);
-  static List<LiveFrameInfo> _classify(List<rust.WebFrameMeta> window) => rust.classifyWebWindow(frames: window);
-  static int _nextDelaySecs(int now, List<rust.WebFrameMeta> window, int errors, bool backfill) =>
-      rust.nextPollDelaySecs(
-        nowEpoch: PlatformInt64Util.from(now),
-        frames: window,
-        consecutiveErrors: errors,
-        backfill: backfill,
-      );
-  static void _putFrame(String path, Uint8List bytes) => radar.putCachedFrameBytes(path: path, bytes: bytes);
+  static rust.LiveSourceSpec _parseSource(String uri) =>
+      rust.parseLiveSource(uri: uri);
+  static List<rust.RingSlotDto> _parseIndex(String html) =>
+      rust.parseRingIndexHtml(html: html);
+  static rust.WebFrameMeta _inspect(
+    String uri,
+    int seq,
+    int mtime,
+    Uint8List bytes,
+  ) => rust.inspectFrameBytes(
+    sourceUri: uri,
+    seq: seq,
+    mtimeEpoch: PlatformInt64Util.from(mtime),
+    bytes: bytes,
+  );
+  static List<LiveFrameInfo> _classify(List<rust.WebFrameMeta> window) =>
+      rust.classifyWebWindow(frames: window);
+  static int _nextDelaySecs(
+    int now,
+    List<rust.WebFrameMeta> window,
+    int errors,
+    bool backfill,
+  ) => rust.nextPollDelaySecs(
+    nowEpoch: PlatformInt64Util.from(now),
+    frames: window,
+    consecutiveErrors: errors,
+    backfill: backfill,
+  );
+  static void _putFrame(String path, Uint8List bytes) =>
+      radar.putCachedFrameBytes(path: path, bytes: bytes);
   static void _retainFrames(String prefix, List<String> keep) =>
       radar.retainCachedFrames(prefix: prefix, keepPaths: keep);
 }
@@ -230,7 +260,13 @@ class WebLiveWatch {
       _emit(window, newFrames: 0, listedAt: listedAt, nextCheck: _now);
     } catch (e) {
       if (_stopped) return;
-      _emit(const [], newFrames: 0, listedAt: null, nextCheck: _now, error: '$e');
+      _emit(
+        const [],
+        newFrames: 0,
+        listedAt: null,
+        nextCheck: _now,
+        error: '$e',
+      );
     }
     _polling = false;
     _pollAgain = false;
@@ -294,16 +330,25 @@ class WebLiveWatch {
     if (sync != null) {
       frames = sync.frames;
       offline = !sync.listed && sync.errors.isNotEmpty;
-      failed = offline || (sync.downloaded == 0 && sync.errors.any((e) => e.isRemote));
+      failed =
+          offline ||
+          (sync.downloaded == 0 && sync.errors.any((e) => e.isRemote));
     } else {
       frames = const [];
       offline = false;
       failed = true;
     }
     _consecutiveErrors = failed ? _consecutiveErrors + 1 : 0;
-    _backfill = sync != null && sync.listed && !failed && frames.length < count && sync.downloaded >= _maxFilesPerSync;
+    _backfill =
+        sync != null &&
+        sync.listed &&
+        !failed &&
+        frames.length < count &&
+        sync.downloaded >= _maxFilesPerSync;
     final metas = [for (final f in frames) f.meta!];
-    final delay = Duration(seconds: api.nextDelaySecs(now, metas, _consecutiveErrors, _backfill));
+    final delay = Duration(
+      seconds: api.nextDelaySecs(now, metas, _consecutiveErrors, _backfill),
+    );
     final errors = [...?sync?.errors, ?failure];
     _emit(
       frames,
@@ -321,14 +366,20 @@ class WebLiveWatch {
       return;
     }
     final wait = delay - clock.now().difference(started);
-    _timer = Timer(wait.isNegative ? Duration.zero : wait, () => unawaited(_poll()));
+    _timer = Timer(
+      wait.isNegative ? Duration.zero : wait,
+      () => unawaited(_poll()),
+    );
   }
 
   /// The native `RadarCache::sync_with_progress`, over HTTP and the store.
   Future<_Sync> _sync(int now, int count) async {
     final cached = _sorted();
     final lastChecked = await _lastChecked();
-    final recent = lastChecked != null && now >= lastChecked && now - lastChecked < _minRecheck.inSeconds;
+    final recent =
+        lastChecked != null &&
+        now >= lastChecked &&
+        now - lastChecked < _minRecheck.inSeconds;
     if (recent && cached.length >= count) {
       return _Sync()..frames = await _load(_newest(cached, count));
     }
@@ -349,15 +400,23 @@ class WebLiveWatch {
     for (final slot in ring.take(count)) {
       if (_stopped) return sync;
       final mtime = slot.mtimeEpoch.toInt();
-      final have = cached.where((f) => f.seq == slot.seq && f.mtime == mtime).firstOrNull;
+      final have = cached
+          .where((f) => f.seq == slot.seq && f.mtime == mtime)
+          .firstOrNull;
       if (have != null) {
         sync.frames.add(have);
         continue;
       }
-      if (attempts == _maxFilesPerSync) break; // older ones wait for a later poll
+      if (attempts == _maxFilesPerSync)
+        break; // older ones wait for a later poll
       // The newest scan was just downloaded and older ones follow: show it.
       if (attempts == 1 && sync.downloaded == 1 && sync.frames.length == 1) {
-        _emit(await _load(sync.frames), newFrames: 1, listedAt: now, nextCheck: now);
+        _emit(
+          await _load(sync.frames),
+          newFrames: 1,
+          listedAt: now,
+          nextCheck: now,
+        );
       }
       attempts++;
       try {
@@ -371,7 +430,12 @@ class WebLiveWatch {
         }
         await _store.write(meta.path, bytes);
         api.putFrame(meta.path, bytes);
-        final stored = _Stored(meta.path, meta.scanTimeEpoch.toInt(), mtime, slot.seq)..meta = meta;
+        final stored = _Stored(
+          meta.path,
+          meta.scanTimeEpoch.toInt(),
+          mtime,
+          slot.seq,
+        )..meta = meta;
         _known[meta.path] = stored;
         _inRust = [..._inRust, meta.path];
         sync.downloaded++;
@@ -391,7 +455,9 @@ class WebLiveWatch {
       } else if (sync.errors.isNotEmpty) {
         throw sync.errors.removeLast();
       } else {
-        throw _Failure.noFrames('no frames available for ${spec.site} ${spec.productLabel}');
+        throw _Failure.noFrames(
+          'no frames available for ${spec.site} ${spec.productLabel}',
+        );
       }
     }
     return sync;
@@ -400,7 +466,9 @@ class WebLiveWatch {
   /// Deletes the oldest stored frames beyond 60.
   Future<void> _prune() async {
     final all = _sorted();
-    for (final f in all.take((all.length - _maxFramesPerProduct).clamp(0, all.length))) {
+    for (final f in all.take(
+      (all.length - _maxFramesPerProduct).clamp(0, all.length),
+    )) {
       _known.remove(f.path);
       await _store.delete(f.path);
     }
@@ -419,7 +487,9 @@ class WebLiveWatch {
         try {
           return api.parseIndex(response.body);
         } catch (_) {
-          throw _Failure.remote('GET: $dir: the server did not answer with a directory index');
+          throw _Failure.remote(
+            'GET: $dir: the server did not answer with a directory index',
+          );
         }
       // No such directory: the site does not carry the product.
       case 403 || 404:
@@ -472,7 +542,9 @@ class WebLiveWatch {
         product: spec.productLabel,
         frames: api.classify(window),
         newFrames: newFrames,
-        listedAtEpoch: listedAt == null ? null : PlatformInt64Util.from(listedAt),
+        listedAtEpoch: listedAt == null
+            ? null
+            : PlatformInt64Util.from(listedAt),
         nextCheckEpoch: PlatformInt64Util.from(nextCheck),
         offline: offline,
         error: error,

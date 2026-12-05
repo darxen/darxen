@@ -146,6 +146,7 @@ class RadarViewport extends StatefulWidget {
 
   /// Optional external controller (e.g. to read or set the view in tests).
   final TransformationController? controller;
+
   /// Smallest zoom; `null` (the default) zooms out until [minViewKm] spans
   /// the shorter side, from the frame's range ([minScaleForRange]).
   final double? minScale;
@@ -155,7 +156,8 @@ class RadarViewport extends StatefulWidget {
 
   /// The zoom at which [minViewKm] spans the shorter side, for a frame whose
   /// range ([maxRangeKm]) spans it at zoom 1: about 0.15 for 460 km.
-  static double minScaleForRange(double maxRangeKm) => maxRangeKm * 2 / minViewKm;
+  static double minScaleForRange(double maxRangeKm) =>
+      maxRangeKm * 2 / minViewKm;
   final double maxScale;
   final Duration resetDuration;
 
@@ -252,12 +254,17 @@ class MapViewHandoff {
 
 /// Offers a [MapViewHandoff] to the first [RadarViewport] created below it.
 class MapViewHandoffScope extends InheritedWidget {
-  const MapViewHandoffScope({super.key, required this.handoff, required super.child});
+  const MapViewHandoffScope({
+    super.key,
+    required this.handoff,
+    required super.child,
+  });
 
   final MapViewHandoff? handoff;
 
   @override
-  bool updateShouldNotify(MapViewHandoffScope oldWidget) => handoff != oldWidget.handoff;
+  bool updateShouldNotify(MapViewHandoffScope oldWidget) =>
+      handoff != oldWidget.handoff;
 }
 
 /// Pans and zooms a [RadarViewport] from outside its own gestures: the car
@@ -271,7 +278,8 @@ class MapCommands {
 
   /// Multiplies the zoom by [factor] about [focalPoint] (the viewport's
   /// centre when `null`).
-  void zoomBy(double factor, {Offset? focalPoint}) => _target?.zoomBy(factor, focalPoint);
+  void zoomBy(double factor, {Offset? focalPoint}) =>
+      _target?.zoomBy(factor, focalPoint);
 
   /// Whether a viewport is listening.
   bool get attached => _target != null;
@@ -284,12 +292,17 @@ abstract interface class _MapCommandTarget {
 
 /// Hands [commands] to the [RadarViewport] below it.
 class MapCommandScope extends InheritedWidget {
-  const MapCommandScope({super.key, required this.commands, required super.child});
+  const MapCommandScope({
+    super.key,
+    required this.commands,
+    required super.child,
+  });
 
   final MapCommands commands;
 
   @override
-  bool updateShouldNotify(MapCommandScope oldWidget) => commands != oldWidget.commands;
+  bool updateShouldNotify(MapCommandScope oldWidget) =>
+      commands != oldWidget.commands;
 }
 
 /// Friction coefficient for pan flings, the same one `InteractiveViewer` uses.
@@ -298,7 +311,9 @@ const double _kFlingDrag = 0.0000135;
 /// Mouse-wheel scroll delta that zooms by a factor of e (as `InteractiveViewer`).
 const double _kWheelScaleFactor = 200.0;
 
-class RadarViewportState extends State<RadarViewport> with TickerProviderStateMixin implements _MapCommandTarget {
+class RadarViewportState extends State<RadarViewport>
+    with TickerProviderStateMixin
+    implements _MapCommandTarget {
   /// The range zoom 1 fits to the shorter side: the first frame's, then
   /// fixed. Every layer maps km to pixels with it, so a product or site
   /// with another range (velocity's 300 km after reflectivity's 460, a
@@ -314,7 +329,8 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
   /// The shown frame's radar, once a frame is on screen.
   (double, double)? _site;
 
-  double get _minScale => widget.minScale ?? RadarViewport.minScaleForRange(_maxRangeKm);
+  double get _minScale =>
+      widget.minScale ?? RadarViewport.minScaleForRange(_maxRangeKm);
 
   void _onFrame(RadarFrame frame) {
     final oldSite = _site;
@@ -325,8 +341,10 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
     _frameRangeKm = frame.maxRangeKm;
     _site = (frame.siteLat, frame.siteLon);
     if (oldSite != null &&
-        ((oldSite.$1 - frame.siteLat).abs() > SiteMapResource.siteToleranceDeg ||
-            (oldSite.$2 - frame.siteLon).abs() > SiteMapResource.siteToleranceDeg)) {
+        ((oldSite.$1 - frame.siteLat).abs() >
+                SiteMapResource.siteToleranceDeg ||
+            (oldSite.$2 - frame.siteLon).abs() >
+                SiteMapResource.siteToleranceDeg)) {
       _recenter(oldSite, frame);
       // The sites move with the new radar. Another frame from the same
       // radar (a playing loop) keeps the hover and its tooltip.
@@ -355,8 +373,13 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
     final layer = _storms;
     final epoch = _frameEpoch;
     final size = context.size;
-    if (layer == null || epoch == null || size == null || !widget.showSweep) return null;
-    return layer.hitTest(epoch, RadarGeometry.fromView(size, _maxRangeKm, _controller.value), point);
+    if (layer == null || epoch == null || size == null || !widget.showSweep)
+      return null;
+    return layer.hitTest(
+      epoch,
+      RadarGeometry.fromView(size, _maxRangeKm, _controller.value),
+      point,
+    );
   }
 
   /// Reports the warnings within the view when they change.
@@ -368,9 +391,20 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
     final epoch = _frameEpoch;
     final size = _laidOutSize;
     String? summary;
-    if (layer != null && layer.visible && site != null && epoch != null && size != null && widget.showSweep) {
-      final geometry = RadarGeometry.fromView(size, _maxRangeKm, _controller.value);
-      summary = warningSummary(shapesInView(layer.shapesAt(epoch, site.$1, site.$2), geometry, size));
+    if (layer != null &&
+        layer.visible &&
+        site != null &&
+        epoch != null &&
+        size != null &&
+        widget.showSweep) {
+      final geometry = RadarGeometry.fromView(
+        size,
+        _maxRangeKm,
+        _controller.value,
+      );
+      summary = warningSummary(
+        shapesInView(layer.shapesAt(epoch, site.$1, site.$2), geometry, size),
+      );
     }
     if (summary == _warningSummary) return;
     _warningSummary = summary;
@@ -386,8 +420,17 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
     final site = _site;
     final epoch = _frameEpoch;
     final size = context.size;
-    if (layer == null || site == null || epoch == null || size == null || !widget.showSweep) return null;
-    final (x, y) = RadarGeometry.fromView(size, _maxRangeKm, _controller.value).screenToKm(point);
+    if (layer == null ||
+        site == null ||
+        epoch == null ||
+        size == null ||
+        !widget.showSweep)
+      return null;
+    final (x, y) = RadarGeometry.fromView(
+      size,
+      _maxRangeKm,
+      _controller.value,
+    ).screenToKm(point);
     return layer.hitTest(epoch, site.$1, site.$2, x, y);
   }
 
@@ -397,7 +440,12 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
     if (size == null || size.isEmpty) return;
     final (double, double) newSiteKm;
     try {
-      newSiteKm = widget.siteLookup.projectPoint(oldSite.$1, oldSite.$2, frame.siteLat, frame.siteLon);
+      newSiteKm = widget.siteLookup.projectPoint(
+        oldSite.$1,
+        oldSite.$2,
+        frame.siteLat,
+        frame.siteLon,
+      );
     } catch (_) {
       return; // no projection: the view simply stays where it is
     }
@@ -429,15 +477,21 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
   /// The hovered site, whose status lines join [_tooltip] when drawn.
   String? _tooltipSite;
 
-  bool _sitesShownWith(SitePicker? picker) => widget.sites != null && (picker?.sitesVisible ?? true);
+  bool _sitesShownWith(SitePicker? picker) =>
+      widget.sites != null && (picker?.sitesVisible ?? true);
 
   /// The site under viewport-local [point], if the site layer is drawn.
   int? _siteAt(Offset point) {
     final site = _site;
     final size = context.size;
     final shown = _sitesShownWith(SitePickerScope.read(context));
-    if (site == null || size == null || !shown || _sites.layer == null) return null;
-    final geometry = RadarGeometry.fromView(size, _maxRangeKm, _controller.value);
+    if (site == null || size == null || !shown || _sites.layer == null)
+      return null;
+    final geometry = RadarGeometry.fromView(
+      size,
+      _maxRangeKm,
+      _controller.value,
+    );
     return siteAt(
       point,
       geometry: geometry,
@@ -453,14 +507,26 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
     List<String>? tooltip;
     final site = _site;
     final size = context.size;
-    if (index != null && point != null && layer != null && site != null && size != null) {
-      final (x, y) = RadarGeometry.fromView(size, _maxRangeKm, _controller.value).screenToKm(point);
+    if (index != null &&
+        point != null &&
+        layer != null &&
+        site != null &&
+        size != null) {
+      final (x, y) = RadarGeometry.fromView(
+        size,
+        _maxRangeKm,
+        _controller.value,
+      ).screenToKm(point);
       final at = widget.siteLookup.unproject(site.$1, site.$2, x, y);
-      tooltip = [siteDescription(layer.sites[index]), formatLatLon(at.latDeg, at.lonDeg)];
+      tooltip = [
+        siteDescription(layer.sites[index]),
+        formatLatLon(at.latDeg, at.lonDeg),
+      ];
     }
     _sites.hovered = index;
     final icao = tooltip == null ? null : layer?.sites[index!].icao;
-    if (icao != null && icao != _tooltipSite) SiteStatusScope.read(context)?.ensure(icao);
+    if (icao != null && icao != _tooltipSite)
+      SiteStatusScope.read(context)?.ensure(icao);
     if (tooltip == null && _tooltip == null) return;
     setState(() {
       _hoverPoint = point;
@@ -492,7 +558,12 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
       // Not on a site: the storm there, else the warning, if any.
       final storm = _stormAt(details.localPosition);
       if (storm != null) {
-        showStormDetails(context, storm, site: picker?.selectedSite ?? _storms?.site, cities: _cities);
+        showStormDetails(
+          context,
+          storm,
+          site: picker?.selectedSite ?? _storms?.site,
+          cities: _cities,
+        );
         return;
       }
       final warning = _warningAt(details.localPosition);
@@ -521,13 +592,16 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
       widget.controller ?? (_ownController ??= TransformationController());
 
   double get _scale => _controller.value.entry(0, 0);
-  Offset get _translation => Offset(_controller.value.entry(0, 3), _controller.value.entry(1, 3));
+  Offset get _translation =>
+      Offset(_controller.value.entry(0, 3), _controller.value.entry(1, 3));
 
   @override
   void initState() {
     super.initState();
-    _resetAnimation = AnimationController(vsync: this, duration: widget.resetDuration)
-      ..addListener(_onResetTick);
+    _resetAnimation = AnimationController(
+      vsync: this,
+      duration: widget.resetDuration,
+    )..addListener(_onResetTick);
     _flingTicker = createTicker(_onFlingTick);
     _site = widget.mapCenter;
     _controller.addListener(_updateWarningSummary);
@@ -552,7 +626,9 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
     super.didChangeDependencies();
     if (!_handoffChecked) {
       _handoffChecked = true;
-      final handoff = context.getInheritedWidgetOfExactType<MapViewHandoffScope>()?.handoff;
+      final handoff = context
+          .getInheritedWidgetOfExactType<MapViewHandoffScope>()
+          ?.handoff;
       // Start where the old map was: the first frame then glides from there.
       if (handoff != null && _site == null) {
         _site = handoff.center;
@@ -562,7 +638,9 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
         _fitHandoff = handoff.fit;
       }
     }
-    final commands = context.getInheritedWidgetOfExactType<MapCommandScope>()?.commands;
+    final commands = context
+        .getInheritedWidgetOfExactType<MapCommandScope>()
+        ?.commands;
     if (!identical(commands, _commands)) {
       if (_commands?._target == this) _commands!._target = null;
       _commands = commands;
@@ -594,7 +672,10 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
   @override
   void zoomBy(double factor, Offset? focalPoint) {
     final size = context.size;
-    _zoomBy(factor, focalPoint ?? (size == null ? Offset.zero : size.center(Offset.zero)));
+    _zoomBy(
+      factor,
+      focalPoint ?? (size == null ? Offset.zero : size.center(Offset.zero)),
+    );
   }
 
   /// The view a map without a file opens at: [RadarViewport.initialKmAcross]
@@ -602,9 +683,13 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
   Matrix4 _homeView() {
     final size = context.size;
     final across = widget.initialKmAcross;
-    if (size == null || size.isEmpty || across == null) return Matrix4.identity();
+    if (size == null || size.isEmpty || across == null)
+      return Matrix4.identity();
     final basePxPerKm = size.shortestSide / 2 / _maxRangeKm;
-    final scale = (size.width / across / basePxPerKm).clamp(_minScale, widget.maxScale);
+    final scale = (size.width / across / basePxPerKm).clamp(
+      _minScale,
+      widget.maxScale,
+    );
     final centre = size.center(Offset.zero);
     return viewMatrix(scale, centre - centre * scale);
   }
@@ -621,8 +706,17 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
     if (key == _markerKey) return _marker;
     _markerKey = key;
     try {
-      final (x, y) = widget.siteLookup.projectPoint(site.$1, site.$2, fix.lat, fix.lon);
-      return _marker = LocationMarker(xKm: x, yKm: y, accuracyKm: fix.accuracyM / 1000);
+      final (x, y) = widget.siteLookup.projectPoint(
+        site.$1,
+        site.$2,
+        fix.lat,
+        fix.lon,
+      );
+      return _marker = LocationMarker(
+        xKm: x,
+        yKm: y,
+        accuracyKm: fix.accuracyM / 1000,
+      );
     } catch (_) {
       return _marker = null;
     }
@@ -633,9 +727,17 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
     final marker = _locationMarker();
     final size = context.size;
     if (marker == null || size == null || size.isEmpty) return;
-    final at = LocationPainter.dotAt(marker, size, _maxRangeKm, _controller.value);
+    final at = LocationPainter.dotAt(
+      marker,
+      size,
+      _maxRangeKm,
+      _controller.value,
+    );
     final shift = size.center(Offset.zero) - at;
-    animateTo(viewMatrix(_scale, _translation + shift), duration: widget.recenterDuration);
+    animateTo(
+      viewMatrix(_scale, _translation + shift),
+      duration: widget.recenterDuration,
+    );
   }
 
   /// The location tooltip's lines if [point] is on the dot.
@@ -644,12 +746,21 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
     final fix = _location?.location.value;
     final size = context.size;
     if (marker == null || fix == null || size == null) return null;
-    final at = LocationPainter.dotAt(marker, size, _maxRangeKm, _controller.value);
-    if ((point - at).distance > LocationPainter.dotRadius + LocationPainter.outline + 4) return null;
+    final at = LocationPainter.dotAt(
+      marker,
+      size,
+      _maxRangeKm,
+      _controller.value,
+    );
+    if ((point - at).distance >
+        LocationPainter.dotRadius + LocationPainter.outline + 4)
+      return null;
     final lookup = widget.siteLookup;
     // From the radar shown, or (the national map) the nearest one.
     final site = _site;
-    final shown = widget.filePath == null || site == null ? null : lookup.nearest(site.$1, site.$2, 1);
+    final shown = widget.filePath == null || site == null
+        ? null
+        : lookup.nearest(site.$1, site.$2, 1);
     final index = shown ?? lookup.nearest(fix.lat, fix.lon, 20000);
     if (index == null) return const ['Your location'];
     final radar = lookup.sites[index];
@@ -662,7 +773,9 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
     super.didUpdateWidget(oldWidget);
     _resetAnimation.duration = widget.resetDuration;
     if (oldWidget.controller != widget.controller) {
-      (oldWidget.controller ?? _ownController)?.removeListener(_updateWarningSummary);
+      (oldWidget.controller ?? _ownController)?.removeListener(
+        _updateWarningSummary,
+      );
       // A fling or reset in flight targets the old controller's view.
       _stopMotion();
       _resetTween = null;
@@ -729,16 +842,32 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
     if (details.pointerCount > 1 || details.scale != 1.0) _gestureScaled = true;
     // Pan and pinch in one step: the scene point that was under the fingers at
     // the start stays under the (moving) focal point at the new scale.
-    _zoomAbout(_gestureStartScale * details.scale, _gestureSceneFocal, details.localFocalPoint);
+    _zoomAbout(
+      _gestureStartScale * details.scale,
+      _gestureSceneFocal,
+      details.localFocalPoint,
+    );
   }
 
   void _onScaleEnd(ScaleEndDetails details) {
     final velocity = details.velocity.pixelsPerSecond;
     if (_gestureScaled || velocity.distance < kMinFlingVelocity) return;
     final start = _translation;
-    final tolerance = Tolerance(velocity: 10.0); // px/s: stop once imperceptible
-    _flingX = FrictionSimulation(_kFlingDrag, start.dx, velocity.dx, tolerance: tolerance);
-    _flingY = FrictionSimulation(_kFlingDrag, start.dy, velocity.dy, tolerance: tolerance);
+    final tolerance = Tolerance(
+      velocity: 10.0,
+    ); // px/s: stop once imperceptible
+    _flingX = FrictionSimulation(
+      _kFlingDrag,
+      start.dx,
+      velocity.dx,
+      tolerance: tolerance,
+    );
+    _flingY = FrictionSimulation(
+      _kFlingDrag,
+      start.dy,
+      velocity.dy,
+      tolerance: tolerance,
+    );
     _flingTicker.start();
   }
 
@@ -754,7 +883,10 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
 
   void _onPointerSignal(PointerSignalEvent event) {
     if (event is PointerScrollEvent || event is PointerScaleEvent) {
-      GestureBinding.instance.pointerSignalResolver.register(event, _handlePointerSignal);
+      GestureBinding.instance.pointerSignalResolver.register(
+        event,
+        _handlePointerSignal,
+      );
     }
   }
 
@@ -765,7 +897,10 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
         _stopMotion();
         _setView(_scale, _translation - event.scrollDelta);
       case PointerScrollEvent(:final scrollDelta) when scrollDelta.dy != 0:
-        _zoomBy(math.exp(-scrollDelta.dy / _kWheelScaleFactor), event.localPosition);
+        _zoomBy(
+          math.exp(-scrollDelta.dy / _kWheelScaleFactor),
+          event.localPosition,
+        );
       case PointerScaleEvent(:final scale):
         _zoomBy(scale, event.localPosition);
       default:
@@ -787,9 +922,10 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
   void _setResetTween(Matrix4 begin, Matrix4 end) {
     _resetBegin = begin;
     _resetEnd = end;
-    _resetTween = Matrix4Tween(begin: begin, end: end)
-        .chain(CurveTween(curve: Curves.easeOutCubic))
-        .animate(_resetAnimation);
+    _resetTween = Matrix4Tween(
+      begin: begin,
+      end: end,
+    ).chain(CurveTween(curve: Curves.easeOutCubic)).animate(_resetAnimation);
   }
 
   /// The size the view was last laid out at.
@@ -806,8 +942,12 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
     // A handed-over view still waits for the first frame, which places it
     // by the old viewport's size ([recenterViews]).
     if (old == null || old == size || _handoffSize != null) return;
-    Matrix4 resized(Matrix4 view) =>
-        resizedView(view: view, oldSize: old, newSize: size, maxRangeKm: _maxRangeKm);
+    Matrix4 resized(Matrix4 view) => resizedView(
+      view: view,
+      oldSize: old,
+      newSize: size,
+      maxRangeKm: _maxRangeKm,
+    );
     if (_flingTicker.isActive) _flingTicker.stop();
     final begin = _resetBegin;
     final end = _resetEnd;
@@ -830,7 +970,10 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
     final scale = zoom.clamp(_minScale, widget.maxScale);
     final pxPerKm = scale * size.shortestSide / 2 / _maxRangeKm;
     final centre = size.center(Offset.zero);
-    _setView(scale, centre - centre * scale - Offset(eastKm, -northKm) * pxPerKm);
+    _setView(
+      scale,
+      centre - centre * scale - Offset(eastKm, -northKm) * pxPerKm,
+    );
   }
 
   /// Fits the shown frame's range to the view, centred on the radar.
@@ -838,7 +981,8 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
     final size = context.size;
     final frameRange = _frameRangeKm;
     if (widget.filePath == null) return animateTo(_homeView());
-    if (size == null || frameRange == null) return animateTo(Matrix4.identity());
+    if (size == null || frameRange == null)
+      return animateTo(Matrix4.identity());
     final scale = _maxRangeKm / frameRange;
     final centre = size.center(Offset.zero);
     animateTo(viewMatrix(scale, centre - centre * scale));
@@ -858,7 +1002,8 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
     final picker = SitePickerScope.maybeOf(context);
     final sitesShown = _sitesShownWith(picker);
     final warningsShown = _warnings?.visible ?? false;
-    final stormsShown = (_storms?.visible ?? false) && (_storms?.available ?? false);
+    final stormsShown =
+        (_storms?.visible ?? false) && (_storms?.available ?? false);
     final statusFeed = SiteStatusScope.maybeOf(context);
     final tooltipSite = _tooltipSite;
     final tooltip = _tooltip == null || tooltipSite == null
@@ -890,7 +1035,10 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
           onDoubleTap: _resetView,
           // Only with a site picker, warnings or storms to tell: a tap
           // handler delays single taps by the double-tap timeout.
-          onTapUp: (picker != null && sitesShown) || warningsShown || stormsShown ? _onTapUp : null,
+          onTapUp:
+              (picker != null && sitesShown) || warningsShown || stormsShown
+              ? _onTapUp
+              : null,
           // Pan/zoom repaints stay inside the radar's own layer.
           child: RepaintBoundary(
             child: RadarView(
@@ -973,7 +1121,9 @@ class SiteTooltip extends StatelessWidget {
                   textDirection: TextDirection.ltr,
                   textWidthBasis: TextWidthBasis.longestLine,
                   style: TextStyle(
-                    color: i == 0 ? const Color(0xFFF2F2F2) : const Color(0xFFB0B8C0),
+                    color: i == 0
+                        ? const Color(0xFFF2F2F2)
+                        : const Color(0xFFB0B8C0),
                     fontSize: i == 0 ? 12.5 : 11.5,
                     fontWeight: i == 0 ? FontWeight.w600 : FontWeight.normal,
                   ),
@@ -988,7 +1138,10 @@ class SiteTooltip extends StatelessWidget {
 
 double _haversineKm(double lat1, double lon1, double lat2, double lon2) {
   double rad(double d) => d * math.pi / 180;
-  final a = math.pow(math.sin(rad(lat2 - lat1) / 2), 2) +
-      math.cos(rad(lat1)) * math.cos(rad(lat2)) * math.pow(math.sin(rad(lon2 - lon1) / 2), 2);
+  final a =
+      math.pow(math.sin(rad(lat2 - lat1) / 2), 2) +
+      math.cos(rad(lat1)) *
+          math.cos(rad(lat2)) *
+          math.pow(math.sin(rad(lon2 - lon1) / 2), 2);
   return 2 * 6371 * math.asin(math.min(1, math.sqrt(a)));
 }

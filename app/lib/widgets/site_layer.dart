@@ -45,7 +45,8 @@ class SiteStyle {
   /// Gap between a pip's right edge and its label.
   final double labelGap;
 
-  Color colorFor(SiteNetwork network) => network == SiteNetwork.tdwr ? tdwrColor : wsr88dColor;
+  Color colorFor(SiteNetwork network) =>
+      network == SiteNetwork.tdwr ? tdwrColor : wsr88dColor;
 
   TextStyle labelStyle(Color color, {bool hovered = false}) => TextStyle(
     color: hovered ? Color.lerp(color, const Color(0xFFFFFFFF), 0.55) : color,
@@ -97,7 +98,12 @@ abstract interface class SiteLookup {
   Float32List project(double siteLat, double siteLon);
 
   /// Where (`lat`, `lon`) falls around the radar, km east and north.
-  (double, double) projectPoint(double siteLat, double siteLon, double lat, double lon);
+  (double, double) projectPoint(
+    double siteLat,
+    double siteLon,
+    double lat,
+    double lon,
+  );
 
   /// The position `xKm` east, `yKm` north of the radar.
   GeoPoint unproject(double siteLat, double siteLon, double xKm, double yKm);
@@ -120,8 +126,17 @@ class FfiSiteLookup implements SiteLookup {
       projectSites(siteLat: siteLat, siteLon: siteLon);
 
   @override
-  (double, double) projectPoint(double siteLat, double siteLon, double lat, double lon) =>
-      bridge.projectPoint(siteLat: siteLat, siteLon: siteLon, lat: lat, lon: lon);
+  (double, double) projectPoint(
+    double siteLat,
+    double siteLon,
+    double lat,
+    double lon,
+  ) => bridge.projectPoint(
+    siteLat: siteLat,
+    siteLon: siteLon,
+    lat: lat,
+    lon: lon,
+  );
 
   @override
   GeoPoint unproject(double siteLat, double siteLon, double xKm, double yKm) =>
@@ -135,7 +150,8 @@ class FfiSiteLookup implements SiteLookup {
 /// Only some of [inner]'s sites: an archive replay's national map, where
 /// just the event's radars have data.
 class SubsetSiteLookup implements SiteLookup {
-  SubsetSiteLookup(this.inner, Iterable<String> icaos) : _indices = _indicesOf(inner, icaos);
+  SubsetSiteLookup(this.inner, Iterable<String> icaos)
+    : _indices = _indicesOf(inner, icaos);
 
   final SiteLookup inner;
 
@@ -151,7 +167,9 @@ class SubsetSiteLookup implements SiteLookup {
   }
 
   @override
-  late final List<RadarSiteInfo> sites = List.unmodifiable([for (final i in _indices) inner.sites[i]]);
+  late final List<RadarSiteInfo> sites = List.unmodifiable([
+    for (final i in _indices) inner.sites[i],
+  ]);
 
   @override
   Float32List project(double siteLat, double siteLon) {
@@ -165,8 +183,12 @@ class SubsetSiteLookup implements SiteLookup {
   }
 
   @override
-  (double, double) projectPoint(double siteLat, double siteLon, double lat, double lon) =>
-      inner.projectPoint(siteLat, siteLon, lat, lon);
+  (double, double) projectPoint(
+    double siteLat,
+    double siteLon,
+    double lat,
+    double lon,
+  ) => inner.projectPoint(siteLat, siteLon, lat, lon);
 
   @override
   GeoPoint unproject(double siteLat, double siteLon, double xKm, double yKm) =>
@@ -190,12 +212,15 @@ double greatCircleKm(double lat1, double lon1, double lat2, double lon2) {
   double rad(double d) => d * math.pi / 180;
   final a =
       math.pow(math.sin(rad(lat2 - lat1) / 2), 2) +
-      math.cos(rad(lat1)) * math.cos(rad(lat2)) * math.pow(math.sin(rad(lon2 - lon1) / 2), 2);
+      math.cos(rad(lat1)) *
+          math.cos(rad(lat2)) *
+          math.pow(math.sin(rad(lon2 - lon1) / 2), 2);
   return 2 * 6371 * math.asin(math.min(1, math.sqrt(a)));
 }
 
 /// `WSR-88D` or `TDWR`.
-String networkName(SiteNetwork network) => network == SiteNetwork.tdwr ? 'TDWR' : 'WSR-88D';
+String networkName(SiteNetwork network) =>
+    network == SiteNetwork.tdwr ? 'TDWR' : 'WSR-88D';
 
 /// `KTLX · Oklahoma City, OK · WSR-88D`.
 String siteDescription(RadarSiteInfo site) {
@@ -223,7 +248,8 @@ class SitePlacement {
   final Rect? label;
 
   /// The pip's box for a pip of [size].
-  Rect pipRect(double size) => Rect.fromCenter(center: pip, width: size, height: size);
+  Rect pipRect(double size) =>
+      Rect.fromCenter(center: pip, width: size, height: size);
 }
 
 /// Chooses which sites get labels: the [current] site first, then the rest
@@ -269,7 +295,8 @@ List<SitePlacement> placeSites({
           size.width,
           size.height,
         );
-        if (i != current && (placed.overlapsAny(box) || pips.overlapsAny(box))) {
+        if (i != current &&
+            (placed.overlapsAny(box) || pips.overlapsAny(box))) {
           return SitePlacement(i, pip, null);
         }
         placed.add(box);
@@ -311,7 +338,8 @@ int? siteAt(
 /// Built synchronously ([SiteLayer.load]: one FFI call); call [dispose] when
 /// the layer is replaced.
 class SiteLayer {
-  SiteLayer(this.style, this.sites, this.positions) : current = _atOrigin(positions);
+  SiteLayer(this.style, this.sites, this.positions)
+    : current = _atOrigin(positions);
 
   factory SiteLayer.load(
     SiteStyle style, {
@@ -333,7 +361,9 @@ class SiteLayer {
     int? best;
     var bestD = 3.0 * 3.0;
     for (var i = 0; i < positions.length ~/ 2; i++) {
-      final d = positions[2 * i] * positions[2 * i] + positions[2 * i + 1] * positions[2 * i + 1];
+      final d =
+          positions[2 * i] * positions[2 * i] +
+          positions[2 * i + 1] * positions[2 * i + 1];
       if (d <= bestD) {
         best = i;
         bestD = d;
@@ -434,8 +464,13 @@ const kNoticeBadgeColor = Color(0xFFFFB020);
 /// sites with a recent notice ([notices]). The pip keeps its colour: a
 /// notice may as well say the radar is back.
 class SitePainter extends CustomPainter {
-  SitePainter({required this.layer, required this.maxRangeKm, this.view, this.interaction, this.notices})
-    : super(repaint: Listenable.merge([view, interaction, notices]));
+  SitePainter({
+    required this.layer,
+    required this.maxRangeKm,
+    this.view,
+    this.interaction,
+    this.notices,
+  }) : super(repaint: Listenable.merge([view, interaction, notices]));
 
   final SiteLayer layer;
   final double maxRangeKm;
@@ -456,7 +491,11 @@ class SitePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     paintCount++;
-    final geometry = RadarGeometry.fromView(size, maxRangeKm, view?.value ?? Matrix4.identity());
+    final geometry = RadarGeometry.fromView(
+      size,
+      maxRangeKm,
+      view?.value ?? Matrix4.identity(),
+    );
     final placements = layer.place(geometry, size);
     interaction
       ?..layer = layer
@@ -514,12 +553,16 @@ class SitePainter extends CustomPainter {
     if (notices != null) {
       final now = clock.now().millisecondsSinceEpoch ~/ 1000;
       for (final p in placements) {
-        if (notices.hasRecentNotice(layer.sites[p.index].icao, now)) _paintBadge(canvas, p.pip, style);
+        if (notices.hasRecentNotice(layer.sites[p.index].icao, now))
+          _paintBadge(canvas, p.pip, style);
       }
     }
     for (final p in placements) {
       final box = p.label;
-      if (box != null) layer.label(p.index, hovered: p.index == hovered).paint(canvas, box.topLeft);
+      if (box != null)
+        layer
+            .label(p.index, hovered: p.index == hovered)
+            .paint(canvas, box.topLeft);
     }
   }
 
@@ -537,7 +580,11 @@ class SitePainter extends CustomPainter {
           ..strokeWidth = 1.5
           ..strokeCap = StrokeCap.round,
       )
-      ..drawCircle(c + const Offset(0, 2.4), 0.85, Paint()..color = style.outlineColor);
+      ..drawCircle(
+        c + const Offset(0, 2.4),
+        0.85,
+        Paint()..color = style.outlineColor,
+      );
   }
 
   @override
@@ -566,8 +613,11 @@ abstract interface class SitePicker implements Listenable {
 /// Makes a [SitePicker] available to the viewports below: clicking a site
 /// selects it, and `S` toggles the layer.
 class SitePickerScope extends InheritedNotifier<SitePicker> {
-  const SitePickerScope({super.key, required SitePicker picker, required super.child})
-    : super(notifier: picker);
+  const SitePickerScope({
+    super.key,
+    required SitePicker picker,
+    required super.child,
+  }) : super(notifier: picker);
 
   /// The picker, rebuilding [context] when it changes.
   static SitePicker? maybeOf(BuildContext context) =>

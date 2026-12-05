@@ -37,8 +37,11 @@ void main() {
     void expectColor(int x, int y, List<int> rgba, String why) {
       final actual = at(x, y);
       for (var c = 0; c < 4; c++) {
-        expect((actual[c] - rgba[c]).abs(), lessThanOrEqualTo(2),
-            reason: '$why at ($x,$y): got $actual, want $rgba');
+        expect(
+          (actual[c] - rgba[c]).abs(),
+          lessThanOrEqualTo(2),
+          reason: '$why at ($x,$y): got $actual, want $rgba',
+        );
       }
     }
 
@@ -46,7 +49,12 @@ void main() {
     expectColor(5, 5, transparent, 'outside max range');
     expectColor(201, 50, transparent, 'north spoke (0.57°) is level 0');
     expectColor(350, 201, transparent, 'east spoke (90.57°) is level 0');
-    expectColor(200, 245, [0x98, 0x54, 0xC6, 0xFF], 'south, bin 104 is the 72.5 dBZ marker ring');
+    expectColor(200, 245, [
+      0x98,
+      0x54,
+      0xC6,
+      0xFF,
+    ], 'south, bin 104 is the 72.5 dBZ marker ring');
     expectColor(139, 200, [0x04, 0xE9, 0xE7, 0xFF], 'west, bin 139 = 6 dBZ');
     expectColor(79, 200, [0xE5, 0xBC, 0x00, 0xFF], 'west, bin 277 = 44 dBZ');
     expectColor(9, 200, [0xFD, 0xFD, 0xFD, 0xFF], 'west, bin 438 = 88.5 dBZ');
@@ -57,7 +65,10 @@ void main() {
   testWidgets('shader draws a whole-volume grid cell for cell', (tester) async {
     final path = File(_cr37Sample).absolute.path;
     final frame = await tester.runAsync(() => parseRadarFile(path: path));
-    expect((frame!.grid, frame.cols, frame.rows, frame.cellKm, frame.maxRangeKm), (true, 464, 464, 1.0, 232.0));
+    expect(
+      (frame!.grid, frame.cols, frame.rows, frame.cellKm, frame.maxRangeKm),
+      (true, 464, 464, 1.0, 232.0),
+    );
 
     final key = GlobalKey();
     await _pumpRadar(tester, key, path, 464);
@@ -71,11 +82,16 @@ void main() {
         final got = px.buffer.asUint8List((y * 464 + x) * 4, 4);
         checked++;
         if (want[3] != 0) echoes++;
-        if (List.generate(4, (c) => (got[c] - want[c]).abs()).any((d) => d > 2)) mismatched++;
+        if (List.generate(4, (c) => (got[c] - want[c]).abs()).any((d) => d > 2))
+          mismatched++;
       }
     }
     expect(echoes, greaterThan(1000), reason: 'the sample has weather');
-    expect(mismatched * 1000, lessThanOrEqualTo(checked), reason: '$mismatched of $checked pixels differ');
+    expect(
+      mismatched * 1000,
+      lessThanOrEqualTo(checked),
+      reason: '$mismatched of $checked pixels differ',
+    );
   });
 
   testWidgets('renders the real KTBW P94 product', (tester) async {
@@ -84,7 +100,11 @@ void main() {
 
     final key = GlobalKey();
     await _pumpRadar(tester, key, file.path, 500);
-    final rgba = await _capture(tester, key, ui.ImageByteFormat.rawStraightRgba);
+    final rgba = await _capture(
+      tester,
+      key,
+      ui.ImageByteFormat.rawStraightRgba,
+    );
 
     var painted = 0;
     for (var i = 3; i < rgba.lengthInBytes; i += 4) {
@@ -99,37 +119,73 @@ void main() {
   });
 
   // Canvas 400 × 400, max range 200 km → 1 px per km, radar at (200, 200).
-  testWidgets('overlay maps km to pixels, north up, and is not clipped to range', (tester) async {
-    final key = GlobalKey();
-    final overlay = ProjectedOverlay(
-      const OverlayStyle(asset: 'unused', color: Color(0xFFFF0000), strokeWidth: 3),
-      Float32List.fromList([
-        0, 0, 0, 100, // 100 km due north → (200, 200)–(200, 100)
-        150, 150, 190, 150, // NE, entirely beyond 200 km: the map fills the view
-      ]),
-    );
-    await tester.pumpWidget(
-      Center(
-        child: RepaintBoundary(
-          key: key,
-          child: SizedBox(
-            width: 400,
-            height: 400,
-            child: CustomPaint(painter: OverlayPainter(overlays: [overlay], maxRangeKm: 200)),
+  testWidgets(
+    'overlay maps km to pixels, north up, and is not clipped to range',
+    (tester) async {
+      final key = GlobalKey();
+      final overlay = ProjectedOverlay(
+        const OverlayStyle(
+          asset: 'unused',
+          color: Color(0xFFFF0000),
+          strokeWidth: 3,
+        ),
+        Float32List.fromList([
+          0, 0, 0, 100, // 100 km due north → (200, 200)–(200, 100)
+          150,
+          150,
+          190,
+          150, // NE, entirely beyond 200 km: the map fills the view
+        ]),
+      );
+      await tester.pumpWidget(
+        Center(
+          child: RepaintBoundary(
+            key: key,
+            child: SizedBox(
+              width: 400,
+              height: 400,
+              child: CustomPaint(
+                painter: OverlayPainter(overlays: [overlay], maxRangeKm: 200),
+              ),
+            ),
           ),
         ),
-      ),
-    );
-    await tester.pump();
-    final px = await _capture(tester, key, ui.ImageByteFormat.rawStraightRgba);
+      );
+      await tester.pump();
+      final px = await _capture(
+        tester,
+        key,
+        ui.ImageByteFormat.rawStraightRgba,
+      );
 
-    expect(_rgba(px, 400, 200, 150), [255, 0, 0, 255], reason: 'on the north segment');
-    expect(_rgba(px, 400, 200, 250)[3], 0, reason: 'south of the radar: y must be flipped');
-    expect(_rgba(px, 400, 210, 150)[3], 0, reason: '10 px east of a 3 px line');
-    expect(_rgba(px, 400, 370, 50), [255, 0, 0, 255], reason: 'beyond max range: still drawn');
-  });
+      expect(_rgba(px, 400, 200, 150), [
+        255,
+        0,
+        0,
+        255,
+      ], reason: 'on the north segment');
+      expect(
+        _rgba(px, 400, 200, 250)[3],
+        0,
+        reason: 'south of the radar: y must be flipped',
+      );
+      expect(
+        _rgba(px, 400, 210, 150)[3],
+        0,
+        reason: '10 px east of a 3 px line',
+      );
+      expect(_rgba(px, 400, 370, 50), [
+        255,
+        0,
+        0,
+        255,
+      ], reason: 'beyond max range: still drawn');
+    },
+  );
 
-  testWidgets('renders KTBW P94 with state and county overlays', (tester) async {
+  testWidgets('renders KTBW P94 with state and county overlays', (
+    tester,
+  ) async {
     final file = File(_p94Fixture).absolute;
     final key = GlobalKey();
     await tester.pumpWidget(
@@ -174,7 +230,8 @@ void main() {
     expect(white, greaterThan(300), reason: 'state outlines should be visible');
 
     final png = await _capture(tester, key, ui.ImageByteFormat.png);
-    final out = File('build/radar_p94_overlays.png')..createSync(recursive: true);
+    final out = File('build/radar_p94_overlays.png')
+      ..createSync(recursive: true);
     out.writeAsBytesSync(png.buffer.asUint8List());
     debugPrint('wrote ${out.absolute.path} ($white white px)');
   });
@@ -192,25 +249,39 @@ void main() {
     });
 
     for (final (pxPerKm, layers) in [(0.51, 4), (0.36, 2)]) {
-      testWidgets('$pxPerKm px/km: $layers layers, < 30,000 segments, < 4 ms', (tester) async {
+      testWidgets('$pxPerKm px/km: $layers layers, < 30,000 segments, < 4 ms', (
+        tester,
+      ) async {
         // Centred on the radar; 460 km fills the shorter side at zoom 1.
         final base = canvas.shortestSide / 2 / 460;
         final zoom = pxPerKm / base;
-        final view = Matrix4.translationValues(canvas.width / 2 * (1 - zoom), canvas.height / 2 * (1 - zoom), 0)
-          ..multiply(Matrix4.diagonal3Values(zoom, zoom, 1));
+        final view = Matrix4.translationValues(
+          canvas.width / 2 * (1 - zoom),
+          canvas.height / 2 * (1 - zoom),
+          0,
+        )..multiply(Matrix4.diagonal3Values(zoom, zoom, 1));
         final geometry = RadarGeometry.fromView(canvas, 460, view);
         expect(geometry.pxPerKm, closeTo(pxPerKm, 1e-9));
 
-        final visible = [for (final o in overlays) if (o.style.visibleAt(pxPerKm)) o];
+        final visible = [
+          for (final o in overlays)
+            if (o.style.visibleAt(pxPerKm)) o,
+        ];
         expect(visible, hasLength(layers));
         var segments = 0;
         for (final o in visible) {
           final n = o.segmentsFor(geometry, canvas).length ~/ 4;
-          debugPrint('  ${o.style.asset.split('/').last}: level ${o.lastLevel}, $n segments');
+          debugPrint(
+            '  ${o.style.asset.split('/').last}: level ${o.lastLevel}, $n segments',
+          );
           segments += n;
         }
 
-        final painter = OverlayPainter(overlays: overlays, maxRangeKm: 460, view: ValueNotifier(view));
+        final painter = OverlayPainter(
+          overlays: overlays,
+          maxRangeKm: 460,
+          view: ValueNotifier(view),
+        );
         final record = <int>[], raster = <int>[];
         for (var i = 0; i < 30; i++) {
           final recorder = ui.PictureRecorder();
@@ -219,7 +290,9 @@ void main() {
           final picture = recorder.endRecording();
           record.add(watch.elapsedMicroseconds);
           // Rasterise too: the stroke count is what the GPU pays for.
-          final image = await tester.runAsync(() => picture.toImage(canvas.width.toInt(), canvas.height.toInt()));
+          final image = await tester.runAsync(
+            () => picture.toImage(canvas.width.toInt(), canvas.height.toInt()),
+          );
           raster.add(watch.elapsedMicroseconds);
           image!.dispose();
           picture.dispose();
@@ -231,7 +304,9 @@ void main() {
           final recorder = ui.PictureRecorder();
           Canvas(recorder);
           final picture = recorder.endRecording();
-          final image = await tester.runAsync(() => picture.toImage(canvas.width.toInt(), canvas.height.toInt()));
+          final image = await tester.runAsync(
+            () => picture.toImage(canvas.width.toInt(), canvas.height.toInt()),
+          );
           empty.add(watch.elapsedMicroseconds);
           image!.dispose();
           picture.dispose();
@@ -252,7 +327,12 @@ void main() {
 List<int> _rgba(ByteData data, int width, int x, int y) =>
     data.buffer.asUint8List((y * width + x) * 4, 4).toList();
 
-Future<void> _pumpRadar(WidgetTester tester, GlobalKey key, String path, double side) async {
+Future<void> _pumpRadar(
+  WidgetTester tester,
+  GlobalKey key,
+  String path,
+  double side,
+) async {
   await tester.pumpWidget(
     Center(
       child: RepaintBoundary(
@@ -269,15 +349,22 @@ Future<void> _waitForRadar(WidgetTester tester) async {
     (w) => w is CustomPaint && w.painter is RadarPainter,
   );
   for (var i = 0; i < 400 && painted.evaluate().isEmpty; i++) {
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 25)),
+    );
     await tester.pump();
   }
   expect(painted, findsOneWidget, reason: 'radar layer never loaded');
   await tester.pump();
 }
 
-Future<ByteData> _capture(WidgetTester tester, GlobalKey key, ui.ImageByteFormat format) async {
-  final boundary = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+Future<ByteData> _capture(
+  WidgetTester tester,
+  GlobalKey key,
+  ui.ImageByteFormat format,
+) async {
+  final boundary =
+      key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
   final data = await tester.runAsync(() async {
     final image = await boundary.toImage(pixelRatio: 1);
     try {

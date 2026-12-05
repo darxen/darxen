@@ -2,7 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart' show PlatformInt64, PlatformInt64Util;
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
+    show PlatformInt64, PlatformInt64Util;
 import 'package:http/http.dart' as http;
 
 import 'clock.dart';
@@ -37,7 +38,13 @@ abstract interface class WarningStore {
 
   /// The most severe warning at [epoch] whose polygon holds the point
   /// ([xKm], [yKm]) from the radar.
-  WarningDetail? hitTest(int epoch, double siteLat, double siteLon, double xKm, double yKm);
+  WarningDetail? hitTest(
+    int epoch,
+    double siteLat,
+    double siteLon,
+    double xKm,
+    double yKm,
+  );
 }
 
 /// [WarningStore] on the Rust side.
@@ -49,8 +56,10 @@ class RustWarningStore implements WarningStore {
   static PlatformInt64 _t(int epoch) => PlatformInt64Util.from(epoch);
 
   @override
-  String historyUrl(int startEpoch, int endEpoch) =>
-      rust.nwsWarningHistoryUrl(startEpoch: _t(startEpoch), endEpoch: _t(endEpoch));
+  String historyUrl(int startEpoch, int endEpoch) => rust.nwsWarningHistoryUrl(
+    startEpoch: _t(startEpoch),
+    endEpoch: _t(endEpoch),
+  );
 
   @override
   String activeUrl() => rust.nwsActiveWarningsUrl();
@@ -72,8 +81,19 @@ class RustWarningStore implements WarningStore {
       _set.activeAt(epochSecs: _t(epoch), siteLat: siteLat, siteLon: siteLon);
 
   @override
-  WarningDetail? hitTest(int epoch, double siteLat, double siteLon, double xKm, double yKm) =>
-      _set.hitTest(epochSecs: _t(epoch), siteLat: siteLat, siteLon: siteLon, xKm: xKm, yKm: yKm);
+  WarningDetail? hitTest(
+    int epoch,
+    double siteLat,
+    double siteLon,
+    double xKm,
+    double yKm,
+  ) => _set.hitTest(
+    epochSecs: _t(epoch),
+    siteLat: siteLat,
+    siteLon: siteLon,
+    xKm: xKm,
+    yKm: yKm,
+  );
 }
 
 /// The `User-Agent` the NWS API asks clients for. Browsers don't let pages
@@ -106,7 +126,10 @@ class WarningFeed {
   }) : _client = client ?? http.Client(),
        _headers =
            headers ??
-           {'Accept': 'application/geo+json', if (!kIsWeb) 'User-Agent': warningUserAgent};
+           {
+             'Accept': 'application/geo+json',
+             if (!kIsWeb) 'User-Agent': warningUserAgent,
+           };
 
   final WarningStore store;
   final http.Client _client;
@@ -167,7 +190,8 @@ class WarningFeed {
     _startPolling();
     if (iemOnly) return _history = _fetchIemSpan(oldestEpoch, newestEpoch);
     final covered = _coveredFrom;
-    if (covered != null && oldestEpoch >= covered) return _history ?? Future.value();
+    if (covered != null && oldestEpoch >= covered)
+      return _history ?? Future.value();
     _coveredFrom = oldestEpoch;
     return _history = _fetchHistory(oldestEpoch - historyLead.inSeconds);
   }
@@ -216,7 +240,10 @@ class WarningFeed {
   /// the samples not fetched before.
   Future<void> _fetchIemSpan(int from, int to) async {
     final step = iemSample.inSeconds;
-    final times = <int>{for (var t = from - from % step; t < to; t += step) t, to}.difference(_iemSampled);
+    final times = <int>{
+      for (var t = from - from % step; t < to; t += step) t,
+      to,
+    }.difference(_iemSampled);
     var fetched = false;
     for (final t in times.toList()..sort()) {
       if (_disposed) return;
@@ -313,7 +340,13 @@ class WarningLayer extends ChangeNotifier {
   }
 
   /// The warning at a point, if the layer is shown.
-  WarningDetail? hitTest(int epoch, double siteLat, double siteLon, double xKm, double yKm) {
+  WarningDetail? hitTest(
+    int epoch,
+    double siteLat,
+    double siteLon,
+    double xKm,
+    double yKm,
+  ) {
     if (!_visible) return null;
     try {
       return store.hitTest(epoch, siteLat, siteLon, xKm, yKm);
@@ -333,14 +366,19 @@ class WarningLayer extends ChangeNotifier {
 
 /// Makes a [WarningLayer] available to the viewports below.
 class WarningScope extends InheritedNotifier<WarningLayer> {
-  const WarningScope({super.key, required WarningLayer layer, required super.child}) : super(notifier: layer);
+  const WarningScope({
+    super.key,
+    required WarningLayer layer,
+    required super.child,
+  }) : super(notifier: layer);
 
   /// The layer, rebuilding [context] when it changes.
   static WarningLayer? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<WarningScope>()?.notifier;
 
   /// The layer, without a dependency.
-  static WarningLayer? read(BuildContext context) => context.getInheritedWidgetOfExactType<WarningScope>()?.notifier;
+  static WarningLayer? read(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<WarningScope>()?.notifier;
 }
 
 /// `2 tornado · 3 severe`: the warnings in [shapes] counted by kind, most
@@ -350,12 +388,16 @@ String? warningSummary(Iterable<WarningShape> shapes) {
   final byKind = <String, (int, Set<String>)>{};
   var iem = false;
   for (final s in shapes) {
-    final entry = byKind.putIfAbsent(s.shortName, () => (s.severity, <String>{}));
+    final entry = byKind.putIfAbsent(
+      s.shortName,
+      () => (s.severity, <String>{}),
+    );
     entry.$2.add(s.key);
     iem |= s.source == 'IEM';
   }
   if (byKind.isEmpty) return null;
-  final kinds = byKind.entries.toList()..sort((a, b) => b.value.$1.compareTo(a.value.$1));
+  final kinds = byKind.entries.toList()
+    ..sort((a, b) => b.value.$1.compareTo(a.value.$1));
   final text = kinds.map((e) => '${e.value.$2.length} ${e.key}').join(' · ');
   return iem ? '$text (IEM)' : text;
 }
