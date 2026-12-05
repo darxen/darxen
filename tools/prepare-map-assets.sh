@@ -33,5 +33,5 @@ for layer in cities hways maj_riv; do
   tar -xzf "$archives/noaa/$layer.tar.gz" -C "$work/$layer" --no-same-owner --no-same-permissions
 done
 
-cargo run --release --manifest-path "$repo/Cargo.toml" -p darxen_mapprep -- \
+cargo run --release --manifest-path "$repo/Cargo.toml" -p darxen_mapprep --bin darxen_mapprep -- \
   "$work" "$repo/app/assets/shapefiles"
