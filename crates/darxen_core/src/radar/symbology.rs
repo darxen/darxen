@@ -12,16 +12,24 @@
 //!   encoded like `0xAF1F`. Used by composite reflectivity (37, 38), echo tops
 //!   (41), VIL (57) and layer reflectivity (66, 67, 90).
 //!
+//! The graphic packets of the storm-cell products (text, symbols, vectors,
+//! storm IDs, hail, mesocyclones, TVSs, tracks) are decoded by
+//! [`super::graphic`] into [`Symbology::graphics`].
+//!
 //! Any other packet code ends decoding of its *layer*: several packet types
 //! (`0xAF1F`, the raster packets) carry no length field, so an unknown
 //! packet's end can't be found and the enclosing layer is the only boundary
 //! that can be skipped safely. Skipped codes are reported in
-//! [`Symbology::skipped_packets`] instead of failing the parse.
+//! [`Symbology::skipped_packets`] instead of failing the parse, as are the
+//! graphic packets that are read past but not kept (wind barbs, cell trends).
 
 use byteorder::{BigEndian, ByteOrder};
 use smallvec::SmallVec;
 
-use super::ParseError;
+use super::{
+    graphic::{self, GraphicPacket},
+    ParseError,
+};
 
 /// Packet code of the 16-level RLE radial packet.
 pub const PACKET_RADIAL_RLE: u16 = 0xAF1F;
@@ -156,7 +164,10 @@ pub struct Symbology {
     pub radials: Vec<RadialData>,
     /// Raster packets, in file order.
     pub rasters: Vec<RasterGrid>,
-    /// Packet codes that were not decoded; each one ended decoding of its layer.
+    /// Graphic packets (storm products), in file order.
+    pub graphics: Vec<GraphicPacket>,
+    /// Packet codes that were not decoded: an unknown one ended decoding of
+    /// its layer; a known graphic one (wind barbs, cell trends) was passed.
     pub skipped_packets: SmallVec<[u16; 4]>,
 }
 
@@ -193,6 +204,16 @@ pub fn decode(message: &[u8], offset_halfwords: u32) -> Result<Symbology, ParseE
                     .radials
                     .push(decode_radial_packet(&mut layer, RadialEncoding::Digital256Level)?),
                 code if PACKET_RASTER.contains(&code) => symbology.rasters.push(decode_raster_packet(&mut layer)?),
+                code if graphic::handles(code) => {
+                    let mut decoded = Vec::new();
+                    graphic::decode_packet(code, &mut layer, &mut decoded)?;
+                    for d in decoded {
+                        match d {
+                            graphic::Decoded::Packet(p) => symbology.graphics.push(p),
+                            graphic::Decoded::Skipped(code) => symbology.skipped_packets.push(code),
+                        }
+                    }
+                }
                 unsupported => {
                     symbology.skipped_packets.push(unsupported);
                     break;
@@ -297,7 +318,7 @@ pub fn unpack_rle(rle: &[u8], out: &mut [u8]) {
 
 /// Bounds-checked big-endian reader over a borrowed slice.
 #[derive(Debug, Clone, Copy)]
-struct Reader<'a> {
+pub(crate) struct Reader<'a> {
     buf: &'a [u8],
     /// Absolute offset of `buf[0]` within the message, for error reporting.
     base: usize,
@@ -305,7 +326,7 @@ struct Reader<'a> {
 
 impl<'a> Reader<'a> {
     /// Creates a reader starting at `offset` within `buf`.
-    fn at(buf: &'a [u8], offset: usize) -> Result<Self, ParseError> {
+    pub(crate) fn at(buf: &'a [u8], offset: usize) -> Result<Self, ParseError> {
         let rest = buf.get(offset..).ok_or(ParseError::Truncated {
             offset,
             needed: 0,
@@ -317,13 +338,26 @@ impl<'a> Reader<'a> {
         })
     }
 
+    /// Absolute offset of the next byte within the message.
+    pub(crate) fn offset(&self) -> usize {
+        self.base
+    }
+
+    /// Consumes and returns every remaining byte.
+    pub(crate) fn rest(&mut self) -> &'a [u8] {
+        let rest = self.buf;
+        self.base += rest.len();
+        self.buf = &[];
+        rest
+    }
+
     /// True when no bytes remain.
-    fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.buf.is_empty()
     }
 
     /// Consumes and returns the next `n` bytes.
-    fn bytes(&mut self, n: usize) -> Result<&'a [u8], ParseError> {
+    pub(crate) fn bytes(&mut self, n: usize) -> Result<&'a [u8], ParseError> {
         if n > self.buf.len() {
             return Err(ParseError::Truncated {
                 offset: self.base,
@@ -338,7 +372,7 @@ impl<'a> Reader<'a> {
     }
 
     /// Consumes `n` bytes and returns a reader bounded to them.
-    fn sub(&mut self, n: usize) -> Result<Reader<'a>, ParseError> {
+    pub(crate) fn sub(&mut self, n: usize) -> Result<Reader<'a>, ParseError> {
         let base = self.base;
         Ok(Reader {
             buf: self.bytes(n)?,
@@ -347,22 +381,22 @@ impl<'a> Reader<'a> {
     }
 
     /// Reads a big-endian `u16`.
-    fn u16(&mut self) -> Result<u16, ParseError> {
+    pub(crate) fn u16(&mut self) -> Result<u16, ParseError> {
         self.bytes(2).map(BigEndian::read_u16)
     }
 
     /// Reads a big-endian `i16`.
-    fn i16(&mut self) -> Result<i16, ParseError> {
+    pub(crate) fn i16(&mut self) -> Result<i16, ParseError> {
         self.bytes(2).map(BigEndian::read_i16)
     }
 
     /// Reads a big-endian `u32`.
-    fn u32(&mut self) -> Result<u32, ParseError> {
+    pub(crate) fn u32(&mut self) -> Result<u32, ParseError> {
         self.bytes(4).map(BigEndian::read_u32)
     }
 
     /// Consumes a `-1` (0xFFFF) divider.
-    fn divider(&mut self) -> Result<(), ParseError> {
+    pub(crate) fn divider(&mut self) -> Result<(), ParseError> {
         let offset = self.base;
         match self.u16()? {
             DIVIDER => Ok(()),

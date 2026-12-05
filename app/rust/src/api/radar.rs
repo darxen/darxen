@@ -178,16 +178,20 @@ pub fn parse_radar_file(path: String) -> Result<RadarFrame, String> {
     if path.starts_with(MOCK_PATH_PREFIX) {
         return Ok(mock_radar_frame());
     }
-    if path.starts_with(WEB_CACHE_PREFIX) {
-        let bytes = web_frames(|frames| frames.get(&path).cloned())
-            .ok_or_else(|| format!("{path}: not in the web cache (evicted?)"))?;
-        return parse_radar_bytes(bytes.to_vec()).map_err(|e| format!("{path}: {e}"));
-    }
     if path.get(..LIVE_URI_SCHEME.len()).is_some_and(|s| s.eq_ignore_ascii_case(LIVE_URI_SCHEME)) {
         return load_live(&path).map_err(|e| format!("{path}: {e}"));
     }
-    let bytes = std::fs::read(&path).map_err(|e| format!("reading {path}: {e}"))?;
-    parse_radar_bytes(bytes).map_err(|e| format!("{path}: {e}"))
+    parse_radar_bytes(read_frame_bytes(&path)?).map_err(|e| format!("{path}: {e}"))
+}
+
+/// A cached file's bytes: one the web watcher holds in memory
+/// ([`WEB_CACHE_PREFIX`]), else one on disk.
+pub(crate) fn read_frame_bytes(path: &str) -> Result<Vec<u8>, String> {
+    if path.starts_with(WEB_CACHE_PREFIX) {
+        return web_frames(|frames| frames.get(path).map(|b| b.to_vec()))
+            .ok_or_else(|| format!("{path}: not in the web cache (evicted?)"));
+    }
+    std::fs::read(path).map_err(|e| format!("reading {path}: {e}"))
 }
 
 /// Decodes an in-memory Level III file into a [`RadarFrame`].

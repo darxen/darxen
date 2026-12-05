@@ -436,14 +436,14 @@ fn digital_radial_shorter_than_bin_count_is_zero_filled() {
 
 #[test]
 fn unknown_packet_skips_only_its_layer() {
-    let unknown_layer = Bytes::new().u16(0x0001).u16(4).raw(&[0, 0, 0, 0]).0;
+    let unknown_layer = Bytes::new().u16(0x0099).u16(4).raw(&[0, 0, 0, 0]).0;
     let radial_layer = rle_packet(0, 2, &[(0, 10, &[0x23, 0x00])]);
     let sym = symbology_block(&[unknown_layer, radial_layer]);
     let product = radar::parse(&message(0, 0, &sym)).unwrap();
 
     let symbology = product.symbology.unwrap();
     assert_eq!(symbology.layer_count, 2);
-    assert_eq!(symbology.skipped_packets.as_slice(), &[0x0001]);
+    assert_eq!(symbology.skipped_packets.as_slice(), &[0x0099]);
     assert_eq!(symbology.radials.len(), 1);
     assert_eq!(symbology.radials[0].levels, vec![3, 3]);
 }

@@ -9,7 +9,8 @@
 //!               [--shot NAME] [--cache-dir DIR] [options]
 //!
 //! options: [--size WxH] [--zoom Z] [--center-km EAST,NORTH] [--overlays-dir DIR]
-//!          [--warnings FILE.json | --live-warnings] [--no-annotations] [--no-legend] [--sails] [--time utc|local|both]
+//!          [--warnings FILE.json | --live-warnings] [--storms] [--no-annotations] [--no-legend] [--sails]
+//!          [--time utc|local|both]
 //!          [--velocity-units kt|mps|mph]
 //!          [--frame-index I] [--delay MS] [--last-delay MS] [--speed X]
 //! ```
@@ -56,6 +57,11 @@
 //! first scan, so warnings issued earlier are included). Outlines are drawn
 //! in the app's colours over the map, with its dark casing (the app's faint
 //! fill for emphasized warnings is left out).
+//!
+//! **Storms.** `--storms` (with `--live` or `--archive`) fetches the storm
+//! cell products beside the loop (58 STI, 59 HI, 141 MD, 61 TVS) and draws
+//! each frame's volume: cells with their past tracks and forecasts, hail
+//! markers, mesocyclones and TVSs, as the app does (without the IDs).
 
 use std::{
     path::{Path, PathBuf},
@@ -83,17 +89,19 @@ use darxen_fetch::{
 };
 use darxen_core::{
     overlay::{MapExtent, RadarProjection},
+    storms::{scene_for_volume, StormProduct, StormScene},
     warnings::{self, WARNING_CASING, WarningTimeline},
 };
 use darxen_render::{
     FrameLines, FrameOptions, LineStyle, MapDetail, Overlay, RenderError, Renderer, View, animation::render_animation,
     annotate::draw_annotations, encode_png, standard_layers,
+    storms::{storm_lines, StormLayers},
 };
 
 const USAGE: &str = "usage: darxen-render (<level3-file>... | <directory> | --live SITE [--product PRODUCT] \
 [--frames N] [--cache-dir DIR] | --archive EVENT_DIR [--site SITE] [--at TIME] [--product PRODUCT] [--frames N] \
 [--shot NAME]) [-o out.png|out.gif] [--size WxH] [--zoom Z] [--center-km EAST,NORTH] \
-[--overlays-dir DIR] [--warnings FILE.json | --live-warnings] [--no-annotations] [--no-legend] [--sails] [--time utc|local|both] [--velocity-units kt|mps|mph] \
+[--overlays-dir DIR] [--warnings FILE.json | --live-warnings] [--storms] [--no-annotations] [--no-legend] [--sails] [--time utc|local|both] [--velocity-units kt|mps|mph] \
 [--frame-index I] [--delay MS] [--last-delay MS] [--speed X]";
 
 #[derive(Debug, PartialEq)]
@@ -134,6 +142,8 @@ struct Args {
     view: View,
     overlays_dir: Option<PathBuf>,
     warnings: Option<WarningInput>,
+    /// Draw the storm cell products' detections.
+    storms: bool,
     /// `None` with `--no-annotations`.
     annotations: Option<AnnotationConfig>,
     /// Render only this frame of a loop (0 = oldest).
@@ -149,6 +159,7 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
     let mut view = View::default();
     let mut overlays_dir = None;
     let mut warnings = None;
+    let mut storms = false;
     let mut annotations = Some(());
     let mut config = AnnotationConfig::default();
     let (mut live, mut product, mut cache_dir, mut frames) = (None, None, None, None);
@@ -205,6 +216,7 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
                     _ => WarningInput::Live,
                 });
             }
+            "--storms" => storms = true,
             "--live" => live = Some(value(&arg)?),
             "--archive" => archive = Some(PathBuf::from(value(&arg)?)),
             "--at" => {
@@ -334,6 +346,9 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
             frames: frames.unwrap_or(1),
         },
     };
+    if storms && matches!(input, Input::Paths(_)) {
+        return Err("--storms needs --live or --archive: the storm products are fetched beside the loop".into());
+    }
     let annotations = annotations.map(|()| config);
     Ok(Args {
         input,
@@ -343,6 +358,7 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
         view,
         overlays_dir,
         warnings,
+        storms,
         annotations,
         frame_index,
         timing,
@@ -443,19 +459,87 @@ fn resolve(input: &Input) -> Result<Resolved, String> {
             cache_dir,
             frames: wanted,
         } => {
-            // A cache of its own: replayed scans stay out of the live one.
-            let config = CacheConfig {
-                max_files_per_sync: (*wanted).max(15),
-                ..CacheConfig::new(cache_dir.join("archive").join(&event.slug))
-            };
-            let at = *at;
-            let cache = RadarCache::new(config, ArchiveRemote::new(event.clone()))
-                .with_clock(Arc::new(move || at))
-                .forgetting_future();
+            let cache = archive_cache(event, *at, cache_dir, *wanted);
             eprintln!("{source}: {} at {}", event.title, at.format("%Y-%m-%d %H:%MZ"));
             sync_frames(&cache, source, *wanted)
         }
     }
+}
+
+/// An archived event's cache, as live at `at`: one of its own, so replayed
+/// scans stay out of the live one.
+fn archive_cache(event: &ReplayEvent, at: DateTime<Utc>, cache_dir: &Path, wanted: usize) -> RadarCache<ArchiveRemote> {
+    let config = CacheConfig {
+        max_files_per_sync: wanted.max(15),
+        ..CacheConfig::new(cache_dir.join("archive").join(&event.slug))
+    };
+    RadarCache::new(config, ArchiveRemote::new(event.clone())).with_clock(Arc::new(move || at)).forgetting_future()
+}
+
+/// The storm scenes of the loop's volumes (and two before), oldest first,
+/// with their volume starts: the four storm products synced beside the loop.
+fn load_storms(input: &Input, frames: usize) -> Result<Vec<(i64, StormScene)>, String> {
+    let wanted = frames + 2;
+    let files = match input {
+        Input::Paths(_) => return Err("--storms needs --live or --archive".into()),
+        Input::Live { source, cache_dir, .. } => {
+            storm_files(&RadarCache::nws(CacheConfig::new(cache_dir)), source.site(), wanted)
+        }
+        Input::Archive { event, source, at, cache_dir, .. } => {
+            storm_files(&archive_cache(event, *at, cache_dir, wanted), source.site(), wanted)
+        }
+    };
+    // Each volume's products, decoded.
+    let mut volumes: std::collections::BTreeMap<i64, [Option<radar::Level3Product>; 4]> = Default::default();
+    for (kind, path) in files {
+        let product = std::fs::read(&path)
+            .map_err(|e| e.to_string())
+            .and_then(|bytes| radar::parse(&bytes).map_err(|e| e.to_string()));
+        match product {
+            Ok(product) => {
+                let Some(volume) = product.description.volume_scan_timestamp() else { continue };
+                let slot = StormProduct::ALL.iter().position(|&p| p == kind).unwrap_or(0);
+                volumes.entry(volume.timestamp()).or_default()[slot] = Some(product);
+            }
+            Err(e) => eprintln!("warning: {}: {e}", path.display()),
+        }
+    }
+    let scenes: Vec<(i64, StormScene)> = volumes
+        .into_iter()
+        .map(|(volume, [sti, hail, meso, tvs])| {
+            (volume, StormScene::from_products(sti.as_ref(), hail.as_ref(), meso.as_ref(), tvs.as_ref()))
+        })
+        .collect();
+    eprintln!(
+        "storms: {} volumes, {} cells in the newest",
+        scenes.len(),
+        scenes.last().map_or(0, |(_, s)| s.cells.len())
+    );
+    Ok(scenes)
+}
+
+/// The newest `wanted` files of each storm product at `site`.
+fn storm_files<R: RadarRemote>(cache: &RadarCache<R>, site: &str, wanted: usize) -> Vec<(StormProduct, PathBuf)> {
+    let mut out = Vec::new();
+    for kind in StormProduct::ALL {
+        let source = match SourceId::new(site, kind.alias()) {
+            Ok(source) => source,
+            Err(e) => {
+                eprintln!("warning: {e}");
+                continue;
+            }
+        };
+        match cache.sync(&source, wanted) {
+            Ok(report) => {
+                for e in &report.errors {
+                    eprintln!("warning: {source}: {e}");
+                }
+                out.extend(report.frames.into_iter().map(|f| (kind, f.path)));
+            }
+            Err(e) => eprintln!("warning: {source}: {e}"),
+        }
+    }
+    out
 }
 
 /// The newest `wanted` scans of `source` through `cache`.
@@ -584,7 +668,20 @@ fn run(args: Args) -> Result<(), String> {
         None => None,
         Some(input) => Some(load_warnings(input, first, last, matches!(args.input, Input::Archive { .. }))?),
     };
-    let frame_lines = |raster: &RadarRaster| timeline.as_ref().map_or_else(Vec::new, |t| warning_lines(t, raster));
+    let scenes = if args.storms { load_storms(&args.input, frames.len())? } else { Vec::new() };
+    let volumes: Vec<i64> = scenes.iter().map(|(v, _)| *v).collect();
+    let (width, height, view) = (args.width, args.height, args.view);
+    // A frame's lines (warnings, then storms above them), and how many
+    // warnings they hold.
+    let frame_lines = |raster: &RadarRaster| {
+        let mut lines = timeline.as_ref().map_or_else(Vec::new, |t| warning_lines(t, raster));
+        let warnings = lines.len();
+        if let Some(i) = scene_for_volume(raster.metadata.volume_scan_epoch, &volumes) {
+            let px_per_km = view.geometry(width, height, raster.max_range_km).px_per_km;
+            lines.extend(storm_lines(&scenes[i].1, px_per_km, StormLayers::default()));
+        }
+        (lines, warnings)
+    };
     let mut drawn_warnings = 0;
     let renderer = Renderer::new().map_err(|e| e.to_string())?;
     let options = FrameOptions::new(args.width, args.height).with_view(args.view);
@@ -632,8 +729,8 @@ fn run(args: Args) -> Result<(), String> {
             &options,
             &delays,
             |_, raster| {
-                let lines = frame_lines(raster);
-                drawn_warnings = drawn_warnings.max(lines.len());
+                let (lines, warnings) = frame_lines(raster);
+                drawn_warnings = drawn_warnings.max(warnings);
                 lines
             },
             &mut decorate,
@@ -655,8 +752,8 @@ fn run(args: Args) -> Result<(), String> {
                 Some(renderer.prepare_site(raster.site_lat, raster.site_lon, detail, &overlays).map_err(|e| e.to_string())?)
             }
         };
-        let lines = frame_lines(&raster);
-        drawn_warnings = lines.len();
+        let (lines, warnings) = frame_lines(&raster);
+        drawn_warnings = warnings;
         let mut rgba = renderer
             .render_prepared_with_lines_rgba(&sweep, site.as_ref(), &lines, &options)
             .map_err(|e| e.to_string())?;

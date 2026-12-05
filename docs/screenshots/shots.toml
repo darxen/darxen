@@ -20,6 +20,7 @@
 #   center-km    [east, north] of the radar, the view's centre
 #   frames       a loop of this many scans (render: an animated GIF)
 #   warnings     false: no warning polygons (render; IEM's, at the time)
+#   storms       false: no storm cells, tracks, hail, mesocyclones or TVSs
 #   annotations  false: no info boxes (render)
 #   legend       false: no colour legend (render)
 #   views        ["render", "app"] by default

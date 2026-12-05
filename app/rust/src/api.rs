@@ -7,5 +7,6 @@ pub mod radar;
 pub mod replay;
 pub mod sites;
 pub mod status;
+pub mod storms;
 pub mod web_live;
 pub mod warnings;

@@ -46,6 +46,7 @@ pub mod animation;
 pub mod annotate;
 mod gpu;
 mod map;
+pub mod storms;
 
 use darxen_core::{
     overlay::{MapExtent, OverlayError, DEFAULT_LOD_TOLERANCES_KM},

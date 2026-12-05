@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../src/rust/api/products.dart';
 import 'loop_control_bar.dart' show kLoopBarColor, kLoopBarDivider;
 import 'radar_source_controller.dart';
+import 'storm_layers_menu.dart';
 
 const kProductBarHeight = 44.0;
 
@@ -115,6 +116,8 @@ class ProductToolbar extends StatelessWidget {
                       ?radarChip,
                       ProductMenu(controller: controller),
                       TiltMenu(controller: controller),
+                      const Spacer(),
+                      const StormLayersMenu(),
                     ],
                   );
                 }
@@ -139,6 +142,7 @@ class ProductToolbar extends StatelessWidget {
                     MoreProductsMenu(controller: controller),
                     const Spacer(),
                     TiltMenu(controller: controller),
+                    const StormLayersMenu(),
                     const SizedBox(width: 6),
                   ],
                 );

@@ -58,6 +58,10 @@
   - tornado, severe thunderstorm, flash flood, extreme wind, snow squall and special marine warning polygons from the NWS API;
   - each loop frame shows the warnings in effect at its scan time, so polygons appear, shrink and disappear as the loop plays;
   - tap a polygon for the warning's text, and `W` hides the layer.
+- **Storm cells:**
+  - the radar's own storm tracking: each cell's past track and 15-minute forecasts, hail markers, mesocyclones and tornado vortex signatures;
+  - every loop frame shows the detections of its own volume scan;
+  - tap a cell for its movement, the next town in its path, its hail and rotation, and the radar's table rows about it; `K` or the toolbar's storm menu hides the layer or its parts.
 - **Radar status and outage notices:**
   - each radar's own free text messages (planned maintenance, outages, back in service) and its general status (operate, standby, mode, VCP);
   - sites with a notice in the last day get a `!` badge on the map, and the site tooltip shows the notice and the scan mode;
@@ -78,7 +82,7 @@
   - `darxen-archive` downloads notable storms (Ian, Milton, Moore, Mayfield, …) from the public NOAA archive mirrors on AWS and Google Cloud;
   - the app and `darxen-render` open one at its own time, with the toolbar, tilts, site switching, the loop and IEM's warnings working as they would live, and a simulated clock that can stand still or run faster;
   - replayed data carries an "Archive" tag, so it can't pass for live.
-- **Headless CLI renderer:** `darxen-render` draws any product, a directory of products, or a live site to a PNG, or a loop to an animated GIF, on the GPU with `wgpu`, with warning polygons from a saved file or the NWS API.
+- **Headless CLI renderer:** `darxen-render` draws any product, a directory of products, or a live site to a PNG, or a loop to an animated GIF, on the GPU with `wgpu`, with warning polygons from a saved file or the NWS API, and storm cells (`--storms`).
 - **Everywhere:**
   - Linux desktop and Android;
   - **Android Auto**, in the car app weather category;

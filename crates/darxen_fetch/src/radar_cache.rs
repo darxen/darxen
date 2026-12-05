@@ -152,12 +152,22 @@ impl<R: RadarRemote> RadarCache<R> {
 
     /// The newest cached frame, without touching the network.
     pub fn latest_cached(&self, source: &SourceId) -> Result<Option<CachedFrame>, FetchError> {
+        if self.forgets_future {
+            return Ok(self.cached_frames(source)?.pop());
+        }
         self.disk.latest(source)
     }
 
-    /// Every cached frame, oldest first, without touching the network.
+    /// Every cached frame, oldest first, without touching the network. A
+    /// replay ([`Self::forgetting_future`]) leaves out the scans after its
+    /// clock, which its next sync deletes.
     pub fn cached_frames(&self, source: &SourceId) -> Result<Vec<CachedFrame>, FetchError> {
-        self.disk.frames(source)
+        let mut frames = self.disk.frames(source)?;
+        if self.forgets_future {
+            let now = self.now();
+            frames.retain(|f| f.scan_time <= now);
+        }
+        Ok(frames)
     }
 
     /// The newest frame: from the cache if it was checked within

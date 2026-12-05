@@ -5,14 +5,17 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import '../src/rust/api/overlay.dart' show CityPoint;
 import '../src/rust/api/radar.dart';
 import '../src/site_status.dart';
+import '../src/storm_feed.dart';
 import '../src/warning_feed.dart';
 import 'city_painter.dart';
 import 'location_layer.dart';
 import 'overlay_painter.dart';
 import 'radar_geometry.dart';
 import 'site_layer.dart';
+import 'storm_painter.dart';
 import 'sweep_cache.dart';
 import 'warning_painter.dart';
 
@@ -38,6 +41,7 @@ class RadarView extends StatefulWidget {
     this.view,
     this.viewRangeKm,
     this.onFrame,
+    this.onCities,
     this.sweeps,
     this.showSweep = true,
     this.mapCenter,
@@ -86,6 +90,10 @@ class RadarView extends StatefulWidget {
 
   /// Called with each newly decoded frame once it is on screen.
   final ValueChanged<RadarFrame>? onFrame;
+
+  /// Called with the cities around the radar (km from it) whenever the
+  /// map's site changes; empty without a city layer.
+  final ValueChanged<List<CityPoint>>? onCities;
 
   @override
   State<RadarView> createState() => _RadarViewState();
@@ -216,6 +224,7 @@ class _RadarViewState extends State<RadarView> {
         if (newSite != null) {
           _site?.dispose();
           _site = newSite;
+          widget.onCities?.call(newSite.cities?.cities ?? const []);
         }
         _error = null;
       });
@@ -252,6 +261,7 @@ class _RadarViewState extends State<RadarView> {
       setState(() {
         _site?.dispose();
         _site = loaded;
+        widget.onCities?.call(loaded.cities?.cities ?? const []);
         _error = null;
       });
     } catch (error) {
@@ -276,6 +286,16 @@ class _RadarViewState extends State<RadarView> {
     final shapes = layer.shapesAt(frame.info.volumeScanEpoch.toInt(), frame.siteLat, frame.siteLon);
     if (shapes.isEmpty) return null;
     return WarningPainter(shapes: shapes, maxRangeKm: maxRangeKm, view: widget.view);
+  }
+
+  /// The storm scene of [sweep]'s volume, when a [StormScope] above shows
+  /// one.
+  StormPainter? _stormPainter(RadarSweepResource? sweep, double maxRangeKm) {
+    final layer = StormScope.maybeOf(context);
+    if (layer == null || sweep == null || !widget.showSweep) return null;
+    final scene = layer.sceneFor(sweep.frame.info.volumeScanEpoch.toInt());
+    if (scene == null) return null;
+    return StormPainter(scene: scene, layers: layer.layers, maxRangeKm: maxRangeKm, view: widget.view);
   }
 
   @override
@@ -335,6 +355,14 @@ class _RadarViewState extends State<RadarView> {
           child: CustomPaint(
             key: const Key('warningLayer'),
             painter: _warningPainter(sweep, maxRangeKm),
+            size: Size.infinite,
+          ),
+        ),
+        // The storm cells of the frame's volume, above the warnings.
+        RepaintBoundary(
+          child: CustomPaint(
+            key: const Key('stormLayer'),
+            painter: _stormPainter(sweep, maxRangeKm),
             size: Size.infinite,
           ),
         ),

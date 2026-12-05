@@ -10,6 +10,7 @@ import 'src/site_directory.dart';
 import 'src/replay.dart';
 import 'src/site_status.dart';
 import 'src/startup_controller.dart';
+import 'src/storm_feed.dart';
 import 'src/warning_feed.dart';
 
 import 'src/rust/api/animation.dart';
@@ -75,6 +76,8 @@ Future<void> main() async {
   // Storm-based warnings from the NWS API, drawn over the radar (`W`); a
   // replay's from IEM, at its time.
   final warnings = WarningLayer(WarningFeed(store: RustWarningStore(), iemOnly: event != null));
+  // The RPG's storm cells, tracks, hail, mesocyclones and TVSs (`K`).
+  final storms = StormLayer();
   if (event != null) {
     // The event's first radar at the default product, with choices kept in
     // memory (the real ones stay as they were), no site status, and only
@@ -83,6 +86,7 @@ Future<void> main() async {
       DarxenApp(
         config: config,
         warnings: warnings,
+        storms: storms,
         prefs: AppPrefs(MemoryStore({'v1.site': event.sites.first})),
         siteLookup: SubsetSiteLookup(const FfiSiteLookup(), event.sites),
       ),
@@ -91,7 +95,7 @@ Future<void> main() async {
   }
   // The radars' own outage notices and operating state.
   final siteStatus = SiteStatusFeed(api: kIsWeb ? WebSiteStatusApi() : const NativeSiteStatusApi());
-  runApp(DarxenApp(config: config, warnings: warnings, siteStatus: siteStatus));
+  runApp(DarxenApp(config: config, warnings: warnings, storms: storms, siteStatus: siteStatus));
 }
 
 /// The Android Auto display's entry point, run by the car session's own
@@ -119,10 +123,19 @@ Future<void> carMain() async {
 }
 
 class DarxenApp extends StatelessWidget {
-  const DarxenApp({super.key, required this.config, this.warnings, this.siteStatus, this.prefs, this.siteLookup});
+  const DarxenApp({
+    super.key,
+    required this.config,
+    this.warnings,
+    this.storms,
+    this.siteStatus,
+    this.prefs,
+    this.siteLookup,
+  });
 
   final ValueNotifier<AnnotationConfig> config;
   final WarningLayer? warnings;
+  final StormLayer? storms;
   final SiteStatusFeed? siteStatus;
 
   /// The remembered choices; shared preferences by default.
@@ -140,6 +153,7 @@ class DarxenApp extends StatelessWidget {
           source: radarFile,
           config: config,
           warnings: warnings,
+          storms: storms,
           siteStatus: siteStatus,
           prefs: prefs,
           siteLookup: siteLookup,
@@ -194,11 +208,16 @@ class RadarHome extends StatefulWidget {
     this.directory,
     this.siteLookup,
     this.warnings,
+    this.storms,
     this.siteStatus,
   });
 
   /// Warning polygons over the radar; `null` for none (tests).
   final WarningLayer? warnings;
+
+  /// Storm cells over the radar, following the shown site; `null` for
+  /// none (tests).
+  final StormLayer? storms;
 
   /// The radars' notices and status, followed for the selected site;
   /// `null` for none (tests).
@@ -274,7 +293,15 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
     _onSelectedSite();
   }
 
-  void _onSelectedSite() => widget.siteStatus?.select(_followed?.selectedSite);
+  void _onSelectedSite() {
+    final sources = _followed;
+    widget.siteStatus?.select(sources?.selectedSite);
+    widget.storms?.follow(
+      site: sources?.activeSite,
+      tdwr: sources?.selectedIsTdwr ?? false,
+      frameCount: sources?.active?.frameCount ?? 12,
+    );
+  }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -347,9 +374,11 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final warnings = widget.warnings;
+    final storms = widget.storms;
     final siteStatus = widget.siteStatus;
     var home = _home(context);
     if (siteStatus != null) home = SiteStatusScope(feed: siteStatus, child: home);
+    if (storms != null) home = StormScope(layer: storms, child: home);
     return warnings == null ? home : WarningScope(layer: warnings, child: home);
   }
 

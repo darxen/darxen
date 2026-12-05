@@ -42,7 +42,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1370776876;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1201532865;
 
 // Section: executor
 
@@ -1860,6 +1860,39 @@ fn wire__crate__api__web_live__parse_ring_index_html_impl(
         },
     )
 }
+fn wire__crate__api__storms__parse_storm_scene_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "parse_storm_scene",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_paths = <Vec<String>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::storms::parse_storm_scene(api_paths)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__products__product_families_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -2971,6 +3004,56 @@ impl SseDecode for Vec<crate::api::sites::SiteMatchInfo> {
     }
 }
 
+impl SseDecode for Vec<crate::api::storms::StormCellDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::storms::StormCellDto>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::storms::StormMesoDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::storms::StormMesoDto>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::storms::StormTableDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::storms::StormTableDto>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::storms::StormTvsDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::storms::StormTvsDto>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<crate::api::products::TiltInfo> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -3251,6 +3334,17 @@ impl SseDecode for Option<u32> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<u32>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<u8> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<u8>::sse_decode(deserializer));
         } else {
             return None;
         }
@@ -3546,6 +3640,120 @@ impl SseDecode for crate::api::status::StatusDirs {
     }
 }
 
+impl SseDecode for crate::api::storms::StormCellDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_xKm = <f32>::sse_decode(deserializer);
+        let mut var_yKm = <f32>::sse_decode(deserializer);
+        let mut var_azimuthDeg = <f32>::sse_decode(deserializer);
+        let mut var_rangeNmi = <f32>::sse_decode(deserializer);
+        let mut var_past = <Vec<f32>>::sse_decode(deserializer);
+        let mut var_forecast = <Vec<f32>>::sse_decode(deserializer);
+        let mut var_movementFromDeg = <Option<f32>>::sse_decode(deserializer);
+        let mut var_movementKts = <Option<f32>>::sse_decode(deserializer);
+        let mut var_poh = <Option<u8>>::sse_decode(deserializer);
+        let mut var_posh = <Option<u8>>::sse_decode(deserializer);
+        let mut var_maxHailIn = <Option<u8>>::sse_decode(deserializer);
+        let mut var_hailLevel = <String>::sse_decode(deserializer);
+        let mut var_severity = <String>::sse_decode(deserializer);
+        let mut var_mesos = <Vec<crate::api::storms::StormMesoDto>>::sse_decode(deserializer);
+        let mut var_tvs = <Vec<crate::api::storms::StormTvsDto>>::sse_decode(deserializer);
+        let mut var_tables = <Vec<crate::api::storms::StormTableDto>>::sse_decode(deserializer);
+        return crate::api::storms::StormCellDto {
+            id: var_id,
+            x_km: var_xKm,
+            y_km: var_yKm,
+            azimuth_deg: var_azimuthDeg,
+            range_nmi: var_rangeNmi,
+            past: var_past,
+            forecast: var_forecast,
+            movement_from_deg: var_movementFromDeg,
+            movement_kts: var_movementKts,
+            poh: var_poh,
+            posh: var_posh,
+            max_hail_in: var_maxHailIn,
+            hail_level: var_hailLevel,
+            severity: var_severity,
+            mesos: var_mesos,
+            tvs: var_tvs,
+            tables: var_tables,
+        };
+    }
+}
+
+impl SseDecode for crate::api::storms::StormMesoDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_xKm = <f32>::sse_decode(deserializer);
+        let mut var_yKm = <f32>::sse_decode(deserializer);
+        let mut var_radiusKm = <f32>::sse_decode(deserializer);
+        let mut var_rank = <Option<u8>>::sse_decode(deserializer);
+        let mut var_strong = <bool>::sse_decode(deserializer);
+        let mut var_circId = <Option<u16>>::sse_decode(deserializer);
+        let mut var_stormId = <Option<String>>::sse_decode(deserializer);
+        let mut var_past = <Vec<f32>>::sse_decode(deserializer);
+        let mut var_forecast = <Vec<f32>>::sse_decode(deserializer);
+        return crate::api::storms::StormMesoDto {
+            x_km: var_xKm,
+            y_km: var_yKm,
+            radius_km: var_radiusKm,
+            rank: var_rank,
+            strong: var_strong,
+            circ_id: var_circId,
+            storm_id: var_stormId,
+            past: var_past,
+            forecast: var_forecast,
+        };
+    }
+}
+
+impl SseDecode for crate::api::storms::StormSceneDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_volumeEpoch = <Option<i64>>::sse_decode(deserializer);
+        let mut var_cells = <Vec<crate::api::storms::StormCellDto>>::sse_decode(deserializer);
+        let mut var_mesos = <Vec<crate::api::storms::StormMesoDto>>::sse_decode(deserializer);
+        let mut var_tvs = <Vec<crate::api::storms::StormTvsDto>>::sse_decode(deserializer);
+        return crate::api::storms::StormSceneDto {
+            volume_epoch: var_volumeEpoch,
+            cells: var_cells,
+            mesos: var_mesos,
+            tvs: var_tvs,
+        };
+    }
+}
+
+impl SseDecode for crate::api::storms::StormTableDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_title = <String>::sse_decode(deserializer);
+        let mut var_header = <Vec<String>>::sse_decode(deserializer);
+        let mut var_rows = <Vec<String>>::sse_decode(deserializer);
+        return crate::api::storms::StormTableDto {
+            title: var_title,
+            header: var_header,
+            rows: var_rows,
+        };
+    }
+}
+
+impl SseDecode for crate::api::storms::StormTvsDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_xKm = <f32>::sse_decode(deserializer);
+        let mut var_yKm = <f32>::sse_decode(deserializer);
+        let mut var_elevated = <bool>::sse_decode(deserializer);
+        let mut var_stormId = <Option<String>>::sse_decode(deserializer);
+        return crate::api::storms::StormTvsDto {
+            x_km: var_xKm,
+            y_km: var_yKm,
+            elevated: var_elevated,
+            storm_id: var_stormId,
+        };
+    }
+}
+
 impl SseDecode for crate::api::products::TiltInfo {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -3764,6 +3972,7 @@ fn pde_ffi_dispatcher_primary_impl(
         33 => wire__crate__api__radar__mock_radar_frame_impl(port, ptr, rust_vec_len, data_len),
         46 => wire__crate__api__radar__parse_radar_bytes_impl(port, ptr, rust_vec_len, data_len),
         47 => wire__crate__api__radar__parse_radar_file_impl(port, ptr, rust_vec_len, data_len),
+        49 => wire__crate__api__storms__parse_storm_scene_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -3820,23 +4029,23 @@ fn pde_ffi_dispatcher_sync_impl(
         44 => wire__crate__api__web_live__parse_live_source_impl(ptr, rust_vec_len, data_len),
         45 => wire__crate__api__status__parse_outage_index_impl(ptr, rust_vec_len, data_len),
         48 => wire__crate__api__web_live__parse_ring_index_html_impl(ptr, rust_vec_len, data_len),
-        49 => wire__crate__api__products__product_families_impl(ptr, rust_vec_len, data_len),
-        50 => wire__crate__api__products__product_of_uri_impl(ptr, rust_vec_len, data_len),
-        51 => wire__crate__api__sites__project_point_impl(ptr, rust_vec_len, data_len),
-        52 => wire__crate__api__sites__project_sites_impl(ptr, rust_vec_len, data_len),
-        53 => wire__crate__api__radar__put_cached_frame_bytes_impl(ptr, rust_vec_len, data_len),
-        54 => wire__crate__api__sites__radar_sites_impl(ptr, rust_vec_len, data_len),
-        55 => wire__crate__api__radar__retain_cached_frames_impl(ptr, rust_vec_len, data_len),
-        56 => wire__crate__api__sites__search_sites_impl(ptr, rust_vec_len, data_len),
-        57 => wire__crate__api__radar__set_radar_cache_dir_impl(ptr, rust_vec_len, data_len),
-        58 => wire__crate__api__status__site_status_dirs_impl(ptr, rust_vec_len, data_len),
-        59 => wire__crate__api__animation__uniform_frame_durations_ms_impl(
+        50 => wire__crate__api__products__product_families_impl(ptr, rust_vec_len, data_len),
+        51 => wire__crate__api__products__product_of_uri_impl(ptr, rust_vec_len, data_len),
+        52 => wire__crate__api__sites__project_point_impl(ptr, rust_vec_len, data_len),
+        53 => wire__crate__api__sites__project_sites_impl(ptr, rust_vec_len, data_len),
+        54 => wire__crate__api__radar__put_cached_frame_bytes_impl(ptr, rust_vec_len, data_len),
+        55 => wire__crate__api__sites__radar_sites_impl(ptr, rust_vec_len, data_len),
+        56 => wire__crate__api__radar__retain_cached_frames_impl(ptr, rust_vec_len, data_len),
+        57 => wire__crate__api__sites__search_sites_impl(ptr, rust_vec_len, data_len),
+        58 => wire__crate__api__radar__set_radar_cache_dir_impl(ptr, rust_vec_len, data_len),
+        59 => wire__crate__api__status__site_status_dirs_impl(ptr, rust_vec_len, data_len),
+        60 => wire__crate__api__animation__uniform_frame_durations_ms_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        60 => wire__crate__api__sites__unproject_impl(ptr, rust_vec_len, data_len),
-        61 => wire__crate__api__sites__zip_centroid_impl(ptr, rust_vec_len, data_len),
+        61 => wire__crate__api__sites__unproject_impl(ptr, rust_vec_len, data_len),
+        62 => wire__crate__api__sites__zip_centroid_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -4719,6 +4928,138 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::status::StatusDirs>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::storms::StormCellDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.id.into_into_dart().into_dart(),
+            self.x_km.into_into_dart().into_dart(),
+            self.y_km.into_into_dart().into_dart(),
+            self.azimuth_deg.into_into_dart().into_dart(),
+            self.range_nmi.into_into_dart().into_dart(),
+            self.past.into_into_dart().into_dart(),
+            self.forecast.into_into_dart().into_dart(),
+            self.movement_from_deg.into_into_dart().into_dart(),
+            self.movement_kts.into_into_dart().into_dart(),
+            self.poh.into_into_dart().into_dart(),
+            self.posh.into_into_dart().into_dart(),
+            self.max_hail_in.into_into_dart().into_dart(),
+            self.hail_level.into_into_dart().into_dart(),
+            self.severity.into_into_dart().into_dart(),
+            self.mesos.into_into_dart().into_dart(),
+            self.tvs.into_into_dart().into_dart(),
+            self.tables.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::storms::StormCellDto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::storms::StormCellDto>
+    for crate::api::storms::StormCellDto
+{
+    fn into_into_dart(self) -> crate::api::storms::StormCellDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::storms::StormMesoDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.x_km.into_into_dart().into_dart(),
+            self.y_km.into_into_dart().into_dart(),
+            self.radius_km.into_into_dart().into_dart(),
+            self.rank.into_into_dart().into_dart(),
+            self.strong.into_into_dart().into_dart(),
+            self.circ_id.into_into_dart().into_dart(),
+            self.storm_id.into_into_dart().into_dart(),
+            self.past.into_into_dart().into_dart(),
+            self.forecast.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::storms::StormMesoDto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::storms::StormMesoDto>
+    for crate::api::storms::StormMesoDto
+{
+    fn into_into_dart(self) -> crate::api::storms::StormMesoDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::storms::StormSceneDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.volume_epoch.into_into_dart().into_dart(),
+            self.cells.into_into_dart().into_dart(),
+            self.mesos.into_into_dart().into_dart(),
+            self.tvs.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::storms::StormSceneDto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::storms::StormSceneDto>
+    for crate::api::storms::StormSceneDto
+{
+    fn into_into_dart(self) -> crate::api::storms::StormSceneDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::storms::StormTableDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.title.into_into_dart().into_dart(),
+            self.header.into_into_dart().into_dart(),
+            self.rows.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::storms::StormTableDto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::storms::StormTableDto>
+    for crate::api::storms::StormTableDto
+{
+    fn into_into_dart(self) -> crate::api::storms::StormTableDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::storms::StormTvsDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.x_km.into_into_dart().into_dart(),
+            self.y_km.into_into_dart().into_dart(),
+            self.elevated.into_into_dart().into_dart(),
+            self.storm_id.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::storms::StormTvsDto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::storms::StormTvsDto>
+    for crate::api::storms::StormTvsDto
+{
+    fn into_into_dart(self) -> crate::api::storms::StormTvsDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::products::TiltInfo {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -5410,6 +5751,46 @@ impl SseEncode for Vec<crate::api::sites::SiteMatchInfo> {
     }
 }
 
+impl SseEncode for Vec<crate::api::storms::StormCellDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::storms::StormCellDto>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::storms::StormMesoDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::storms::StormMesoDto>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::storms::StormTableDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::storms::StormTableDto>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::storms::StormTvsDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::storms::StormTvsDto>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<crate::api::products::TiltInfo> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -5639,6 +6020,16 @@ impl SseEncode for Option<u32> {
     }
 }
 
+impl SseEncode for Option<u8> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <u8>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<crate::api::warnings::WarningDetail> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -5851,6 +6242,73 @@ impl SseEncode for crate::api::status::StatusDirs {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.ftm_dir, serializer);
         <String>::sse_encode(self.gsm_dir, serializer);
+    }
+}
+
+impl SseEncode for crate::api::storms::StormCellDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <f32>::sse_encode(self.x_km, serializer);
+        <f32>::sse_encode(self.y_km, serializer);
+        <f32>::sse_encode(self.azimuth_deg, serializer);
+        <f32>::sse_encode(self.range_nmi, serializer);
+        <Vec<f32>>::sse_encode(self.past, serializer);
+        <Vec<f32>>::sse_encode(self.forecast, serializer);
+        <Option<f32>>::sse_encode(self.movement_from_deg, serializer);
+        <Option<f32>>::sse_encode(self.movement_kts, serializer);
+        <Option<u8>>::sse_encode(self.poh, serializer);
+        <Option<u8>>::sse_encode(self.posh, serializer);
+        <Option<u8>>::sse_encode(self.max_hail_in, serializer);
+        <String>::sse_encode(self.hail_level, serializer);
+        <String>::sse_encode(self.severity, serializer);
+        <Vec<crate::api::storms::StormMesoDto>>::sse_encode(self.mesos, serializer);
+        <Vec<crate::api::storms::StormTvsDto>>::sse_encode(self.tvs, serializer);
+        <Vec<crate::api::storms::StormTableDto>>::sse_encode(self.tables, serializer);
+    }
+}
+
+impl SseEncode for crate::api::storms::StormMesoDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <f32>::sse_encode(self.x_km, serializer);
+        <f32>::sse_encode(self.y_km, serializer);
+        <f32>::sse_encode(self.radius_km, serializer);
+        <Option<u8>>::sse_encode(self.rank, serializer);
+        <bool>::sse_encode(self.strong, serializer);
+        <Option<u16>>::sse_encode(self.circ_id, serializer);
+        <Option<String>>::sse_encode(self.storm_id, serializer);
+        <Vec<f32>>::sse_encode(self.past, serializer);
+        <Vec<f32>>::sse_encode(self.forecast, serializer);
+    }
+}
+
+impl SseEncode for crate::api::storms::StormSceneDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Option<i64>>::sse_encode(self.volume_epoch, serializer);
+        <Vec<crate::api::storms::StormCellDto>>::sse_encode(self.cells, serializer);
+        <Vec<crate::api::storms::StormMesoDto>>::sse_encode(self.mesos, serializer);
+        <Vec<crate::api::storms::StormTvsDto>>::sse_encode(self.tvs, serializer);
+    }
+}
+
+impl SseEncode for crate::api::storms::StormTableDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.title, serializer);
+        <Vec<String>>::sse_encode(self.header, serializer);
+        <Vec<String>>::sse_encode(self.rows, serializer);
+    }
+}
+
+impl SseEncode for crate::api::storms::StormTvsDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <f32>::sse_encode(self.x_km, serializer);
+        <f32>::sse_encode(self.y_km, serializer);
+        <bool>::sse_encode(self.elevated, serializer);
+        <Option<String>>::sse_encode(self.storm_id, serializer);
     }
 }
 

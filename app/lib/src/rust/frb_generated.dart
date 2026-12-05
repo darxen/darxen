@@ -12,6 +12,7 @@ import 'api/radar.dart';
 import 'api/replay.dart';
 import 'api/sites.dart';
 import 'api/status.dart';
+import 'api/storms.dart';
 import 'api/warnings.dart';
 import 'api/web_live.dart';
 
@@ -79,7 +80,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 1370776876;
+  int get rustContentHash => -1201532865;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -285,6 +286,10 @@ abstract class RustLibApi extends BaseApi {
   Future<RadarFrame> crateApiRadarParseRadarFile({required String path});
 
   List<RingSlotDto> crateApiWebLiveParseRingIndexHtml({required String html});
+
+  Future<StormSceneDto> crateApiStormsParseStormScene({
+    required List<String> paths,
+  });
 
   List<FamilyInfo> crateApiProductsProductFamilies();
 
@@ -1830,12 +1835,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<StormSceneDto> crateApiStormsParseStormScene({
+    required List<String> paths,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_list_String(paths, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 49,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_storm_scene_dto,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiStormsParseStormSceneConstMeta,
+        argValues: [paths],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStormsParseStormSceneConstMeta =>
+      const TaskConstMeta(debugName: "parse_storm_scene", argNames: ["paths"]);
+
+  @override
   List<FamilyInfo> crateApiProductsProductFamilies() {
     return handler.executeSync(
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 49)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 50)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_list_family_info,
@@ -1858,7 +1893,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(uri, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 50)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 51)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_opt_box_autoadd_product_ref,
@@ -1889,7 +1924,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_f_64(siteLon, serializer);
           sse_encode_f_64(lat, serializer);
           sse_encode_f_64(lon, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 51)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 52)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_record_f_64_f_64,
@@ -1918,7 +1953,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_f_64(siteLat, serializer);
           sse_encode_f_64(siteLon, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 52)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 53)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_list_prim_f_32_strict,
@@ -1947,7 +1982,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(path, serializer);
           sse_encode_list_prim_u_8_loose(bytes, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 53)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 54)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -1972,7 +2007,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 54)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 55)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_list_radar_site_info,
@@ -1999,7 +2034,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(prefix, serializer);
           sse_encode_list_String(keepPaths, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 55)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 56)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_u_32,
@@ -2033,7 +2068,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_opt_box_autoadd_f_64(nearLat, serializer);
           sse_encode_opt_box_autoadd_f_64(nearLon, serializer);
           sse_encode_u_32(limit, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 56)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 57)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_list_site_match_info,
@@ -2058,7 +2093,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(path, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 57)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 58)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -2081,7 +2116,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(site, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 58)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 59)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_status_dirs,
@@ -2110,7 +2145,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_list_prim_i_64_strict(scanTimes, serializer);
           sse_encode_u_32(frameMs, serializer);
           sse_encode_u_32(lastDwellMs, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 59)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 60)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_list_prim_u_32_strict,
@@ -2144,7 +2179,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_f_64(siteLon, serializer);
           sse_encode_f_64(xKm, serializer);
           sse_encode_f_64(yKm, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 60)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 61)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_geo_point,
@@ -2169,7 +2204,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(zip, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 61)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 62)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_opt_box_autoadd_geo_point,
@@ -2464,6 +2499,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   @protected
   int dco_decode_box_autoadd_u_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as int;
+  }
+
+  @protected
+  int dco_decode_box_autoadd_u_8(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as int;
   }
@@ -2819,6 +2860,30 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<StormCellDto> dco_decode_list_storm_cell_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_storm_cell_dto).toList();
+  }
+
+  @protected
+  List<StormMesoDto> dco_decode_list_storm_meso_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_storm_meso_dto).toList();
+  }
+
+  @protected
+  List<StormTableDto> dco_decode_list_storm_table_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_storm_table_dto).toList();
+  }
+
+  @protected
+  List<StormTvsDto> dco_decode_list_storm_tvs_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_storm_tvs_dto).toList();
+  }
+
+  @protected
   List<TiltInfo> dco_decode_list_tilt_info(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_tilt_info).toList();
@@ -2981,6 +3046,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_u_32(raw);
+  }
+
+  @protected
+  int? dco_decode_opt_box_autoadd_u_8(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_u_8(raw);
   }
 
   @protected
@@ -3205,6 +3276,93 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     return StatusDirs(
       ftmDir: dco_decode_String(arr[0]),
       gsmDir: dco_decode_String(arr[1]),
+    );
+  }
+
+  @protected
+  StormCellDto dco_decode_storm_cell_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 17)
+      throw Exception('unexpected arr length: expect 17 but see ${arr.length}');
+    return StormCellDto(
+      id: dco_decode_String(arr[0]),
+      xKm: dco_decode_f_32(arr[1]),
+      yKm: dco_decode_f_32(arr[2]),
+      azimuthDeg: dco_decode_f_32(arr[3]),
+      rangeNmi: dco_decode_f_32(arr[4]),
+      past: dco_decode_list_prim_f_32_strict(arr[5]),
+      forecast: dco_decode_list_prim_f_32_strict(arr[6]),
+      movementFromDeg: dco_decode_opt_box_autoadd_f_32(arr[7]),
+      movementKts: dco_decode_opt_box_autoadd_f_32(arr[8]),
+      poh: dco_decode_opt_box_autoadd_u_8(arr[9]),
+      posh: dco_decode_opt_box_autoadd_u_8(arr[10]),
+      maxHailIn: dco_decode_opt_box_autoadd_u_8(arr[11]),
+      hailLevel: dco_decode_String(arr[12]),
+      severity: dco_decode_String(arr[13]),
+      mesos: dco_decode_list_storm_meso_dto(arr[14]),
+      tvs: dco_decode_list_storm_tvs_dto(arr[15]),
+      tables: dco_decode_list_storm_table_dto(arr[16]),
+    );
+  }
+
+  @protected
+  StormMesoDto dco_decode_storm_meso_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 9)
+      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
+    return StormMesoDto(
+      xKm: dco_decode_f_32(arr[0]),
+      yKm: dco_decode_f_32(arr[1]),
+      radiusKm: dco_decode_f_32(arr[2]),
+      rank: dco_decode_opt_box_autoadd_u_8(arr[3]),
+      strong: dco_decode_bool(arr[4]),
+      circId: dco_decode_opt_box_autoadd_u_16(arr[5]),
+      stormId: dco_decode_opt_String(arr[6]),
+      past: dco_decode_list_prim_f_32_strict(arr[7]),
+      forecast: dco_decode_list_prim_f_32_strict(arr[8]),
+    );
+  }
+
+  @protected
+  StormSceneDto dco_decode_storm_scene_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return StormSceneDto(
+      volumeEpoch: dco_decode_opt_box_autoadd_i_64(arr[0]),
+      cells: dco_decode_list_storm_cell_dto(arr[1]),
+      mesos: dco_decode_list_storm_meso_dto(arr[2]),
+      tvs: dco_decode_list_storm_tvs_dto(arr[3]),
+    );
+  }
+
+  @protected
+  StormTableDto dco_decode_storm_table_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return StormTableDto(
+      title: dco_decode_String(arr[0]),
+      header: dco_decode_list_String(arr[1]),
+      rows: dco_decode_list_String(arr[2]),
+    );
+  }
+
+  @protected
+  StormTvsDto dco_decode_storm_tvs_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return StormTvsDto(
+      xKm: dco_decode_f_32(arr[0]),
+      yKm: dco_decode_f_32(arr[1]),
+      elevated: dco_decode_bool(arr[2]),
+      stormId: dco_decode_opt_String(arr[3]),
     );
   }
 
@@ -3625,6 +3783,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_u_32(deserializer));
+  }
+
+  @protected
+  int sse_decode_box_autoadd_u_8(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_u_8(deserializer));
   }
 
   @protected
@@ -4111,6 +4275,62 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<StormCellDto> sse_decode_list_storm_cell_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <StormCellDto>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_storm_cell_dto(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<StormMesoDto> sse_decode_list_storm_meso_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <StormMesoDto>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_storm_meso_dto(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<StormTableDto> sse_decode_list_storm_table_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <StormTableDto>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_storm_table_dto(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<StormTvsDto> sse_decode_list_storm_tvs_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <StormTvsDto>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_storm_tvs_dto(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   List<TiltInfo> sse_decode_list_tilt_info(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -4402,6 +4622,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  int? sse_decode_opt_box_autoadd_u_8(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_u_8(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   WarningDetail? sse_decode_opt_box_autoadd_warning_detail(
     SseDeserializer deserializer,
   ) {
@@ -4637,6 +4868,111 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_ftmDir = sse_decode_String(deserializer);
     var var_gsmDir = sse_decode_String(deserializer);
     return StatusDirs(ftmDir: var_ftmDir, gsmDir: var_gsmDir);
+  }
+
+  @protected
+  StormCellDto sse_decode_storm_cell_dto(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_id = sse_decode_String(deserializer);
+    var var_xKm = sse_decode_f_32(deserializer);
+    var var_yKm = sse_decode_f_32(deserializer);
+    var var_azimuthDeg = sse_decode_f_32(deserializer);
+    var var_rangeNmi = sse_decode_f_32(deserializer);
+    var var_past = sse_decode_list_prim_f_32_strict(deserializer);
+    var var_forecast = sse_decode_list_prim_f_32_strict(deserializer);
+    var var_movementFromDeg = sse_decode_opt_box_autoadd_f_32(deserializer);
+    var var_movementKts = sse_decode_opt_box_autoadd_f_32(deserializer);
+    var var_poh = sse_decode_opt_box_autoadd_u_8(deserializer);
+    var var_posh = sse_decode_opt_box_autoadd_u_8(deserializer);
+    var var_maxHailIn = sse_decode_opt_box_autoadd_u_8(deserializer);
+    var var_hailLevel = sse_decode_String(deserializer);
+    var var_severity = sse_decode_String(deserializer);
+    var var_mesos = sse_decode_list_storm_meso_dto(deserializer);
+    var var_tvs = sse_decode_list_storm_tvs_dto(deserializer);
+    var var_tables = sse_decode_list_storm_table_dto(deserializer);
+    return StormCellDto(
+      id: var_id,
+      xKm: var_xKm,
+      yKm: var_yKm,
+      azimuthDeg: var_azimuthDeg,
+      rangeNmi: var_rangeNmi,
+      past: var_past,
+      forecast: var_forecast,
+      movementFromDeg: var_movementFromDeg,
+      movementKts: var_movementKts,
+      poh: var_poh,
+      posh: var_posh,
+      maxHailIn: var_maxHailIn,
+      hailLevel: var_hailLevel,
+      severity: var_severity,
+      mesos: var_mesos,
+      tvs: var_tvs,
+      tables: var_tables,
+    );
+  }
+
+  @protected
+  StormMesoDto sse_decode_storm_meso_dto(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_xKm = sse_decode_f_32(deserializer);
+    var var_yKm = sse_decode_f_32(deserializer);
+    var var_radiusKm = sse_decode_f_32(deserializer);
+    var var_rank = sse_decode_opt_box_autoadd_u_8(deserializer);
+    var var_strong = sse_decode_bool(deserializer);
+    var var_circId = sse_decode_opt_box_autoadd_u_16(deserializer);
+    var var_stormId = sse_decode_opt_String(deserializer);
+    var var_past = sse_decode_list_prim_f_32_strict(deserializer);
+    var var_forecast = sse_decode_list_prim_f_32_strict(deserializer);
+    return StormMesoDto(
+      xKm: var_xKm,
+      yKm: var_yKm,
+      radiusKm: var_radiusKm,
+      rank: var_rank,
+      strong: var_strong,
+      circId: var_circId,
+      stormId: var_stormId,
+      past: var_past,
+      forecast: var_forecast,
+    );
+  }
+
+  @protected
+  StormSceneDto sse_decode_storm_scene_dto(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_volumeEpoch = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_cells = sse_decode_list_storm_cell_dto(deserializer);
+    var var_mesos = sse_decode_list_storm_meso_dto(deserializer);
+    var var_tvs = sse_decode_list_storm_tvs_dto(deserializer);
+    return StormSceneDto(
+      volumeEpoch: var_volumeEpoch,
+      cells: var_cells,
+      mesos: var_mesos,
+      tvs: var_tvs,
+    );
+  }
+
+  @protected
+  StormTableDto sse_decode_storm_table_dto(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_title = sse_decode_String(deserializer);
+    var var_header = sse_decode_list_String(deserializer);
+    var var_rows = sse_decode_list_String(deserializer);
+    return StormTableDto(title: var_title, header: var_header, rows: var_rows);
+  }
+
+  @protected
+  StormTvsDto sse_decode_storm_tvs_dto(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_xKm = sse_decode_f_32(deserializer);
+    var var_yKm = sse_decode_f_32(deserializer);
+    var var_elevated = sse_decode_bool(deserializer);
+    var var_stormId = sse_decode_opt_String(deserializer);
+    return StormTvsDto(
+      xKm: var_xKm,
+      yKm: var_yKm,
+      elevated: var_elevated,
+      stormId: var_stormId,
+    );
   }
 
   @protected
@@ -5119,6 +5455,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_u_8(int self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_8(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_warning_detail(
     WarningDetail self,
     SseSerializer serializer,
@@ -5543,6 +5885,54 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_storm_cell_dto(
+    List<StormCellDto> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_storm_cell_dto(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_storm_meso_dto(
+    List<StormMesoDto> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_storm_meso_dto(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_storm_table_dto(
+    List<StormTableDto> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_storm_table_dto(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_storm_tvs_dto(
+    List<StormTvsDto> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_storm_tvs_dto(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_tilt_info(
     List<TiltInfo> self,
     SseSerializer serializer,
@@ -5808,6 +6198,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_opt_box_autoadd_u_8(int? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_u_8(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_opt_box_autoadd_warning_detail(
     WarningDetail? self,
     SseSerializer serializer,
@@ -5997,6 +6397,74 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.ftmDir, serializer);
     sse_encode_String(self.gsmDir, serializer);
+  }
+
+  @protected
+  void sse_encode_storm_cell_dto(StormCellDto self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.id, serializer);
+    sse_encode_f_32(self.xKm, serializer);
+    sse_encode_f_32(self.yKm, serializer);
+    sse_encode_f_32(self.azimuthDeg, serializer);
+    sse_encode_f_32(self.rangeNmi, serializer);
+    sse_encode_list_prim_f_32_strict(self.past, serializer);
+    sse_encode_list_prim_f_32_strict(self.forecast, serializer);
+    sse_encode_opt_box_autoadd_f_32(self.movementFromDeg, serializer);
+    sse_encode_opt_box_autoadd_f_32(self.movementKts, serializer);
+    sse_encode_opt_box_autoadd_u_8(self.poh, serializer);
+    sse_encode_opt_box_autoadd_u_8(self.posh, serializer);
+    sse_encode_opt_box_autoadd_u_8(self.maxHailIn, serializer);
+    sse_encode_String(self.hailLevel, serializer);
+    sse_encode_String(self.severity, serializer);
+    sse_encode_list_storm_meso_dto(self.mesos, serializer);
+    sse_encode_list_storm_tvs_dto(self.tvs, serializer);
+    sse_encode_list_storm_table_dto(self.tables, serializer);
+  }
+
+  @protected
+  void sse_encode_storm_meso_dto(StormMesoDto self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_f_32(self.xKm, serializer);
+    sse_encode_f_32(self.yKm, serializer);
+    sse_encode_f_32(self.radiusKm, serializer);
+    sse_encode_opt_box_autoadd_u_8(self.rank, serializer);
+    sse_encode_bool(self.strong, serializer);
+    sse_encode_opt_box_autoadd_u_16(self.circId, serializer);
+    sse_encode_opt_String(self.stormId, serializer);
+    sse_encode_list_prim_f_32_strict(self.past, serializer);
+    sse_encode_list_prim_f_32_strict(self.forecast, serializer);
+  }
+
+  @protected
+  void sse_encode_storm_scene_dto(
+    StormSceneDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_opt_box_autoadd_i_64(self.volumeEpoch, serializer);
+    sse_encode_list_storm_cell_dto(self.cells, serializer);
+    sse_encode_list_storm_meso_dto(self.mesos, serializer);
+    sse_encode_list_storm_tvs_dto(self.tvs, serializer);
+  }
+
+  @protected
+  void sse_encode_storm_table_dto(
+    StormTableDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.title, serializer);
+    sse_encode_list_String(self.header, serializer);
+    sse_encode_list_String(self.rows, serializer);
+  }
+
+  @protected
+  void sse_encode_storm_tvs_dto(StormTvsDto self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_f_32(self.xKm, serializer);
+    sse_encode_f_32(self.yKm, serializer);
+    sse_encode_bool(self.elevated, serializer);
+    sse_encode_opt_String(self.stormId, serializer);
   }
 
   @protected

@@ -12,6 +12,7 @@ import 'api/radar.dart';
 import 'api/replay.dart';
 import 'api/sites.dart';
 import 'api/status.dart';
+import 'api/storms.dart';
 import 'api/warnings.dart';
 import 'api/web_live.dart';
 
@@ -176,6 +177,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int dco_decode_box_autoadd_u_32(dynamic raw);
 
   @protected
+  int dco_decode_box_autoadd_u_8(dynamic raw);
+
+  @protected
   WarningDetail dco_decode_box_autoadd_warning_detail(dynamic raw);
 
   @protected
@@ -299,6 +303,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<SiteMatchInfo> dco_decode_list_site_match_info(dynamic raw);
 
   @protected
+  List<StormCellDto> dco_decode_list_storm_cell_dto(dynamic raw);
+
+  @protected
+  List<StormMesoDto> dco_decode_list_storm_meso_dto(dynamic raw);
+
+  @protected
+  List<StormTableDto> dco_decode_list_storm_table_dto(dynamic raw);
+
+  @protected
+  List<StormTvsDto> dco_decode_list_storm_tvs_dto(dynamic raw);
+
+  @protected
   List<TiltInfo> dco_decode_list_tilt_info(dynamic raw);
 
   @protected
@@ -365,6 +381,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
 
   @protected
+  int? dco_decode_opt_box_autoadd_u_8(dynamic raw);
+
+  @protected
   WarningDetail? dco_decode_opt_box_autoadd_warning_detail(dynamic raw);
 
   @protected
@@ -420,6 +439,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   StatusDirs dco_decode_status_dirs(dynamic raw);
+
+  @protected
+  StormCellDto dco_decode_storm_cell_dto(dynamic raw);
+
+  @protected
+  StormMesoDto dco_decode_storm_meso_dto(dynamic raw);
+
+  @protected
+  StormSceneDto dco_decode_storm_scene_dto(dynamic raw);
+
+  @protected
+  StormTableDto dco_decode_storm_table_dto(dynamic raw);
+
+  @protected
+  StormTvsDto dco_decode_storm_tvs_dto(dynamic raw);
 
   @protected
   TiltInfo dco_decode_tilt_info(dynamic raw);
@@ -599,6 +633,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
 
   @protected
+  int sse_decode_box_autoadd_u_8(SseDeserializer deserializer);
+
+  @protected
   WarningDetail sse_decode_box_autoadd_warning_detail(
     SseDeserializer deserializer,
   );
@@ -738,6 +775,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<StormCellDto> sse_decode_list_storm_cell_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<StormMesoDto> sse_decode_list_storm_meso_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<StormTableDto> sse_decode_list_storm_table_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<StormTvsDto> sse_decode_list_storm_tvs_dto(SseDeserializer deserializer);
+
+  @protected
   List<TiltInfo> sse_decode_list_tilt_info(SseDeserializer deserializer);
 
   @protected
@@ -820,6 +875,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
 
   @protected
+  int? sse_decode_opt_box_autoadd_u_8(SseDeserializer deserializer);
+
+  @protected
   WarningDetail? sse_decode_opt_box_autoadd_warning_detail(
     SseDeserializer deserializer,
   );
@@ -879,6 +937,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   StatusDirs sse_decode_status_dirs(SseDeserializer deserializer);
+
+  @protected
+  StormCellDto sse_decode_storm_cell_dto(SseDeserializer deserializer);
+
+  @protected
+  StormMesoDto sse_decode_storm_meso_dto(SseDeserializer deserializer);
+
+  @protected
+  StormSceneDto sse_decode_storm_scene_dto(SseDeserializer deserializer);
+
+  @protected
+  StormTableDto sse_decode_storm_table_dto(SseDeserializer deserializer);
+
+  @protected
+  StormTvsDto sse_decode_storm_tvs_dto(SseDeserializer deserializer);
 
   @protected
   TiltInfo sse_decode_tilt_info(SseDeserializer deserializer);
@@ -1098,6 +1171,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_u_8(int self, SseSerializer serializer);
+
+  @protected
   void sse_encode_box_autoadd_warning_detail(
     WarningDetail self,
     SseSerializer serializer,
@@ -1290,6 +1366,30 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_storm_cell_dto(
+    List<StormCellDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_storm_meso_dto(
+    List<StormMesoDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_storm_table_dto(
+    List<StormTableDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_storm_tvs_dto(
+    List<StormTvsDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_tilt_info(List<TiltInfo> self, SseSerializer serializer);
 
   @protected
@@ -1392,6 +1492,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_u_8(int? self, SseSerializer serializer);
+
+  @protected
   void sse_encode_opt_box_autoadd_warning_detail(
     WarningDetail? self,
     SseSerializer serializer,
@@ -1465,6 +1568,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_status_dirs(StatusDirs self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_storm_cell_dto(StormCellDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_storm_meso_dto(StormMesoDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_storm_scene_dto(StormSceneDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_storm_table_dto(StormTableDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_storm_tvs_dto(StormTvsDto self, SseSerializer serializer);
 
   @protected
   void sse_encode_tilt_info(TiltInfo self, SseSerializer serializer);

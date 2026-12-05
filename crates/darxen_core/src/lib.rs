@@ -10,6 +10,7 @@
 //! * [`zip`]: ZIP code centroids.
 //! * [`warnings`]: NWS storm-based warning polygons, replayed by time.
 //! * [`status`]: a radar's own outage notices (FTM) and operating state (GSM).
+//! * [`storms`]: the RPG's storm cells, tracks, hail, mesocyclones and TVSs.
 //!
 //! ```no_run
 //! use darxen_core::{overlay, radar};
@@ -31,5 +32,6 @@ pub mod overlay;
 pub mod radar;
 pub mod sites;
 pub mod status;
+pub mod storms;
 pub mod warnings;
 pub mod zip;

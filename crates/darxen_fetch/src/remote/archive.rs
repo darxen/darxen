@@ -316,6 +316,12 @@ mod tests {
         // A run that stopped at 18:55 keeps 18:30 … 18:55.
         let late = cache_at("2022-09-28T18:56Z").sync(&source, 6).unwrap();
         assert_eq!(late.frames.last().unwrap().scan_time, at("2022-09-28T18:55Z"));
+        // Before any sync (a monitor's first window), the cache alone
+        // already leaves out that future.
+        let cached = cache_at("2022-09-28T18:41Z").cached_frames(&source).unwrap();
+        assert_eq!(cached.last().unwrap().scan_time, at("2022-09-28T18:40Z"));
+        let latest = cache_at("2022-09-28T18:41Z").latest_cached(&source).unwrap().unwrap();
+        assert_eq!(latest.scan_time, at("2022-09-28T18:40Z"));
         // Stopped at 18:21 now, a minute later by the wall clock: 18:20 is
         // the newest, not 18:55 (the recheck delay would have kept the cache),
         // and pruning to six doesn't drop the scans just fetched.

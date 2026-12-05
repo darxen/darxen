@@ -10,6 +10,7 @@ import '../src/replay.dart' show archiveTag;
 import '../src/rust/api/annotation.dart';
 import '../src/rust/api/live.dart';
 import '../src/rust/api/radar.dart';
+import '../src/storm_feed.dart';
 import '../src/warning_feed.dart';
 import 'live_radar.dart';
 import 'radar_loop.dart';
@@ -987,8 +988,9 @@ String countdown(int seconds) {
 
 /// Keyboard shortcuts for the annotations: `T` cycles the time display
 /// (both → UTC → local), `L` shows or hides the legend, `S` shows or
-/// hides the radar sites (with a [SitePickerScope] above), and `W` the
-/// warning polygons (with a [WarningScope] above).
+/// hides the radar sites (with a [SitePickerScope] above), `W` the
+/// warning polygons (with a [WarningScope] above), and `K` the storm cells
+/// (with a [StormScope] above).
 class RadarInfoShortcuts extends StatelessWidget {
   const RadarInfoShortcuts({
     super.key,
@@ -1017,6 +1019,8 @@ class RadarInfoShortcuts extends StatelessWidget {
           SitePickerScope.read(context)!.toggleSites();
         } else if (key == LogicalKeyboardKey.keyW && WarningScope.read(context) != null) {
           WarningScope.read(context)!.toggle();
+        } else if (key == LogicalKeyboardKey.keyK && StormScope.read(context) != null) {
+          StormScope.read(context)!.toggle();
         } else {
           return KeyEventResult.ignored;
         }

@@ -23,6 +23,14 @@ pub enum ParseError {
     #[error("expected symbology block id 1, found {0}")]
     BadBlockId(u16),
 
+    /// A storm track (packet 23/24) holding a packet this crate can't read.
+    #[error("unknown packet {code:#06x} inside a track at offset {offset}")]
+    UnknownPacket { code: u16, offset: usize },
+
+    /// A Tabular or Graphic Alphanumeric Block with the wrong block ID.
+    #[error("expected alphanumeric block id {expected}, found {found}")]
+    BadAlphanumericBlock { expected: u16, found: u16 },
+
     /// A raster packet row whose runs don't add up to the first row's width.
     #[error("raster row {row} is {found} cells wide, expected {expected}")]
     RasterRowWidth { row: usize, expected: usize, found: usize },

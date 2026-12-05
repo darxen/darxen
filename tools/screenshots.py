@@ -48,6 +48,7 @@ class Shot:
     center_km: tuple[float, float] = (0.0, 0.0)
     frames: int | None = None
     warnings: bool = True
+    storms: bool = True
     annotations: bool = True
     legend: bool = True
     views: list[str] = field(default_factory=lambda: list(VIEWS))
@@ -59,7 +60,7 @@ class Shot:
 
 KEYS = {
     "name", "event", "input", "site", "product", "at", "size", "zoom", "center-km",
-    "frames", "warnings", "annotations", "legend", "views", "render-args",
+    "frames", "warnings", "storms", "annotations", "legend", "views", "render-args",
 }
 
 
@@ -93,6 +94,7 @@ def load_shots(path: Path) -> list[Shot]:
                 center_km=tuple(float(v) for v in table.get("center-km", (0, 0))),
                 frames=table.get("frames"),
                 warnings=table.get("warnings", True),
+                storms=table.get("storms", True),
                 annotations=table.get("annotations", True),
                 legend=table.get("legend", True),
                 views=list(views),
@@ -149,6 +151,8 @@ def render(shot: Shot, root: Path, out: Path, renderer: Path, dry_run: bool) -> 
             cmd += ["--site", shot.site]
         if shot.warnings:
             cmd += ["--live-warnings"]
+        if shot.storms:
+            cmd += ["--storms"]
     else:
         cmd += [str(REPO / shot.input)]
     if shot.frames:
@@ -190,6 +194,7 @@ def app_shots(shots: list[Shot], root: Path, out: Path, dry_run: bool) -> tuple[
                         "zoom": s.zoom,
                         "center_km": list(s.center_km),
                         "size": list(s.size),
+                        "storms": s.storms,
                         "output": str(out / f"{s.name}-app.png"),
                     }
                     for s in group

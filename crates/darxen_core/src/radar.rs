@@ -7,7 +7,10 @@
 //! 2. [`header`] + [`pdb`]: the fixed 120-byte prefix, the Message Header and
 //!    Product Description Block ([`parse_headers`]).
 //! 3. [`compression`]: bzip2-decompress the payload if PDB HW51 says so.
-//! 4. [`symbology`]: the radial display-data packets.
+//! 4. [`symbology`]: the radial display-data packets, and [`graphic`] the
+//!    storm products' symbols, tracks and detections.
+//! 5. [`alphanumeric`]: the Tabular and Graphic Alphanumeric Blocks, the
+//!    text pages some products carry.
 //!
 //! [`RadarRaster`] then resamples a decoded sweep onto a regular polar grid
 //! with a colour palette, the form both renderers draw, and gathers the
@@ -18,9 +21,11 @@
 //! find the loop in a directory of files; [`classify_cuts`] tells a loop's
 //! SAILS repeats from its ordinary cuts.
 
+pub mod alphanumeric;
 pub mod compression;
 pub mod cuts;
 mod error;
+pub mod graphic;
 pub mod header;
 pub mod pdb;
 pub mod palette;
@@ -42,6 +47,7 @@ pub use summary::{
     list_frames, parse_summary, read_summary, FrameListing, FrameSummary, ListedFrame, SUMMARY_READ_BYTES,
 };
 
+use alphanumeric::{GraphicBlock, TabularBlock};
 use compression::Compression;
 use header::{MessageHeader, MESSAGE_HEADER_LEN};
 use pdb::{ProductDescription, PDB_LEN};
@@ -64,6 +70,10 @@ pub struct Level3Product {
     pub compression: Compression,
     /// Product Symbology Block, if the product has one.
     pub symbology: Option<Symbology>,
+    /// Graphic Alphanumeric Block, if the product has one.
+    pub graphic: Option<GraphicBlock>,
+    /// Tabular Alphanumeric Block, if the product has one.
+    pub tabular: Option<TabularBlock>,
 }
 
 /// Reads the Message Header and PDB from a message that starts at HW1
@@ -91,6 +101,14 @@ pub fn parse(file: &[u8]) -> Result<Level3Product, ParseError> {
         0 => None,
         offset => Some(symbology::decode(&logical, offset)?),
     };
+    let graphic = match description.graphic_offset {
+        0 => None,
+        offset => Some(alphanumeric::decode_graphic(&logical, offset)?),
+    };
+    let tabular = match description.tabular_offset {
+        0 => None,
+        offset => Some(alphanumeric::decode_tabular(&logical, offset)?),
+    };
 
     Ok(Level3Product {
         wmo: framed.wmo_header(),
@@ -98,5 +116,7 @@ pub fn parse(file: &[u8]) -> Result<Level3Product, ParseError> {
         description,
         compression,
         symbology,
+        graphic,
+        tabular,
     })
 }

@@ -69,7 +69,7 @@ pub use monitor::{MonitorConfig, MonitorUpdate, PollSchedule, PollState};
 #[cfg(not(target_arch = "wasm32"))]
 pub use radar_cache::{AnyRemote, CacheConfig, Clock, RadarCache, SyncReport};
 pub use catalog::{ProductChoice, Tilt};
-pub use source::{ProductSpec, SourceId, LIVE_URI_SCHEME, RADAR_ROOT};
+pub use source::{ProductSpec, SourceId, LIVE_URI_SCHEME, RADAR_ROOT, STORM_DIRS};
 
 /// Fetching and caching failures.
 #[derive(Debug, Error)]

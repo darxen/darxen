@@ -8,6 +8,7 @@ import 'package:darxen/src/app_prefs.dart';
 import 'package:darxen/src/replay.dart';
 import 'package:darxen/src/rust/api/annotation.dart';
 import 'package:darxen/src/rust/frb_generated.dart';
+import 'package:darxen/src/storm_feed.dart';
 import 'package:darxen/src/warning_feed.dart';
 import 'package:darxen/widgets/radar_info_overlay.dart' show AnnotationConfigEdits;
 import 'package:darxen/widgets/radar_viewport.dart';
@@ -28,7 +29,8 @@ import 'package:material_ui/material_ui.dart';
 /// ```
 ///
 /// `shots.json` lists the shots: `{"shots": [{"name", "site", "product",
-/// "zoom", "center_km": [east, north], "size": [w, h], "output"}]}`.
+/// "zoom", "center_km": [east, north], "size": [w, h], "output",
+/// "storms"}]}` (`storms`: draw the storm cells, by default).
 /// Without `DARXEN_SHOTS` the test is skipped.
 const _shotsFile = String.fromEnvironment('DARXEN_SHOTS');
 
@@ -42,11 +44,13 @@ class _Shot {
         for (final v in (json['center_km'] as List?) ?? const [0, 0]) (v as num).toDouble(),
       ],
       size = [for (final v in json['size'] as List) (v as num).toDouble()],
-      output = json['output'] as String;
+      output = json['output'] as String,
+      storms = json['storms'] as bool? ?? true;
 
   final String name, site, product, output;
   final double zoom;
   final List<double> center, size;
+  final bool storms;
 }
 
 void main() {
@@ -85,6 +89,8 @@ void main() {
       tester.view.physicalSize = Size(shot.size[0], shot.size[1]);
       tester.view.devicePixelRatio = 1;
       final warnings = WarningLayer(WarningFeed(store: RustWarningStore(), iemOnly: true));
+      final storms = StormLayer();
+      if (!shot.storms) storms.toggle();
       final key = GlobalKey();
       await tester.pumpWidget(
         RepaintBoundary(
@@ -93,6 +99,7 @@ void main() {
             // UTC, as `darxen-render --time utc`: the same on every machine.
             config: ValueNotifier(defaultAnnotationConfig().copyWith(time: TimeDisplay.utc)),
             warnings: warnings,
+            storms: storms,
             prefs: AppPrefs(MemoryStore({'v1.site': shot.site, 'v1.product': shot.product})),
             siteLookup: SubsetSiteLookup(const FfiSiteLookup(), event!.sites),
           ),
@@ -120,12 +127,19 @@ void main() {
         await settle(const Duration(seconds: 1));
       }
       await waitFor(() => warnings.feed.revision.value > 0, '${shot.name}: warnings', seconds: 30);
+      // The storm cells of the shown scan, when its radar publishes them
+      // (not a TDWR) and the archive has them: not required.
+      final shown = home.sources?.active?.frames.lastOrNull?.scanTimeEpoch.toInt();
+      for (var i = 0; i < 150 && shown != null && storms.available && storms.sceneFor(shown) == null; i++) {
+        await settle(const Duration(milliseconds: 100));
+      }
       await settle(const Duration(milliseconds: 500));
       await _save(tester, key, shot.output);
       // ignore: avoid_print
       print('${shot.name} → ${shot.output}');
       await tester.pumpWidget(const SizedBox());
       warnings.dispose();
+      storms.dispose();
     }
   }, skip: shots.isEmpty);
 }

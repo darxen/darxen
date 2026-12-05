@@ -6,8 +6,10 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../src/clock.dart';
+import '../src/rust/api/overlay.dart' show CityPoint;
 import '../src/rust/api/radar.dart';
 import '../src/site_status.dart';
+import '../src/storm_feed.dart';
 import '../src/warning_feed.dart';
 import 'city_painter.dart';
 import 'location_layer.dart';
@@ -15,6 +17,7 @@ import 'overlay_painter.dart';
 import 'radar_geometry.dart';
 import 'radar_view.dart';
 import 'site_layer.dart';
+import 'storm_details.dart';
 import 'sweep_cache.dart';
 import 'warning_painter.dart';
 
@@ -340,6 +343,22 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
   WarningLayer? _warnings;
   String? _warningSummary;
 
+  // -- Storms -----------------------------------------------------------------
+
+  StormLayer? _storms;
+
+  /// The cities around the shown radar, for a storm's arrival.
+  List<CityPoint> _cities = const [];
+
+  /// The storm cell (or lone mesocyclone) under viewport-local [point].
+  StormHit? _stormAt(Offset point) {
+    final layer = _storms;
+    final epoch = _frameEpoch;
+    final size = context.size;
+    if (layer == null || epoch == null || size == null || !widget.showSweep) return null;
+    return layer.hitTest(epoch, RadarGeometry.fromView(size, _maxRangeKm, _controller.value), point);
+  }
+
   /// Reports the warnings within the view when they change.
   void _updateWarningSummary() {
     final report = widget.onWarningSummary;
@@ -470,7 +489,12 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
     final index = _siteAt(details.localPosition);
     final layer = _sites.layer;
     if (picker == null || index == null || layer == null) {
-      // Not on a site: the warning there, if any.
+      // Not on a site: the storm there, else the warning, if any.
+      final storm = _stormAt(details.localPosition);
+      if (storm != null) {
+        showStormDetails(context, storm, site: picker?.selectedSite ?? _storms?.site, cities: _cities);
+        return;
+      }
       final warning = _warningAt(details.localPosition);
       if (warning != null) showWarningDetails(context, warning);
       return;
@@ -545,6 +569,7 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
       commands?._target = this;
     }
     _warnings = WarningScope.maybeOf(context);
+    _storms = StormScope.maybeOf(context);
     _updateWarningSummary();
     final location = LocationScope.maybeOf(context);
     if (!identical(location, _location)) {
@@ -833,6 +858,7 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
     final picker = SitePickerScope.maybeOf(context);
     final sitesShown = _sitesShownWith(picker);
     final warningsShown = _warnings?.visible ?? false;
+    final stormsShown = (_storms?.visible ?? false) && (_storms?.available ?? false);
     final statusFeed = SiteStatusScope.maybeOf(context);
     final tooltipSite = _tooltipSite;
     final tooltip = _tooltip == null || tooltipSite == null
@@ -862,9 +888,9 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
           onScaleUpdate: _onScaleUpdate,
           onScaleEnd: _onScaleEnd,
           onDoubleTap: _resetView,
-          // Only with a site picker or warnings to tell: a tap handler
-          // delays single taps by the double-tap timeout.
-          onTapUp: (picker != null && sitesShown) || warningsShown ? _onTapUp : null,
+          // Only with a site picker, warnings or storms to tell: a tap
+          // handler delays single taps by the double-tap timeout.
+          onTapUp: (picker != null && sitesShown) || warningsShown || stormsShown ? _onTapUp : null,
           // Pan/zoom repaints stay inside the radar's own layer.
           child: RepaintBoundary(
             child: RadarView(
@@ -878,6 +904,7 @@ class RadarViewportState extends State<RadarViewport> with TickerProviderStateMi
               view: _controller,
               viewRangeKm: _viewRangeKm,
               onFrame: _onFrame,
+              onCities: (cities) => _cities = cities,
               sweeps: widget.sweeps,
               showSweep: widget.showSweep,
               mapCenter: widget.mapCenter,

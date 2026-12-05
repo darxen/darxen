@@ -17,7 +17,7 @@ pub const RADAR_ROOT: &str = "/SL.us008001/DF.of/DC.radar";
 
 /// Short names outside the catalogue (whose own aliases, `N0Q`, `N1U`,
 /// `TZL`…, come from [`catalog::CATALOG`]), and their RPG directories.
-const EXTRA_ALIASES: [(&str, &str); 7] = [
+const EXTRA_ALIASES: [(&str, &str); 11] = [
     ("P94R0", "p94r0"),
     ("P99V0", "p99v0"),
     ("N0R", "p19r0"),   // base reflectivity, 16 levels (no longer on tgftp)
@@ -25,10 +25,28 @@ const EXTRA_ALIASES: [(&str, &str); 7] = [
     ("DHR", "32dhr"),   // digital hybrid scan reflectivity
     ("FTM", "75ftm"),   // free text message (outage notices)
     ("GSM", "p2gsm"),   // general status message
+    ("NST", "58sti"),   // storm tracking information
+    ("NHI", "p59hi"),   // hail index
+    ("NMD", "141md"),   // mesocyclone detection
+    ("NTV", "61tvs"),   // tornado vortex signature
 ];
 
 /// Product codes of directories outside the catalogue.
-const EXTRA_CODES: [(&str, i16); 5] = [("p19r0", 19), ("p27v0", 27), ("32dhr", 32), ("75ftm", 75), ("p2gsm", 2)];
+const EXTRA_CODES: [(&str, i16); 9] = [
+    ("p19r0", 19),
+    ("p27v0", 27),
+    ("32dhr", 32),
+    ("75ftm", 75),
+    ("p2gsm", 2),
+    ("58sti", 58),
+    ("p59hi", 59),
+    ("141md", 141),
+    ("61tvs", 61),
+];
+
+/// The storm-cell overlays' directories (58 STI, 59 HI, 141 MD, 61 TVS),
+/// in that order. WSR-88D only; not product choices.
+pub const STORM_DIRS: [&str; 4] = ["58sti", "p59hi", "141md", "61tvs"];
 
 /// Every alias and its directory: the catalogue's, then the extras.
 fn aliases() -> impl Iterator<Item = (&'static str, &'static str)> {
@@ -95,6 +113,11 @@ impl ProductSpec {
     /// Neither is in the catalogue: nobody picks them as a product.
     pub fn is_status(&self) -> bool {
         matches!(self.name.as_str(), "75ftm" | "p2gsm")
+    }
+
+    /// Whether this is one of the storm-cell overlays ([`STORM_DIRS`]).
+    pub fn is_storm(&self) -> bool {
+        STORM_DIRS.contains(&self.name.as_str())
     }
 
     /// Absolute server directory, with a trailing slash:
@@ -330,6 +353,20 @@ mod tests {
         assert_eq!(ProductSpec::parse("N0Q").unwrap().product_code(), Some(94));
         assert_eq!(ProductSpec::parse("TV0").unwrap().product_code(), Some(182));
         assert_eq!(ProductSpec::parse("DS.zzzzz").unwrap().product_code(), None);
+    }
+
+    #[test]
+    fn storm_overlays_have_aliases_and_codes() {
+        for (alias, dir, code) in [("NST", "58sti", 58), ("NHI", "p59hi", 59), ("NMD", "141md", 141), ("NTV", "61tvs", 61)] {
+            let spec = ProductSpec::parse(alias).unwrap();
+            assert_eq!(spec.name(), dir);
+            assert_eq!(spec.alias(), Some(alias));
+            assert_eq!(spec.product_code(), Some(code));
+            assert!(spec.is_storm());
+            // Overlays, not choices.
+            assert_eq!(spec.choice(), None);
+        }
+        assert!(!ProductSpec::base_reflectivity().is_storm());
     }
 
     #[test]
