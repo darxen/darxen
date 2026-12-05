@@ -166,7 +166,7 @@ extension AnnotationConfigEdits on AnnotationConfig {
   /// The compact HUD: with neither the site nor the product block, the
   /// legend moves to the bottom-left corner (clear of anything in the top
   /// left), and [NextUpdateLine] shrinks to the scan clock and loop
-  /// position (`2:18 PM`, `▶ 7/12 · 2:18 PM`). Any profile can choose it;
+  /// position (`2:18 PM`, `7/12 · 2:18 PM`). Any profile can choose it;
   /// the car display does by default.
   bool get compactHud => !showSite && !showProduct;
 
@@ -463,7 +463,7 @@ class _RadarInfoOverlayState extends State<RadarInfoOverlay> {
     final tag = archiveTag;
     final topLeftLines = cleared
         ? ['—', ?tag]
-        : [...?siteLines, if (warnings != null) '⚠ $warnings', ?tag];
+        : [...?siteLines, ?warnings, ?tag];
     final topLeft = topLeftLines.isEmpty ? null : topLeftLines;
     final topRight = cleared ? const ['—'] : lines(Corner.topRight);
     final bottomLeft = cleared ? null : lines(Corner.bottomLeft);
@@ -877,14 +877,14 @@ class _LegendPainter extends CustomPainter {
 /// `Next update 02:23`, counting down to the live source's next check, with
 /// `offline (cached)` under it when the server is unreachable, or the error
 /// when there are no frames. With a [player], the loop label
-/// ([loopLabel], e.g. `▶ 7/12 · 1×`) goes on the first line.
+/// ([loopLabel], e.g. `7/12 · 1×`) goes on the first line.
 ///
 /// Ticks with its own one-second timer, so only this line rebuilds.
 ///
 /// With the compact HUD ([config]'s [AnnotationConfigEdits.compactHud]), one
 /// line without the countdown: the shown scan's clock time ([scanClock]),
 /// after the loop position while looping and with `offline` when the server
-/// is unreachable: `2:18 PM`, `▶ 7/12 · 2:18 PM`, `2:18 PM · offline`.
+/// is unreachable: `2:18 PM`, `7/12 · 2:18 PM`, `2:18 PM · offline`.
 class NextUpdateLine extends StatefulWidget {
   const NextUpdateLine({
     super.key,
@@ -967,7 +967,7 @@ class _NextUpdateLineState extends State<NextUpdateLine> {
   }
 }
 
-/// The compact HUD's loop position: `▶ 7/12`, `❚❚ 7/12`, `buffering 5/12`;
+/// The compact HUD's loop position: `7/12`, `buffering 5/12`;
 /// `null` when following the newest scan (stopped on the last frame) or for
 /// a single frame.
 String? compactLoopLabel(RadarLoopPlayer player) {
@@ -975,8 +975,8 @@ String? compactLoopLabel(RadarLoopPlayer player) {
   if (n < 2) return null;
   final position = '${player.index + 1}/$n';
   if (player.buffering) return 'buffering $position';
-  if (player.playing) return '▶ $position';
-  return player.index == n - 1 ? null : '❚❚ $position';
+  if (player.playing) return position;
+  return player.index == n - 1 ? null : position;
 }
 
 /// Seconds → `mm:ss` (`02:23`).

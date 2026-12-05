@@ -105,7 +105,7 @@ void main() {
         );
       }
       expect(
-        find.text('❚❚ 3/3'),
+        find.text('3/3'),
         findsOneWidget,
         reason: 'the loop label in the bottom-right block',
       );

@@ -99,7 +99,7 @@ void main() {
     expect(preloader.windows.single, ['f0', 'f1', 'f2', 'f3']);
     expect(preloader.preloads, ['f3', 'f2', 'f1', 'f0']);
     expect(preloader.focused, 'f3');
-    expect(loopLabel(player), '❚❚ 4/4');
+    expect(loopLabel(player), '4/4');
   });
 
   testWidgets('plays at 250 ms a frame and dwells 1.5 s on the newest', (
@@ -109,7 +109,7 @@ void main() {
     final player = playerFor(source)..first();
     addTearDown(player.dispose);
     await start(tester, player);
-    expect(loopLabel(player), '▶ 1/4 · 1×');
+    expect(loopLabel(player), '1/4 · 1×');
 
     await wait(tester, 249);
     expect(player.index, 0);
@@ -212,7 +212,7 @@ void main() {
     expect(player.index, 0);
     await wait(tester, 1);
     expect(player.index, 1);
-    expect(loopLabel(player), '▶ 2/4 · 2×');
+    expect(loopLabel(player), '2/4 · 2×');
     for (var i = 0; i < 6; i++) {
       player.slower();
     }

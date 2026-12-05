@@ -67,11 +67,11 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.keyO);
       expect((player.trimStart, player.trimEnd), ('f1', 'f3'));
       expect((player.rangeStartIndex, player.rangeEndIndex), (1, 3));
-      expect(loopLabel(player), '❚❚ 4/6 [2–4]');
+      expect(loopLabel(player), '4/6 [2–4]');
       expect(preloader.prioritized, {'f1', 'f2', 'f3'});
 
       await start(tester, player);
-      expect(loopLabel(player), '▶ 4/6 [2–4] · 1×');
+      expect(loopLabel(player), '4/6 [2–4] · 1×');
       final seen = <String>[];
       for (final ms in [250, 250, 250, 1500]) {
         await wait(tester, ms);

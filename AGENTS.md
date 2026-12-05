@@ -32,6 +32,7 @@ This Cargo workspace (`resolver = "3"`, Rust 2024 edition for core crates) conta
 * **Keep logic and geometry out of `build()`**: Put state machines, coordinate math, and formatting in plain testable Dart classes/functions (`ChangeNotifier`, pure helpers) rather than inside widget `build()` methods.
 * **Typed config over string maps**: Prefer immutable typed config/state classes (`@immutable`) over untyped `Map<String, dynamic>` bags, except right at platform-channel boundaries.
 * **Platform profiles, not scattered platform checks**: Express UI variations (like the compact car HUD) as typed configuration options with platform-specific default profiles rather than `if (isCar)` / `if (kIsWeb)` branches inside shared widgets.
+* **No emoji or icon-like glyphs in passive UI text**: Avoid embedding emojis or control symbols (`▶`, `❚❚`, `⚠`, etc.) in non-interactive text labels and map overlays—they look clickable or redundant with actual controls, and render inconsistently across fonts/platforms. Use plain text for passive status overlays, and reserve Material `Icons` / vector icons for actual buttons and interactive controls.
 
 ## Reference Materials (Parent Directory & `doc/`)
 

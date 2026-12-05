@@ -515,8 +515,8 @@ class RadarLoopPlayer extends ChangeNotifier {
 /// Whether a frame can be shown yet.
 enum FrameLoadState { ready, loading, failed }
 
-/// `▶ 7/12 · 1×`, `❚❚ 7/12` or `buffering 5/12`, with the range when it is
-/// trimmed (`▶ 7/12 [4–9] · 1×`); `null` for a single frame.
+/// `7/12 · 1×`, `7/12` or `buffering 5/12`, with the range when it is
+/// trimmed (`7/12 [4–9] · 1×`); `null` for a single frame.
 String? loopLabel(RadarLoopPlayer player) {
   final n = player.length;
   if (n < 2) return null;
@@ -525,8 +525,8 @@ String? loopLabel(RadarLoopPlayer player) {
       : '';
   final position = '${player.index + 1}/$n$range';
   if (player.buffering) return 'buffering $position';
-  if (!player.playing) return '❚❚ $position';
-  return '▶ $position · ${speedLabel(player.speed)}';
+  if (!player.playing) return position;
+  return '$position · ${speedLabel(player.speed)}';
 }
 
 /// `0.25×`, `1×`, `4×`.
