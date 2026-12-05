@@ -64,7 +64,9 @@ void main() {
       () => home.sources?.activeSite == 'KMLB' && (home.sources?.active?.frames.length ?? 0) >= 6,
       'KMLB loop',
     );
-    await tester.pump(const Duration(milliseconds: 500));
+    // The info box (and its tag) comes with the first decoded frame, which
+    // takes real time: a cached archive lists the loop before that.
+    await waitFor(() => find.textContaining('Archive · Hurricane Milton').evaluate().isNotEmpty, 'the archive tag');
     final scan = DateTime.fromMillisecondsSinceEpoch(newestScan()! * 1000, isUtc: true);
     expect(scan.isAfter(_focus.subtract(const Duration(minutes: 10))), isTrue, reason: 'scans up to the focus: $scan');
     expect(scan.isBefore(clock.now()), isTrue, reason: 'none after the simulated now');
