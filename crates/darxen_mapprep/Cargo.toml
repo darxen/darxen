@@ -9,7 +9,8 @@ homepage.workspace = true
 
 [dependencies]
 anyhow = "1.0.104"
+clap = { version = "4.6", features = ["derive"] }
 darxen_core = { version = "0.1.0", path = "../darxen_core" }
-darxen_fetch = { version = "0.1.0", path = "../darxen_fetch" }
+darxen_fetch = { version = "0.1.0", path = "../darxen_fetch", default-features = false }
 geo = "0.33.1"
 shapefile = "0.9.0"

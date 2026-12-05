@@ -58,7 +58,7 @@ pub struct Via {
 }
 
 use crate::{
-    listing::{parse_listing, seq_file_name, RingListing, SiteDir, RING_SIZE},
+    listing::{seq_file_name, RingListing, SiteDir, RING_SIZE},
     FetchError, ProductSpec, SourceId,
 };
 
@@ -242,7 +242,7 @@ impl RadarRemote for FakeRemote {
         }
         let lines = self.listing_lines(source);
         self.state().list_count += 1;
-        Ok(parse_listing(&lines, now))
+        Ok(RingListing::from_ftp_lines(&lines, now))
     }
 
     fn retrieve(&mut self, source: &SourceId, seq: u16) -> Result<Vec<u8>, FetchError> {

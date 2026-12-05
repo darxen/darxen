@@ -18,6 +18,7 @@
 
 use std::{collections::BTreeSet, fmt::Write as _, process::ExitCode};
 
+use clap::Parser;
 use anyhow::{bail, Context, Result};
 use darxen_fetch::{catalog::SUB_HALF_DEGREE_SITES, remote::FtpRemote, RADAR_ROOT};
 
@@ -54,17 +55,19 @@ fn main() -> ExitCode {
     }
 }
 
+/// Builds the radar site table from NCEI's station list.
+#[derive(Parser)]
+#[command(name = "radar-sites")]
+struct Args {
+    /// Lists tgftp's site directories and drops the sites it does not serve.
+    #[arg(long)]
+    check_tgftp: bool,
+    /// `nexrad-stations.txt`.
+    path: String,
+}
+
 fn run() -> Result<()> {
-    let mut check = false;
-    let mut path = None;
-    for arg in std::env::args().skip(1) {
-        match arg.as_str() {
-            "--check-tgftp" => check = true,
-            _ if path.is_none() => path = Some(arg),
-            _ => bail!("usage: radar-sites [--check-tgftp] <nexrad-stations.txt>"),
-        }
-    }
-    let path = path.context("usage: radar-sites [--check-tgftp] <nexrad-stations.txt>")?;
+    let Args { check_tgftp: check, path } = Args::parse();
     let text = std::fs::read_to_string(&path).with_context(|| format!("reading {path}"))?;
     let mut stations = parse_stations(&text)?;
     if check {

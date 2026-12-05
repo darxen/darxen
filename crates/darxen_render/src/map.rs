@@ -15,10 +15,17 @@ pub struct LineStyle {
     pub color: [u8; 4],
     /// Stroke width in pixels, independent of zoom.
     pub width_px: f32,
-    /// On/off dash lengths in pixels; `None` draws solid lines.
-    pub dash_px: Option<[f32; 2]>,
+    /// `None` draws solid lines.
+    pub dash: Option<Dash>,
     /// A dark outline stroked under the line. `None` draws none.
     pub casing: Option<Casing>,
+}
+
+/// A dash pattern, in pixels.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Dash {
+    pub on_px: f32,
+    pub off_px: f32,
 }
 
 /// Solid segments drawn over a single frame, above the map layers: a
@@ -53,38 +60,63 @@ pub struct Overlay<'a> {
 
 /// The app's standard stack (`app/lib/widgets/radar_viewport.dart`), bottom to
 /// top, keyed by file name in an `app/assets/shapefiles`-style directory.
-pub const STANDARD_LAYERS: [(&str, LineStyle); 4] = [
-    ("rivers.shp", LineStyle { color: [0x4A, 0x90, 0xE2, 0xB3], width_px: 1.0, dash_px: None, casing: None }),
-    (
-        "counties.shp",
-        LineStyle { color: [0xB3, 0xB3, 0xB3, 0x99], width_px: 0.75, dash_px: Some([4.0, 3.0]), casing: None },
-    ),
+pub const STANDARD_LAYERS: [LayerStyle; 4] = [
+    LayerStyle {
+        name: "rivers.shp",
+        style: LineStyle { color: [0x4A, 0x90, 0xE2, 0xB3], width_px: 1.0, dash: None, casing: None },
+    },
+    LayerStyle {
+        name: "counties.shp",
+        style: LineStyle {
+            color: [0xB3, 0xB3, 0xB3, 0x99],
+            width_px: 0.75,
+            dash: Some(Dash { on_px: 4.0, off_px: 3.0 }),
+            casing: None,
+        },
+    },
     // Interstates: muted yellow, cased in dark so they stay visible over
     // radar colours close to theirs.
-    (
-        "highways.shp",
-        LineStyle {
-            color: [0xD0, 0xB1, 0x28, 0xE6],
-            width_px: 1.25,
-            dash_px: None,
-            casing: Some(WARNING_CASING),
-        },
-    ),
-    ("states.shp", LineStyle { color: [0xFF, 0xFF, 0xFF, 0xE6], width_px: 1.5, dash_px: None, casing: None }),
+    LayerStyle {
+        name: "highways.shp",
+        style: LineStyle { color: [0xD0, 0xB1, 0x28, 0xE6], width_px: 1.25, dash: None, casing: Some(WARNING_CASING) },
+    },
+    LayerStyle {
+        name: "states.shp",
+        style: LineStyle { color: [0xFF, 0xFF, 0xFF, 0xE6], width_px: 1.5, dash: None, casing: None },
+    },
 ];
 
-/// Parses whichever [`STANDARD_LAYERS`] exist in `dir`, bottom to top.
-pub fn standard_layers(dir: &Path) -> Result<Vec<(&'static str, ParsedLayer, LineStyle)>, OverlayError> {
-    let mut layers = Vec::new();
-    for (name, style) in STANDARD_LAYERS {
-        let path = dir.join(name);
-        if !path.is_file() {
-            continue;
+/// A layer file of the standard stack and its style.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LayerStyle {
+    /// File name: `rivers.shp`.
+    pub name: &'static str,
+    pub style: LineStyle,
+}
+
+/// A standard layer as loaded from disk.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StandardLayer {
+    /// File name: `rivers.shp`.
+    pub name: &'static str,
+    pub layer: ParsedLayer,
+    pub style: LineStyle,
+}
+
+impl StandardLayer {
+    /// Parses whichever [`STANDARD_LAYERS`] exist in `dir`, bottom to top.
+    pub fn load_all(dir: &Path) -> Result<Vec<StandardLayer>, OverlayError> {
+        let mut layers = Vec::new();
+        for LayerStyle { name, style } in STANDARD_LAYERS {
+            let path = dir.join(name);
+            if !path.is_file() {
+                continue;
+            }
+            let file = File::open(&path).map_err(shapefile::Error::from)?;
+            layers.push(StandardLayer { name, layer: ParsedLayer::parse(BufReader::new(file))?, style });
         }
-        let file = File::open(&path).map_err(shapefile::Error::from)?;
-        layers.push((name, ParsedLayer::parse(BufReader::new(file))?, style));
+        Ok(layers)
     }
-    Ok(layers)
 }
 
 /// Splits independent `[x1, y1, x2, y2, …]` segments into dashes of `on`
@@ -148,8 +180,8 @@ mod tests {
     #[test]
     fn standard_layers_load_from_the_app_assets() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/assets/shapefiles");
-        let names: Vec<_> = standard_layers(&dir).unwrap().into_iter().map(|l| l.0).collect();
+        let names: Vec<_> = StandardLayer::load_all(&dir).unwrap().into_iter().map(|l| l.name).collect();
         assert_eq!(names, ["rivers.shp", "counties.shp", "highways.shp", "states.shp"]);
-        assert!(standard_layers(Path::new("/nonexistent")).unwrap().is_empty());
+        assert!(StandardLayer::load_all(Path::new("/nonexistent")).unwrap().is_empty());
     }
 }

@@ -14,7 +14,7 @@ use std::sync::{Mutex, OnceLock, PoisonError};
 use darxen_core::status::{parse_ftm, parse_gsm, FreeText, GeneralStatus, Mode};
 use darxen_fetch::{
     chrono::DateTime,
-    listing::{parse_dir_index_html, parse_index_html, SiteDir},
+    listing::{RingListing, SiteDir},
     ProductSpec, SourceId,
 };
 use flutter_rust_bridge::frb;
@@ -193,14 +193,16 @@ pub fn site_status_dirs(site: String) -> Result<StatusDirs, String> {
 /// The outage index from the `DS.75ftm/` index page.
 #[frb(sync)]
 pub fn parse_outage_index(html: String) -> Result<Vec<OutageDto>, String> {
-    parse_dir_index_html(&html).map(outage_dtos).ok_or_else(|| "the server did not answer with a directory index".into())
+    SiteDir::from_index_html(&html)
+        .map(outage_dtos)
+        .ok_or_else(|| "the server did not answer with a directory index".into())
 }
 
 /// The newest notice in a site's `DS.75ftm` index page, by modification
 /// time; `None` for an empty ring.
 #[frb(sync)]
 pub fn newest_ftm_slot(html: String) -> Result<Option<RingSlotDto>, String> {
-    let listing = parse_index_html(&html).ok_or("the server did not answer with a directory index")?;
+    let listing = RingListing::from_index_html(&html).ok_or("the server did not answer with a directory index")?;
     Ok(listing.newest_by_mtime().map(|e| RingSlotDto { seq: e.seq, mtime_epoch: e.mtime.timestamp() }))
 }
 

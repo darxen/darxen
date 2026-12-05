@@ -280,34 +280,38 @@ fn family_order(family: ProductFamily) -> usize {
     ProductFamily::ALL.iter().chain(&ProductFamily::WHOLE_VOLUME).position(|f| *f == family).unwrap_or(usize::MAX)
 }
 
-/// The usual elevation of `tilt` on `network`; `None` below 0.5°, where
-/// it differs by site, and for the whole-volume grids.
-pub fn nominal_deg(network: Network, tilt: Tilt) -> Option<f32> {
-    if tilt.is_sub_half_degree() || tilt.is_whole_volume() {
-        return None;
+impl Tilt {
+    /// The usual elevation on `network`; `None` below 0.5°, where it
+    /// differs by site, and for the whole-volume grids.
+    pub fn nominal_deg(self, network: Network) -> Option<f32> {
+        if self.is_sub_half_degree() || self.is_whole_volume() {
+            return None;
+        }
+        let table: &[(Tilt, char, f32)] = match network {
+            Network::Wsr88d => &WSR_TILTS,
+            Network::Tdwr => &TDWR_TILTS,
+        };
+        Some(table.iter().find(|(t, ..)| *t == self).map_or(0.3, |&(.., deg)| deg))
     }
-    let table: &[(Tilt, char, f32)] = match network {
-        Network::Wsr88d => &WSR_TILTS,
-        Network::Tdwr => &TDWR_TILTS,
-    };
-    Some(table.iter().find(|(t, ..)| *t == tilt).map_or(0.3, |&(.., deg)| deg))
 }
 
-/// The entry for `dir` (`p94r0`), if it is in the catalogue. A directory
-/// both networks share gives its WSR-88D entry (the same product).
-pub fn entry_for_dir(dir: &str) -> Option<&'static CatalogEntry> {
-    CATALOG.iter().find(|e| e.dir == dir)
-}
+impl CatalogEntry {
+    /// The entry for `dir` (`p94r0`), if it is in the catalogue. A directory
+    /// both networks share gives its WSR-88D entry (the same product).
+    pub fn for_dir(dir: &str) -> Option<&'static CatalogEntry> {
+        CATALOG.iter().find(|e| e.dir == dir)
+    }
 
-/// The entry for `choice` on `network`.
-pub fn entry_for(network: Network, choice: ProductChoice) -> Option<&'static CatalogEntry> {
-    CATALOG.iter().find(|e| e.network == network && e.choice == choice)
+    /// The entry for `choice` on `network`.
+    pub fn for_choice(network: Network, choice: ProductChoice) -> Option<&'static CatalogEntry> {
+        CATALOG.iter().find(|e| e.network == network && e.choice == choice)
+    }
 }
 
 /// Whether site `icao` on `network` publishes `choice`: it is in the
 /// catalogue, and a below-0.5° tilt only at the sites that have one.
 pub fn offers(network: Network, icao: &str, choice: ProductChoice) -> bool {
-    entry_for(network, choice).is_some()
+    CatalogEntry::for_choice(network, choice).is_some()
         && (!choice.tilt.is_sub_half_degree() || sub_half_degree_tilts(icao).contains(&choice.tilt))
 }
 
@@ -387,7 +391,7 @@ pub fn closest_choice(from: Network, choice: ProductChoice, network: Network, ic
         }
     }
     // Below 0.5° counts as 0.5° when looking for the nearest.
-    let angle = nominal_deg(from, choice.tilt).unwrap_or(0.5);
+    let angle = choice.tilt.nominal_deg(from).unwrap_or(0.5);
     let nearest = CATALOG
         .iter()
         .filter(|e| e.network == network && e.choice.family == family && !e.choice.high_res)
@@ -463,9 +467,9 @@ mod tests {
         );
         assert!(CATALOG.iter().all(|e| e.code != 65), "layer 1 max (00nll) is stale");
         let cr = ProductChoice::new(F::CompositeReflectivity, T::Range124);
-        assert_eq!(entry_for(Network::Tdwr, cr).unwrap().dir, "p37cr");
-        assert_eq!(entry_for_dir("57vil").unwrap().alias, "NVL");
-        assert_eq!(nominal_deg(Network::Wsr88d, T::Volume), None);
+        assert_eq!(CatalogEntry::for_choice(Network::Tdwr, cr).unwrap().dir, "p37cr");
+        assert_eq!(CatalogEntry::for_dir("57vil").unwrap().alias, "NVL");
+        assert_eq!(T::Volume.nominal_deg(Network::Wsr88d), None);
         assert_eq!(T::LayerMid.label(Network::Wsr88d), Some("Mid 24–33 kft"));
         assert_eq!(T::LongRange.label(Network::Tdwr), Some("225 nmi"));
         assert_eq!((T::Volume.label(Network::Wsr88d), T::T0.label(Network::Wsr88d)), (None, None));
@@ -506,8 +510,9 @@ mod tests {
         for site in ["KFSX", "KGJX", "kmax", "KMSX"] {
             assert_eq!(sub_half_degree_tilts(site), [T::X, T::Y, T::Z]);
         }
-        assert_eq!(entry_for(Network::Wsr88d, ProductChoice::new(F::Reflectivity, T::X)).unwrap().dir, "p94rx");
-        assert_eq!(nominal_deg(Network::Wsr88d, T::X), None);
+        let sub_half = CatalogEntry::for_choice(Network::Wsr88d, ProductChoice::new(F::Reflectivity, T::X));
+        assert_eq!(sub_half.unwrap().dir, "p94rx");
+        assert_eq!(T::X.nominal_deg(Network::Wsr88d), None);
     }
 
     #[test]

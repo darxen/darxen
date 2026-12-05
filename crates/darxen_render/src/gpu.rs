@@ -25,7 +25,7 @@ use darxen_core::{
 };
 use wgpu::util::DeviceExt;
 
-use crate::{base_px_per_km, map::dash_segments, FrameLines, FrameOptions, Geometry, MapDetail, Overlay, RenderError};
+use crate::{map::dash_segments, Dash, PxPoint, FrameLines, FrameOptions, Geometry, MapDetail, Overlay, RenderError};
 
 /// Framebuffer format: plain (non-sRGB) RGBA8, so palette bytes come out
 /// unchanged, matching the Flutter renderer.
@@ -76,7 +76,7 @@ impl ViewUniform {
     /// The uniform for `sweep` drawn with `geometry`.
     fn new(geometry: &Geometry, width: u32, height: u32, sweep: &PreparedSweep) -> Self {
         let mut view = ViewUniform {
-            origin: geometry.origin,
+            origin: [geometry.origin.x_px, geometry.origin.y_px],
             viewport: [width as f32, height as f32],
             px_per_km: geometry.px_per_km,
             max_range_km: sweep.max_range_km,
@@ -100,7 +100,7 @@ impl ViewUniform {
 
 /// Rejects dash lengths and casing widths the shader can't draw.
 fn check_style(style: &crate::LineStyle) -> Result<(), RenderError> {
-    if let Some([on, off]) = style.dash_px
+    if let Some(Dash { on_px: on, off_px: off }) = style.dash
         && !(on.is_finite() && off.is_finite() && on > 0.0 && off > 0.0)
     {
         return Err(RenderError::InvalidStyle(format!("dash lengths must be positive, got {on}/{off}")));
@@ -382,8 +382,8 @@ impl Renderer {
             if coords.is_empty() {
                 continue; // nothing of this layer within range
             }
-            let geometry = match style.dash_px {
-                Some(dash_px) => LayerGeometry::Dashed { km: coords, dash_px },
+            let geometry = match style.dash {
+                Some(dash) => LayerGeometry::Dashed { km: coords, dash },
                 None => LayerGeometry::Solid(self.segments(&coords).expect("checked non-empty")),
             };
             layers.push(SiteLayer {
@@ -480,7 +480,7 @@ impl Renderer {
                 cache,
                 DashKey {
                     octave: dash_octave(options.view.zoom),
-                    base_px_per_km_bits: base_px_per_km(width, height, sweep.max_range_km).to_bits(),
+                    base_px_per_km_bits: Geometry::base_px_per_km(width, height, sweep.max_range_km).to_bits(),
                 },
             )),
             _ => None,
@@ -520,7 +520,7 @@ impl Renderer {
             });
 
             // Radar: only the visible part of the range circle is rasterised.
-            if let Some([x, y, w, h]) = range_scissor(&geometry, width, height) {
+            if let Some([x, y, w, h]) = geometry.range_scissor(width, height) {
                 pass.set_scissor_rect(x, y, w, h);
                 pass.set_pipeline(&self.radar_pipeline);
                 pass.set_bind_group(0, &sweep.bind_group, &[]);
@@ -698,12 +698,12 @@ impl Renderer {
     }
 
     fn line_style(&self, style: crate::LineStyle) -> wgpu::BindGroup {
-        self.line_bind_group(style.color, style.width_px / 2.0, style.dash_px.is_some())
+        self.line_bind_group(style.color, style.width_px / 2.0, style.dash.is_some())
     }
 
     /// `style`'s casing: `width_px` wider on each side, in `color`.
     fn casing_style(&self, style: crate::LineStyle, color: [u8; 4], width_px: f32) -> wgpu::BindGroup {
-        self.line_bind_group(color, style.width_px / 2.0 + width_px, style.dash_px.is_some())
+        self.line_bind_group(color, style.width_px / 2.0 + width_px, style.dash.is_some())
     }
 
     fn line_bind_group(&self, color: [u8; 4], half_width_px: f32, dashed: bool) -> wgpu::BindGroup {
@@ -745,7 +745,7 @@ impl Renderer {
             .layers
             .iter()
             .map(|layer| match &layer.geometry {
-                LayerGeometry::Dashed { km, dash_px: [on, off] } => {
+                LayerGeometry::Dashed { km, dash: Dash { on_px: on, off_px: off } } => {
                     self.segments(&dash_segments(km, on / px_per_km, off / px_per_km))
                 }
                 LayerGeometry::Solid(_) => None,
@@ -882,7 +882,7 @@ enum LayerGeometry {
     /// Uploaded once; drawn as is at every zoom.
     Solid(Segments),
     /// Projected km segments, dashed per [`DashKey`].
-    Dashed { km: Vec<f32>, dash_px: [f32; 2] },
+    Dashed { km: Vec<f32>, dash: Dash },
 }
 
 struct Segments {
@@ -905,31 +905,34 @@ struct DashedSet {
     layers: Vec<Option<Segments>>,
 }
 
-/// The frame's intersection with the range circle's bounding box, as a
-/// scissor rect `[x, y, w, h]`; `None` when the circle is off screen.
-fn range_scissor(geometry: &Geometry, width: u32, height: u32) -> Option<[u32; 4]> {
-    let r = geometry.range_radius_px();
-    let [cx, cy] = geometry.origin;
-    let x0 = (cx - r).floor().clamp(0.0, width as f32) as u32;
-    let y0 = (cy - r).floor().clamp(0.0, height as f32) as u32;
-    let x1 = (cx + r).ceil().clamp(0.0, width as f32) as u32;
-    let y1 = (cy + r).ceil().clamp(0.0, height as f32) as u32;
-    (x1 > x0 && y1 > y0).then_some([x0, y0, x1 - x0, y1 - y0])
+impl Geometry {
+    /// The frame's intersection with the range circle's bounding box, as a
+    /// scissor rect `[x, y, w, h]`; `None` when the circle is off screen.
+    fn range_scissor(&self, width: u32, height: u32) -> Option<[u32; 4]> {
+        let r = self.range_radius_px();
+        let PxPoint { x_px: cx, y_px: cy } = self.origin;
+        let x0 = (cx - r).floor().clamp(0.0, width as f32) as u32;
+        let y0 = (cy - r).floor().clamp(0.0, height as f32) as u32;
+        let x1 = (cx + r).ceil().clamp(0.0, width as f32) as u32;
+        let y1 = (cy + r).ceil().clamp(0.0, height as f32) as u32;
+        (x1 > x0 && y1 > y0).then_some([x0, y0, x1 - x0, y1 - y0])
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::View;
+    use darxen_core::storms::Point;
 
     #[test]
     fn scissor_covers_the_visible_range_circle_only() {
         let full = View::default().geometry(800, 600, 460.0);
-        assert_eq!(range_scissor(&full, 800, 600), Some([100, 0, 600, 600]));
-        let off = View { zoom: 1.0, center_km: [5000.0, 0.0] }.geometry(800, 600, 460.0);
-        assert_eq!(range_scissor(&off, 800, 600), None);
-        let zoomed = View { zoom: 10.0, center_km: [0.0, 0.0] }.geometry(800, 600, 460.0);
-        assert_eq!(range_scissor(&zoomed, 800, 600), Some([0, 0, 800, 600]));
+        assert_eq!(full.range_scissor(800, 600), Some([100, 0, 600, 600]));
+        let off = View { zoom: 1.0, center: Point { x_km: 5000.0, y_km: 0.0 } }.geometry(800, 600, 460.0);
+        assert_eq!(off.range_scissor(800, 600), None);
+        let zoomed = View { zoom: 10.0, center: Point::default() }.geometry(800, 600, 460.0);
+        assert_eq!(zoomed.range_scissor(800, 600), Some([0, 0, 800, 600]));
     }
 
     #[test]

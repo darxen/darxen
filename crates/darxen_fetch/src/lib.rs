@@ -60,7 +60,7 @@ use thiserror::Error;
 
 /// The date-time crate used in this API (`DateTime<Utc>`).
 pub use chrono;
-pub use cache::{cache_file_name, codes_equivalent, parse_cache_file_name, validate_frame_bytes, CachedFrame};
+pub use cache::{codes_equivalent, validate_frame_bytes, CacheFileName, CachedFrame};
 #[cfg(not(target_arch = "wasm32"))]
 pub use cache::{default_cache_dir, DiskCache};
 #[cfg(not(target_arch = "wasm32"))]

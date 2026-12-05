@@ -141,7 +141,7 @@ fn products_at(network: Network, icao: &str) -> Vec<ProductChoiceInfo> {
     for choice in catalog::available_choices(network, icao) {
         let tilt = TiltInfo {
             id: choice.tilt.id().to_owned(),
-            nominal_deg: catalog::nominal_deg(network, choice.tilt),
+            nominal_deg: choice.tilt.nominal_deg(network),
             label: choice.tilt.label(network).map(str::to_owned),
         };
         let family = Family::from(choice.family);

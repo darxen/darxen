@@ -80,13 +80,21 @@ fn first_sync<R: RadarRemote + 'static>(label: &str, source: &SourceId, remote: 
     let _ = std::fs::remove_dir_all(&tmp);
 }
 
+/// Times each step of a first fetch over FTP and HTTPS.
+#[derive(clap::Parser)]
+struct Args {
+    #[arg(default_value = "KTBW")]
+    site: String,
+    #[arg(default_value = "N0U")]
+    product: String,
+    #[arg(long)]
+    ftp_only: bool,
+    #[arg(long)]
+    https_only: bool,
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let all: Vec<String> = std::env::args().skip(1).collect();
-    let ftp_only = all.iter().any(|a| a == "--ftp-only");
-    let https_only = all.iter().any(|a| a == "--https-only");
-    let mut args = all.into_iter().filter(|a| !a.starts_with("--"));
-    let site = args.next().unwrap_or_else(|| "KTBW".into());
-    let product = args.next().unwrap_or_else(|| "N0U".into());
+    let Args { site, product, ftp_only, https_only } = clap::Parser::parse();
     let source = SourceId::new(&site, &product)?;
     if !https_only {
         probe_ftp(&source)?;

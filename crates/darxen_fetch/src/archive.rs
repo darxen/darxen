@@ -16,14 +16,14 @@
 //!
 //! ```text
 //! archive/
-//!   events.toml                            the queue (parse_events)
+//!   events.toml                            the queue (Event::parse_all)
 //!   ian-2022/
-//!     event.json                           written by fetch_event
+//!     event.json                           written by Event::fetch
 //!     KTBW/N0B/KTBW_N0B_20220928_190142.l3 raw bytes as archived
 //!   .downloads/                            GCP tarballs; safe to delete
 //! ```
 //!
-//! [`fetch_event`] is idempotent: a file already present at its listed size
+//! [`Event::fetch`] is idempotent: a file already present at its listed size
 //! is not downloaded again, downloads go to `*.part` and are renamed into
 //! place, and `event.json` is rewritten from what is on disk.
 
@@ -38,6 +38,7 @@ use std::{
     time::Duration,
 };
 
+use darxen_core::storms::Point;
 use chrono::{DateTime, Datelike, NaiveDate, NaiveDateTime, TimeZone, Timelike, Utc};
 use serde_json::{json, Value};
 use thiserror::Error;
@@ -176,67 +177,75 @@ pub fn parse_time(text: &str) -> Option<DateTime<Utc>> {
         .map(|t| Utc.from_utc_datetime(&t))
 }
 
-/// The events of an `events.toml`.
-pub fn parse_events(text: &str) -> Result<Vec<Event>, ArchiveError> {
-    let table: toml::Table = text.parse().map_err(|e| ArchiveError::Config(format!("{EVENTS_FILE}: {e}")))?;
-    let Some(events) = table.get("event") else { return Ok(Vec::new()) };
-    let events = events.as_array().ok_or_else(|| ArchiveError::Config("event: expected [[event]] tables".into()))?;
-    let mut out = Vec::new();
-    for (i, entry) in events.iter().enumerate() {
-        let bad = |what: &str| ArchiveError::Config(format!("event {}: {what}", i + 1));
-        let entry = entry.as_table().ok_or_else(|| bad("not a table"))?;
-        let string = |key: &str| entry.get(key).and_then(|v| v.as_str());
-        let slug = string("slug").ok_or_else(|| bad("missing slug"))?.to_owned();
-        let bad = |what: &str| ArchiveError::Config(format!("event {slug}: {what}"));
-        if slug.is_empty() || !slug.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_') {
-            return Err(bad("slug must be letters, digits, - and _"));
-        }
-        let time = |key: &str| -> Result<Option<DateTime<Utc>>, ArchiveError> {
-            match string(key) {
-                None => Ok(None),
-                Some(t) => parse_time(t).map(Some).ok_or_else(|| bad(&format!("{key}: bad time {t:?}"))),
+impl Event {
+    /// The events of an `events.toml`.
+    pub fn parse_all(text: &str) -> Result<Vec<Event>, ArchiveError> {
+        let table: toml::Table = text.parse().map_err(|e| ArchiveError::Config(format!("{EVENTS_FILE}: {e}")))?;
+        let Some(events) = table.get("event") else { return Ok(Vec::new()) };
+        let events = events.as_array().ok_or_else(|| ArchiveError::Config("event: expected [[event]] tables".into()))?;
+        let mut out = Vec::new();
+        for (i, entry) in events.iter().enumerate() {
+            let bad = |what: &str| ArchiveError::Config(format!("event {}: {what}", i + 1));
+            let entry = entry.as_table().ok_or_else(|| bad("not a table"))?;
+            let string = |key: &str| entry.get(key).and_then(|v| v.as_str());
+            let slug = string("slug").ok_or_else(|| bad("missing slug"))?.to_owned();
+            let bad = |what: &str| ArchiveError::Config(format!("event {slug}: {what}"));
+            if slug.is_empty() || !slug.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_') {
+                return Err(bad("slug must be letters, digits, - and _"));
             }
-        };
-        let start = time("start")?.ok_or_else(|| bad("missing start"))?;
-        let end = time("end")?.ok_or_else(|| bad("missing end"))?;
-        if end <= start {
-            return Err(bad("end must be after start"));
+            let time = |key: &str| -> Result<Option<DateTime<Utc>>, ArchiveError> {
+                match string(key) {
+                    None => Ok(None),
+                    Some(t) => parse_time(t).map(Some).ok_or_else(|| bad(&format!("{key}: bad time {t:?}"))),
+                }
+            };
+            let start = time("start")?.ok_or_else(|| bad("missing start"))?;
+            let end = time("end")?.ok_or_else(|| bad("missing end"))?;
+            if end <= start {
+                return Err(bad("end must be after start"));
+            }
+            let sites: Vec<String> = entry
+                .get("sites")
+                .and_then(|v| v.as_array())
+                .ok_or_else(|| bad("missing sites"))?
+                .iter()
+                .map(|s| {
+                    s.as_str().map(|s| s.trim().to_ascii_uppercase()).ok_or_else(|| bad("sites: expected strings"))
+                })
+                .collect::<Result<_, _>>()?;
+            if sites.is_empty() || sites.iter().any(|s| s.len() != 4 || !s.bytes().all(|b| b.is_ascii_alphanumeric())) {
+                return Err(bad("sites: expected ICAO ids like KTBW"));
+            }
+            let products = match entry.get("products") {
+                None => Products::Showcase,
+                Some(toml::Value::String(s)) => Products::parse(s)?,
+                Some(toml::Value::Array(list)) => Products::List(
+                    list.iter()
+                        .map(|p| {
+                            p.as_str()
+                                .map(|p| p.trim().to_ascii_uppercase())
+                                .ok_or_else(|| bad("products: expected strings"))
+                        })
+                        .collect::<Result<_, _>>()?,
+                ),
+                Some(_) => return Err(bad("products: expected a string or a list")),
+            };
+            let source = match string("source") {
+                None => None,
+                Some("aws") => Some(SourceKind::Aws),
+                Some("gcp") => Some(SourceKind::Gcp),
+                Some(other) => return Err(bad(&format!("source {other:?}: expected aws or gcp"))),
+            };
+            let focus = time("focus")?;
+            let title = string("title").unwrap_or(&slug).to_owned();
+            out.push(Event { title, slug: slug.clone(), sites, start, end, products, focus, source });
         }
-        let sites: Vec<String> = entry
-            .get("sites")
-            .and_then(|v| v.as_array())
-            .ok_or_else(|| bad("missing sites"))?
-            .iter()
-            .map(|s| s.as_str().map(|s| s.trim().to_ascii_uppercase()).ok_or_else(|| bad("sites: expected strings")))
-            .collect::<Result<_, _>>()?;
-        if sites.is_empty() || sites.iter().any(|s| s.len() != 4 || !s.bytes().all(|b| b.is_ascii_alphanumeric())) {
-            return Err(bad("sites: expected ICAO ids like KTBW"));
+        let mut seen = BTreeSet::new();
+        if let Some(dup) = out.iter().find(|e| !seen.insert(e.slug.clone())) {
+            return Err(ArchiveError::Config(format!("event {}: slug used twice", dup.slug)));
         }
-        let products = match entry.get("products") {
-            None => Products::Showcase,
-            Some(toml::Value::String(s)) => Products::parse(s)?,
-            Some(toml::Value::Array(list)) => Products::List(
-                list.iter()
-                    .map(|p| p.as_str().map(|p| p.trim().to_ascii_uppercase()).ok_or_else(|| bad("products: expected strings")))
-                    .collect::<Result<_, _>>()?,
-            ),
-            Some(_) => return Err(bad("products: expected a string or a list")),
-        };
-        let source = match string("source") {
-            None => None,
-            Some("aws") => Some(SourceKind::Aws),
-            Some("gcp") => Some(SourceKind::Gcp),
-            Some(other) => return Err(bad(&format!("source {other:?}: expected aws or gcp"))),
-        };
-        let focus = time("focus")?;
-        let title = string("title").unwrap_or(&slug).to_owned();
-        out.push(Event { title, slug: slug.clone(), sites, start, end, products, focus, source });
+        Ok(out)
     }
-    let mut seen = BTreeSet::new();
-    if let Some(dup) = out.iter().find(|e| !seen.insert(e.slug.clone())) {
-        return Err(ArchiveError::Config(format!("event {}: slug used twice", dup.slug)));
-    }
-    Ok(out)
 }
 
 // -- Shots ---------------------------------------------------------------------
@@ -253,80 +262,101 @@ pub struct Shot {
     pub site: Option<String>,
     pub product: Option<String>,
     pub at: Option<DateTime<Utc>>,
-    /// `WxH` pixels.
-    pub size: Option<(u32, u32)>,
+    /// `WxH`.
+    pub size: Option<ImageSize>,
     pub zoom: Option<f32>,
-    /// East, north of the radar, km.
-    pub center_km: Option<[f32; 2]>,
+    /// The view's centre.
+    pub center: Option<Point>,
     pub annotations: Option<bool>,
     pub frames: Option<usize>,
     /// Relative to the current directory.
     pub output: Option<PathBuf>,
 }
 
-/// The shots of a `shots.toml`.
-pub fn parse_shots(text: &str) -> Result<Vec<Shot>, ArchiveError> {
-    let table: toml::Table = text.parse().map_err(|e| ArchiveError::Config(format!("{SHOTS_FILE}: {e}")))?;
-    let Some(shots) = table.get("shot") else { return Ok(Vec::new()) };
-    let shots = shots.as_array().ok_or_else(|| ArchiveError::Config("shot: expected [[shot]] tables".into()))?;
-    shots
-        .iter()
-        .enumerate()
-        .map(|(i, shot)| {
-            let bad = |what: String| ArchiveError::Config(format!("{SHOTS_FILE}: shot {}: {what}", i + 1));
-            let shot = shot.as_table().ok_or_else(|| bad("not a table".into()))?;
-            let string = |key: &str| shot.get(key).and_then(|v| v.as_str()).map(str::to_owned);
-            let number = |key: &str| shot.get(key).and_then(|v| v.as_float().or_else(|| v.as_integer().map(|i| i as f64)));
-            let name = string("name").ok_or_else(|| bad("missing name".into()))?;
-            let size = match string("size") {
-                None => None,
-                Some(s) => {
-                    let (w, h) = s.split_once(['x', 'X']).ok_or_else(|| bad(format!("size {s:?}: expected WxH")))?;
-                    Some((w.parse().map_err(|_| bad(format!("size {s:?}")))?, h.parse().map_err(|_| bad(format!("size {s:?}")))?))
-                }
-            };
-            let center_km = match shot.get("center-km") {
-                None => None,
-                Some(v) => {
-                    let pair: Vec<f64> = v
-                        .as_array()
-                        .map(|a| a.iter().filter_map(|x| x.as_float().or_else(|| x.as_integer().map(|i| i as f64))).collect())
-                        .unwrap_or_default();
-                    let [east, north] = pair[..] else { return Err(bad("center-km: expected [east, north]".into())) };
-                    Some([east as f32, north as f32])
-                }
-            };
-            let at = match string("at") {
-                None => None,
-                Some(t) => Some(parse_time(&t).ok_or_else(|| bad(format!("at {t:?}: bad time")))?),
-            };
-            Ok(Shot {
-                site: string("site").map(|s| s.to_ascii_uppercase()),
-                product: string("product"),
-                at,
-                size,
-                zoom: number("zoom").map(|z| z as f32),
-                center_km,
-                annotations: shot.get("annotations").and_then(|v| v.as_bool()),
-                frames: shot.get("frames").and_then(|v| v.as_integer()).map(|n| n.max(1) as usize),
-                output: string("output").map(PathBuf::from),
-                name,
-            })
-        })
-        .collect()
+/// An image size, in pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ImageSize {
+    pub width_px: u32,
+    pub height_px: u32,
 }
 
-/// The shot `name` of `<event_dir>/shots.toml`.
-pub fn load_shot(event_dir: &Path, name: &str) -> Result<Shot, ArchiveError> {
-    let path = event_dir.join(SHOTS_FILE);
-    let text = fs::read_to_string(&path).map_err(io_err(&path))?;
-    let shots = parse_shots(&text)?;
-    let names: Vec<&str> = shots.iter().map(|s| s.name.as_str()).collect();
-    shots
-        .iter()
-        .find(|s| s.name == name)
-        .cloned()
-        .ok_or_else(|| ArchiveError::Config(format!("{}: no shot {name:?} (have {})", path.display(), names.join(", "))))
+impl Shot {
+    /// The shots of a `shots.toml`.
+    pub fn parse_all(text: &str) -> Result<Vec<Shot>, ArchiveError> {
+        let table: toml::Table = text.parse().map_err(|e| ArchiveError::Config(format!("{SHOTS_FILE}: {e}")))?;
+        let Some(shots) = table.get("shot") else { return Ok(Vec::new()) };
+        let shots = shots.as_array().ok_or_else(|| ArchiveError::Config("shot: expected [[shot]] tables".into()))?;
+        shots
+            .iter()
+            .enumerate()
+            .map(|(i, shot)| {
+                let bad = |what: String| ArchiveError::Config(format!("{SHOTS_FILE}: shot {}: {what}", i + 1));
+                let shot = shot.as_table().ok_or_else(|| bad("not a table".into()))?;
+                let string = |key: &str| shot.get(key).and_then(|v| v.as_str()).map(str::to_owned);
+                let number =
+                    |key: &str| shot.get(key).and_then(|v| v.as_float().or_else(|| v.as_integer().map(|i| i as f64)));
+                let name = string("name").ok_or_else(|| bad("missing name".into()))?;
+                let size = match string("size") {
+                    None => None,
+                    Some(s) => {
+                        let (w, h) = s.split_once(['x', 'X']).ok_or_else(|| bad(format!("size {s:?}: expected WxH")))?;
+                        Some(ImageSize {
+                            width_px: w.parse().map_err(|_| bad(format!("size {s:?}")))?,
+                            height_px: h.parse().map_err(|_| bad(format!("size {s:?}")))?,
+                        })
+                    }
+                };
+                let center = match shot.get("center-km") {
+                    None => None,
+                    Some(v) => {
+                        let pair: Vec<f64> = v
+                            .as_array()
+                            .map(|a| {
+                                a.iter()
+                                    .filter_map(|x| x.as_float().or_else(|| x.as_integer().map(|i| i as f64)))
+                                    .collect()
+                            })
+                            .unwrap_or_default();
+                        let [east, north] = pair[..] else {
+                            return Err(bad("center-km: expected [east, north]".into()));
+                        };
+                        Some(Point { x_km: east as f32, y_km: north as f32 })
+                    }
+                };
+                let at = match string("at") {
+                    None => None,
+                    Some(t) => Some(parse_time(&t).ok_or_else(|| bad(format!("at {t:?}: bad time")))?),
+                };
+                Ok(Shot {
+                    site: string("site").map(|s| s.to_ascii_uppercase()),
+                    product: string("product"),
+                    at,
+                    size,
+                    zoom: number("zoom").map(|z| z as f32),
+                    center,
+                    annotations: shot.get("annotations").and_then(|v| v.as_bool()),
+                    frames: shot.get("frames").and_then(|v| v.as_integer()).map(|n| n.max(1) as usize),
+                    output: string("output").map(PathBuf::from),
+                    name,
+                })
+            })
+            .collect()
+    }
+
+    /// The shot `name` of `<event_dir>/shots.toml`.
+    pub fn load(event_dir: &Path, name: &str) -> Result<Shot, ArchiveError> {
+        let path = event_dir.join(SHOTS_FILE);
+        let text = fs::read_to_string(&path).map_err(io_err(&path))?;
+        let shots = Shot::parse_all(&text)?;
+        let names: Vec<&str> = shots.iter().map(|s| s.name.as_str()).collect();
+        shots
+            .iter()
+            .find(|s| s.name == name)
+            .cloned()
+            .ok_or_else(|| {
+                ArchiveError::Config(format!("{}: no shot {name:?} (have {})", path.display(), names.join(", ")))
+            })
+    }
 }
 
 // -- Names ---------------------------------------------------------------------
@@ -356,47 +386,65 @@ impl ArchiveFile {
     pub fn rel_path(&self) -> PathBuf {
         PathBuf::from(&self.site).join(&self.product).join(self.file_name())
     }
-}
 
-/// `TBW_N0B_2022_09_28_19_01_42`, a key of `site` (`KTBW`, whose last three
-/// letters are the key's site).
-pub fn parse_aws_key(key: &str, site: &str, size: Option<u64>) -> Option<ArchiveFile> {
-    let parts: Vec<&str> = key.split('_').collect();
-    let [site3, product, y, mo, d, h, mi, s] = parts[..] else { return None };
-    if !site.get(1..).is_some_and(|tail| tail.eq_ignore_ascii_case(site3)) || product.len() != 3 {
-        return None;
+    /// `TBW_N0B_2022_09_28_19_01_42`, a key of `site` (`KTBW`, whose last three
+    /// letters are the key's site).
+    pub fn from_aws_key(key: &str, site: &str, size: Option<u64>) -> Option<ArchiveFile> {
+        let parts: Vec<&str> = key.split('_').collect();
+        let [site3, product, y, mo, d, h, mi, s] = parts[..] else { return None };
+        if !site.get(1..).is_some_and(|tail| tail.eq_ignore_ascii_case(site3)) || product.len() != 3 {
+            return None;
+        }
+        let num = |t: &str| t.parse::<u32>().ok();
+        let date = NaiveDate::from_ymd_opt(y.parse().ok()?, num(mo)?, num(d)?)?;
+        let time = Utc.from_utc_datetime(&date.and_hms_opt(num(h)?, num(mi)?, num(s)?)?);
+        Some(ArchiveFile {
+            site: site.to_ascii_uppercase(),
+            product: product.to_owned(),
+            time,
+            size,
+            key: key.to_owned(),
+        })
     }
-    let num = |t: &str| t.parse::<u32>().ok();
-    let date = NaiveDate::from_ymd_opt(y.parse().ok()?, num(mo)?, num(d)?)?;
-    let time = Utc.from_utc_datetime(&date.and_hms_opt(num(h)?, num(mi)?, num(s)?)?);
-    Some(ArchiveFile { site: site.to_ascii_uppercase(), product: product.to_owned(), time, size, key: key.to_owned() })
-}
 
-/// `KOUN_SDUS54_N0QTLX_201305202010`, a member of `site`'s GCP archive.
-pub fn parse_gcp_member(name: &str, site: &str) -> Option<ArchiveFile> {
-    let base = name.rsplit('/').next()?;
-    let parts: Vec<&str> = base.split('_').collect();
-    let [_origin, _heading, awips, stamp] = parts[..] else { return None };
-    if awips.len() != 6 || !site.get(1..).is_some_and(|tail| tail.eq_ignore_ascii_case(&awips[3..])) {
-        return None;
+    /// `KOUN_SDUS54_N0QTLX_201305202010`, a member of `site`'s GCP archive.
+    pub fn from_gcp_member(name: &str, site: &str) -> Option<ArchiveFile> {
+        let base = name.rsplit('/').next()?;
+        let parts: Vec<&str> = base.split('_').collect();
+        let [_origin, _heading, awips, stamp] = parts[..] else { return None };
+        if awips.len() != 6 || !site.get(1..).is_some_and(|tail| tail.eq_ignore_ascii_case(&awips[3..])) {
+            return None;
+        }
+        let t = NaiveDateTime::parse_from_str(stamp, "%Y%m%d%H%M").ok()?;
+        Some(ArchiveFile {
+            site: site.to_ascii_uppercase(),
+            product: awips[..3].to_ascii_uppercase(),
+            time: Utc.from_utc_datetime(&t),
+            size: None,
+            key: name.to_owned(),
+        })
     }
-    let t = NaiveDateTime::parse_from_str(stamp, "%Y%m%d%H%M").ok()?;
-    Some(ArchiveFile {
-        site: site.to_ascii_uppercase(),
-        product: awips[..3].to_ascii_uppercase(),
-        time: Utc.from_utc_datetime(&t),
-        size: None,
-        key: name.to_owned(),
-    })
 }
 
-/// `(site, product, time)` of `KTBW_N0B_20220928_190142.l3`.
-pub fn parse_file_name(name: &str) -> Option<(String, String, DateTime<Utc>)> {
-    let stem = name.strip_suffix(&format!(".{EXTENSION}"))?;
-    let parts: Vec<&str> = stem.split('_').collect();
-    let [site, product, date, time] = parts[..] else { return None };
-    let t = NaiveDateTime::parse_from_str(&format!("{date}{time}"), "%Y%m%d%H%M%S").ok()?;
-    Some((site.to_owned(), product.to_owned(), Utc.from_utc_datetime(&t)))
+/// What an archived file's name ([`ArchiveFile::file_name`]) says.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ArchiveName {
+    /// ICAO id: `KTBW`.
+    pub site: String,
+    /// `N0B`.
+    pub product: String,
+    pub time: DateTime<Utc>,
+}
+
+impl ArchiveName {
+    /// `KTBW_N0B_20220928_190142.l3`; `None` for anything else.
+    pub fn parse(name: &str) -> Option<ArchiveName> {
+        let stem = name.strip_suffix(&format!(".{EXTENSION}"))?;
+        let parts: Vec<&str> = stem.split('_').collect();
+        let [site, product, date, time] = parts[..] else { return None };
+        let t = NaiveDateTime::parse_from_str(&format!("{date}{time}"), "%Y%m%d%H%M%S").ok()?;
+        Some(ArchiveName { site: site.to_owned(), product: product.to_owned(), time: Utc.from_utc_datetime(&t) })
+    }
 }
 
 // -- S3 listings -----------------------------------------------------------------
@@ -404,12 +452,19 @@ pub fn parse_file_name(name: &str) -> Option<(String, String, DateTime<Utc>)> {
 /// One page of an S3 `ListObjectsV2` response.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct S3Page {
-    /// Keys and sizes.
-    pub keys: Vec<(String, u64)>,
+    /// The listed objects.
+    pub keys: Vec<S3Object>,
     /// `CommonPrefixes` (with a delimiter).
     pub prefixes: Vec<String>,
     /// The continuation token for the next page, when truncated.
     pub next: Option<String>,
+}
+
+/// One object of an S3 listing.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct S3Object {
+    pub key: String,
+    pub size_bytes: u64,
 }
 
 /// The text of each `<tag>…</tag>` in `xml`, entities decoded.
@@ -430,21 +485,24 @@ fn decode_entities(text: &str) -> String {
     text.replace("&quot;", "\"").replace("&apos;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
 }
 
-pub fn parse_s3_listing(xml: &str) -> Result<S3Page, ArchiveError> {
-    if !xml.contains("<ListBucketResult") {
-        return Err(ArchiveError::Config(format!("not an S3 listing: {}", xml.chars().take(120).collect::<String>())));
+impl S3Page {
+    pub fn parse(xml: &str) -> Result<S3Page, ArchiveError> {
+        if !xml.contains("<ListBucketResult") {
+            let head: String = xml.chars().take(120).collect();
+            return Err(ArchiveError::Config(format!("not an S3 listing: {head}")));
+        }
+        let keys = tag_texts(xml, "Contents")
+            .filter_map(|c| {
+                let key = tag_texts(&c, "Key").next()?;
+                let size = tag_texts(&c, "Size").next().and_then(|s| s.parse().ok()).unwrap_or(0);
+                Some(S3Object { key, size_bytes: size })
+            })
+            .collect();
+        let prefixes = tag_texts(xml, "CommonPrefixes").filter_map(|c| tag_texts(&c, "Prefix").next()).collect();
+        let truncated = tag_texts(xml, "IsTruncated").next().is_some_and(|t| t == "true");
+        let next = if truncated { tag_texts(xml, "NextContinuationToken").next() } else { None };
+        Ok(S3Page { keys, prefixes, next })
     }
-    let keys = tag_texts(xml, "Contents")
-        .filter_map(|c| {
-            let key = tag_texts(&c, "Key").next()?;
-            let size = tag_texts(&c, "Size").next().and_then(|s| s.parse().ok()).unwrap_or(0);
-            Some((key, size))
-        })
-        .collect();
-    let prefixes = tag_texts(xml, "CommonPrefixes").filter_map(|c| tag_texts(&c, "Prefix").next()).collect();
-    let truncated = tag_texts(xml, "IsTruncated").next().is_some_and(|t| t == "true");
-    let next = if truncated { tag_texts(xml, "NextContinuationToken").next() } else { None };
-    Ok(S3Page { keys, prefixes, next })
 }
 
 /// `text` percent-encoded for a query value.
@@ -638,7 +696,7 @@ pub struct SiteReport {
     pub errors: Vec<String>,
 }
 
-/// Options for [`fetch_event`].
+/// Options for [`Event::fetch`].
 #[derive(Debug, Clone, Default)]
 pub struct FetchOptions {
     /// List and report, download nothing.
@@ -721,7 +779,7 @@ impl AwsLevel3 {
                 url: url.clone(),
                 message: "the bucket listing is missing".into(),
             })?;
-            let page = parse_s3_listing(&xml)?;
+            let page = S3Page::parse(&xml)?;
             all.keys.extend(page.keys);
             all.prefixes.extend(page.prefixes);
             match page.next {
@@ -759,8 +817,8 @@ impl AwsLevel3 {
         let pages = parallel(&jobs, |prefix| self.list_prefix(prefix, None));
         let mut files = Vec::new();
         for page in pages {
-            for (key, size) in page?.keys {
-                if let Some(f) = parse_aws_key(&key, site, Some(size))
+            for S3Object { key, size_bytes: size } in page?.keys {
+                if let Some(f) = ArchiveFile::from_aws_key(&key, site, Some(size))
                     && f.time >= start
                     && f.time <= end
                 {
@@ -938,7 +996,7 @@ pub fn extract_tar_z(
         for entry in archive.entries().map_err(io_err(path))? {
             let mut entry = entry.map_err(io_err(path))?;
             let name = entry.path().map_err(io_err(path))?.to_string_lossy().into_owned();
-            let Some(mut file) = parse_gcp_member(&name, site) else { continue };
+            let Some(mut file) = ArchiveFile::from_gcp_member(&name, site) else { continue };
             if file.time < start || file.time > end || !wanted(&file.product) {
                 continue;
             }
@@ -1002,7 +1060,7 @@ impl ArchiveSource for GcpDailyTar {
             for entry in archive.entries().map_err(io_err(&tar))? {
                 let entry = entry.map_err(io_err(&tar))?;
                 let name = entry.path().map_err(io_err(&tar))?.to_string_lossy().into_owned();
-                if let Some(f) = parse_gcp_member(&name, site)
+                if let Some(f) = ArchiveFile::from_gcp_member(&name, site)
                     && f.time >= start
                     && f.time <= end
                 {
@@ -1068,35 +1126,37 @@ pub struct EventReport {
     pub sites: BTreeMap<String, SiteReport>,
 }
 
-/// The event's directory: `<root>/<slug>`.
-pub fn event_dir(root: &Path, event: &Event) -> PathBuf {
-    root.join(&event.slug)
-}
+impl Event {
+    /// The event's directory: `<root>/<slug>`.
+    pub fn dir(&self, root: &Path) -> PathBuf {
+        root.join(&self.slug)
+    }
 
-/// Fetches every site of `event` into `<root>/<slug>`, from the source its
-/// date calls for, then rewrites `event.json` (not on a dry run).
-pub fn fetch_event(
-    event: &Event,
-    root: &Path,
-    options: &FetchOptions,
-    progress: &(dyn Fn(&str) + Sync),
-) -> Result<EventReport, ArchiveError> {
-    let dir = event_dir(root, event);
-    let products = options.products.clone().unwrap_or_else(|| event.products.clone());
-    let source: Box<dyn ArchiveSource> = match event.source() {
-        SourceKind::Aws => Box::new(AwsLevel3::default()),
-        SourceKind::Gcp => Box::new(GcpDailyTar::new(root.join(DOWNLOADS_DIR))),
-    };
-    let mut report = EventReport::default();
-    for site in &event.sites {
-        let window = Window { start: event.start, end: event.end };
-        let site_report = source.fetch(site, &products, window, &dir, options, progress)?;
-        report.sites.insert(site.clone(), site_report);
+    /// Fetches every site into `<root>/<slug>`, from the source the date
+    /// calls for, then rewrites `event.json` (not on a dry run).
+    pub fn fetch(
+        &self,
+        root: &Path,
+        options: &FetchOptions,
+        progress: &(dyn Fn(&str) + Sync),
+    ) -> Result<EventReport, ArchiveError> {
+        let dir = self.dir(root);
+        let products = options.products.clone().unwrap_or_else(|| self.products.clone());
+        let source: Box<dyn ArchiveSource> = match self.source() {
+            SourceKind::Aws => Box::new(AwsLevel3::default()),
+            SourceKind::Gcp => Box::new(GcpDailyTar::new(root.join(DOWNLOADS_DIR))),
+        };
+        let mut report = EventReport::default();
+        for site in &self.sites {
+            let window = Window { start: self.start, end: self.end };
+            let site_report = source.fetch(site, &products, window, &dir, options, progress)?;
+            report.sites.insert(site.clone(), site_report);
+        }
+        if !options.dry_run {
+            write_event_json(self, &dir, source.kind(), &report)?;
+        }
+        Ok(report)
     }
-    if !options.dry_run {
-        write_event_json(event, &dir, source.kind(), &report)?;
-    }
-    Ok(report)
 }
 
 /// Files on disk by site, then product: (archive time, size), oldest first.
@@ -1113,7 +1173,7 @@ pub fn files_on_disk(event_dir: &Path) -> DiskFiles {
             let Ok(files) = fs::read_dir(product.path()) else { continue };
             for file in files.flatten() {
                 let name = file.file_name().to_string_lossy().into_owned();
-                let Some((s, p, t)) = parse_file_name(&name) else { continue };
+                let Some(ArchiveName { site: s, product: p, time: t }) = ArchiveName::parse(&name) else { continue };
                 let size = file.metadata().map(|m| m.len()).unwrap_or(0);
                 out.entry(s).or_default().entry(p).or_default().push((t, size));
             }
@@ -1194,25 +1254,30 @@ pub struct EventStatus {
     pub bytes: u64,
 }
 
-pub fn event_status(root: &Path, event: &Event) -> EventStatus {
-    let dir = event_dir(root, event);
-    let json: Value =
-        fs::read_to_string(dir.join(EVENT_JSON)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null);
-    let disk = files_on_disk(&dir);
-    let mut status = EventStatus { fetched: !json.is_null(), ..Default::default() };
-    for site in &event.sites {
-        let on_disk = disk.get(site);
-        status.present += on_disk.map_or(0, |d| d.values().map(Vec::len).sum());
-        status.bytes += on_disk.map_or(0, |d| d.values().flatten().map(|(_, s)| s).sum());
-        if let Some(products) = json["products_by_site"][site]["products"].as_object() {
-            for (name, p) in products {
-                let found = p["found"].as_u64().unwrap_or(0) as usize;
-                let have = on_disk.and_then(|d| d.get(name)).map_or(0, Vec::len);
-                status.missing += found.saturating_sub(have);
+impl Event {
+    /// The event's downloaded and missing file counts under `root`.
+    pub fn status(&self, root: &Path) -> EventStatus {
+        let dir = self.dir(root);
+        let json: Value = fs::read_to_string(dir.join(EVENT_JSON))
+            .ok()
+            .and_then(|t| serde_json::from_str(&t).ok())
+            .unwrap_or(Value::Null);
+        let disk = files_on_disk(&dir);
+        let mut status = EventStatus { fetched: !json.is_null(), ..Default::default() };
+        for site in &self.sites {
+            let on_disk = disk.get(site);
+            status.present += on_disk.map_or(0, |d| d.values().map(Vec::len).sum());
+            status.bytes += on_disk.map_or(0, |d| d.values().flatten().map(|(_, s)| s).sum());
+            if let Some(products) = json["products_by_site"][site]["products"].as_object() {
+                for (name, p) in products {
+                    let found = p["found"].as_u64().unwrap_or(0) as usize;
+                    let have = on_disk.and_then(|d| d.get(name)).map_or(0, Vec::len);
+                    status.missing += found.saturating_sub(have);
+                }
             }
         }
+        status
     }
-    status
 }
 
 #[cfg(test)]
@@ -1231,7 +1296,7 @@ mod tests {
 
     #[test]
     fn events_toml() {
-        let events = parse_events(
+        let events = Event::parse_all(
             r#"
             [[event]]
             slug = "ian-2022"
@@ -1270,7 +1335,7 @@ mod tests {
             "[[event]]\nslug='x'\nsites=['TBW']\nstart='2022-01-01T00:00Z'\nend='2022-01-01T01:00Z'",
             "[[event]]\nslug='x'\nsites=['KTBW']\nstart='2022-01-01T00:00Z'\nend='2022-01-01T01:00Z'\nproducts='nope!'",
         ] {
-            assert!(parse_events(bad).is_err(), "{bad}");
+            assert!(Event::parse_all(bad).is_err(), "{bad}");
         }
         assert_eq!(Products::parse("N0B, n0g").unwrap(), Products::List(vec!["N0B".into(), "N0G".into()]));
         assert_eq!(Products::parse("ALL").unwrap(), Products::All);
@@ -1278,7 +1343,7 @@ mod tests {
 
     #[test]
     fn shots_toml() {
-        let shots = parse_shots(
+        let shots = Shot::parse_all(
             r#"
             [[shot]]
             name = "eye"
@@ -1302,59 +1367,65 @@ mod tests {
                 name: "eye".into(),
                 product: Some("N0B".into()),
                 at: Some(at("2022-09-28T19:05Z")),
-                size: Some((1920, 1080)),
+                size: Some(ImageSize { width_px: 1920, height_px: 1080 }),
                 zoom: Some(2.5),
-                center_km: Some([-60.0, -110.0]),
+                center: Some(Point { x_km: -60.0, y_km: -110.0 }),
                 annotations: Some(false),
                 ..Default::default()
             }
         );
         assert_eq!((shots[1].frames, shots[1].size), (Some(12), None));
-        assert!(parse_shots("[[shot]]\nname='x'\nsize='big'").is_err());
-        assert!(parse_shots("[[shot]]\nname='x'\ncenter-km=[1]").is_err());
-        assert!(parse_shots("[[shot]]\nproduct='N0B'").is_err(), "no name");
+        assert!(Shot::parse_all("[[shot]]\nname='x'\nsize='big'").is_err());
+        assert!(Shot::parse_all("[[shot]]\nname='x'\ncenter-km=[1]").is_err());
+        assert!(Shot::parse_all("[[shot]]\nproduct='N0B'").is_err(), "no name");
     }
 
     #[test]
     fn keys_and_file_names() {
-        let f = parse_aws_key("TBW_N0B_2022_09_28_19_01_42", "KTBW", Some(385624)).unwrap();
+        let f = ArchiveFile::from_aws_key("TBW_N0B_2022_09_28_19_01_42", "KTBW", Some(385624)).unwrap();
         assert_eq!((f.site.as_str(), f.product.as_str(), f.time), ("KTBW", "N0B", at("2022-09-28T19:01:42Z")));
         assert_eq!(f.file_name(), "KTBW_N0B_20220928_190142.l3");
         assert_eq!(f.rel_path(), PathBuf::from("KTBW/N0B/KTBW_N0B_20220928_190142.l3"));
-        assert_eq!(parse_file_name(&f.file_name()), Some(("KTBW".into(), "N0B".into(), f.time)));
-        assert!(parse_aws_key("TBW_N0B_2022_09_28_19_01_42", "KMLB", None).is_none(), "another site");
-        assert!(parse_aws_key("TBW_N0B_2022_13_28_19_01_42", "KTBW", None).is_none());
-        assert!(parse_aws_key("TBW_N0B_2022_09_28", "KTBW", None).is_none());
+        assert_eq!(
+            ArchiveName::parse(&f.file_name()),
+            Some(ArchiveName { site: "KTBW".into(), product: "N0B".into(), time: f.time })
+        );
+        assert!(ArchiveFile::from_aws_key("TBW_N0B_2022_09_28_19_01_42", "KMLB", None).is_none(), "another site");
+        assert!(ArchiveFile::from_aws_key("TBW_N0B_2022_13_28_19_01_42", "KTBW", None).is_none());
+        assert!(ArchiveFile::from_aws_key("TBW_N0B_2022_09_28", "KTBW", None).is_none());
 
-        let m = parse_gcp_member("KOUN_SDUS54_N0QTLX_201305202010", "KTLX").unwrap();
+        let m = ArchiveFile::from_gcp_member("KOUN_SDUS54_N0QTLX_201305202010", "KTLX").unwrap();
         assert_eq!((m.product.as_str(), m.time), ("N0Q", at("2013-05-20T20:10Z")));
         assert_eq!(m.file_name(), "KTLX_N0Q_20130520_201000.l3");
-        assert!(parse_gcp_member("KOUN_SDUS54_N0QINX_201305202010", "KTLX").is_none());
-        assert!(parse_gcp_member("README", "KTLX").is_none());
+        assert!(ArchiveFile::from_gcp_member("KOUN_SDUS54_N0QINX_201305202010", "KTLX").is_none());
+        assert!(ArchiveFile::from_gcp_member("README", "KTLX").is_none());
     }
 
     #[test]
     fn s3_listings_and_pages() {
-        let hour = parse_s3_listing(HOUR).unwrap();
+        let hour = S3Page::parse(HOUR).unwrap();
         assert_eq!(hour.keys.len(), 18);
-        assert_eq!(hour.keys[0], ("TBW_N0B_2022_09_28_19_01_42".to_owned(), 385624));
+        assert_eq!(hour.keys[0], S3Object { key: "TBW_N0B_2022_09_28_19_01_42".to_owned(), size_bytes: 385624 });
         assert_eq!(hour.next, None);
 
-        let page1 = parse_s3_listing(PAGE1).unwrap();
+        let page1 = S3Page::parse(PAGE1).unwrap();
         assert_eq!(page1.keys.len(), 3);
         assert_eq!(
             page1.next.as_deref(),
             Some("11y/hfjWGkcpfdz05NX5oFa/dZnnz6No2X1lHuLQlJlDlXS5NlA06PmcypeI80zUaUAcibwtoJ/fsqXqCsHClvA==")
         );
         assert_eq!(query_encode(page1.next.as_deref().unwrap()).matches('%').count(), 5, "/ and = encoded");
-        let page2 = parse_s3_listing(PAGE2).unwrap();
-        assert_eq!(page2.keys[0].0, "TBW_N0B_2022_09_28_19_11_36");
-        assert_eq!(page1.keys.iter().chain(&page2.keys).map(|k| &k.0).collect::<Vec<_>>(), hour.keys[..6].iter().map(|k| &k.0).collect::<Vec<_>>());
+        let page2 = S3Page::parse(PAGE2).unwrap();
+        assert_eq!(page2.keys[0].key, "TBW_N0B_2022_09_28_19_11_36");
+        assert_eq!(
+            page1.keys.iter().chain(&page2.keys).map(|k| &k.key).collect::<Vec<_>>(),
+            hour.keys[..6].iter().map(|k| &k.key).collect::<Vec<_>>()
+        );
 
-        let products = parse_s3_listing(PRODUCTS).unwrap();
+        let products = S3Page::parse(PRODUCTS).unwrap();
         assert_eq!(products.prefixes.len(), 100);
         assert!(products.prefixes.contains(&"TBW_N0B_2".to_owned()));
-        assert!(parse_s3_listing("<html>error</html>").is_err());
+        assert!(S3Page::parse("<html>error</html>").is_err());
     }
 
     #[test]
@@ -1403,12 +1474,12 @@ mod tests {
     #[test]
     fn event_json_counts_what_is_on_disk() {
         let root = tempfile::tempdir().unwrap();
-        let event = parse_events(
+        let event = Event::parse_all(
             "[[event]]\nslug='ian-2022'\ntitle='Ian'\nsites=['KTBW']\nstart='2022-09-28T19:00Z'\nend='2022-09-28T19:10Z'\nproducts='N0B'",
         )
         .unwrap()
         .remove(0);
-        let dir = event_dir(root.path(), &event);
+        let dir = event.dir(root.path());
         fs::create_dir_all(dir.join("KTBW/N0B")).unwrap();
         fs::write(dir.join("KTBW/N0B/KTBW_N0B_20220928_190142.l3"), b"abc").unwrap();
         fs::write(dir.join("KTBW/N0B/KTBW_N0B_20220928_190456.l3"), b"defg").unwrap();
@@ -1422,6 +1493,6 @@ mod tests {
         let n0b = &json["products_by_site"]["KTBW"]["products"]["N0B"];
         assert_eq!((n0b["found"].as_u64(), n0b["count"].as_u64(), n0b["bytes"].as_u64()), (Some(3), Some(2), Some(7)));
         assert_eq!(n0b["last"], "2022-09-28T19:04:56Z");
-        assert_eq!(event_status(root.path(), &event), EventStatus { fetched: true, present: 2, missing: 1, bytes: 7 });
+        assert_eq!(event.status(root.path()), EventStatus { fetched: true, present: 2, missing: 1, bytes: 7 });
     }
 }

@@ -23,7 +23,7 @@ use ureq::{config::Config, Agent};
 
 use super::{RadarRemote, Transport, Via};
 use crate::{
-    listing::{parse_dir_index_html, parse_index_html, seq_file_name, RingListing, SiteDir},
+    listing::{seq_file_name, RingListing, SiteDir},
     FetchError, ProductSpec, SourceId,
 };
 
@@ -168,10 +168,12 @@ impl RadarRemote for HttpsRemote {
     fn list(&mut self, source: &SourceId, _now: DateTime<Utc>) -> Result<RingListing, FetchError> {
         let dir = source.remote_dir();
         match self.lock().get(&dir)? {
-            Got::Body(body) => parse_index_html(&String::from_utf8_lossy(&body)).ok_or_else(|| FetchError::Remote {
-                op: "GET",
-                message: format!("{dir}: the server did not answer with a directory index"),
-            }),
+            Got::Body(body) => {
+                RingListing::from_index_html(&String::from_utf8_lossy(&body)).ok_or_else(|| FetchError::Remote {
+                    op: "GET",
+                    message: format!("{dir}: the server did not answer with a directory index"),
+                })
+            }
             // No such directory: the site does not carry the product, as an
             // empty FTP listing says.
             Got::Status(403 | 404) => Ok(RingListing::default()),
@@ -192,10 +194,12 @@ impl RadarRemote for HttpsRemote {
     fn list_sites(&mut self, product: &ProductSpec, _now: DateTime<Utc>) -> Result<Vec<SiteDir>, FetchError> {
         let dir = product.remote_dir();
         match self.lock().get(&dir)? {
-            Got::Body(body) => parse_dir_index_html(&String::from_utf8_lossy(&body)).ok_or_else(|| FetchError::Remote {
-                op: "GET",
-                message: format!("{dir}: the server did not answer with a directory index"),
-            }),
+            Got::Body(body) => {
+                SiteDir::from_index_html(&String::from_utf8_lossy(&body)).ok_or_else(|| FetchError::Remote {
+                    op: "GET",
+                    message: format!("{dir}: the server did not answer with a directory index"),
+                })
+            }
             Got::Status(403 | 404) => Ok(Vec::new()),
             Got::Status(status) => Err(FetchError::Remote { op: "GET", message: format!("{dir}: HTTP {status}") }),
         }

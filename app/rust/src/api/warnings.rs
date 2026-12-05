@@ -7,12 +7,15 @@
 //! scan time.
 
 use darxen_core::{
-    overlay::{MapExtent, RadarProjection},
+    geo::LatLon,
+    overlay::RadarProjection,
     radar::graphic::Point,
     warnings::{self, Warning, WarningSource, WarningTimeline},
 };
 use darxen_fetch::chrono::DateTime;
 use flutter_rust_bridge::frb;
+
+use crate::projection::hemisphere;
 
 /// The warning messages fetched so far, replayed by time.
 #[frb(opaque)]
@@ -90,10 +93,6 @@ fn at(epoch_secs: i64) -> Result<DateTime<darxen_fetch::chrono::Utc>, String> {
     DateTime::from_timestamp(epoch_secs, 0).ok_or_else(|| format!("time out of range: {epoch_secs}"))
 }
 
-fn projection(site_lat: f64, site_lon: f64) -> Result<RadarProjection, String> {
-    RadarProjection::new(site_lat, site_lon, MapExtent::Hemisphere).map_err(|e| e.to_string())
-}
-
 impl WarningSet {
     #[frb(sync)]
     pub fn new() -> WarningSet {
@@ -131,7 +130,7 @@ impl WarningSet {
     /// first.
     #[frb(sync)]
     pub fn active_at(&self, epoch_secs: i64, site_lat: f64, site_lon: f64) -> Result<Vec<WarningShape>, String> {
-        let projection = projection(site_lat, site_lon)?;
+        let projection = hemisphere(LatLon::new(site_lat, site_lon))?;
         Ok(self.timeline.active_at(at(epoch_secs)?).into_iter().map(|w| shape(w, &projection)).collect())
     }
 
@@ -146,7 +145,7 @@ impl WarningSet {
         x_km: f32,
         y_km: f32,
     ) -> Result<Option<WarningDetail>, String> {
-        let projection = projection(site_lat, site_lon)?;
+        let projection = hemisphere(LatLon::new(site_lat, site_lon))?;
         let active = self.timeline.active_at(at(epoch_secs)?);
         Ok(active.into_iter().rev().find(|w| w.contains(&projection, Point::new(x_km, y_km))).map(detail))
     }

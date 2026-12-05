@@ -13,6 +13,7 @@
 
 use std::{io::Write as _, process::ExitCode};
 
+use clap::Parser;
 use anyhow::{bail, Context, Result};
 
 fn main() -> ExitCode {
@@ -25,11 +26,16 @@ fn main() -> ExitCode {
     }
 }
 
+/// Converts the Census ZCTA gazetteer into the ZIP centroid table (to stdout).
+#[derive(Parser)]
+#[command(name = "zcta")]
+struct Args {
+    /// `Gaz_zcta_national.txt`.
+    path: String,
+}
+
 fn run() -> Result<()> {
-    let mut args = std::env::args().skip(1);
-    let (Some(path), None) = (args.next(), args.next()) else {
-        bail!("usage: zcta <Gaz_zcta_national.txt> > zcta.bin");
-    };
+    let Args { path } = Args::parse();
     let text = std::fs::read_to_string(&path).with_context(|| format!("reading {path}"))?;
     let bytes = convert(&text)?;
     std::io::stdout().lock().write_all(&bytes).context("writing stdout")?;

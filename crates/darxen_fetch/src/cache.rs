@@ -14,7 +14,7 @@
 //! Files are validated before they are stored and written atomically
 //! (temporary file + rename), so the cache never holds a partial download.
 
-use std::path::PathBuf;
+use std::{fmt, path::PathBuf};
 #[cfg(not(target_arch = "wasm32"))]
 use std::{
     fs,
@@ -65,19 +65,34 @@ impl CachedFrame {
     }
 }
 
-/// `<scan>_<mtime>_<seq>.sn`: a cached frame's file name, from which
-/// [`parse_cache_file_name`] recovers all three.
-pub fn cache_file_name(scan: DateTime<Utc>, mtime: DateTime<Utc>, seq: u16) -> String {
-    format!("{}_{}_{seq:04}.sn", scan.timestamp(), mtime.timestamp())
+/// What a cached frame's file name (`<scan>_<mtime>_<seq>.sn`) records: its
+/// [`Display`](fmt::Display) is the name, and [`parse`](Self::parse)
+/// recovers all three.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CacheFileName {
+    /// Volume scan start.
+    pub scan_time: DateTime<Utc>,
+    /// The server mtime.
+    pub mtime: DateTime<Utc>,
+    /// Ring slot.
+    pub seq: u16,
 }
 
-/// `(scan, mtime, seq)` from a [`cache_file_name`]; `None` for anything else.
-pub fn parse_cache_file_name(name: &str) -> Option<(DateTime<Utc>, DateTime<Utc>, u16)> {
-    let mut parts = name.strip_suffix(".sn")?.split('_');
-    let scan = DateTime::from_timestamp(parts.next()?.parse().ok()?, 0)?;
-    let mtime = DateTime::from_timestamp(parts.next()?.parse().ok()?, 0)?;
-    let seq = parts.next()?.parse().ok()?;
-    parts.next().is_none().then_some((scan, mtime, seq))
+impl CacheFileName {
+    /// The name's parts; `None` for anything else.
+    pub fn parse(name: &str) -> Option<CacheFileName> {
+        let mut parts = name.strip_suffix(".sn")?.split('_');
+        let scan_time = DateTime::from_timestamp(parts.next()?.parse().ok()?, 0)?;
+        let mtime = DateTime::from_timestamp(parts.next()?.parse().ok()?, 0)?;
+        let seq = parts.next()?.parse().ok()?;
+        parts.next().is_none().then_some(CacheFileName { scan_time, mtime, seq })
+    }
+}
+
+impl fmt::Display for CacheFileName {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}_{}_{:04}.sn", self.scan_time.timestamp(), self.mtime.timestamp(), self.seq)
+    }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -134,7 +149,9 @@ impl DiskCache {
         let mut frames = Vec::new();
         for entry in entries {
             let entry = entry.map_err(|e| FetchError::io(&dir, e))?;
-            let Some((scan_time, ftp_mtime, seq)) = entry.file_name().to_str().and_then(parse_cache_file_name) else {
+            let Some(CacheFileName { scan_time, mtime: ftp_mtime, seq }) =
+                entry.file_name().to_str().and_then(CacheFileName::parse)
+            else {
                 continue;
             };
             let Ok(meta) = entry.metadata() else { continue }; // removed meanwhile
@@ -162,7 +179,7 @@ impl DiskCache {
         })?;
         let dir = self.dir(source);
         fs::create_dir_all(&dir).map_err(|e| FetchError::io(&dir, e))?;
-        let path = dir.join(cache_file_name(scan_time, entry.mtime, entry.seq));
+        let path = dir.join(CacheFileName { scan_time, mtime: entry.mtime, seq: entry.seq }.to_string());
         write_atomically(&path, bytes)?;
         Ok(CachedFrame { path, scan_time, ftp_mtime: entry.mtime, seq: entry.seq, size_bytes: bytes.len() as u64 })
     }
@@ -286,11 +303,12 @@ mod tests {
     fn file_names_round_trip() {
         let scan = DateTime::from_timestamp(1_794_281_220, 0).unwrap();
         let mtime = DateTime::from_timestamp(1_794_281_280, 0).unwrap();
-        let name = cache_file_name(scan, mtime, 87);
+        let parts = CacheFileName { scan_time: scan, mtime, seq: 87 };
+        let name = parts.to_string();
         assert_eq!(name, "1794281220_1794281280_0087.sn");
-        assert_eq!(parse_cache_file_name(&name), Some((scan, mtime, 87)));
+        assert_eq!(CacheFileName::parse(&name), Some(parts));
         for junk in [".last_check", "x.sn", "1_2.sn", "1_2_3_4.sn", "1_2_3.sn.tmp", ".1_2_3.sn.9.0.tmp"] {
-            assert_eq!(parse_cache_file_name(junk), None, "{junk}");
+            assert_eq!(CacheFileName::parse(junk), None, "{junk}");
         }
     }
 

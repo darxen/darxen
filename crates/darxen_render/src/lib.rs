@@ -18,6 +18,7 @@
 //!
 //! ```no_run
 //! # use darxen_core::radar::RadarRaster;
+//! # use darxen_core::storms::Point;
 //! # use darxen_render::{FrameOptions, MapDetail, Overlay, Renderer, RenderError, View};
 //! # fn demo(renderer: &Renderer, sweeps: &[RadarRaster], overlays: &[Overlay<'_>]) -> Result<(), RenderError> {
 //! let first = &sweeps[0];
@@ -26,7 +27,7 @@
 //! for raster in sweeps {
 //!     let sweep = renderer.prepare_sweep(raster);
 //!     for zoom in [1.0, 2.0, 4.0] {
-//!         let options = FrameOptions::new(800, 800).with_view(View { zoom, center_km: [0.0, 0.0] });
+//!         let options = FrameOptions::new(800, 800).with_view(View { zoom, center: Point::default() });
 //!         let rgba = renderer.render_prepared_rgba(&sweep, Some(&site), &options)?;
 //!     }
 //! }
@@ -51,6 +52,7 @@ pub mod storms;
 use darxen_core::{
     overlay::{MapExtent, OverlayError, DEFAULT_LOD_TOLERANCES_KM},
     radar::{Level3Product, RadarRaster, RasterError},
+    storms::Point,
 };
 use thiserror::Error;
 
@@ -58,7 +60,7 @@ pub use gpu::{
     dash_octave, PreparedSite, PreparedSweep, Renderer, MAX_CACHED_DASH_OCTAVES, MAX_DASH_OCTAVE, MIN_DASH_OCTAVE,
     SITE_TOLERANCE_DEG,
 };
-pub use map::{standard_layers, FrameLines, LineStyle, Overlay, STANDARD_LAYERS};
+pub use map::{Dash, FrameLines, LayerStyle, LineStyle, Overlay, StandardLayer, STANDARD_LAYERS};
 
 /// Rendering failures.
 #[derive(Debug, Error)]
@@ -104,13 +106,13 @@ pub enum RenderError {
 pub struct View {
     /// 1 = the whole range circle fits the shorter side.
     pub zoom: f32,
-    /// Kilometres (east, north) of the radar shown at the frame centre.
-    pub center_km: [f32; 2],
+    /// The radar-relative point shown at the frame centre.
+    pub center: Point,
 }
 
 impl Default for View {
     fn default() -> Self {
-        View { zoom: 1.0, center_km: [0.0, 0.0] }
+        View { zoom: 1.0, center: Point::default() }
     }
 }
 
@@ -118,12 +120,12 @@ impl View {
     /// The km → pixel mapping for a `width × height` frame of a sweep whose
     /// range is `max_range_km`.
     pub fn geometry(&self, width: u32, height: u32, max_range_km: f32) -> Geometry {
-        let px_per_km = base_px_per_km(width, height, max_range_km) * self.zoom;
+        let px_per_km = Geometry::base_px_per_km(width, height, max_range_km) * self.zoom;
         Geometry {
-            origin: [
-                width as f32 / 2.0 - self.center_km[0] * px_per_km,
-                height as f32 / 2.0 + self.center_km[1] * px_per_km,
-            ],
+            origin: PxPoint {
+                x_px: width as f32 / 2.0 - self.center.x_km * px_per_km,
+                y_px: height as f32 / 2.0 + self.center.y_km * px_per_km,
+            },
             px_per_km,
             max_range_km,
         }
@@ -149,9 +151,9 @@ impl MapDetail {
         let corners = [[0.0, 0.0], [width as f32, 0.0], [0.0, height as f32], [width as f32, height as f32]];
         let farthest = corners
             .iter()
-            .map(|&[x, y]| {
-                let [dx, dy] = geometry.px_to_km(x, y);
-                f64::from(dx).hypot(f64::from(dy))
+            .map(|&[x_px, y_px]| {
+                let at = geometry.px_to_km(PxPoint { x_px, y_px });
+                f64::from(at.x_km).hypot(f64::from(at.y_km))
             })
             .fold(0.0, f64::max);
         let px_per_km = f64::from(geometry.px_per_km);
@@ -170,16 +172,18 @@ impl MapDetail {
     }
 }
 
-/// Pixels per km at zoom 1: the range circle touches the shorter side.
-pub(crate) fn base_px_per_km(width: u32, height: u32, max_range_km: f32) -> f32 {
-    width.min(height) as f32 / 2.0 / max_range_km
+/// A framebuffer position, in pixels (x right, y down).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct PxPoint {
+    pub x_px: f32,
+    pub y_px: f32,
 }
 
 /// Radar-relative kilometres ↔ framebuffer pixels (y down).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Geometry {
-    /// The radar site, in pixels.
-    pub origin: [f32; 2],
+    /// The radar site.
+    pub origin: PxPoint,
     /// Pixels per kilometre.
     pub px_per_km: f32,
     /// Range circle radius, km.
@@ -187,14 +191,22 @@ pub struct Geometry {
 }
 
 impl Geometry {
-    /// (east, north) km → (x, y) px.
-    pub fn km_to_px(&self, x_km: f32, y_km: f32) -> [f32; 2] {
-        [self.origin[0] + x_km * self.px_per_km, self.origin[1] - y_km * self.px_per_km]
+    /// Pixels per km at zoom 1: the range circle touches the shorter side.
+    pub(crate) fn base_px_per_km(width: u32, height: u32, max_range_km: f32) -> f32 {
+        width.min(height) as f32 / 2.0 / max_range_km
     }
 
-    /// (x, y) px → (east, north) km.
-    pub fn px_to_km(&self, x: f32, y: f32) -> [f32; 2] {
-        [(x - self.origin[0]) / self.px_per_km, (self.origin[1] - y) / self.px_per_km]
+    /// Where a radar-relative point is in the frame.
+    pub fn km_to_px(&self, at: Point) -> PxPoint {
+        PxPoint { x_px: self.origin.x_px + at.x_km * self.px_per_km, y_px: self.origin.y_px - at.y_km * self.px_per_km }
+    }
+
+    /// The radar-relative point at a frame position.
+    pub fn px_to_km(&self, at: PxPoint) -> Point {
+        Point {
+            x_km: (at.x_px - self.origin.x_px) / self.px_per_km,
+            y_km: (self.origin.y_px - at.y_px) / self.px_per_km,
+        }
     }
 
     /// Range circle radius, px.
@@ -275,19 +287,20 @@ mod tests {
     #[test]
     fn full_range_view_touches_the_shorter_side() {
         let g = View::default().geometry(800, 600, 460.0);
-        assert_eq!(g.origin, [400.0, 300.0]);
+        assert_eq!(g.origin, PxPoint { x_px: 400.0, y_px: 300.0 });
         assert_eq!(g.range_radius_px(), 300.0);
-        assert_eq!(g.km_to_px(0.0, 460.0), [400.0, 0.0], "north is up");
+        assert_eq!(g.km_to_px(Point { x_km: 0.0, y_km: 460.0 }), PxPoint { x_px: 400.0, y_px: 0.0 }, "north is up");
     }
 
     #[test]
     fn view_centres_the_requested_point() {
-        let view = View { zoom: 4.0, center_km: [170.0, -200.0] };
+        let center = Point { x_km: 170.0, y_km: -200.0 };
+        let view = View { zoom: 4.0, center };
         let g = view.geometry(600, 600, 460.0);
-        let c = g.km_to_px(170.0, -200.0);
-        assert!((c[0] - 300.0).abs() < 1e-3 && (c[1] - 300.0).abs() < 1e-3, "{c:?}");
-        let back = g.px_to_km(c[0], c[1]);
-        assert!((back[0] - 170.0).abs() < 1e-3 && (back[1] + 200.0).abs() < 1e-3);
+        let c = g.km_to_px(center);
+        assert!((c.x_px - 300.0).abs() < 1e-3 && (c.y_px - 300.0).abs() < 1e-3, "{c:?}");
+        let back = g.px_to_km(c);
+        assert!((back.x_km - 170.0).abs() < 1e-3 && (back.y_km + 200.0).abs() < 1e-3);
         assert!((g.px_per_km - 4.0 * 300.0 / 460.0).abs() < 1e-5);
     }
 }

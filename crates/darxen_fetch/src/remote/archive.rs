@@ -26,7 +26,7 @@ use darxen_core::radar::{parse_headers, wmo};
 
 use super::{RadarRemote, Transport, Via};
 use crate::{
-    archive::{parse_file_name, EXTENSION},
+    archive::{ArchiveName, EXTENSION},
     listing::{RingEntry, RingListing, RING_SIZE},
     replay::ReplayEvent,
     FetchError, ProductSpec, SourceId,
@@ -117,7 +117,7 @@ fn index_dir(dir: &std::path::Path) -> Vec<Indexed> {
             if !name.ends_with(&format!(".{EXTENSION}")) {
                 return None;
             }
-            let (_, _, archived) = parse_file_name(&name)?;
+            let archived = ArchiveName::parse(&name)?.time;
             let path = e.path();
             let size = e.metadata().ok()?.len();
             let scan = scan_time(&path).unwrap_or(archived);

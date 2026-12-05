@@ -12,7 +12,7 @@ crate-type = ["cdylib", "staticlib"]
 
 [dependencies]
 darxen_core = { path = "../../crates/darxen_core" }
-darxen_fetch = { version = "0.1.0", path = "../../crates/darxen_fetch" }
+darxen_fetch = { version = "0.1.0", path = "../../crates/darxen_fetch", default-features = false }
 flutter_rust_bridge = "=2.13.0"
 log = "0.4"
 

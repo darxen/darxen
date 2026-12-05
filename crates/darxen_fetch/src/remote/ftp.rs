@@ -22,7 +22,7 @@ use suppaftp::{types::FileType, FtpError, FtpStream};
 
 use super::{RadarRemote, Transport, Via};
 use crate::{
-    listing::{parse_dir_listing, parse_listing, seq_file_name, RingListing, SiteDir},
+    listing::{seq_file_name, RingListing, SiteDir},
     FetchError, ProductSpec, SourceId,
 };
 
@@ -234,7 +234,7 @@ impl RadarRemote for FtpRemote {
     fn list(&mut self, source: &SourceId, now: DateTime<Utc>) -> Result<RingListing, FetchError> {
         let dir = source.remote_dir();
         let lines = self.lock().transfer("LIST", |stream| stream.list(Some(&dir)))?;
-        Ok(parse_listing(&lines, now))
+        Ok(RingListing::from_ftp_lines(&lines, now))
     }
 
     fn retrieve(&mut self, source: &SourceId, seq: u16) -> Result<Vec<u8>, FetchError> {
@@ -260,7 +260,7 @@ impl RadarRemote for FtpRemote {
 
     fn list_sites(&mut self, product: &ProductSpec, now: DateTime<Utc>) -> Result<Vec<SiteDir>, FetchError> {
         let lines = self.list_dir(&product.remote_dir())?;
-        Ok(parse_dir_listing(&lines, now))
+        Ok(SiteDir::from_ftp_lines(&lines, now))
     }
 
     /// Same as [`FtpRemote::disconnect`].

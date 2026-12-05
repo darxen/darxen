@@ -46,7 +46,7 @@ impl Default for StormLayers {
 }
 
 fn style(color: [u8; 4], width_px: f32) -> LineStyle {
-    LineStyle { color, width_px, dash_px: None, casing: Some(WARNING_CASING) }
+    LineStyle { color, width_px, dash: None, casing: Some(WARNING_CASING) }
 }
 
 /// A polyline through `points`, as segments.

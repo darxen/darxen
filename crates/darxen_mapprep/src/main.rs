@@ -40,6 +40,7 @@ use std::{
 
 use anyhow::{bail, Context, Result};
 use darxen_core::overlay::clean_city_name;
+use clap::Parser;
 use geo::{Coord, LineString, Simplify};
 use shapefile::{
     dbase::{self, FieldName, FieldValue, Record, TableWriterBuilder},
@@ -55,12 +56,17 @@ const BOUNDARY_TOLERANCE_DEG: f64 = 0.0005;
 const RIVER_TOLERANCE_DEG: f64 = 0.002;
 const HIGHWAY_TOLERANCE_DEG: f64 = 0.0003;
 
+/// Turns raw NOAA / Census shapefiles into compact app assets.
+#[derive(Parser)]
+#[command(name = "darxen-mapprep")]
+struct Args {
+    /// One sub-directory per extracted archive (see `tools/prepare-map-assets.sh`).
+    extracted_dir: PathBuf,
+    asset_dir: PathBuf,
+}
+
 fn main() -> Result<()> {
-    let args: Vec<String> = std::env::args().collect();
-    let [_, input, output] = args.as_slice() else {
-        bail!("usage: darxen-mapprep <extracted-dir> <asset-dir>");
-    };
-    let (input, output) = (PathBuf::from(input), PathBuf::from(output));
+    let Args { extracted_dir: input, asset_dir: output } = Args::parse();
     fs::create_dir_all(&output)?;
 
     let report = |name: &str, stats: Stats| {
@@ -114,19 +120,19 @@ struct Stats {
 /// Whether a simplified part is worth drawing: at least 2 distinct vertices,
 /// and either a closed ring with a perimeter of at least 4 × `tolerance` or
 /// an open part at least `tolerance` long (same units as the coordinates).
-fn keep_part(part: &[(f64, f64)], tolerance: f64) -> bool {
+fn keep_part(part: &[Coord], tolerance: f64) -> bool {
     let mut distinct = part.to_vec();
     distinct.dedup();
     if distinct.len() < 2 {
         return false;
     }
-    let length: f64 = part.windows(2).map(|w| (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1)).sum();
+    let length: f64 = part.windows(2).map(|w| (w[1].x - w[0].x).hypot(w[1].y - w[0].y)).sum();
     let closed = part.len() > 2 && part.first() == part.last();
     length >= if closed { 4.0 * tolerance } else { tolerance }
 }
 
 /// Segments in `parts` (vertices − 1 each).
-fn segment_count(parts: &[Vec<(f64, f64)>]) -> usize {
+fn segment_count(parts: &[Vec<Coord>]) -> usize {
     parts.iter().map(|p| p.len().saturating_sub(1)).sum()
 }
 
@@ -146,15 +152,14 @@ fn read_shapes(path: &Path) -> Result<ShapeReader<BufReader<fs::File>>> {
     Ok(ShapeReader::new(BufReader::new(file))?)
 }
 
-fn simplify(points: &[(f64, f64)], tolerance: f64) -> Vec<(f64, f64)> {
-    let line: LineString<f64> = points.iter().map(|&(x, y)| Coord { x, y }).collect();
-    line.simplify(tolerance).0.into_iter().map(|c| (c.x, c.y)).collect()
+fn simplify(points: &[Coord], tolerance: f64) -> Vec<Coord> {
+    LineString::new(points.to_vec()).simplify(tolerance).0
 }
 
-fn write_polylines(path: &Path, lines: &[Vec<(f64, f64)>]) -> Result<()> {
+fn write_polylines(path: &Path, lines: &[Vec<Coord>]) -> Result<()> {
     let mut writer = ShapeWriter::from_path(path)?;
     for line in lines {
-        writer.write_shape(&Polyline::new(line.iter().map(|&(x, y)| Point::new(x, y)).collect()))?;
+        writer.write_shape(&Polyline::new(line.iter().map(|c| Point::new(c.x, c.y)).collect()))?;
     }
     writer.finalize()?;
     Ok(())
@@ -167,19 +172,19 @@ fn write_polylines(path: &Path, lines: &[Vec<(f64, f64)>]) -> Result<()> {
 /// Undirected planar graph of polygon edges, deduplicated by exact vertex.
 #[derive(Default)]
 struct Topology {
-    coords: Vec<(f64, f64)>,
+    coords: Vec<Coord>,
     ids: HashMap<u64, u32>,
     adjacency: Vec<Vec<u32>>,
 }
 
 impl Topology {
     /// 1e-7° quantisation (~1 cm) merges vertices that differ only by float noise.
-    fn key((x, y): (f64, f64)) -> u64 {
+    fn key(Coord { x, y }: Coord) -> u64 {
         let q = |v: f64| (v * 1e7).round() as i32 as u32;
         (u64::from(q(x)) << 32) | u64::from(q(y))
     }
 
-    fn vertex(&mut self, p: (f64, f64)) -> u32 {
+    fn vertex(&mut self, p: Coord) -> u32 {
         let next = self.coords.len() as u32;
         let id = *self.ids.entry(Self::key(p)).or_insert(next);
         if id == next {
@@ -189,7 +194,7 @@ impl Topology {
         id
     }
 
-    fn add_ring(&mut self, ring: &[(f64, f64)]) {
+    fn add_ring(&mut self, ring: &[Coord]) {
         let mut previous: Option<u32> = None;
         for &p in ring {
             let id = self.vertex(p);
@@ -206,7 +211,7 @@ impl Topology {
     /// Splits the edge graph into arcs between junctions (degree ≠ 2), plus
     /// closed loops for components with no junction (islands, lone rings).
     /// Every edge appears in exactly one arc.
-    fn arcs(&self) -> Vec<Vec<(f64, f64)>> {
+    fn arcs(&self) -> Vec<Vec<Coord>> {
         let edge = |a: u32, b: u32| (u64::from(a.min(b)) << 32) | u64::from(a.max(b));
         let mut visited: HashSet<u64> = HashSet::new();
         let mut arcs = Vec::new();
@@ -249,9 +254,9 @@ impl Topology {
     }
 }
 
-fn polygon_rings(shape: &Shape) -> Vec<Vec<(f64, f64)>> {
-    fn rings<P: HasXY>(rings: &[shapefile::PolygonRing<P>]) -> Vec<Vec<(f64, f64)>> {
-        rings.iter().map(|r| r.points().iter().map(|p| (p.x(), p.y())).collect()).collect()
+fn polygon_rings(shape: &Shape) -> Vec<Vec<Coord>> {
+    fn rings<P: HasXY>(rings: &[shapefile::PolygonRing<P>]) -> Vec<Vec<Coord>> {
+        rings.iter().map(|r| r.points().iter().map(|p| Coord { x: p.x(), y: p.y() }).collect()).collect()
     }
     match shape {
         Shape::Polygon(p) => rings(p.rings()),
@@ -263,7 +268,7 @@ fn polygon_rings(shape: &Shape) -> Vec<Vec<(f64, f64)>> {
 
 /// The shared-border arcs of `polygons`, simplified, with undrawable arcs
 /// dropped; returns the arcs and how many were dropped.
-fn boundary_arcs(polygons: &[Vec<Vec<(f64, f64)>>], tolerance: f64) -> (Vec<Vec<(f64, f64)>>, usize) {
+fn boundary_arcs(polygons: &[Vec<Vec<Coord>>], tolerance: f64) -> (Vec<Vec<Coord>>, usize) {
     let mut topology = Topology::default();
     for rings in polygons {
         for ring in rings {
@@ -300,9 +305,9 @@ fn write_boundaries(input: &Path, output: &Path, tolerance: f64) -> Result<Stats
 // Line layers
 // ---------------------------------------------------------------------------
 
-fn polyline_parts(shape: &Shape) -> Vec<Vec<(f64, f64)>> {
-    fn parts<P: HasXY>(parts: &[Vec<P>]) -> Vec<Vec<(f64, f64)>> {
-        parts.iter().map(|part| part.iter().map(|p| (p.x(), p.y())).collect()).collect()
+fn polyline_parts(shape: &Shape) -> Vec<Vec<Coord>> {
+    fn parts<P: HasXY>(parts: &[Vec<P>]) -> Vec<Vec<Coord>> {
+        parts.iter().map(|part| part.iter().map(|p| Coord { x: p.x(), y: p.y() }).collect()).collect()
     }
     match shape {
         Shape::Polyline(p) => parts(p.parts()),
@@ -320,7 +325,7 @@ fn write_lines(input: &Path, output: &Path, tolerance: f64) -> Result<Stats> {
         let parts = polyline_parts(&shape?);
         stats.features_in += 1;
         stats.vertices_in += parts.iter().map(Vec::len).sum::<usize>();
-        let simplified: Vec<Vec<(f64, f64)>> = parts.iter().map(|part| simplify(part, tolerance)).collect();
+        let simplified: Vec<Vec<Coord>> = parts.iter().map(|part| simplify(part, tolerance)).collect();
         let total = simplified.len();
         let kept: Vec<_> = simplified.into_iter().filter(|part| keep_part(part, tolerance)).collect();
         stats.parts_dropped += total - kept.len();
@@ -331,7 +336,7 @@ fn write_lines(input: &Path, output: &Path, tolerance: f64) -> Result<Stats> {
         stats.vertices_out += kept.iter().map(Vec::len).sum::<usize>();
         stats.segments_out += segment_count(&kept);
         let simplified: Vec<Vec<Point>> =
-            kept.into_iter().map(|part| part.into_iter().map(|(x, y)| Point::new(x, y)).collect()).collect();
+            kept.into_iter().map(|part| part.into_iter().map(|c| Point::new(c.x, c.y)).collect()).collect();
         writer.write_shape(&Polyline::with_parts(simplified))?;
     }
     writer.finalize()?;
@@ -382,12 +387,16 @@ fn write_cities(input_base: &Path, output_base: &Path) -> Result<Stats> {
 mod tests {
     use super::*;
 
-    fn square(x0: f64, y0: f64, size: f64) -> Vec<(f64, f64)> {
-        vec![(x0, y0), (x0 + size, y0), (x0 + size, y0 + size), (x0, y0 + size), (x0, y0)]
+    fn square(x0: f64, y0: f64, size: f64) -> Vec<Coord> {
+        coords(&[(x0, y0), (x0 + size, y0), (x0 + size, y0 + size), (x0, y0 + size), (x0, y0)])
     }
 
-    fn edges(arcs: &[Vec<(f64, f64)>]) -> Vec<((i64, i64), (i64, i64))> {
-        let q = |(x, y): (f64, f64)| ((x * 1e6).round() as i64, (y * 1e6).round() as i64);
+    fn coords(points: &[(f64, f64)]) -> Vec<Coord> {
+        points.iter().copied().map(Coord::from).collect()
+    }
+
+    fn edges(arcs: &[Vec<Coord>]) -> Vec<((i64, i64), (i64, i64))> {
+        let q = |Coord { x, y }: Coord| ((x * 1e6).round() as i64, (y * 1e6).round() as i64);
         let mut all: Vec<_> = arcs
             .iter()
             .flat_map(|a| a.windows(2).map(|w| (q(w[0]), q(w[1]))))
@@ -423,18 +432,18 @@ mod tests {
     fn shared_border_is_simplified_identically_for_both_neighbours() {
         // A wiggly shared border between two polygons; after simplification
         // both sides must still meet exactly (it is one arc).
-        let wiggle: Vec<(f64, f64)> = (0..=100)
-            .map(|i| (1.0 + 0.0001 * ((i % 2) as f64), i as f64 / 100.0))
+        let wiggle: Vec<Coord> = (0..=100)
+            .map(|i| Coord { x: 1.0 + 0.0001 * ((i % 2) as f64), y: i as f64 / 100.0 })
             .collect();
-        let mut left = vec![(0.0, 0.0)];
+        let mut left = coords(&[(0.0, 0.0)]);
         left.extend(wiggle.iter().copied());
-        left.extend([(0.0, 1.0), (0.0, 0.0)]);
-        let mut right = vec![(2.0, 0.0), (2.0, 1.0)];
+        left.extend(coords(&[(0.0, 1.0), (0.0, 0.0)]));
+        let mut right = coords(&[(2.0, 0.0), (2.0, 1.0)]);
         right.extend(wiggle.iter().rev().copied());
-        right.push((2.0, 0.0));
+        right.push(Coord { x: 2.0, y: 0.0 });
 
         let (arcs, _) = boundary_arcs(&[vec![left], vec![right]], 0.001);
-        let border: Vec<_> = arcs.iter().filter(|a| a.iter().all(|p| (p.0 - 1.0).abs() < 0.01)).collect();
+        let border: Vec<_> = arcs.iter().filter(|a| a.iter().all(|p| (p.x - 1.0).abs() < 0.01)).collect();
         assert_eq!(border.len(), 1, "one shared border arc");
         assert_eq!(border[0].len(), 2, "wiggle simplified away to a single segment");
     }
@@ -442,17 +451,17 @@ mod tests {
     #[test]
     fn float_noise_does_not_split_shared_vertices() {
         let a = square(0.0, 0.0, 1.0);
-        let b: Vec<_> = square(1.0, 0.0, 1.0).into_iter().map(|(x, y)| (x + 1e-12, y - 1e-12)).collect();
+        let b: Vec<_> = square(1.0, 0.0, 1.0).into_iter().map(|c| Coord { x: c.x + 1e-12, y: c.y - 1e-12 }).collect();
         assert_eq!(edges(&boundary_arcs(&[vec![a], vec![b]], 0.0).0).len(), 7);
     }
 
     #[test]
     fn undrawable_parts_are_dropped() {
         let t = 0.001;
-        assert!(!keep_part(&[(0.0, 0.0)], t), "one vertex");
-        assert!(!keep_part(&[(0.0, 0.0), (0.0, 0.0)], t), "one distinct vertex");
-        assert!(!keep_part(&[(0.0, 0.0), (0.0005, 0.0)], t), "shorter than the tolerance");
-        assert!(keep_part(&[(0.0, 0.0), (0.002, 0.0)], t));
+        assert!(!keep_part(&coords(&[(0.0, 0.0)]), t), "one vertex");
+        assert!(!keep_part(&coords(&[(0.0, 0.0), (0.0, 0.0)]), t), "one distinct vertex");
+        assert!(!keep_part(&coords(&[(0.0, 0.0), (0.0005, 0.0)]), t), "shorter than the tolerance");
+        assert!(keep_part(&coords(&[(0.0, 0.0), (0.002, 0.0)]), t));
         // Closed rings need a perimeter of 4 × tolerance.
         assert!(!keep_part(&square(0.0, 0.0, 0.0009), t), "3.6 × tolerance around");
         assert!(keep_part(&square(0.0, 0.0, 0.0011), t));

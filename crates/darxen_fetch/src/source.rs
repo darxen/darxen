@@ -6,7 +6,7 @@ use darxen_core::radar::product_info::Network;
 
 use crate::{
     FetchError,
-    catalog::{self, ProductChoice},
+    catalog::{self, CatalogEntry, ProductChoice},
 };
 
 /// Prefix for live-data URIs: `live://<site>[/<product>]`.
@@ -141,7 +141,7 @@ impl ProductSpec {
 
     /// The directory for `choice` on `network`, if the catalogue has one.
     pub fn for_choice(network: Network, choice: ProductChoice) -> Option<Self> {
-        catalog::entry_for(network, choice).map(|e| ProductSpec { name: e.dir.to_owned() })
+        CatalogEntry::for_choice(network, choice).map(|e| ProductSpec { name: e.dir.to_owned() })
     }
 
     /// The family, tilt and resolution of this directory, if it is in the
@@ -152,7 +152,7 @@ impl ProductSpec {
         match self.name.as_str() {
             "p19r0" => Some(ProductChoice::new(ProductFamily::Reflectivity, catalog::Tilt::T0)),
             "p27v0" => Some(ProductChoice::new(ProductFamily::Velocity, catalog::Tilt::T0)),
-            name => catalog::entry_for_dir(name).map(|e| e.choice),
+            name => CatalogEntry::for_dir(name).map(|e| e.choice),
         }
     }
 
@@ -169,7 +169,7 @@ impl ProductSpec {
         let choice = self.choice();
         // A grid directory both networks share (`p37cr`) is theirs alike.
         if let Some(c) = choice
-            && catalog::entry_for(network, c).is_some_and(|e| e.dir == self.name)
+            && CatalogEntry::for_choice(network, c).is_some_and(|e| e.dir == self.name)
             && catalog::offers(network, icao, c)
         {
             return self.clone();
@@ -195,7 +195,7 @@ impl ProductSpec {
 
     /// The Level III product code files in this directory carry, when known.
     pub fn product_code(&self) -> Option<i16> {
-        catalog::entry_for_dir(&self.name)
+        CatalogEntry::for_dir(&self.name)
             .map(|e| e.code)
             .or_else(|| EXTRA_CODES.iter().find(|(name, _)| *name == self.name).map(|&(_, code)| code))
     }

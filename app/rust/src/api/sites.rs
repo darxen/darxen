@@ -4,12 +4,13 @@
 
 use darxen_core::{
     geo::LatLon,
-    overlay::{MapExtent, RadarProjection},
     radar::product_info::Network,
     sites,
 };
 use darxen_fetch::{catalog, ProductSpec};
 use flutter_rust_bridge::frb;
+
+use crate::projection::hemisphere;
 
 /// Which network a site belongs to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,10 +52,6 @@ pub struct GeoPoint {
     pub lon_deg: f64,
 }
 
-fn hemisphere(site_lat: f64, site_lon: f64) -> Result<RadarProjection, String> {
-    RadarProjection::new(site_lat, site_lon, MapExtent::Hemisphere).map_err(|e| e.to_string())
-}
-
 /// Every site, sorted by ICAO id. The order is the index every other call
 /// here uses; Dart reads it once and keeps it.
 #[frb(sync)]
@@ -78,7 +75,7 @@ pub fn radar_sites() -> Vec<RadarSiteInfo> {
 /// Sites past the map's hemisphere are `NaN`.
 #[frb(sync)]
 pub fn project_sites(site_lat: f64, site_lon: f64) -> Result<Vec<f32>, String> {
-    let projection = hemisphere(site_lat, site_lon)?;
+    let projection = hemisphere(LatLon::new(site_lat, site_lon))?;
     let radius = projection.radius_km();
     Ok(sites::all()
         .iter()
@@ -93,7 +90,7 @@ pub fn project_sites(site_lat: f64, site_lon: f64) -> Result<Vec<f32>, String> {
 /// (`site_lat`, `site_lon`) on the map's projection.
 #[frb(sync)]
 pub fn unproject(site_lat: f64, site_lon: f64, x_km: f64, y_km: f64) -> Result<GeoPoint, String> {
-    let at = hemisphere(site_lat, site_lon)?.unproject(x_km, y_km);
+    let at = hemisphere(LatLon::new(site_lat, site_lon))?.unproject(x_km, y_km);
     Ok(GeoPoint { lat_deg: at.lat_deg, lon_deg: at.lon_deg })
 }
 
@@ -101,7 +98,7 @@ pub fn unproject(site_lat: f64, site_lon: f64, x_km: f64, y_km: f64) -> Result<G
 /// (`site_lat`, `site_lon`): km east and north of it.
 #[frb(sync)]
 pub fn project_point(site_lat: f64, site_lon: f64, lat: f64, lon: f64) -> Result<(f64, f64), String> {
-    Ok(hemisphere(site_lat, site_lon)?.project(lon, lat))
+    Ok(hemisphere(LatLon::new(site_lat, site_lon))?.project(lon, lat))
 }
 
 /// The index in [`radar_sites`] of the site closest to (`lat`, `lon`)

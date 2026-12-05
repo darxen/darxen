@@ -70,6 +70,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use clap::{CommandFactory, Parser, ValueEnum};
 use darxen_core::{
     animation::{FrameTiming, UniformTiming},
     annotation::{
@@ -81,7 +82,8 @@ use darxen_core::{
     },
 };
 use darxen_fetch::{
-    CacheConfig, ProductSpec, RadarCache, SourceId, archive,
+    CacheConfig, ProductSpec, RadarCache, SourceId,
+    archive::{self, ImageSize, Shot},
     chrono::{DateTime, Local, TimeZone, Utc},
     default_cache_dir,
     remote::{ArchiveRemote, RadarRemote},
@@ -89,20 +91,14 @@ use darxen_fetch::{
 };
 use darxen_core::{
     overlay::{MapExtent, RadarProjection},
-    storms::{scene_for_volume, StormProduct, StormScene},
+    storms::{scene_for_volume, Point, StormProduct, StormScene},
     warnings::{self, WARNING_CASING, WarningTimeline},
 };
 use darxen_render::{
-    FrameLines, FrameOptions, LineStyle, MapDetail, Overlay, RenderError, Renderer, View, animation::render_animation,
-    annotate::draw_annotations, encode_png, standard_layers,
+    FrameLines, FrameOptions, LineStyle, MapDetail, Overlay, RenderError, Renderer, StandardLayer, View,
+    animation::render_animation, annotate::draw_annotations, encode_png,
     storms::{storm_lines, StormLayers},
 };
-
-const USAGE: &str = "usage: darxen-render (<level3-file>... | <directory> | --live SITE [--product PRODUCT] \
-[--frames N] [--cache-dir DIR] | --archive EVENT_DIR [--site SITE] [--at TIME] [--product PRODUCT] [--frames N] \
-[--shot NAME]) [-o out.png|out.gif] [--size WxH] [--zoom Z] [--center-km EAST,NORTH] \
-[--overlays-dir DIR] [--warnings FILE.json | --live-warnings] [--storms] [--no-annotations] [--no-legend] [--sails] [--time utc|local|both] [--velocity-units kt|mps|mph] \
-[--frame-index I] [--delay MS] [--last-delay MS] [--speed X]";
 
 #[derive(Debug, PartialEq)]
 enum Input {
@@ -152,224 +148,299 @@ struct Args {
     speed: f32,
 }
 
-fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
-    let mut paths = Vec::new();
-    let mut output = None;
-    let (mut width, mut height) = (1024, 1024);
-    let mut view = View::default();
-    let mut overlays_dir = None;
-    let mut warnings = None;
-    let mut storms = false;
-    let mut annotations = Some(());
-    let mut config = AnnotationConfig::default();
-    let (mut live, mut product, mut cache_dir, mut frames) = (None, None, None, None);
-    let (mut archive, mut at, mut site, mut shot) = (None::<PathBuf>, None, None, None);
-    let (mut size_set, mut zoom_set, mut center_set) = (false, false, false);
-    let mut frame_index = None;
-    let mut timing = UniformTiming::default();
-    let mut speed = 1.0f32;
+/// The command line as typed; [`Args::from_cli`] checks how the options
+/// combine and fills in a `--shot`'s presets.
+#[derive(Debug, Parser)]
+#[command(
+    name = "darxen-render",
+    version,
+    about = "Renders NEXRAD Level III files to a PNG, or a loop of them to an animated GIF",
+    args_override_self = true
+)]
+struct Cli {
+    /// Level III files (a loop, by scan time), or one directory.
+    #[arg(value_name = "LEVEL3-FILE|DIRECTORY")]
+    paths: Vec<PathBuf>,
+    /// `out.png` or `out.gif` (default: named after the input).
+    #[arg(short, long, value_name = "FILE")]
+    output: Option<PathBuf>,
+    /// Frame size (default 1024x1024).
+    #[arg(long, value_name = "WxH", value_parser = parse_size)]
+    size: Option<ImageSize>,
+    /// 1 fits the range circle to the shorter side.
+    #[arg(long, value_name = "Z", value_parser = parse_zoom)]
+    zoom: Option<f32>,
+    /// The point at the frame centre, km east and north of the radar.
+    #[arg(long, value_name = "EAST,NORTH", value_parser = parse_center, allow_hyphen_values = true)]
+    center_km: Option<Point>,
+    /// A directory laid out like `app/assets/shapefiles`.
+    #[arg(long, value_name = "DIR")]
+    overlays_dir: Option<PathBuf>,
+    /// A saved NWS alerts response or IEM `sbw.geojson`.
+    #[arg(long, value_name = "FILE.json", conflicts_with = "live_warnings")]
+    warnings: Option<PathBuf>,
+    /// The warnings in effect at the loop's times, fetched.
+    #[arg(long)]
+    live_warnings: bool,
+    /// Draws the storm cell products (with --live or --archive).
+    #[arg(long)]
+    storms: bool,
+    /// The newest scans of a site from the NWS server.
+    #[arg(long, value_name = "SITE")]
+    live: Option<String>,
+    /// An event fetched by `darxen-archive`.
+    #[arg(long, value_name = "EVENT_DIR")]
+    archive: Option<PathBuf>,
+    /// With --archive: the time to render as live (default: the event's focus).
+    #[arg(long, value_name = "TIME", value_parser = parse_at)]
+    at: Option<DateTime<Utc>>,
+    /// With --archive (default: the event's first).
+    #[arg(long, value_name = "SITE")]
+    site: Option<String>,
+    /// With --archive: the presets of `[[shot]]` NAME in `EVENT_DIR/shots.toml`.
+    #[arg(long, value_name = "NAME")]
+    shot: Option<String>,
+    /// An RPG directory (`DS.p94r0`) or an alias (`N0Q`, `N0U`, `TZL`, …).
+    #[arg(long, value_parser = parse_product)]
+    product: Option<ProductSpec>,
+    /// The newest N scans (default 1).
+    #[arg(long, value_name = "N", value_parser = parse_frames)]
+    frames: Option<usize>,
+    #[arg(long, value_name = "DIR")]
+    cache_dir: Option<PathBuf>,
+    /// Leaves out the site, times, product and legend.
+    #[arg(long)]
+    no_annotations: bool,
+    #[arg(long)]
+    no_legend: bool,
+    /// Marks a loop's SAILS repeats.
+    #[arg(long)]
+    sails: bool,
+    /// The clock times are shown in (default both).
+    #[arg(long, value_enum)]
+    time: Option<Time>,
+    /// Default kt.
+    #[arg(long, value_enum)]
+    velocity_units: Option<Units>,
+    /// Renders frame I of a loop (0 = oldest) as a PNG.
+    #[arg(long, value_name = "I")]
+    frame_index: Option<usize>,
+    /// Each frame's delay (default 250).
+    #[arg(long, value_name = "MS")]
+    delay: Option<u64>,
+    /// The newest frame's delay (default 1500).
+    #[arg(long, value_name = "MS")]
+    last_delay: Option<u64>,
+    /// Divides the delays.
+    #[arg(long, value_name = "X", default_value_t = 1.0, value_parser = parse_speed)]
+    speed: f32,
+}
 
-    while let Some(arg) = args.next() {
-        let mut value = |name: &str| args.next().ok_or_else(|| format!("{name} needs a value"));
-        match arg.as_str() {
-            "-h" | "--help" => return Err(USAGE.into()),
-            "-o" | "--output" => output = Some(PathBuf::from(value(&arg)?)),
-            "--size" => {
-                let v = value(&arg)?;
-                let (w, h) = v
-                    .split_once(['x', 'X'])
-                    .ok_or(format!("--size: expected WxH, got {v}"))?;
-                width = w.parse().map_err(|_| format!("--size: bad width {w}"))?;
-                height = h.parse().map_err(|_| format!("--size: bad height {h}"))?;
-                size_set = true;
-            }
-            "--zoom" => {
-                let v = value(&arg)?;
-                view.zoom = v.parse().map_err(|_| format!("--zoom: bad number {v}"))?;
-                if !(view.zoom.is_finite() && view.zoom > 0.0) {
-                    return Err("--zoom must be positive".into());
-                }
-                zoom_set = true;
-            }
-            "--center-km" => {
-                let v = value(&arg)?;
-                let (x, y) = v
-                    .split_once(',')
-                    .ok_or(format!("--center-km: expected EAST,NORTH, got {v}"))?;
-                view.center_km = [
-                    x.trim()
-                        .parse()
-                        .map_err(|_| format!("--center-km: bad number {x}"))?,
-                    y.trim()
-                        .parse()
-                        .map_err(|_| format!("--center-km: bad number {y}"))?,
-                ];
-                center_set = true;
-            }
-            "--overlays-dir" => overlays_dir = Some(PathBuf::from(value(&arg)?)),
-            "--warnings" | "--live-warnings" => {
-                if warnings.is_some() {
-                    return Err("give --warnings or --live-warnings once".into());
-                }
-                warnings = Some(match arg.as_str() {
-                    "--warnings" => WarningInput::File(PathBuf::from(value(&arg)?)),
-                    _ => WarningInput::Live,
-                });
-            }
-            "--storms" => storms = true,
-            "--live" => live = Some(value(&arg)?),
-            "--archive" => archive = Some(PathBuf::from(value(&arg)?)),
-            "--at" => {
-                let v = value(&arg)?;
-                at = Some(archive::parse_time(&v).ok_or(format!("--at: bad time {v}, expected like 2022-09-28T19:05Z"))?);
-            }
-            "--site" => site = Some(value(&arg)?.to_ascii_uppercase()),
-            "--shot" => shot = Some(value(&arg)?),
-            "--product" => {
-                product = Some(ProductSpec::parse(&value(&arg)?).map_err(|e| e.to_string())?)
-            }
-            "--cache-dir" => cache_dir = Some(PathBuf::from(value(&arg)?)),
-            "--frames" => {
-                let v = value(&arg)?;
-                frames = Some(
-                    v.parse()
-                        .ok()
-                        .filter(|&n: &usize| n > 0)
-                        .ok_or(format!("--frames: bad count {v}"))?,
-                );
-            }
-            "--frame-index" => {
-                let v = value(&arg)?;
-                frame_index = Some(
-                    v.parse()
-                        .map_err(|_| format!("--frame-index: bad index {v}"))?,
-                );
-            }
-            "--delay" => timing.frame = millis(&arg, &value(&arg)?)?,
-            "--last-delay" => timing.last_dwell = millis(&arg, &value(&arg)?)?,
-            "--speed" => {
-                let v = value(&arg)?;
-                speed = v
-                    .parse()
-                    .ok()
-                    .filter(|s: &f32| s.is_finite() && *s > 0.0)
-                    .ok_or(format!("--speed: bad factor {v}"))?;
-            }
-            "--no-annotations" => annotations = None,
-            "--no-legend" => config.show_legend = false,
-            "--sails" => config.show_sails = true,
-            "--time" => {
-                config.time = match value(&arg)?.as_str() {
-                    "utc" => TimeDisplay::Utc,
-                    "local" => TimeDisplay::Local,
-                    "both" => TimeDisplay::Both,
-                    other => {
-                        return Err(format!("--time: expected utc, local or both, got {other}"));
-                    }
-                }
-            }
-            "--velocity-units" => {
-                config.velocity_units = match value(&arg)?.as_str() {
-                    "kt" => VelocityUnits::Knots,
-                    "mps" => VelocityUnits::MetersPerSecond,
-                    "mph" => VelocityUnits::Mph,
-                    other => {
-                        return Err(format!(
-                            "--velocity-units: expected kt, mps or mph, got {other}"
-                        ));
-                    }
-                }
-            }
-            flag if flag.starts_with('-') => return Err(format!("unknown option {flag}\n{USAGE}")),
-            path => paths.push(PathBuf::from(path)),
-        }
-    }
-    // A shot fills in what the command line left out.
-    match (&shot, &archive) {
-        (Some(_), None) => return Err("--shot takes its presets from an --archive event".into()),
-        (Some(name), Some(dir)) => {
-            let shot = archive::load_shot(dir, name).map_err(|e| e.to_string())?;
-            if !size_set && let Some((w, h)) = shot.size {
-                (width, height) = (w, h);
-            }
-            if !zoom_set && let Some(zoom) = shot.zoom {
-                view.zoom = zoom;
-            }
-            if !center_set && let Some(center) = shot.center_km {
-                view.center_km = center;
-            }
-            if product.is_none() && let Some(p) = &shot.product {
-                product = Some(ProductSpec::parse(p).map_err(|e| format!("shot {name}: {e}"))?);
-            }
-            at = at.or(shot.at);
-            site = site.or(shot.site);
-            frames = frames.or(shot.frames);
-            output = output.or(shot.output);
-            if shot.annotations == Some(false) {
-                annotations = None;
-            }
-        }
-        (None, _) => {}
-    }
-    if archive.is_none() && (at.is_some() || site.is_some()) {
-        return Err("--at and --site apply to --archive".into());
-    }
-    let input = match (paths.is_empty(), live, archive) {
-        (_, Some(_), Some(_)) => return Err(format!("give --live or --archive, not both\n{USAGE}")),
-        (false, _, Some(_)) => return Err(format!("give files or --archive, not both\n{USAGE}")),
-        (true, None, Some(dir)) => {
-            let event = ReplayEvent::load(&dir)?;
-            let site = site.unwrap_or_else(|| event.sites[0].clone());
-            if !event.has_site(&site) {
-                return Err(format!("{site}: not in archive event {} ({})", event.slug, event.sites.join(", ")));
-            }
-            Input::Archive {
-                source: SourceId::with_product(&site, product.unwrap_or_default()).map_err(|e| e.to_string())?,
-                at: at.unwrap_or(event.focus),
-                cache_dir: cache_dir.unwrap_or_else(default_cache_dir),
-                frames: frames.unwrap_or(1),
-                event,
-            }
-        }
-        (false, Some(_), None) => return Err(format!("give files or --live, not both\n{USAGE}")),
-        (true, None, None) => return Err(USAGE.into()),
-        (false, None, None) => {
-            if product.is_some() || cache_dir.is_some() || frames.is_some() {
-                return Err("--product, --frames and --cache-dir only apply to --live".into());
-            }
-            Input::Paths(paths)
-        }
-        (true, Some(site), None) => Input::Live {
-            source: SourceId::with_product(&site, product.unwrap_or_default())
-                .map_err(|e| e.to_string())?,
-            cache_dir: cache_dir.unwrap_or_else(default_cache_dir),
-            frames: frames.unwrap_or(1),
-        },
-    };
-    if storms && matches!(input, Input::Paths(_)) {
-        return Err("--storms needs --live or --archive: the storm products are fetched beside the loop".into());
-    }
-    let annotations = annotations.map(|()| config);
-    Ok(Args {
-        input,
-        output,
-        width,
-        height,
-        view,
-        overlays_dir,
-        warnings,
-        storms,
-        annotations,
-        frame_index,
-        timing,
-        speed,
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum Time {
+    Utc,
+    Local,
+    Both,
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum Units {
+    Kt,
+    Mps,
+    Mph,
+}
+
+fn parse_size(v: &str) -> Result<ImageSize, String> {
+    let (w, h) = v.split_once(['x', 'X']).ok_or(format!("expected WxH, got {v}"))?;
+    Ok(ImageSize {
+        width_px: w.parse().map_err(|_| format!("bad width {w}"))?,
+        height_px: h.parse().map_err(|_| format!("bad height {h}"))?,
     })
 }
 
-fn millis(flag: &str, v: &str) -> Result<Duration, String> {
-    v.parse()
-        .map(Duration::from_millis)
-        .map_err(|_| format!("{flag}: bad milliseconds {v}"))
+fn parse_zoom(v: &str) -> Result<f32, String> {
+    let zoom: f32 = v.parse().map_err(|_| format!("bad number {v}"))?;
+    if !(zoom.is_finite() && zoom > 0.0) {
+        return Err("must be positive".into());
+    }
+    Ok(zoom)
+}
+
+fn parse_center(v: &str) -> Result<Point, String> {
+    let (x, y) = v.split_once(',').ok_or(format!("expected EAST,NORTH, got {v}"))?;
+    Ok(Point {
+        x_km: x.trim().parse().map_err(|_| format!("bad number {x}"))?,
+        y_km: y.trim().parse().map_err(|_| format!("bad number {y}"))?,
+    })
+}
+
+fn parse_at(v: &str) -> Result<DateTime<Utc>, String> {
+    archive::parse_time(v).ok_or(format!("bad time {v}, expected like 2022-09-28T19:05Z"))
+}
+
+fn parse_product(v: &str) -> Result<ProductSpec, String> {
+    ProductSpec::parse(v).map_err(|e| e.to_string())
+}
+
+fn parse_frames(v: &str) -> Result<usize, String> {
+    v.parse().ok().filter(|&n: &usize| n > 0).ok_or(format!("bad count {v}"))
+}
+
+fn parse_speed(v: &str) -> Result<f32, String> {
+    v.parse().ok().filter(|s: &f32| s.is_finite() && *s > 0.0).ok_or(format!("bad factor {v}"))
+}
+
+/// The usage line, for errors about how the inputs combine.
+fn usage() -> String {
+    Cli::command().render_usage().to_string()
+}
+
+impl Args {
+    fn from_cli(cli: Cli) -> Result<Args, String> {
+        let Cli {
+            paths,
+            mut output,
+            size: cli_size,
+            zoom,
+            center_km,
+            overlays_dir,
+            warnings,
+            live_warnings,
+            storms,
+            live,
+            archive,
+            mut at,
+            site,
+            shot,
+            mut product,
+            mut frames,
+            cache_dir,
+            no_annotations,
+            no_legend,
+            sails,
+            time,
+            velocity_units,
+            frame_index,
+            delay,
+            last_delay,
+            speed,
+        } = cli;
+        let mut site = site.map(|s| s.to_ascii_uppercase());
+        let mut size = cli_size.unwrap_or(ImageSize { width_px: 1024, height_px: 1024 });
+        let mut view = View::default();
+        if let Some(zoom) = zoom {
+            view.zoom = zoom;
+        }
+        if let Some(center) = center_km {
+            view.center = center;
+        }
+        let mut annotations = !no_annotations;
+        // A shot fills in what the command line left out.
+        match (&shot, &archive) {
+            (Some(_), None) => return Err("--shot takes its presets from an --archive event".into()),
+            (Some(name), Some(dir)) => {
+                let shot = Shot::load(dir, name).map_err(|e| e.to_string())?;
+                if cli_size.is_none() && let Some(s) = shot.size {
+                    size = s;
+                }
+                if zoom.is_none() && let Some(z) = shot.zoom {
+                    view.zoom = z;
+                }
+                if center_km.is_none() && let Some(center) = shot.center {
+                    view.center = center;
+                }
+                if product.is_none() && let Some(p) = &shot.product {
+                    product = Some(ProductSpec::parse(p).map_err(|e| format!("shot {name}: {e}"))?);
+                }
+                at = at.or(shot.at);
+                site = site.or(shot.site);
+                frames = frames.or(shot.frames);
+                output = output.or(shot.output);
+                if shot.annotations == Some(false) {
+                    annotations = false;
+                }
+            }
+            (None, _) => {}
+        }
+        if archive.is_none() && (at.is_some() || site.is_some()) {
+            return Err("--at and --site apply to --archive".into());
+        }
+        let input = match (paths.is_empty(), live, archive) {
+            (_, Some(_), Some(_)) => return Err(format!("give --live or --archive, not both\n{}", usage())),
+            (false, _, Some(_)) => return Err(format!("give files or --archive, not both\n{}", usage())),
+            (true, None, Some(dir)) => {
+                let event = ReplayEvent::load(&dir)?;
+                let site = site.unwrap_or_else(|| event.sites[0].clone());
+                if !event.has_site(&site) {
+                    return Err(format!("{site}: not in archive event {} ({})", event.slug, event.sites.join(", ")));
+                }
+                Input::Archive {
+                    source: SourceId::with_product(&site, product.unwrap_or_default()).map_err(|e| e.to_string())?,
+                    at: at.unwrap_or(event.focus),
+                    cache_dir: cache_dir.unwrap_or_else(default_cache_dir),
+                    frames: frames.unwrap_or(1),
+                    event,
+                }
+            }
+            (false, Some(_), None) => return Err(format!("give files or --live, not both\n{}", usage())),
+            (true, None, None) => return Err(usage()),
+            (false, None, None) => {
+                if product.is_some() || cache_dir.is_some() || frames.is_some() {
+                    return Err("--product, --frames and --cache-dir only apply to --live".into());
+                }
+                Input::Paths(paths)
+            }
+            (true, Some(site), None) => Input::Live {
+                source: SourceId::with_product(&site, product.unwrap_or_default()).map_err(|e| e.to_string())?,
+                cache_dir: cache_dir.unwrap_or_else(default_cache_dir),
+                frames: frames.unwrap_or(1),
+            },
+        };
+        if storms && matches!(input, Input::Paths(_)) {
+            return Err("--storms needs --live or --archive: the storm products are fetched beside the loop".into());
+        }
+        let warnings = match (warnings, live_warnings) {
+            (Some(file), _) => Some(WarningInput::File(file)),
+            (None, true) => Some(WarningInput::Live),
+            (None, false) => None,
+        };
+        let mut config = AnnotationConfig { show_legend: !no_legend, show_sails: sails, ..AnnotationConfig::default() };
+        if let Some(time) = time {
+            config.time = match time {
+                Time::Utc => TimeDisplay::Utc,
+                Time::Local => TimeDisplay::Local,
+                Time::Both => TimeDisplay::Both,
+            };
+        }
+        if let Some(units) = velocity_units {
+            config.velocity_units = match units {
+                Units::Kt => VelocityUnits::Knots,
+                Units::Mps => VelocityUnits::MetersPerSecond,
+                Units::Mph => VelocityUnits::Mph,
+            };
+        }
+        let mut timing = UniformTiming::default();
+        if let Some(ms) = delay {
+            timing.frame = Duration::from_millis(ms);
+        }
+        if let Some(ms) = last_delay {
+            timing.last_dwell = Duration::from_millis(ms);
+        }
+        Ok(Args {
+            input,
+            output,
+            width: size.width_px,
+            height: size.height_px,
+            view,
+            overlays_dir,
+            warnings,
+            storms,
+            annotations: annotations.then_some(config),
+            frame_index,
+            timing,
+            speed,
+        })
+    }
 }
 
 /// One frame of the input, by scan time.
@@ -649,7 +720,7 @@ fn run(args: Args) -> Result<(), String> {
         });
 
     let layers = match &args.overlays_dir {
-        Some(dir) => standard_layers(dir).map_err(|e| format!("{}: {e}", dir.display()))?,
+        Some(dir) => StandardLayer::load_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?,
         None => Vec::new(),
     };
     if let Some(dir) = &args.overlays_dir
@@ -659,9 +730,9 @@ fn run(args: Args) -> Result<(), String> {
     }
     let overlays: Vec<_> = layers
         .iter()
-        .map(|(_, layer, style)| Overlay {
-            layer,
-            style: *style,
+        .map(|l| Overlay {
+            layer: &l.layer,
+            style: l.style,
         })
         .collect();
     let timeline = match &args.warnings {
@@ -835,7 +906,8 @@ fn warning_lines(timeline: &WarningTimeline, raster: &RadarRaster) -> Vec<FrameL
         .into_iter()
         .map(|w| {
             let style = w.style();
-            let line = LineStyle { color: style.color, width_px: style.width_px, dash_px: None, casing: Some(WARNING_CASING) };
+            let line =
+                LineStyle { color: style.color, width_px: style.width_px, dash: None, casing: Some(WARNING_CASING) };
             FrameLines::ring(&w.project(&projection), line)
         })
         .collect()
@@ -890,7 +962,16 @@ fn annotate(
 }
 
 fn main() -> ExitCode {
-    match parse_args(std::env::args().skip(1)).and_then(run) {
+    let cli = match Cli::try_parse() {
+        Ok(cli) => cli,
+        // --help and --version.
+        Err(e) if !e.use_stderr() => e.exit(),
+        Err(e) => {
+            let _ = e.print();
+            return ExitCode::FAILURE;
+        }
+    };
+    match Args::from_cli(cli).and_then(run) {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
             eprintln!("{message}");
@@ -904,7 +985,13 @@ mod tests {
     use super::*;
 
     fn args(list: &[&str]) -> Result<Args, String> {
-        parse_args(list.iter().map(|s| s.to_string()))
+        let cli = Cli::try_parse_from(std::iter::once(&"darxen-render").chain(list)).map_err(|e| e.to_string())?;
+        Args::from_cli(cli)
+    }
+
+    #[test]
+    fn the_command_line_is_consistent() {
+        Cli::command().debug_assert();
     }
 
     #[test]
@@ -934,7 +1021,10 @@ mod tests {
         let a = args(&["--archive", d, "--shot", "eye", "--zoom", "3"]).unwrap();
         let Input::Archive { source, at: when, .. } = &a.input else { panic!("not archive") };
         assert_eq!((source.product().name(), *when), ("00n0b", at("2022-09-28T19:20Z")));
-        assert_eq!((a.width, a.height, a.view.zoom, a.view.center_km), (1920, 1080, 3.0, [-60.0, -110.0]));
+        assert_eq!(
+            (a.width, a.height, a.view.zoom, a.view.center),
+            (1920, 1080, 3.0, Point { x_km: -60.0, y_km: -110.0 })
+        );
         assert!(a.annotations.is_none());
         assert_eq!(a.output, Some(PathBuf::from("eye.png")));
 
@@ -976,7 +1066,7 @@ mod tests {
             a.view,
             View {
                 zoom: 6.0,
-                center_km: [-10.0, 20.0]
+                center: Point { x_km: -10.0, y_km: 20.0 }
             }
         );
         assert_eq!(

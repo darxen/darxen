@@ -12,7 +12,7 @@ use std::{path::PathBuf, time::Duration};
 
 use darxen_core::radar::{parse_summary, CutKey};
 use darxen_fetch::{
-    cache_file_name, chrono::DateTime, listing::parse_index_html, validate_frame_bytes, CachedFrame, PollSchedule,
+    chrono::DateTime, CacheFileName, listing::RingListing, validate_frame_bytes, CachedFrame, PollSchedule,
     PollState, SourceId,
 };
 use flutter_rust_bridge::frb;
@@ -87,7 +87,7 @@ fn cache_prefix(source: &SourceId) -> String {
 /// pass for an empty ring), as the native HTTPS transport does.
 #[frb(sync)]
 pub fn parse_ring_index_html(html: String) -> Result<Vec<RingSlotDto>, String> {
-    let listing = parse_index_html(&html).ok_or("the server did not answer with a directory index")?;
+    let listing = RingListing::from_index_html(&html).ok_or("the server did not answer with a directory index")?;
     Ok(listing
         .newest_first
         .iter()
@@ -107,7 +107,7 @@ pub fn inspect_frame_bytes(source_uri: String, seq: u16, mtime_epoch: i64, bytes
     let summary = parse_summary(&bytes).map_err(|e| format!("{source} {}: {e}", file()))?;
     let mtime = DateTime::from_timestamp(mtime_epoch, 0).ok_or_else(|| format!("bad mtime {mtime_epoch}"))?;
     Ok(WebFrameMeta {
-        path: format!("{}{}", cache_prefix(&source), cache_file_name(scan_time, mtime, seq)),
+        path: format!("{}{}", cache_prefix(&source), CacheFileName { scan_time, mtime, seq }),
         scan_time_epoch: scan_time.timestamp(),
         mtime_epoch,
         seq,
@@ -173,7 +173,7 @@ fn secs(d: Duration) -> u32 {
 
 #[cfg(test)]
 mod tests {
-    use darxen_fetch::listing::parse_index_html;
+    use darxen_fetch::listing::RingListing;
 
     use super::*;
     use crate::api::{
@@ -206,7 +206,7 @@ mod tests {
     fn index_pages_list_like_the_native_parser() {
         let html = String::from_utf8(read("crates/darxen_fetch/tests/data/index_ktbw_p99v0.html")).unwrap();
         let slots = parse_ring_index_html(html.clone()).unwrap();
-        let native = parse_index_html(&html).unwrap();
+        let native = RingListing::from_index_html(&html).unwrap();
         assert!(!slots.is_empty());
         assert_eq!(slots.len(), native.newest_first.len());
         for (slot, entry) in slots.iter().zip(&native.newest_first) {

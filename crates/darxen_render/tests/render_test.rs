@@ -9,9 +9,11 @@ use std::path::Path;
 use darxen_core::{
     overlay::{ParsedLayer, RadarProjection},
     radar::{self, Level3Product, RadarRaster, SweepGeometry},
+    storms::Point,
 };
 use darxen_render::{
-    render_frame_png, FrameOptions, Geometry, LineStyle, MapDetail, Overlay, Renderer, View, DEFAULT_BACKGROUND,
+    render_frame_png, Dash, FrameOptions, Geometry, LineStyle, MapDetail, Overlay, PxPoint, Renderer, View,
+    DEFAULT_BACKGROUND,
 };
 
 const SIZE: u32 = 600;
@@ -37,8 +39,8 @@ fn pixel(rgba: &[u8], width: u32, x: u32, y: u32) -> [u8; 4] {
 /// What `radar.wgsl` should produce at pixel centre (x + ½, y + ½), computed
 /// on the CPU in f64.
 fn expected_radar_pixel(raster: &RadarRaster, g: &Geometry, x: u32, y: u32) -> [u8; 4] {
-    let dx = f64::from(x) + 0.5 - f64::from(g.origin[0]);
-    let dy = f64::from(y) + 0.5 - f64::from(g.origin[1]);
+    let dx = f64::from(x) + 0.5 - f64::from(g.origin.x_px);
+    let dy = f64::from(y) + 0.5 - f64::from(g.origin.y_px);
     let range_km = dx.hypot(dy) / f64::from(g.px_per_km);
     let max = f64::from(raster.max_range_km);
     if range_km >= max {
@@ -62,9 +64,9 @@ fn radar_pixels_match_the_raster_at_several_views() {
 
     for view in [
         View::default(),
-        View { zoom: 6.0, center_km: [-10.0, 20.0] },
-        View { zoom: 3.0, center_km: [170.0, -200.0] }, // storms SE, range edge in view
-        View { zoom: 0.5, center_km: [0.0, 0.0] },     // zoomed out: lots of background
+        View { zoom: 6.0, center: Point { x_km: -10.0, y_km: 20.0 } },
+        View { zoom: 3.0, center: Point { x_km: 170.0, y_km: -200.0 } }, // storms SE, range edge in view
+        View { zoom: 0.5, center: Point::default() },     // zoomed out: lots of background
     ] {
         let rgba = renderer
             .render_rgba(&raster, &[], &FrameOptions::new(SIZE, SIZE).with_view(view))
@@ -124,12 +126,12 @@ fn a_grid_draws_its_cells_where_they_lie() {
 
     // Zoomed out, nothing is drawn beyond the grid: the cell's corner is at
     // (+100, +100) km, so the frame's north-east corner stays empty.
-    let view = View { zoom: 0.5, center_km: [0.0, 0.0] };
+    let view = View { zoom: 0.5, center: Point::default() };
     let rgba = renderer.render_rgba(&raster, &[], &FrameOptions::new(SIZE, SIZE).with_view(view)).unwrap();
     let g = view.geometry(SIZE, SIZE, raster.max_range_km);
-    let [cx, cy] = g.km_to_px(75.0, 75.0);
+    let PxPoint { x_px: cx, y_px: cy } = g.km_to_px(Point { x_km: 75.0, y_km: 75.0 });
     assert_eq!(pixel(&rgba, SIZE, cx as u32, cy as u32), purple);
-    let [ex, ey] = g.km_to_px(110.0, 110.0);
+    let PxPoint { x_px: ex, y_px: ey } = g.km_to_px(Point { x_km: 110.0, y_km: 110.0 });
     assert_eq!(pixel(&rgba, SIZE, ex as u32, ey as u32), DEFAULT_BACKGROUND, "past the grid");
     let purple_pixels = rgba.chunks(4).filter(|p| *p == purple).count();
     let side = 50.0 * g.px_per_km;
@@ -140,7 +142,7 @@ fn a_grid_draws_its_cells_where_they_lie() {
 fn state_lines_are_drawn_where_projected_and_nowhere_else() {
     let raster = RadarRaster::from_product(&p94()).unwrap();
     let layer = states();
-    let style = LineStyle { color: [0xFF, 0xFF, 0xFF, 0xFF], width_px: 2.0, dash_px: None, casing: None };
+    let style = LineStyle { color: [0xFF, 0xFF, 0xFF, 0xFF], width_px: 2.0, dash: None, casing: None };
     let renderer = Renderer::new().expect("a GPU adapter is required for this test");
     let options = FrameOptions::new(SIZE, SIZE);
 
@@ -161,8 +163,8 @@ fn state_lines_are_drawn_where_projected_and_nowhere_else() {
         .0
         .iter()
         .map(|s| {
-            let [ax, ay] = g.km_to_px(s[0], s[1]);
-            let [bx, by] = g.km_to_px(s[2], s[3]);
+            let PxPoint { x_px: ax, y_px: ay } = g.km_to_px(Point { x_km: s[0], y_km: s[1] });
+            let PxPoint { x_px: bx, y_px: by } = g.km_to_px(Point { x_km: s[2], y_km: s[3] });
             [ax, ay, bx, by]
         })
         .collect();
@@ -201,7 +203,7 @@ fn state_lines_are_drawn_where_projected_and_nowhere_else() {
     // Some line pixels near the Gulf coast just west of the radar: the
     // coastline passes within 60 km of KTBW.
     let near_coast = (0..SIZE).flat_map(|y| (0..SIZE).map(move |x| (x, y))).any(|(x, y)| {
-        let [kx, ky] = g.px_to_km(x as f32 + 0.5, y as f32 + 0.5);
+        let Point { x_km: kx, y_km: ky } = g.px_to_km(PxPoint { x_px: x as f32 + 0.5, y_px: y as f32 + 0.5 });
         kx < 0.0 && kx.hypot(ky) < 60.0 && pixel(&mapped, SIZE, x, y) != pixel(&bare, SIZE, x, y)
     });
     assert!(near_coast, "expected the Gulf coastline west of KTBW");
@@ -213,12 +215,12 @@ fn dashed_lines_cover_part_of_a_solid_stroke() {
     let layer = states();
     let renderer = Renderer::new().expect("a GPU adapter is required for this test");
     let options = FrameOptions::new(SIZE, SIZE);
-    let lit = |dash_px| {
-        let style = LineStyle { color: [0xFF, 0, 0, 0xFF], width_px: 2.0, dash_px, casing: None };
+    let lit = |dash| {
+        let style = LineStyle { color: [0xFF, 0, 0, 0xFF], width_px: 2.0, dash, casing: None };
         let rgba = renderer.render_rgba(&raster, &[Overlay { layer: &layer, style }], &options).unwrap();
         rgba.chunks(4).filter(|p| p[0] > 0xC0 && p[1] < 0x40 && p[2] < 0x40).count()
     };
-    let (solid, dashed) = (lit(None), lit(Some([4.0, 4.0])));
+    let (solid, dashed) = (lit(None), lit(Some(Dash { on_px: 4.0, off_px: 4.0 })));
     let ratio = dashed as f64 / solid as f64;
     assert!((0.3..0.7).contains(&ratio), "4-on/4-off should light about half: {dashed}/{solid}");
 }
@@ -227,7 +229,7 @@ fn dashed_lines_cover_part_of_a_solid_stroke() {
 fn one_shot_png_helper_round_trips() {
     let product = p94();
     let layer = states();
-    let style = LineStyle { color: [0xFF, 0xFF, 0xFF, 0xE6], width_px: 1.5, dash_px: None, casing: None };
+    let style = LineStyle { color: [0xFF, 0xFF, 0xFF, 0xE6], width_px: 1.5, dash: None, casing: None };
     let png = render_frame_png(320, 240, &product, &[Overlay { layer: &layer, style }], &View::default()).unwrap();
 
     let decoder = png::Decoder::new(std::io::Cursor::new(png));
@@ -250,9 +252,9 @@ fn invalid_sizes_are_rejected() {
 fn zoomed_out_renders_draw_the_map_past_the_range_circle() {
     let raster = RadarRaster::from_product(&p94()).unwrap();
     let layer = states();
-    let style = LineStyle { color: [0xFF, 0xFF, 0xFF, 0xFF], width_px: 1.0, dash_px: None, casing: None };
+    let style = LineStyle { color: [0xFF, 0xFF, 0xFF, 0xFF], width_px: 1.0, dash: None, casing: None };
     let renderer = Renderer::new().expect("a GPU adapter is required for this test");
-    let options = FrameOptions::new(SIZE, SIZE).with_view(View { zoom: 0.2, center_km: [0.0, 0.0] });
+    let options = FrameOptions::new(SIZE, SIZE).with_view(View { zoom: 0.2, center: Point::default() });
 
     let detail = MapDetail::for_view(&options.view, SIZE, SIZE, raster.max_range_km);
     assert!(detail.extent.radius_km() > 3000.0, "{detail:?}");
@@ -264,7 +266,7 @@ fn zoomed_out_renders_draw_the_map_past_the_range_circle() {
     let beyond = (0..SIZE)
         .flat_map(|y| (0..SIZE).map(move |x| (x, y)))
         .filter(|&(x, y)| {
-            let [kx, ky] = g.px_to_km(x as f32 + 0.5, y as f32 + 0.5);
+            let Point { x_km: kx, y_km: ky } = g.px_to_km(PxPoint { x_px: x as f32 + 0.5, y_px: y as f32 + 0.5 });
             kx.hypot(ky) > 600.0 && pixel(&mapped, SIZE, x, y) != pixel(&bare, SIZE, x, y)
         })
         .count();
@@ -274,7 +276,7 @@ fn zoomed_out_renders_draw_the_map_past_the_range_circle() {
 #[test]
 fn map_detail_follows_the_view() {
     let at = |zoom, width, height| {
-        MapDetail::for_view(&View { zoom, center_km: [0.0, 0.0] }, width, height, 460.0)
+        MapDetail::for_view(&View { zoom, center: Point::default() }, width, height, 460.0)
     };
     let full = at(1.0, 1024, 1024);
     assert_eq!(full.tolerance_km, 0.25, "1.11 px/km: a quarter km is 0.28 px");
@@ -313,14 +315,15 @@ fn a_cased_interstate_stays_visible_over_a_yellow_core() {
     let core = (0..=255u8).find(|&l| raster.color(l) == yellow).expect("the palette has #E5BC00");
     raster.levels = vec![core; 16];
 
-    let (_, highways) = darxen_render::STANDARD_LAYERS.into_iter().find(|(name, _)| *name == "highways.shp").unwrap();
+    let highways = darxen_render::STANDARD_LAYERS.into_iter().find(|l| l.name == "highways.shp").unwrap().style;
     let casing = highways.casing.expect("interstates have a casing");
     let ([cr, cg, cb, ca], casing_px) = (casing.color, casing.width_px);
     let layer = line_through_the_radar(&raster);
     let renderer = Renderer::new().expect("a GPU adapter is required for this test");
     // 3 px per km. Centred 1/6 km north of the radar, the line (along the
     // radar's latitude) falls half a pixel down, on pixel row 300's centre.
-    let options = FrameOptions::new(SIZE, SIZE).with_view(View { zoom: 1.0, center_km: [0.0, 0.5 / 3.0] });
+    let center = Point { x_km: 0.0, y_km: 0.5 / 3.0 };
+    let options = FrameOptions::new(SIZE, SIZE).with_view(View { zoom: 1.0, center });
     let rgba = renderer.render_rgba(&raster, &[Overlay { layer: &layer, style: highways }], &options).unwrap();
 
     let (x, y) = (SIZE / 2 + 6, SIZE / 2); // 2 km east of the radar
@@ -379,7 +382,8 @@ fn a_tornado_warning_draws_while_in_effect() {
             .into_iter()
             .map(|w| {
                 let s = w.style();
-                let style = LineStyle { color: s.color, width_px: s.width_px, dash_px: None, casing: Some(WARNING_CASING) };
+                let style =
+                    LineStyle { color: s.color, width_px: s.width_px, dash: None, casing: Some(WARNING_CASING) };
                 FrameLines::ring(&w.project(&projection), style)
             })
             .collect()
@@ -400,7 +404,8 @@ fn a_tornado_warning_draws_while_in_effect() {
         .chunks(4)
         .max_by(|a, b| (a[2] - a[0]).hypot(a[3] - a[1]).total_cmp(&(b[2] - b[0]).hypot(b[3] - b[1])))
         .unwrap();
-    let [x, y] = g.km_to_px((edge[0] + edge[2]) / 2.0, (edge[1] + edge[3]) / 2.0);
+    let PxPoint { x_px: x, y_px: y } =
+        g.km_to_px(Point { x_km: (edge[0] + edge[2]) / 2.0, y_km: (edge[1] + edge[3]) / 2.0 });
     let (px, py) = (x as u32, y as u32);
     let red = [0xFF, 0x20, 0x20];
     let near_red = |p: [u8; 4]| p[..3].iter().zip(red).all(|(&a, b)| a.abs_diff(b) <= 40);

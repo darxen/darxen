@@ -8,9 +8,11 @@ use std::path::{Path, PathBuf};
 use darxen_core::{
     overlay::{MapExtent, ParsedLayer},
     radar::{self, RadarRaster},
+    storms::Point,
 };
 use darxen_render::{
-    FrameOptions, LineStyle, MapDetail, Overlay, PreparedSite, RenderError, Renderer, View, MAX_CACHED_DASH_OCTAVES,
+    Dash, FrameOptions, LineStyle, MapDetail, Overlay, PreparedSite, RenderError, Renderer, View,
+    MAX_CACHED_DASH_OCTAVES,
 };
 
 /// One map for every view these tests use: the whole hemisphere, full detail.
@@ -57,18 +59,23 @@ impl Map {
         [
             Overlay {
                 layer: &self.counties,
-                style: LineStyle { color: [0xB3, 0xB3, 0xB3, 0x99], width_px: 0.75, dash_px: Some([4.0, 3.0]), casing: None },
+                style: LineStyle {
+                    color: [0xB3, 0xB3, 0xB3, 0x99],
+                    width_px: 0.75,
+                    dash: Some(Dash { on_px: 4.0, off_px: 3.0 }),
+                    casing: None,
+                },
             },
             Overlay {
                 layer: &self.states,
-                style: LineStyle { color: [0xFF, 0xFF, 0xFF, 0xE6], width_px: 1.5, dash_px: None, casing: None },
+                style: LineStyle { color: [0xFF, 0xFF, 0xFF, 0xE6], width_px: 1.5, dash: None, casing: None },
             },
         ]
     }
 }
 
-fn frame(width: u32, height: u32, zoom: f32, center_km: [f32; 2]) -> FrameOptions {
-    FrameOptions::new(width, height).with_view(View { zoom, center_km })
+fn frame(width: u32, height: u32, zoom: f32, [x_km, y_km]: [f32; 2]) -> FrameOptions {
+    FrameOptions::new(width, height).with_view(View { zoom, center: Point { x_km, y_km } })
 }
 
 #[test]
@@ -184,7 +191,12 @@ fn invalid_dash_lengths_are_rejected() {
     let raster = RadarRaster::mock();
     let bad = Overlay {
         layer: &map.states,
-        style: LineStyle { color: [0xFF; 4], width_px: 1.0, dash_px: Some([4.0, 0.0]), casing: None },
+        style: LineStyle {
+            color: [0xFF; 4],
+            width_px: 1.0,
+            dash: Some(Dash { on_px: 4.0, off_px: 0.0 }),
+            casing: None,
+        },
     };
     let err = renderer.prepare_site(raster.site_lat, raster.site_lon, WHOLE_MAP, &[bad]);
     assert!(matches!(err, Err(RenderError::InvalidStyle(_))));

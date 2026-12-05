@@ -17,15 +17,75 @@ use std::{
     process::ExitCode,
 };
 
+use clap::{Parser, Subcommand, ValueEnum};
+use darxen_fetch::chrono::{DateTime, Utc};
 use darxen_fetch::archive::{
-    self, event_status, fetch_event, parse_events, parse_time, ArchiveSource, AwsLevel3, Event, FetchOptions,
-    GcpDailyTar, Products, SourceKind, DOWNLOADS_DIR, EVENTS_FILE, EVENT_JSON,
+    self, parse_time, ArchiveSource, AwsLevel3, Event, FetchOptions, GcpDailyTar, Products, SourceKind, DOWNLOADS_DIR,
+    EVENTS_FILE, EVENT_JSON,
 };
 
-const USAGE: &str = "usage:
-  darxen-archive list [--root DIR]
-  darxen-archive fetch [<slug>…] [--root DIR] [--products showcase|all|N0B,N0G,…] [--dry-run]
-  darxen-archive probe <SITE> <start> <end> [--source aws|gcp] [--root DIR]";
+/// Downloads notable weather events' Level III products from the public
+/// archives, for replay in the app and `darxen-render`.
+#[derive(Debug, Parser)]
+#[command(name = "darxen-archive", version)]
+struct Cli {
+    /// The archive root (default: `$DARXEN_ARCHIVE`, else `archive` beside
+    /// the workspace).
+    #[arg(long, global = true, value_name = "DIR")]
+    root: Option<PathBuf>,
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Debug, Subcommand)]
+enum Command {
+    /// Lists the events and what is on disk.
+    List,
+    /// Downloads events (all of them without slugs).
+    Fetch {
+        slugs: Vec<String>,
+        /// `showcase`, `all` or a list like `N0B,N0G` (default: each event's).
+        #[arg(long, value_name = "showcase|all|N0B,N0G,…", value_parser = parse_products)]
+        products: Option<Products>,
+        /// Lists what would be downloaded.
+        #[arg(long)]
+        dry_run: bool,
+    },
+    /// Counts the files of each product a site has in a window.
+    Probe {
+        site: String,
+        #[arg(value_parser = parse_when)]
+        start: DateTime<Utc>,
+        #[arg(value_parser = parse_when)]
+        end: DateTime<Utc>,
+        /// The archive to ask (default: by date).
+        #[arg(long)]
+        source: Option<Source>,
+    },
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum Source {
+    Aws,
+    Gcp,
+}
+
+impl From<Source> for SourceKind {
+    fn from(s: Source) -> Self {
+        match s {
+            Source::Aws => SourceKind::Aws,
+            Source::Gcp => SourceKind::Gcp,
+        }
+    }
+}
+
+fn parse_products(text: &str) -> Result<Products, String> {
+    Products::parse(text).map_err(|e| e.to_string())
+}
+
+fn parse_when(text: &str) -> Result<DateTime<Utc>, String> {
+    parse_time(text).ok_or(format!("bad time {text}, expected like 2022-09-28T19:05Z"))
+}
 
 /// The archive root: `--root`, `$DARXEN_ARCHIVE`, or `../archive` beside the
 /// workspace.
@@ -49,52 +109,18 @@ fn default_root() -> PathBuf {
 fn load_events(root: &Path) -> Result<Vec<Event>, String> {
     let path = root.join(EVENTS_FILE);
     let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-    parse_events(&text).map_err(|e| e.to_string())
+    Event::parse_all(&text).map_err(|e| e.to_string())
 }
 
 fn megabytes(bytes: u64) -> String {
     format!("{:.1} MB", bytes as f64 / 1e6)
 }
 
-struct Args {
-    command: String,
-    positional: Vec<String>,
-    root: Option<PathBuf>,
-    products: Option<Products>,
-    source: Option<SourceKind>,
-    dry_run: bool,
-}
-
-fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Args, String> {
-    let mut args = args.into_iter();
-    let command = args.next().ok_or(USAGE)?;
-    let mut out = Args { command, positional: Vec::new(), root: None, products: None, source: None, dry_run: false };
-    while let Some(arg) = args.next() {
-        let mut value = |name: &str| args.next().ok_or_else(|| format!("{name} needs a value"));
-        match arg.as_str() {
-            "--root" => out.root = Some(PathBuf::from(value("--root")?)),
-            "--products" => out.products = Some(Products::parse(&value("--products")?).map_err(|e| e.to_string())?),
-            "--source" => {
-                out.source = Some(match value("--source")?.as_str() {
-                    "aws" => SourceKind::Aws,
-                    "gcp" => SourceKind::Gcp,
-                    other => return Err(format!("--source {other}: expected aws or gcp")),
-                })
-            }
-            "--dry-run" => out.dry_run = true,
-            "-h" | "--help" => return Err(USAGE.into()),
-            flag if flag.starts_with("--") => return Err(format!("unknown option {flag}\n{USAGE}")),
-            _ => out.positional.push(arg),
-        }
-    }
-    Ok(out)
-}
-
 fn list(root: &Path) -> Result<(), String> {
     let events = load_events(root)?;
     println!("{:<20} {:<18} {:>8} {:>8} {:>10}  title", "slug", "sites", "files", "missing", "size");
     for event in &events {
-        let status = event_status(root, event);
+        let status = event.status(root);
         let missing = if status.fetched { status.missing.to_string() } else { "?".to_owned() };
         println!(
             "{:<20} {:<18} {:>8} {:>8} {:>10}  {}",
@@ -110,30 +136,30 @@ fn list(root: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn fetch(root: &Path, args: &Args) -> Result<(), String> {
+fn fetch(root: &Path, slugs: &[String], products: Option<Products>, dry_run: bool) -> Result<(), String> {
     let events = load_events(root)?;
-    let chosen: Vec<&Event> = if args.positional.is_empty() {
+    let chosen: Vec<&Event> = if slugs.is_empty() {
         events.iter().collect()
     } else {
-        args.positional
+        slugs
             .iter()
             .map(|slug| events.iter().find(|e| &e.slug == slug).ok_or_else(|| format!("no event {slug} in {EVENTS_FILE}")))
             .collect::<Result<_, _>>()?
     };
-    let options = FetchOptions { dry_run: args.dry_run, products: args.products.clone() };
+    let options = FetchOptions { dry_run, products };
     let mut failed = false;
     for event in chosen {
         eprintln!("== {} ({}, {} – {}, {})", event.slug, event.sites.join(","), event.start, event.end, event.source().name());
-        match fetch_event(event, root, &options, &|line| eprintln!("  {line}")) {
+        match event.fetch(root, &options, &|line| eprintln!("  {line}")) {
             Ok(report) => {
                 for (site, r) in &report.sites {
                     let files: usize = r.found.values().sum();
-                    let verb = if args.dry_run { "to download" } else { "downloaded" };
+                    let verb = if dry_run { "to download" } else { "downloaded" };
                     println!(
                         "{} {site}: {} products, {files} files; {} {verb} ({}), {} present{}",
                         event.slug,
                         r.found.len(),
-                        if args.dry_run { files - r.skipped } else { r.downloaded },
+                        if dry_run { files - r.skipped } else { r.downloaded },
                         megabytes(r.bytes),
                         r.skipped,
                         if r.errors.is_empty() { String::new() } else { format!(", {} errors", r.errors.len()) }
@@ -153,12 +179,15 @@ fn fetch(root: &Path, args: &Args) -> Result<(), String> {
     if failed { Err("some files could not be fetched".into()) } else { Ok(()) }
 }
 
-fn probe(root: &Path, args: &Args) -> Result<(), String> {
-    let [site, start, end] = &args.positional[..] else { return Err(USAGE.into()) };
+fn probe(
+    root: &Path,
+    site: &str,
+    start: DateTime<Utc>,
+    end: DateTime<Utc>,
+    source: Option<Source>,
+) -> Result<(), String> {
     let site = site.to_ascii_uppercase();
-    let start = parse_time(start).ok_or(format!("bad start {start}"))?;
-    let end = parse_time(end).ok_or(format!("bad end {end}"))?;
-    let source: Box<dyn ArchiveSource> = match args.source.unwrap_or_else(|| SourceKind::for_start(start)) {
+    let source: Box<dyn ArchiveSource> = match source.map_or_else(|| SourceKind::for_start(start), SourceKind::from) {
         SourceKind::Aws => Box::new(AwsLevel3::default()),
         SourceKind::Gcp => Box::new(GcpDailyTar::new(root.join(DOWNLOADS_DIR))),
     };
@@ -173,19 +202,12 @@ fn probe(root: &Path, args: &Args) -> Result<(), String> {
 }
 
 fn main() -> ExitCode {
-    let args = match parse_args(std::env::args().skip(1)) {
-        Ok(args) => args,
-        Err(e) => {
-            eprintln!("{e}");
-            return ExitCode::from(2);
-        }
-    };
-    let root = args.root.clone().unwrap_or_else(default_root);
-    let result = match args.command.as_str() {
-        "list" => list(&root),
-        "fetch" => fetch(&root, &args),
-        "probe" => probe(&root, &args),
-        other => Err(format!("unknown command {other}\n{USAGE}")),
+    let cli = Cli::parse();
+    let root = cli.root.unwrap_or_else(default_root);
+    let result = match cli.command {
+        Command::List => list(&root),
+        Command::Fetch { slugs, products, dry_run } => fetch(&root, &slugs, products, dry_run),
+        Command::Probe { site, start, end, source } => probe(&root, &site, start, end, source),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -193,5 +215,42 @@ fn main() -> ExitCode {
             eprintln!("darxen-archive: {e}");
             ExitCode::FAILURE
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use clap::CommandFactory;
+
+    use super::*;
+
+    #[test]
+    fn the_command_line_is_consistent() {
+        Cli::command().debug_assert();
+    }
+
+    #[test]
+    fn flags_parse_as_before() {
+        let cli = Cli::try_parse_from([
+            "darxen-archive",
+            "fetch",
+            "ian-2022",
+            "--root",
+            "/a",
+            "--products",
+            "n0b,N0G",
+            "--dry-run",
+        ])
+            .unwrap();
+        assert_eq!(cli.root, Some(PathBuf::from("/a")));
+        let Command::Fetch { slugs, products, dry_run } = cli.command else { panic!("{cli:?}") };
+        let n0b_n0g = Products::List(vec!["N0B".into(), "N0G".into()]);
+        assert_eq!((slugs, products, dry_run), (vec!["ian-2022".to_owned()], Some(n0b_n0g), true));
+        let probe = ["darxen-archive", "probe", "ktbw", "2022-09-28T15:00Z", "2022-09-28T16:00Z", "--source", "gcp"];
+        let cli = Cli::try_parse_from(probe)
+            .unwrap();
+        assert!(matches!(cli.command, Command::Probe { source: Some(Source::Gcp), .. }));
+        assert!(Cli::try_parse_from(["darxen-archive", "probe", "KTBW", "soon", "later"]).is_err());
+        assert!(Cli::try_parse_from(["darxen-archive", "fetch", "--products", "everything"]).is_err());
     }
 }

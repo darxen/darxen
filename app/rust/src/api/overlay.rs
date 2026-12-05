@@ -1,21 +1,23 @@
 //! FFI surface for vector map overlays.
 //!
 //! Layers are projected around a radar site over the whole
-//! [`MapExtent::Hemisphere`], so the map fills any view however far it is
-//! zoomed out, at several levels of detail for wide views.
+//! [`MapExtent::Hemisphere`](darxen_core::overlay::MapExtent::Hemisphere),
+//! so the map fills any view however far it is zoomed out, at several levels
+//! of detail for wide views.
 
-use darxen_core::overlay::{self, parse_cities_bytes, MapExtent, ParsedCity, ParsedLayer, RadarProjection};
+use darxen_core::{
+    geo::LatLon,
+    overlay::{self, parse_cities_bytes, ParsedCity, ParsedLayer},
+};
 use flutter_rust_bridge::frb;
+
+use crate::projection::hemisphere;
 
 /// The levels of detail the app projects lines at: Douglas–Peucker
 /// tolerances in km, full detail first (`DEFAULT_LOD_TOLERANCES_KM`).
 #[frb(sync)]
 pub fn default_lod_tolerances_km() -> Vec<f64> {
     overlay::DEFAULT_LOD_TOLERANCES_KM.to_vec()
-}
-
-fn hemisphere(site_lat: f64, site_lon: f64) -> Result<RadarProjection, String> {
-    RadarProjection::new(site_lat, site_lon, MapExtent::Hemisphere).map_err(|e| e.to_string())
 }
 
 /// A map layer parsed once and held on the Rust side.
@@ -62,7 +64,7 @@ impl ShapefileSource {
         let ParsedSource::Lines(layer) = &self.layer else {
             return Err("this source is a city point layer, not lines".into());
         };
-        let projection = hemisphere(site_lat, site_lon)?;
+        let projection = hemisphere(LatLon::new(site_lat, site_lon))?;
         Ok(layer.project_lod(&projection, &tolerances_km).into_iter().map(|l| l.coords).collect())
     }
 
@@ -71,7 +73,7 @@ impl ShapefileSource {
         let ParsedSource::Cities(cities) = &self.layer else {
             return Err("this source has no .dbf attribute table".into());
         };
-        let projection = hemisphere(site_lat, site_lon)?;
+        let projection = hemisphere(LatLon::new(site_lat, site_lon))?;
         Ok(overlay::project_cities(cities, &projection).into_iter().map(CityPoint::from).collect())
     }
 }

@@ -83,15 +83,23 @@ fn report(update: &MonitorUpdate) {
     }
 }
 
+/// Watches one product as the app does, logging each update.
+#[derive(clap::Parser)]
+struct Args {
+    site: String,
+    #[arg(default_value = "N0Q")]
+    product: String,
+    #[arg(default_value_t = 12)]
+    frames: usize,
+    /// Default: the app's cache.
+    cache_dir: Option<PathBuf>,
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let mut args = std::env::args().skip(1);
-    let (Some(site), product) = (args.next(), args.next()) else {
-        eprintln!("usage: watch <SITE> [PRODUCT=N0Q] [FRAMES=12] [CACHE_DIR]");
-        std::process::exit(2);
-    };
-    let source = SourceId::new(&site, product.as_deref().unwrap_or("N0Q"))?;
-    let frame_count = args.next().map(|n| n.parse()).transpose()?.unwrap_or(12);
-    let root = args.next().map_or_else(default_cache_dir, PathBuf::from);
+    let args = <Args as clap::Parser>::parse();
+    let source = SourceId::new(&args.site, &args.product)?;
+    let frame_count = args.frames;
+    let root = args.cache_dir.unwrap_or_else(default_cache_dir);
 
     log(&format!("watching {source} ({frame_count} frames), cache {}", root.display()));
     let cache = Arc::new(RadarCache::new(CacheConfig::new(root), Logged(NwsRemote::shared())));
