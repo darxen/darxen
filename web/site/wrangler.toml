@@ -1,0 +1,7 @@
+# Cloudflare Pages project for darxen.org: the static home page, the privacy
+# policy and the 404 page in public/, served as written (no build step).
+# Deploy from this directory (see README.md):
+#   cd web/site && npx wrangler pages deploy
+name = "darxen-site"
+pages_build_output_dir = "public"
+compatibility_date = "2026-11-01"

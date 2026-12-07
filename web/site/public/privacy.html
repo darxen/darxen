@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy policy: Darxen</title>
+  <meta name="description" content="How Darxen handles your data: no account, no ads, no tracking, and your location stays on your device.">
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <!-- From docs/store/privacy-policy.md: change both together, with a new date. -->
+  <header><a href="/">Darxen</a></header>
+  <main>
+    <h1>Darxen privacy policy</h1>
+    <p class="updated">Last updated: Dec 5, 2026</p>
+    <p>Darxen is a free, open-source weather radar viewer, made by Katie Wells. This policy covers:</p>
+    <ul>
+      <li>the Darxen Android app, including Android Auto;</li>
+      <li>the web version at app.darxen.org;</li>
+      <li>this site, darxen.org.</li>
+    </ul>
+
+    <h2>The short version</h2>
+    <ul>
+      <li><strong>No sign-up.</strong> Darxen has no account, sign-in or registration.</li>
+      <li><strong>No ads, no tracking.</strong> Darxen shows no ads, and contains no advertising or tracking code. Nothing follows you across other apps or websites.</li>
+      <li><strong>Simple visit counts on the web.</strong> The websites count visits without cookies, to tell whether they're working. The Android app contains no analytics. See "Usage and crash information" below.</li>
+      <li><strong>Nothing sent to us.</strong> Darxen doesn't send us any personal information, and we don't sell or share any.</li>
+      <li><strong>Location stays with you.</strong> If you let Darxen use your location, it's used on your device and isn't sent anywhere.</li>
+    </ul>
+
+    <h2>Your location</h2>
+    <p>Location is optional; Darxen works without it. If you allow it, Darxen uses your device's location, precise or approximate, whichever you choose in Android's prompt or your browser's. It uses that location on your device to:</p>
+    <ul>
+      <li>pick the radar nearest to you;</li>
+      <li>show where you are on the map;</li>
+      <li>in Android Auto, switch to a nearer radar as you drive;</li>
+      <li>if a future version offers warning alerts, check whether you're inside a warning. Darxen downloads the warnings for the whole country and checks them on your device, so this doesn't send your location anywhere either.</li>
+    </ul>
+    <p>Your location is never included in any request Darxen makes. Darxen doesn't save it either: it only remembers whether you said yes or no. You can turn location off at any time:</p>
+    <ul>
+      <li><strong>Android:</strong> in Settings → Apps → Darxen → Permissions;</li>
+      <li><strong>browser:</strong> in your browser's site settings.</li>
+    </ul>
+
+    <h2>What Darxen keeps on your device</h2>
+    <p>Darxen saves a few settings so it opens the way you left it:</p>
+    <ul>
+      <li>the radar and product you last viewed;</li>
+      <li>your recent radars;</li>
+      <li>your location choice;</li>
+      <li>which tips you've dismissed.</li>
+    </ul>
+    <p>It also keeps a cache of downloaded radar data, so it doesn't download the same scans twice.</p>
+    <p>This stays on your device, or in your browser's storage for the web version, and is never sent anywhere. To remove it:</p>
+    <ul>
+      <li><strong>Android:</strong> clear the app's storage, or uninstall it;</li>
+      <li><strong>web:</strong> clear the site data for app.darxen.org.</li>
+    </ul>
+
+    <h2>Who Darxen talks to</h2>
+    <p>To show radar and warnings, Darxen downloads public weather data. Each request asks for things like a radar site and product (for example "KTBW reflectivity") and contains nothing about you.</p>
+    <p>Like any internet request, it reveals your device's IP address and the time to the server that answers it. It also sends a "user agent" naming Darxen and its version. The servers Darxen uses are:</p>
+    <ul>
+      <li><strong>The National Weather Service's data server</strong> (tgftp.nws.noaa.gov): the radar data. If HTTPS fails, Darxen falls back to FTP. It logs in to FTP anonymously, with Darxen's own address as the password, not yours.</li>
+      <li><strong>The National Weather Service API</strong> (api.weather.gov): active and recent warnings.</li>
+      <li><strong>The Iowa Environmental Mesonet</strong> at Iowa State University (mesonet.agron.iastate.edu): some past warnings.</li>
+      <li><strong>Cloudflare</strong> (web version only): serves the web app at app.darxen.org and this site. It also relays the web app's radar requests to the National Weather Service, since browsers can't fetch that data directly. Cloudflare processes IP addresses to deliver and protect these sites. We don't keep request logs.</li>
+    </ul>
+
+    <h2>Usage and crash information</h2>
+    <ul>
+      <li><strong>Websites.</strong> darxen.org and app.darxen.org use Cloudflare Web Analytics. It counts page views, where visitors came from, and how fast pages load. It uses no cookies, doesn't fingerprint your browser, and doesn't track you across sites. We only see totals, never individual visitors.</li>
+      <li><strong>Android app.</strong> The app contains no analytics or crash-reporting code. Google Play gives us crash and "app not responding" reports, without your identity. It only does so if you've allowed Android to share usage and diagnostics data with Google; that's a setting on your phone, governed by Google's privacy policy.</li>
+      <li><strong>Future changes.</strong> If Darxen ever adds its own crash or error reporting, it will be described here, and in the app's Data safety section on Google Play, before it ships.</li>
+    </ul>
+    <p>These organisations run their own servers under their own privacy policies:</p>
+    <ul>
+      <li>National Weather Service: <a href="https://www.weather.gov/privacy">https://www.weather.gov/privacy</a></li>
+      <li>NOAA: <a href="https://www.noaa.gov/protecting-your-privacy">https://www.noaa.gov/protecting-your-privacy</a></li>
+      <li>Cloudflare: <a href="https://www.cloudflare.com/privacypolicy/">https://www.cloudflare.com/privacypolicy/</a></li>
+      <li>Google (Play and Android diagnostics): <a href="https://policies.google.com/privacy">https://policies.google.com/privacy</a></li>
+    </ul>
+    <p>Darxen is not affiliated with or endorsed by NOAA, the National Weather Service, Iowa State University or Cloudflare.</p>
+
+    <h2>Android permissions</h2>
+    <ul>
+      <li><strong>Internet:</strong> to download radar data and warnings.</li>
+      <li><strong>Location</strong> (optional, precise or approximate): see "Your location" above.</li>
+      <li><strong>Android Auto build only:</strong> permission to draw the radar map on the car's screen. This doesn't give Darxen access to any personal data.</li>
+    </ul>
+
+    <h2>Children</h2>
+    <p>Darxen isn't directed at children under 13. It doesn't collect personal information from anyone, children included.</p>
+
+    <h2>Changes to this policy</h2>
+    <p>If Darxen's handling of data changes, this page will be updated first, with a new date at the top. Changes that affect what Darxen sends will also be mentioned in the app's release notes.</p>
+
+    <h2>Contact</h2>
+    <p>Questions about this policy: <a href="mailto:privacy@darxen.org">privacy@darxen.org</a>. Darxen's source code is public at <a href="https://github.com/darxen/darxen">https://github.com/darxen/darxen</a>, so you can check what it does.</p>
+  </main>
+</body>
+</html>

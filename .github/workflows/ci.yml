@@ -71,7 +71,7 @@ jobs:
       - run: flutter build appbundle --debug --flavor auto
 
   web-proxy:
-    name: tgftp proxy (Node)
+    name: Web (proxy + site)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -82,3 +82,5 @@ jobs:
         with:
           node-version: lts/*
       - run: npm test
+      # darxen.org: links, page basics, and no draft placeholders in the policy.
+      - run: node ../site/check.mjs

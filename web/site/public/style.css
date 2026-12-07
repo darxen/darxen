@@ -1,0 +1,141 @@
+/* darxen.org: one stylesheet for every page. No web fonts, no scripts. */
+
+:root {
+  color-scheme: dark light;
+  --bg: #101418;
+  --fg: #e6e9ec;
+  --muted: #9aa4ae;
+  --link: #6cb6ff;
+  --rule: #2a3038;
+  --button-bg: #1c232b;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #ffffff;
+    --fg: #1b1f24;
+    --muted: #57606a;
+    --link: #0b62c4;
+    --rule: #d0d7de;
+    --button-bg: #f3f5f7;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
+    Arial, sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+
+main,
+header,
+footer {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 0 1rem;
+}
+
+header {
+  padding-top: 1.5rem;
+}
+
+header a {
+  color: var(--fg);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+footer {
+  margin-top: 3rem;
+  padding-top: 1rem;
+  padding-bottom: 2rem;
+  border-top: 1px solid var(--rule);
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+h1 {
+  font-size: 2rem;
+  line-height: 1.2;
+  margin: 1.5rem 0 0.5rem;
+}
+
+h2 {
+  font-size: 1.3rem;
+  margin: 2rem 0 0.5rem;
+}
+
+a {
+  color: var(--link);
+  overflow-wrap: anywhere;
+}
+
+ul {
+  padding-left: 1.25rem;
+}
+
+li + li {
+  margin-top: 0.25rem;
+}
+
+.lede {
+  color: var(--muted);
+  font-size: 1.15rem;
+  margin-top: 0;
+}
+
+.updated {
+  color: var(--muted);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0;
+  margin: 1.5rem 0;
+  list-style: none;
+}
+
+.links li + li {
+  margin-top: 0;
+}
+
+.links a {
+  display: inline-block;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--button-bg);
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.links a.primary {
+  background: var(--link);
+  border-color: var(--link);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+.shot {
+  display: block;
+  width: 100%;
+  max-width: 20rem;
+  height: auto;
+  margin: 1rem auto;
+  border: 1px solid var(--rule);
+  border-radius: 0.75rem;
+}
