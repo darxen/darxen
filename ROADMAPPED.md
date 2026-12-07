@@ -130,7 +130,14 @@
     - `cargo deny check licenses` passes, and exits 4 with MIT removed from the allow list;
     - `tools/update-licenses.sh --check` passes, and exits 1 with a stale `darxen.txt`;
     - `darxen-render --licenses` has the OFL and wgpu.
-  - **Not yet checked by hand on Android or the web.** The phone was disconnected; a phone profile APK with `DARXEN_COMMIT` was built.
+  - **On the Pixel 9 Pro Fold, folded** (auto profile build, over the installed versionCode 11):
+    - the no-radar bar scrolls its chips and keeps the menu;
+    - About shows `Version 0.1.0 (11) · 72548de`;
+    - Privacy policy opens darxen.org/privacy in Firefox;
+    - the license page lists Darxen first, then the Dart and Rust packages;
+    - Back returns to the map.
+  - **Looks.** Flutter's license page uses the app's light theme while About is dark. That's left as is until a settings or theme pass.
+  - **Not yet checked on the web.**
 
 ## darxen.org: a static site with the privacy policy
 

@@ -60,7 +60,7 @@ TODO:
       - **Target SDK.** It already targets API 36, which is required for new apps from 31 Aug 2026.
       - **16 KB pages.** The 64-bit native libs are 16 KB-aligned; the 32-bit `armeabi-v7a` `libdarxen_bridge.so` is 4 KB, which Play allows (its 16 KB rule is for 64-bit code).
    3. **Must-haves before testers.**
-      - The About screen and license notices: done (ROADMAPPED: "About screen and open-source license notices"). Left: a look on the phone and the web.
+      - The About screen and license notices: done (ROADMAPPED: "About screen and open-source license notices"). Checked on the phone; left: a look on the web.
       - The frame-load error UX from Known issues.
       - A check of edge-to-edge insets and predictive back, both enforced at targetSdk 35+ (the toolbar and loop bar against the status and gesture bars).
       - A run on a small phone and on a tablet.
