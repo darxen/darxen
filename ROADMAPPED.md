@@ -1,6 +1,24 @@
 
 # Completed
 
+## Fix: leaked "Darxen car" virtual displays
+
+**Issue (from Known issues).** A bug report after several DHU and car sessions listed six "Darxen car" virtual displays still alive in SurfaceFlinger.
+
+**Cause.** `DarxenCarScreen` released its `VirtualDisplay` only in `onSurfaceDestroyed`, and only after the view's detach and the presentation's dismiss, either of which could throw. A session that ended without that callback left the display alive. Android keeps the app's process between connections, so these piled up.
+
+**Fix** (`app/android/app/src/auto/kotlin/org/darxen/darxen/car/DarxenCarAppService.kt`):
+- `DarxenCarSession` keeps its screen, and on destroy calls `screen.release()` before destroying the engine.
+- The screen also releases on its own lifecycle's destroy.
+- `release()` can be called repeatedly. It catches failures in detach and dismiss, so `display.release()` always runs.
+- A per-process count is logged on each change: `adb logcat -s DarxenCar` shows "display created/released (N alive)".
+
+**Checked on the Pixel 9 Pro Fold with the DHU** (Android Auto 18.1). The display count comes from `dumpsys display`, counting `DisplayDeviceInfo{"Darxen car"`.
+- **Old build.** Quitting the DHU, switching to another car app, and `kill -9` of the DHU all reach `onSurfaceDestroyed`, so none leaked.
+- **Fixed build, the same three:** 1 display while shown, 0 after, with "display released (0 alive)".
+- **Force-stopping Android Auto (`am force-stop com.google.android.projection.gearhead`) with Darxen showing.** The host sent no "surface destroyed". The session's destroy released the display (0 alive) while Darxen's process stayed alive. This is the leak path: the old code would have kept that display.
+- **Driving the DHU headless.** It needs a terminal: `script -qfec desktop-head-unit log` with stdin from a FIFO held open (`exec 3<>fifo`). Then `tap X Y`, `screenshot FILE` and `quit` work. After several abrupt DHU exits, the phone's head unit server stopped sending video until it was restarted.
+
 ## About screen and open-source license notices
 
 **Goal.** Shipped builds carry the license notices their bundled code and data require, and the app has an About screen reached from the toolbar. The About screen shows:

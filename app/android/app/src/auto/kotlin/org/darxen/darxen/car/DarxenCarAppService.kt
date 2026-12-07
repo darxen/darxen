@@ -47,9 +47,15 @@ class DarxenCarAppService : CarAppService() {
     override fun onCreateSession(): Session = DarxenCarSession()
 }
 
-/** One connection to a car: its own Flutter engine, destroyed with it. */
+/**
+ * One connection to a car: its own Flutter engine and screen, destroyed with
+ * it. The process can outlive the connection (Android keeps it between
+ * drives), so everything the screen holds is released here even when the
+ * host never reports its surface destroyed.
+ */
 class DarxenCarSession : Session() {
     private var engine: FlutterEngine? = null
+    private var screen: DarxenCarScreen? = null
 
     override fun onCreateScreen(intent: Intent): Screen {
         val engine = FlutterEngine(carContext).also { engine = it }
@@ -60,12 +66,15 @@ class DarxenCarSession : Session() {
         lifecycle.addObserver(
             object : DefaultLifecycleObserver {
                 override fun onDestroy(owner: LifecycleOwner) {
+                    // The display first: its view is attached to the engine.
+                    this@DarxenCarSession.screen?.release()
+                    this@DarxenCarSession.screen = null
                     this@DarxenCarSession.engine?.destroy()
                     this@DarxenCarSession.engine = null
                 }
             },
         )
-        return DarxenCarScreen(carContext, engine)
+        return DarxenCarScreen(carContext, engine).also { screen = it }
     }
 }
 
@@ -93,6 +102,15 @@ class DarxenCarScreen(carContext: CarContext, private val engine: FlutterEngine)
             }
         }
         carContext.getCarService(AppManager::class.java).setSurfaceCallback(this)
+        // A screen popped or its session ended: let go of the display even if
+        // the host never said the surface was destroyed.
+        lifecycle.addObserver(
+            object : DefaultLifecycleObserver {
+                override fun onDestroy(owner: LifecycleOwner) {
+                    release()
+                }
+            },
+        )
     }
 
     private fun send(method: String, args: Map<String, Any> = emptyMap()) {
@@ -127,6 +145,8 @@ class DarxenCarScreen(carContext: CarContext, private val engine: FlutterEngine)
             surface,
             DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY,
         ).also { display = it }
+        liveDisplays++
+        Log.i(TAG, "display created ($liveDisplays alive)")
         val presentation = Presentation(carContext, display.display).also { presentation = it }
         val view = FlutterView(presentation.context).also { view = it }
         presentation.setContentView(view)
@@ -141,13 +161,29 @@ class DarxenCarScreen(carContext: CarContext, private val engine: FlutterEngine)
         release()
     }
 
-    private fun release() {
-        view?.detachFromFlutterEngine()
-        view = null
-        presentation?.dismiss()
-        presentation = null
+    /**
+     * Lets go of the display, its presentation and view. Safe to call more
+     * than once; each step runs even if an earlier one throws (a presentation
+     * whose display has gone), so the [VirtualDisplay] is always released.
+     */
+    fun release() {
+        val view = view.also { view = null }
+        val presentation = presentation.also { presentation = null }
+        val display = display.also { display = null }
+        if (display == null && view == null && presentation == null) return
+        try {
+            view?.detachFromFlutterEngine()
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "detaching the car view", e)
+        }
+        try {
+            presentation?.dismiss()
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "dismissing the car presentation", e)
+        }
         display?.release()
-        display = null
+        if (display != null) liveDisplays--
+        Log.i(TAG, "display released ($liveDisplays alive)")
     }
 
     override fun onVisibleAreaChanged(visibleArea: Rect) {
@@ -234,6 +270,12 @@ class DarxenCarScreen(carContext: CarContext, private val engine: FlutterEngine)
     companion object {
         const val CHANNEL = "org.darxen.darxen/car"
         private const val TAG = "DarxenCar"
+
+        /**
+         * "Darxen car" displays created and not yet released, in this process:
+         * logged on each change, so a leak shows in `adb logcat -s DarxenCar`.
+         */
+        private var liveDisplays = 0
 
         /** The `+` button's zoom factor (`carZoomStep` in Dart). */
         const val ZOOM_STEP = 1.4
