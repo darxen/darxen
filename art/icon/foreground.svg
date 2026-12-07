@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="108" height="108" viewBox="0 0 108 108">
+  <!-- Darxen's adaptive-icon foreground (108 x 108 dp; launchers show the
+       middle 72, and everything that matters is inside the central 66 dp
+       circle). Redrawn from the 2014 launcher.svg (art/legacy/2014/).
+       tools/render-art.py renders it; the background layer is #101418.
+       The banner overrides the .grid and .rim stroke widths. -->
+  <style>
+    .grid { fill: none; stroke: #ffffff; stroke-width: 0.95; stroke-linecap: round; }
+    .rim { fill: none; stroke: #ffffff; stroke-width: 1.33; }
+  </style>
+  <defs>
+    <clipPath id="disc"><circle cx="54" cy="54" r="33"/></clipPath>
+    <!-- The sweep's glow: faint at the centre, full at the rim. -->
+    <radialGradient id="glow" gradientUnits="userSpaceOnUse" cx="54" cy="54" r="33">
+      <stop offset="0" stop-color="#33ff41" stop-opacity="0.15"/>
+      <stop offset="1" stop-color="#33ff41" stop-opacity="1"/>
+    </radialGradient>
+    <radialGradient id="vignette" gradientUnits="userSpaceOnUse" cx="54" cy="54" r="33">
+      <stop offset="0.75" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.55"/>
+    </radialGradient>
+  </defs>
+  <circle cx="54" cy="54" r="33" fill="#0b0d0f"/>
+  <!-- Echoes: NWS reflectivity (public domain), the 2014 background.png. -->
+  <image href="radar.png" xlink:href="radar.png" x="20.776" y="21.251" width="66.524" height="65.191" clip-path="url(#disc)"/>
+  <!-- The sweep at 3 o'clock, its trail fading over 80 degrees behind it:
+       40 slices of 2 degrees, opacity 0.95 * (1 - i/40)^1.6. -->
+  <g id="sweep">
+    <path d="M54,54 L86.98,52.848 A33,33 0 0 1 87,54 Z" fill="url(#glow)" fill-opacity="0.9500"/>
+    <path d="M54,54 L86.92,51.698 A33,33 0 0 1 86.98,52.848 Z" fill="url(#glow)" fill-opacity="0.9123"/>
+    <path d="M54,54 L86.819,50.551 A33,33 0 0 1 86.92,51.698 Z" fill="url(#glow)" fill-opacity="0.8751"/>
+    <path d="M54,54 L86.679,49.407 A33,33 0 0 1 86.819,50.551 Z" fill="url(#glow)" fill-opacity="0.8386"/>
+    <path d="M54,54 L86.499,48.27 A33,33 0 0 1 86.679,49.407 Z" fill="url(#glow)" fill-opacity="0.8026"/>
+    <path d="M54,54 L86.279,47.139 A33,33 0 0 1 86.499,48.27 Z" fill="url(#glow)" fill-opacity="0.7672"/>
+    <path d="M54,54 L86.02,46.017 A33,33 0 0 1 86.279,47.139 Z" fill="url(#glow)" fill-opacity="0.7325"/>
+    <path d="M54,54 L85.722,44.904 A33,33 0 0 1 86.02,46.017 Z" fill="url(#glow)" fill-opacity="0.6983"/>
+    <path d="M54,54 L85.385,43.802 A33,33 0 0 1 85.722,44.904 Z" fill="url(#glow)" fill-opacity="0.6648"/>
+    <path d="M54,54 L85.01,42.713 A33,33 0 0 1 85.385,43.802 Z" fill="url(#glow)" fill-opacity="0.6318"/>
+    <path d="M54,54 L84.597,41.638 A33,33 0 0 1 85.01,42.713 Z" fill="url(#glow)" fill-opacity="0.5995"/>
+    <path d="M54,54 L84.147,40.578 A33,33 0 0 1 84.597,41.638 Z" fill="url(#glow)" fill-opacity="0.5679"/>
+    <path d="M54,54 L83.66,39.534 A33,33 0 0 1 84.147,40.578 Z" fill="url(#glow)" fill-opacity="0.5369"/>
+    <path d="M54,54 L83.137,38.507 A33,33 0 0 1 83.66,39.534 Z" fill="url(#glow)" fill-opacity="0.5065"/>
+    <path d="M54,54 L82.579,37.5 A33,33 0 0 1 83.137,38.507 Z" fill="url(#glow)" fill-opacity="0.4769"/>
+    <path d="M54,54 L81.986,36.513 A33,33 0 0 1 82.579,37.5 Z" fill="url(#glow)" fill-opacity="0.4478"/>
+    <path d="M54,54 L81.358,35.547 A33,33 0 0 1 81.986,36.513 Z" fill="url(#glow)" fill-opacity="0.4195"/>
+    <path d="M54,54 L80.698,34.603 A33,33 0 0 1 81.358,35.547 Z" fill="url(#glow)" fill-opacity="0.3919"/>
+    <path d="M54,54 L80.004,33.683 A33,33 0 0 1 80.698,34.603 Z" fill="url(#glow)" fill-opacity="0.3650"/>
+    <path d="M54,54 L79.279,32.788 A33,33 0 0 1 80.004,33.683 Z" fill="url(#glow)" fill-opacity="0.3388"/>
+    <path d="M54,54 L78.524,31.919 A33,33 0 0 1 79.279,32.788 Z" fill="url(#glow)" fill-opacity="0.3134"/>
+    <path d="M54,54 L77.738,31.076 A33,33 0 0 1 78.524,31.919 Z" fill="url(#glow)" fill-opacity="0.2887"/>
+    <path d="M54,54 L76.924,30.262 A33,33 0 0 1 77.738,31.076 Z" fill="url(#glow)" fill-opacity="0.2648"/>
+    <path d="M54,54 L76.081,29.476 A33,33 0 0 1 76.924,30.262 Z" fill="url(#glow)" fill-opacity="0.2416"/>
+    <path d="M54,54 L75.212,28.721 A33,33 0 0 1 76.081,29.476 Z" fill="url(#glow)" fill-opacity="0.2193"/>
+    <path d="M54,54 L74.317,27.996 A33,33 0 0 1 75.212,28.721 Z" fill="url(#glow)" fill-opacity="0.1978"/>
+    <path d="M54,54 L73.397,27.302 A33,33 0 0 1 74.317,27.996 Z" fill="url(#glow)" fill-opacity="0.1771"/>
+    <path d="M54,54 L72.453,26.642 A33,33 0 0 1 73.397,27.302 Z" fill="url(#glow)" fill-opacity="0.1573"/>
+    <path d="M54,54 L71.487,26.014 A33,33 0 0 1 72.453,26.642 Z" fill="url(#glow)" fill-opacity="0.1384"/>
+    <path d="M54,54 L70.5,25.421 A33,33 0 0 1 71.487,26.014 Z" fill="url(#glow)" fill-opacity="0.1204"/>
+    <path d="M54,54 L69.493,24.863 A33,33 0 0 1 70.5,25.421 Z" fill="url(#glow)" fill-opacity="0.1034"/>
+    <path d="M54,54 L68.466,24.34 A33,33 0 0 1 69.493,24.863 Z" fill="url(#glow)" fill-opacity="0.0873"/>
+    <path d="M54,54 L67.422,23.853 A33,33 0 0 1 68.466,24.34 Z" fill="url(#glow)" fill-opacity="0.0723"/>
+    <path d="M54,54 L66.362,23.403 A33,33 0 0 1 67.422,23.853 Z" fill="url(#glow)" fill-opacity="0.0584"/>
+    <path d="M54,54 L65.287,22.99 A33,33 0 0 1 66.362,23.403 Z" fill="url(#glow)" fill-opacity="0.0457"/>
+    <path d="M54,54 L64.198,22.615 A33,33 0 0 1 65.287,22.99 Z" fill="url(#glow)" fill-opacity="0.0341"/>
+    <path d="M54,54 L63.096,22.278 A33,33 0 0 1 64.198,22.615 Z" fill="url(#glow)" fill-opacity="0.0239"/>
+    <path d="M54,54 L61.983,21.98 A33,33 0 0 1 63.096,22.278 Z" fill="url(#glow)" fill-opacity="0.0151"/>
+    <path d="M54,54 L60.861,21.721 A33,33 0 0 1 61.983,21.98 Z" fill="url(#glow)" fill-opacity="0.0079"/>
+    <path d="M54,54 L59.73,21.501 A33,33 0 0 1 60.861,21.721 Z" fill="url(#glow)" fill-opacity="0.0026"/>
+  </g>
+  <circle cx="54" cy="54" r="33" fill="url(#vignette)"/>
+  <g id="grid">
+    <circle class="grid" cx="54" cy="54" r="11"/>
+    <circle class="grid" cx="54" cy="54" r="22"/>
+    <path class="grid" d="M54,54 L87,54 M54,54 L77.335,77.335 M54,54 L54,87 M54,54 L30.665,77.335 M54,54 L21,54 M54,54 L30.665,30.665 M54,54 L54,21 M54,54 L77.335,30.665"/>
+    <circle cx="54" cy="54" r="0.85" fill="#ffffff"/>
+  </g>
+  <circle class="rim" cx="54" cy="54" r="33"/>
+</svg>

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="art/darxen-icon.jpeg" alt="Darxen" width="128" height="128">
+  <img src="app/web/icons/Icon-512.png" alt="Darxen" width="128" height="128">
 </p>
 
 <h1 align="center">Darxen</h1>

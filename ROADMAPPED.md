@@ -1,6 +1,156 @@
 
 # Completed
 
+## App icon and Play art from the 2014 Darxen art
+
+**Goal.** Give Darxen one icon everywhere: the original Darxen radar disc, redrawn to today's icon rules. Today Android, iOS, macOS and Windows still show Flutter's default icon. The web uses the newer radar-sweep art from `../favicon.jpeg`, which this replaces. Also make the Play icon and feature graphic. Keep editable masters and one render script in the tree, with a README that maps every output, so the artist's second pass (Planning: "Art assets") only swaps the masters and re-runs the script.
+
+**Source art.** `../darxen-android/img/` (2014, Inkscape; `../darxen-c/src/android/darxen/img/` holds the same files):
+- `launcher.svg` → `application.png` (512×512):
+  - a dark disc with a white rim and a drop shadow;
+  - the echo raster `background.png` (480×480, circular, transparent outside), clipped to the disc;
+  - a green sweep trail ending at 3 o'clock;
+  - a polar grid of 3 rings and 8 spokes, with a centre dot.
+- `feature_banner.svg` (1024×500):
+  - `banner_background.png` (372×348), rotated about −30.5° and scaled about 3.4×;
+  - the word "NEXRAD" mirrored, so it reads as DARXEN, in 144 px Sans;
+  - the launcher disc on the right.
+
+  It still renders correctly with `rsvg-convert`, once the absolute `/home/wellska1/…/background.png` href is made relative.
+- Not carried over:
+  - `feature_promotional.svg` (180×120): Play retired the promo graphic;
+  - `amazon_icon.png`;
+  - the `screenshots/` folder.
+
+**Prototype (done in planning, 2026-12-07).** I redrew the disc as adaptive-icon layers and rendered contact sheets for circle, squircle and rounded-square masks at 192, 96 and 48 px, plus a themed (monochrome) row. The values that worked:
+- **Disc:** radius 33 on the 108-unit canvas, i.e. the 66 dp safe circle, centred at (54, 54).
+- **Fill:** `#0b0d0f`, then the echo raster placed by the 2014 file's own mapping. That file's disc is radius 208 at (256.7, 257.2), and its image sits at (47.29, 50.78), size 419.30 × 410.90. Scale both by 33/208 about the centre.
+- **Sweep:**
+  - an 80° trail behind the 3 o'clock line, made of 40 wedge slices;
+  - colour `#33ff41`, opacity `0.95·(1−i/40)^1.6`;
+  - masked by a radial gradient from 0.15 at the centre to 1 at the rim, so the glow sits at the edge as in 2014.
+- **Vignette:** a radial black overlay from 0 at 75% of the radius to 0.55 at the rim.
+- **Grid:** white, stroke 0.95: rings at R/3, 2R/3 and R, 8 spokes with round caps, and a centre dot of radius 0.85. The rim stroke is 1.33. These strokes are about 2.3× the 2014 weight relative to the disc, which keeps the grid visible at 48 dp.
+- **No drop shadow:** launchers and Play add their own.
+- **Monochrome:**
+  - radius 30, stroke 2.4;
+  - the grid trimmed to 2 rings and 8 spokes, with a 3 rings' weight rim (stroke 2.9);
+  - the sweep as one solid wedge from −55° to 0°;
+  - no echoes.
+- **Results:**
+  - Full colour reads well down to 48 px.
+  - At 32 px the grid starts to clog, and at 24 px and below it's mush, hence the small variant below.
+  - At feature-graphic scale the icon strokes look heavy, so the banner uses thinner ones.
+
+**Files.**
+- `art/README.md`, the asset map:
+  - a table of every output: its path in the tree, size, format, which master it comes from, and the store or platform rule it follows (the rules under "Requirements" below);
+  - how to re-render;
+  - the brand colour;
+  - a note that the art is the project's own work (2014, by Katie Wells), under the repo's licence, and that the radar imagery is NWS data (public domain, credited in `THIRD-PARTY.md`).
+- `art/icon/` — the icon masters, as hand-editable plain SVG (no Inkscape metadata):
+  - `foreground.svg`: 108×108 viewBox, the full-colour disc as prototyped;
+  - `radar.png`: a copy of the 2014 `background.png`;
+  - `monochrome.svg`: 108×108;
+  - `small.svg`: 108×108, for outputs of 32 px and below. It keeps the disc, echoes and rim, with 1 ring at R/2, 4 spokes, a stroke of about 3, no sweep trail and no vignette. Check it at 16 px and 32 px and simplify further if needed.
+  - The background layer is the brand colour `#101418` (already the web manifest's theme colour), defined in the script and the README, so there's no SVG for it.
+- `art/feature-graphic/`:
+  - `feature-graphic.svg`: 1024×500, the 2014 banner minus its embedded disc, with the "NEXRAD" text converted to a path (`inkscape --export-text-to-path`) so it renders the same on any machine;
+  - `radar.png`: a copy of `banner_background.png`.
+
+  The render script draws `icon/foreground.svg` onto the banner at the 2014 disc's place: centre (830.8, 251.2), disc radius 136.6, i.e. the 108-unit canvas at 447 px, top-left (607, 28). It uses thinner banner strokes (grid about 0.5 and rim about 0.8 in icon units), passed to the SVG as a CSS override or a second `foreground-large.svg`, whichever is simpler.
+- `art/legacy/2014/`: the 2014 `launcher.svg`, `feature_banner.svg`, `application.png` and `feature_banner.png`, kept as they were apart from the href fix, for reference.
+- `tools/render-art.py`: the only way outputs are made.
+  - It needs Python 3 with Pillow, and `rsvg-convert` (Arch: `librsvg`; Debian: `librsvg2-bin`). It renders each SVG to PNG at the exact pixel size, then composites, masks and writes the outputs with Pillow.
+  - It prints every file it writes.
+  - `--check` re-renders to a temp dir and compares only dimensions, colour mode and alpha against the committed files, since anti-aliasing differs between librsvg versions. It exits non-zero on a mismatch or a missing file.
+- Outputs, all committed and all overwritten by the script:
+  - **Android** (the `main` source set, so both flavours get it):
+    - `app/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml`: an `<adaptive-icon>` with `@color/ic_launcher_background`, `@mipmap/ic_launcher_foreground` and `<monochrome android:drawable="@mipmap/ic_launcher_monochrome"/>`;
+    - `res/values/ic_launcher_background.xml`: `#101418`;
+    - `mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher_foreground.png` and `ic_launcher_monochrome.png`, at 108 dp (108/162/216/324/432 px);
+    - `mipmap-*/ic_launcher.png` for API < 26: the foreground's middle 72 dp on transparent, at 48 dp (48/72/96/144/192 px). This replaces Flutter's icon.
+  - **Launch screen** (no white flash before Flutter's first frame):
+    - `res/values-v31/styles.xml` and `res/values-night-v31/styles.xml`: `LaunchTheme` with `android:windowSplashScreenBackground` `#101418`, `android:windowSplashScreenAnimatedIcon` `@mipmap/ic_launcher_foreground` and `android:windowSplashScreenIconBackgroundColor` `#101418`. The 108 dp foreground scales to the 240 dp splash icon, so the disc is about 147 dp, inside the 160 dp circle.
+    - `drawable/launch_background.xml` and `drawable-v21/launch_background.xml` (API < 31): the `#101418` fill with `@mipmap/ic_launcher` centred as a `<bitmap android:gravity="center">`.
+    - The existing `values` and `values-night` `LaunchTheme` already point at `launch_background`.
+  - **Play** (Google Play's upload paths in fastlane's `supply` layout):
+    - `fastlane/metadata/android/en-US/images/icon.png`: 512×512, 32-bit RGBA, a full square of the brand colour with the icon's middle 90 dp scaled to fit (disc about 73% of the width). No own rounding or shadow: Play rounds the corners.
+    - `fastlane/metadata/android/en-US/images/featureGraphic.png`: 1024×500, 24-bit RGB (Play rejects alpha), flattened.
+  - **Web** (the app at app.darxen.org):
+    - `app/web/icons/Icon-192.png` and `Icon-512.png`: the disc on transparent (middle 72 dp);
+    - `Icon-maskable-192.png` and `Icon-maskable-512.png`: the full 108 dp canvas on the brand colour. The disc is 61% of the width, inside the maskable 80% safe circle.
+    - `app/web/favicon.png`: 32 px, from `small.svg`.
+  - **darxen.org:** `web/site/public/favicon.png` (32 px, `small.svg`) and `web/site/public/icons/Icon-192.png` (the web app's 192). Today both are copies of the app's.
+  - **About screen:** `app/assets/icon/darxen-192.png`, the same image as the web app's `Icon-192.png` (`appIconAsset` in `app/lib/src/licenses.dart`).
+  - **Windows:** `app/windows/runner/resources/app_icon.ico`, with 16, 24, 32, 48, 64 and 256 px (16–32 from `small.svg`), using Pillow's ICO writer.
+  - **iOS:** every PNG in `app/ios/Runner/Assets.xcassets/AppIcon.appiconset/`. Read the sizes from its `Contents.json`, keeping the filenames. Full square, opaque RGB (the App Store rejects alpha), the middle 90 dp on the brand colour; ≤ 32 px from `small.svg`.
+  - **macOS:** every PNG in `app/macos/Runner/Assets.xcassets/AppIcon.appiconset/`, using its `Contents.json` the same way. Apple's grid is an 824/1024 rounded square (corner radius 185.4/1024) of the brand colour, centred on transparent, with the disc inside; ≤ 32 px from `small.svg`.
+  - **Linux:** not in this item. The window has no icon today. A hicolor icon and a `.desktop` file (`org.darxen.darxen`) belong with Linux packaging; the README lists them as "not yet".
+- `.github/workflows/ci.yml`: install `librsvg2-bin` and run `python3 tools/render-art.py --check`, next to the license check.
+
+**Requirements the outputs follow** (repeat these in `art/README.md`):
+- Adaptive icon: 108×108 dp layers. Launchers show the middle 72 dp through a mask of their choice; keep what matters inside the central 66 dp circle. A monochrome layer is used for Android 13+ themed icons.
+- Play icon: 512×512, 32-bit PNG, at most 1 MB; Play adds the rounded mask and shadow.
+- Feature graphic: 1024×500, JPEG or 24-bit PNG with no alpha, at most 15 MB. Play may overlay a play button or the app name, so keep the main content away from the bottom and edges, and use no device frames.
+- Android 12+ splash: with an icon background, the icon is 240 dp and must fit a 160 dp circle.
+- Android Auto uses the launcher icon; nothing extra.
+- Web maskable icons: what matters must fit inside the central 80% circle.
+
+**Verification.**
+- `python3 tools/render-art.py` writes everything above, and running it twice leaves `git status` clean. `--check` passes; deleting one output or resizing `icon.png` makes it fail.
+- Make a contact sheet (the script's `--sheet <out.png>`):
+  - Android masks (circle, squircle, rounded square) at 192, 96 and 48 px;
+  - the themed row;
+  - 32 and 16 px from `small.svg`;
+  - the Play icon with a 20%-radius rounding;
+  - the feature graphic.
+
+  Look at it at 1:1. Commit it as `art/contact-sheet.png` and show it in `art/README.md`, so the artist's pass can be compared against it.
+- `file` and Pillow checks:
+  - `featureGraphic.png` is RGB 1024×500;
+  - `icon.png` is RGBA 512×512;
+  - the iOS PNGs have no alpha.
+- **On the phone:**
+  - `flutter build apk --flavor phone` and install it;
+  - the launcher shows the disc, with its rim fully inside the mask;
+  - turn on Settings → Wallpaper & style → Themed icons: Darxen follows it;
+  - cold start shows the dark splash with the disc, with no white flash;
+  - in the Auto flavour on the DHU, the launcher tile shows the new icon.
+- **Web:** `tools/build-web.sh`, then load it in Chrome. Check the tab favicon, and that DevTools → Application → Manifest shows all four icons with no warnings. The About screen shows the new icon.
+- `flutter test` still passes (the About page test only loads the asset).
+
+**As built.**
+- **Masters** (`art/icon/`, `art/feature-graphic/`) are plain hand-written SVG; the spec's values are in their comments.
+  - **`foreground.svg`** gives its grid and rim CSS classes, so the banner's thinner strokes come from an `rsvg-convert -s` stylesheet with `!important`, not a second SVG.
+  - **`small.svg`** has spokes that end at the rim's centre line with butt caps. With the spec's full-length round caps they poked past the rim. It reads as a disc with a crosshair at 32 px, and as a recognisable blob at 16 px.
+  - **The banner** is black underneath (an explicit `<rect>`): the 2014 PNG had that black only from Inkscape's export background.
+- **`art/legacy/2014/`** also holds the two rasters (`background.png`, `banner_background.png`) the 2014 SVGs link, so they still render.
+- **`art/darxen-icon.jpeg`** (the 2026 radar-sweep concept) stays in the tree but nothing renders from it. The top-level README's logo is now `app/web/icons/Icon-512.png`.
+- **`tools/render-art.py`:**
+  - **Images.** librsvg loads images only from beside the SVG, so the script copies each master folder's PNGs into a temp folder and renders edited copies (viewBox cropped to the middle 72 or 90 dp) from there.
+  - **Speed and determinism.** A full render takes about 4 s. A second run is byte-identical.
+  - **Small sizes.** `small.svg` is used at 32 px and below, everywhere.
+- **Splash styles.** `values-v31` and `values-night-v31` define only `LaunchTheme`; `NormalTheme` still comes from `values` and `values-night`.
+- **CI.** The new `art` job installs `librsvg2-bin python3-pil` from apt (pip's `--user` install is blocked on Ubuntu 24.04 runners) and runs `--check`.
+- **THIRD-PARTY.md** credits the radar imagery in the icon and Play art.
+- **Checked:**
+  - **The script.** `--check` passes. It fails on a resized `icon.png` or a deleted favicon. A second run leaves every output byte-identical.
+  - **Formats.** `featureGraphic.png` is RGB 1024×500 (489 KB). `icon.png` is RGBA 512×512 (140 KB). The 15 iOS PNGs have no alpha. The ICO holds 16, 24, 32, 48, 64 and 256.
+  - **Flutter.** `flutter test` passes.
+  - **On the Pixel 9 Pro Fold** (the `auto` flavour, over the installed versionCode 11; the icons are in `main`, so `phone` gets the same):
+    - the launcher shows the disc with its rim inside the circle mask;
+    - with Themed icons on, Darxen switches to the tinted monochrome layer;
+    - a cold start shows the dark splash with the disc, then the app's dark UI, with no white frame;
+    - the DHU's launcher and dock show the new icon.
+  - **Web** (`tools/build-web.sh`, served by `dev_server.mjs`):
+    - the manifest's four icons and the 32 px favicon load at their stated sizes;
+    - the theme and background colours are `#101418`;
+    - the page is cross-origin isolated;
+    - the About screen shows the new icon.
+
+    Chrome's DevTools Manifest panel itself wasn't opened.
+
 ## Fix: leaked "Darxen car" virtual displays
 
 **Issue (from Known issues).** A bug report after several DHU and car sessions listed six "Darxen car" virtual displays still alive in SurfaceFlinger.

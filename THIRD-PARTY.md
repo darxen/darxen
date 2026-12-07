@@ -12,6 +12,7 @@ its builds, the material below. Each item keeps its own license.
 | **Map layers**: state and county boundaries, derived from U.S. Census Bureau cartographic boundary files (`cb_<year>_us_*_500k`) | `app/assets/shapefiles/states.*`, `counties.*`, `crates/darxen_core/tests/fixtures/states.shp` | U.S. Government work, public domain |
 | **Map layers**: cities, highways and major rivers, derived from the NWS AWIPS map database | `app/assets/shapefiles/cities.*`, `highways.*`, `rivers.*` | U.S. Government work, public domain |
 | **Radar site table**, derived from the NCEI Historical Observing Metadata Repository (HOMR) NEXRAD station list | `crates/darxen_core/data/radar_sites.csv` | U.S. Government work, public domain |
+| **Radar imagery in the icon and Play art**: NWS reflectivity scans, as drawn by the 2014 Darxen app | `art/icon/radar.png`, `art/feature-graphic/radar.png`, and every icon and store image rendered from them (`art/README.md`) | U.S. Government work, public domain |
 | **ZIP code centroids**, derived from U.S. Census Bureau 2026 Gazetteer Files (ZCTAs) | `crates/darxen_core/data/zcta.bin` | U.S. Government work, public domain |
 
 `tools/prepare-map-assets.sh` and `crates/darxen_core/data/README.md` record

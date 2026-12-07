@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" viewBox="0 0 108 108">
+  <!-- Darxen's themed (monochrome) icon layer, Android 13+: only its alpha
+       is used. A lighter grid than the foreground, a solid sweep wedge and
+       no echoes, so it reads as a shape when tinted. -->
+  <g fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round">
+    <circle cx="54" cy="54" r="10"/>
+    <circle cx="54" cy="54" r="20"/>
+    <path d="M54,54 L84,54 M54,54 L75.213,75.213 M54,54 L54,84 M54,54 L32.787,75.213 M54,54 L24,54 M54,54 L32.787,32.787 M54,54 L54,24 M54,54 L75.213,32.787"/>
+    <circle cx="54" cy="54" r="30" stroke-width="2.9"/>
+  </g>
+  <!-- The sweep: one wedge from -55 to 0 degrees. -->
+  <path d="M54,54 L71.207,29.425 A30,30 0 0 1 84,54 Z" fill="#ffffff"/>
+</svg>

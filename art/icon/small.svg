@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="108" height="108" viewBox="0 0 108 108">
+  <!-- Darxen's icon for 32 px and below: the disc, its echoes and rim, one
+       ring and four spokes, heavy enough to survive 16 px. No sweep or
+       vignette. -->
+  <defs>
+    <clipPath id="disc"><circle cx="54" cy="54" r="33"/></clipPath>
+  </defs>
+  <circle cx="54" cy="54" r="33" fill="#0b0d0f"/>
+  <image href="radar.png" xlink:href="radar.png" x="20.776" y="21.251" width="66.524" height="65.191" clip-path="url(#disc)"/>
+  <g fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="butt">
+    <circle cx="54" cy="54" r="16.5"/>
+    <path d="M54,54 L85.500,54 M54,54 L54,85.500 M54,54 L22.500,54 M54,54 L54,22.500"/>
+  </g>
+  <circle cx="54" cy="54" r="31.5" fill="none" stroke="#ffffff" stroke-width="3"/>
+</svg>

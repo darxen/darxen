@@ -47,6 +47,16 @@ jobs:
       # Cargo.lock.
       - run: tools/update-licenses.sh --check
 
+  art:
+    name: Art (icons and store images current)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends librsvg2-bin python3-pil
+      # Every icon and store image matches a fresh render of art/ (size,
+      # mode and alpha).
+      - run: python3 tools/render-art.py --check
+
   flutter:
     name: Flutter (unit + widget tests)
     runs-on: ubuntu-latest
