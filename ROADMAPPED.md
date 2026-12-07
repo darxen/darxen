@@ -75,9 +75,9 @@
   - The CSP allows the beacon: `script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com`. It reports to the site's own `/cdn-cgi/rum`.
   - On app.darxen.org, nothing had to change. The beacon is served with `Cross-Origin-Resource-Policy: cross-origin`, so `require-corp` accepts it, and the app has no CSP. In a browser the beacon loaded (200), `/cdn-cgi/rum` answered 204, and the page stayed `crossOriginIsolated`.
   - The app was rebuilt and redeployed at the same time.
-- **Email obfuscation.** Cloudflare's Email Address Obfuscation (a zone setting) rewrites the policy's `privacy@darxen.org` link, and a same-origin `/cdn-cgi` script decodes it. The CSP allows that, but the address can't be read without JavaScript. Turn it off for the zone if that matters.
+- **Email obfuscation.** Cloudflare's Email Address Obfuscation (a zone setting) rewrites the policy's `privacy@darxen.org` link, and a same-origin `/cdn-cgi` script decodes it, which the CSP allows. It's kept on deliberately, to cut spam. Without JavaScript the link goes to Cloudflare's page explaining the protection.
 - **Layout.** At 360 px both pages read without horizontal scroll, in light and dark (local preview). The dark scheme's primary button uses dark text on the light blue.
-- **Not checked in a browser on the live domain:** the browser pane couldn't open darxen.org (cached DNS failure from before the record existed). The `curl` checks above, and the fact that the injected tags are external scripts the CSP allows, stand in for the console check.
+- **Browser check, live:** on `https://darxen.org/privacy` the email decoder and the beacon load (200), `/cdn-cgi/rum` answers 204, the contact link reads `privacy@darxen.org`, and the console has no CSP violations.
 
 ## Store screenshots from the Android app
 
