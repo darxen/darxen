@@ -50,11 +50,16 @@ cd web/site && npx wrangler pages deploy
 ### One-time setup
 
 1. Create the project: `npx wrangler pages project create darxen-site
-   --production-branch main` (or in the dashboard: Workers & Pages →
-   Create → Pages → Upload assets).
+   --production-branch main --force` (or in the dashboard: Workers & Pages →
+   Create → Pages → Upload assets). Wrangler 4.17x hands Pages commands to
+   Workers unless `--force` is given, and that fails without a Workers
+   config. Once the project exists, `pages deploy` needs no `--force`.
 2. Attach the custom domain: the project's **Custom domains** →
    **Set up a custom domain** → `darxen.org`. The zone is on Cloudflare, so
-   this creates the DNS record.
+   the dashboard creates the DNS record; through the API, add it yourself
+   (a proxied `CNAME darxen.org → darxen-site.pages.dev`). Until Pages has
+   validated the domain and issued its certificate (a few minutes), the
+   apex answers 522.
 3. `www`: add a proxied DNS record for `www.darxen.org` (an `AAAA` to
    `100::`, which only exists to be redirected), and a redirect rule
    (Rules → Redirect Rules): when the hostname is `www.darxen.org`, a dynamic
@@ -68,16 +73,20 @@ every push: root directory `web/site`, no build command, output directory
 ### Analytics
 
 The privacy policy says darxen.org and app.darxen.org use Cloudflare Web
-Analytics. When it's turned on for this project, its beacon loads from
-`static.cloudflareinsights.com` and reports to `cloudflareinsights.com`, so
-add both to the Content-Security-Policy in `public/_headers`:
+Analytics, with the beacon injected automatically on the zone's hostnames
+(not on `*.pages.dev`). The beacon loads from
+`static.cloudflareinsights.com` and reports to the site's own
+`/cdn-cgi/rum` (or `cloudflareinsights.com`), so the Content-Security-Policy
+in `public/_headers` allows:
 
 ```text
 script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com
 ```
 
-Without that the CSP blocks the beacon, and no visits are counted. On
-app.darxen.org, `Cross-Origin-Embedder-Policy: require-corp` may block the
-cross-origin beacon too: check that the dashboard shows visits for the app.
-If not, add the snippet by hand with `crossorigin="anonymous"`, after checking
-that the beacon is served with CORS headers.
+Drop both if analytics is ever turned off, and update the privacy policy.
+
+app.darxen.org sets no CSP, and its `Cross-Origin-Embedder-Policy:
+require-corp` accepts the beacon, which is served with
+`Cross-Origin-Resource-Policy: cross-origin`. Checked on 2026-12-07: the
+beacon loads, `/cdn-cgi/rum` answers 204, and the page stays
+`crossOriginIsolated`.

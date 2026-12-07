@@ -1,6 +1,84 @@
 
 # Completed
 
+## darxen.org: a static site with the privacy policy
+
+**Goal.** `https://darxen.org/privacy` serves Darxen's privacy policy: the URL that Play Console, the store listing and the app link to.
+- **Home page.** `https://darxen.org/` serves a small placeholder home page that the landing page will replace later.
+- **Today.** The apex domain and `www` don't answer at all. The zone is on Cloudflare, and the web app is the `darxen-app` Pages project at `app.darxen.org`.
+
+**Files.** All new; nothing in the app changes.
+- `web/site/wrangler.toml`: a second Pages project, `name = "darxen-site"`, `pages_build_output_dir = "public"`. There's no build step: the site is the files as written. Keep the config and docs outside `public/`, so they aren't published.
+- `web/site/public/index.html`, the placeholder home:
+  - "Darxen", a one-line description, and the phone screenshot `ian-eye-phone.png` (copied from `docs/screenshots/play/`);
+  - links: **Open in your browser** (app.darxen.org), **Source** (GitHub) and **Privacy**;
+  - later, a **Get it on Google Play** badge, once there's a listing to link to.
+- `web/site/public/privacy.html`: the text of `docs/store/privacy-policy.md`, as plain semantic HTML (`h1`/`h2`/`p`/`ul`, links as `<a>`), with placeholders filled.
+- `web/site/public/404.html`: a short "not found" page linking home. Pages serves it for any missing path.
+- `web/site/public/style.css`: one stylesheet shared by all pages.
+  - **Colour:** the system font stack, and the app's `#101418` as the dark background, with a light scheme under `prefers-color-scheme: light`.
+  - **Layout:** a max width of about 40 rem, with readable line length and spacing at phone width.
+  - **No outside resources:** no web fonts, and no scripts.
+- `web/site/public/favicon.png` and `icons/Icon-192.png`: copies of `app/web/`'s icons, until the art assets replace both.
+- `web/site/public/_headers`, for `/*`:
+  - `Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self'; frame-ancestors 'none'`;
+  - `X-Content-Type-Options: nosniff`;
+  - `Referrer-Policy: strict-origin-when-cross-origin`;
+  - `Cache-Control: public, max-age=3600`.
+
+  There are no COOP/COEP headers; only the app needs those.
+- `web/site/public/_redirects`: `/privacy-policy /privacy 301` and `/app https://app.darxen.org/ 302`. Pages already serves `privacy.html` at `/privacy`, and redirects `/privacy.html` there.
+- `web/site/check.mjs`: a Node check with no dependencies. For every `.html` under `public/`:
+  - it parses `href`/`src`, and each relative link must resolve to a file under `public/` or match a `_redirects` source;
+  - each page has a `<title>`, `<meta name="viewport">` and `lang="en"`;
+  - `privacy.html` contains "Last updated" and no `<` placeholder text left from the draft (`<developer name>`, `<contact email>`, `<date published>`).
+- `web/site/README.md`: how to deploy, and the one-time setup (below).
+- `.github/workflows/ci.yml`: a `node web/site/check.mjs` step in the `web-proxy` job, renamed "Web (proxy + site)".
+
+**Deploying.**
+- **Deploy:** `cd web/site && npx wrangler pages deploy`.
+- **One-time setup** (document it in the README):
+  - create the `darxen-site` project;
+  - attach the custom domain `darxen.org`, which makes the DNS record;
+  - add `www.darxen.org` as a proxied DNS record with a Cloudflare redirect rule `www.darxen.org/* → https://darxen.org/${1}` (301).
+- **Git integration:** Cloudflare's git integration can deploy it on push instead. Set the root directory to `web/site`, with no build command and output directory `public`.
+- **Analytics:** Cloudflare Web Analytics is allowed on both projects, and the policy describes it.
+  - Its beacon loads from `static.cloudflareinsights.com` and reports to `cloudflareinsights.com`. So when it's on for darxen.org, the CSP adds `script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com`.
+  - On app.darxen.org, the `Cross-Origin-Embedder-Policy: require-corp` header may block the cross-origin beacon. Check that the dashboard shows visits for the app; if not, add the snippet by hand with `crossorigin="anonymous"`, after checking that the beacon is served with CORS headers.
+
+**Policy upkeep.** `docs/store/privacy-policy.md` is the reviewed text. Change it and `privacy.html` together, with a new date, before any release that changes what the app sends or stores. Known cases: in-app crash or error reporting, which also changes the Play data-safety form, and a change to the sites' analytics.
+
+**Links to the page.**
+- Play Console's privacy policy field and the store listing's website: `https://darxen.org/privacy` and `https://darxen.org`.
+- The About screen (see "About screen and open-source license notices") links to it. On the web, the same screen covers app.darxen.org.
+
+**Verification.**
+- `node web/site/check.mjs` passes, and fails on a broken link or a placeholder left in the text.
+- After deploying:
+  - `curl -sI https://darxen.org/privacy` answers 200 `text/html` with the `_headers` set;
+  - `/privacy.html` and `/privacy-policy` redirect to `/privacy`;
+  - `https://www.darxen.org/privacy` redirects 301 to the apex;
+  - `/nope` answers 404 with the 404 page.
+- At 360 px wide (browser dev tools), both pages read without horizontal scrolling, in light and dark schemes.
+- The browser console shows no CSP violations.
+
+**As built** (deployed 2026-12-07).
+- **Live.** `darxen-site` Pages project, custom domain `darxen.org` (proxied `CNAME darxen.org → darxen-site.pages.dev`), and `www.darxen.org` (proxied `AAAA 100::`) with a dynamic redirect rule to `https://darxen.org` + path, 301, query kept.
+- **Checked live with `curl`:**
+  - `/` and `/privacy` answer 200 with every `_headers` header;
+  - `/privacy.html` redirects to `/privacy` (Pages' own redirect, a 308);
+  - `/privacy-policy` redirects with a 301, and `/app` to app.darxen.org with a 302;
+  - `/nope` answers 404 with the 404 page;
+  - `www.darxen.org/privacy` redirects 301 to the apex.
+- **Wrangler 4.17x** hands Pages commands to Workers, which fails without a Workers config. The project was created with `pages project create --force`; deploys need no flag after that.
+- **Analytics** is on, with automatic injection on the zone's hostnames (not `*.pages.dev`).
+  - The CSP allows the beacon: `script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com`. It reports to the site's own `/cdn-cgi/rum`.
+  - On app.darxen.org, nothing had to change. The beacon is served with `Cross-Origin-Resource-Policy: cross-origin`, so `require-corp` accepts it, and the app has no CSP. In a browser the beacon loaded (200), `/cdn-cgi/rum` answered 204, and the page stayed `crossOriginIsolated`.
+  - The app was rebuilt and redeployed at the same time.
+- **Email obfuscation.** Cloudflare's Email Address Obfuscation (a zone setting) rewrites the policy's `privacy@darxen.org` link, and a same-origin `/cdn-cgi` script decodes it. The CSP allows that, but the address can't be read without JavaScript. Turn it off for the zone if that matters.
+- **Layout.** At 360 px both pages read without horizontal scroll, in light and dark (local preview). The dark scheme's primary button uses dark text on the light blue.
+- **Not checked in a browser on the live domain:** the browser pane couldn't open darxen.org (cached DNS failure from before the record existed). The `curl` checks above, and the fact that the injected tags are external scripts the CSP allows, stand in for the console check.
+
 ## Store screenshots from the Android app
 
 **Goal.** `tools/screenshots.py --views android` makes the Play Store's phone and tablet screenshots from the real Android app on a USB-connected phone, replaying the archived storms. It reuses `shots.toml` and `integration_test/screenshots_test.dart`.

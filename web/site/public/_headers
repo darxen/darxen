@@ -1,5 +1,9 @@
+# darxen.org's response headers (Cloudflare Pages). Cloudflare Web Analytics
+# is on, with its beacon injected automatically: it loads from
+# static.cloudflareinsights.com and reports to cloudflareinsights.com (or
+# this site's own /cdn-cgi/rum).
 /*
-  Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Cache-Control: public, max-age=3600
