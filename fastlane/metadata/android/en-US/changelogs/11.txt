@@ -1,0 +1,7 @@
+First release on Google Play.
+• Live NEXRAD and TDWR radar: reflectivity, velocity, dual-pol and volume products, every tilt.
+• Smooth loops with scrub, speed and trim.
+• Warning polygons and the radar's storm-cell tracks, hail and rotation markers.
+• Radar outage and maintenance notices.
+• Nearest radar from your approximate location (optional).
+• Android Auto: the radar on your car display (testing).

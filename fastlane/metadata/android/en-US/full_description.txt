@@ -1,0 +1,36 @@
+Darxen is a weather radar viewer for the US NEXRAD network. It shows the radar data the National Weather Service publishes, scan by scan, the way storm spotters and weather enthusiasts like to see it: every tilt, every product, on a real map.
+
+LIVE RADAR FROM EVERY SITE
+• All NEXRAD (WSR-88D) and TDWR radar sites.
+• New scans arrive about once per volume scan. A countdown shows when the next one is due.
+• Opens on the radar nearest you (optional, approximate location), or search by site ID, name, city, state or ZIP code.
+
+MORE THAN REFLECTIVITY
+• Reflectivity, velocity, storm-relative velocity and spectrum width.
+• Dual-pol products: differential reflectivity, correlation coefficient, specific differential phase and hydrometeor classification.
+• Composite and layer reflectivity, echo tops and vertically integrated liquid.
+• Every tilt labelled with its real angle, including SAILS supplemental scans.
+
+SMOOTH LOOPS
+• Play, pause, step and scrub, with adjustable speed, loop length and trim.
+
+WARNINGS AND STORM CELLS
+• Tornado, severe thunderstorm, flash flood, extreme wind, snow squall and special marine warning polygons. Each loop frame shows the warnings in effect at that scan's time.
+• The radar's own storm tracking: cell tracks and 15-minute forecasts, hail markers, mesocyclones and tornado vortex signatures. Tap a cell for its movement and what lies in its path.
+
+KNOW WHEN A RADAR IS DOWN
+• Planned maintenance and outage notices from each radar, and a clear message when a site goes quiet.
+
+A REAL MAP
+• States, counties, highways, rivers and cities, from a single radar out to the whole country. Tap any radar on the map to switch to it.
+
+PRIVATE BY DESIGN
+• No account, no ads, no analytics, no tracking. Your location stays on your phone.
+
+OPEN SOURCE
+• Darxen is free and open source: https://github.com/darxen/darxen
+• Also runs in your browser at https://app.darxen.org
+
+Screenshots show real past storms (Hurricane Ian, 2022, and others) replayed in the app.
+
+Data from the National Weather Service (weather.gov). Darxen is not affiliated with or endorsed by NOAA or the National Weather Service. It is not a source of official forecasts or warnings: for alerts, rely on Wireless Emergency Alerts, NOAA Weather Radio and your local NWS office.

@@ -1,6 +1,68 @@
 
 # Ready to implement
 
+## darxen.org: a static site with the privacy policy
+
+**Goal.** `https://darxen.org/privacy` serves Darxen's privacy policy: the URL that Play Console, the store listing and the app link to.
+- **Home page.** `https://darxen.org/` serves a small placeholder home page that the landing page will replace later.
+- **Today.** The apex domain and `www` don't answer at all. The zone is on Cloudflare, and the web app is the `darxen-app` Pages project at `app.darxen.org`.
+
+**Files.** All new; nothing in the app changes.
+- `web/site/wrangler.toml`: a second Pages project, `name = "darxen-site"`, `pages_build_output_dir = "public"`. There's no build step: the site is the files as written. Keep the config and docs outside `public/`, so they aren't published.
+- `web/site/public/index.html`, the placeholder home:
+  - "Darxen", a one-line description, and the phone screenshot `ian-eye-phone.png` (copied from `docs/screenshots/play/`);
+  - links: **Open in your browser** (app.darxen.org), **Source** (GitHub) and **Privacy**;
+  - later, a **Get it on Google Play** badge, once there's a listing to link to.
+- `web/site/public/privacy.html`: the text of `docs/store/privacy-policy.md`, as plain semantic HTML (`h1`/`h2`/`p`/`ul`, links as `<a>`), with placeholders filled.
+- `web/site/public/404.html`: a short "not found" page linking home. Pages serves it for any missing path.
+- `web/site/public/style.css`: one stylesheet shared by all pages.
+  - **Colour:** the system font stack, and the app's `#101418` as the dark background, with a light scheme under `prefers-color-scheme: light`.
+  - **Layout:** a max width of about 40 rem, with readable line length and spacing at phone width.
+  - **No outside resources:** no web fonts, and no scripts.
+- `web/site/public/favicon.png` and `icons/Icon-192.png`: copies of `app/web/`'s icons, until the art assets replace both.
+- `web/site/public/_headers`, for `/*`:
+  - `Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self'; frame-ancestors 'none'`;
+  - `X-Content-Type-Options: nosniff`;
+  - `Referrer-Policy: strict-origin-when-cross-origin`;
+  - `Cache-Control: public, max-age=3600`.
+
+  There are no COOP/COEP headers; only the app needs those.
+- `web/site/public/_redirects`: `/privacy-policy /privacy 301` and `/app https://app.darxen.org/ 302`. Pages already serves `privacy.html` at `/privacy`, and redirects `/privacy.html` there.
+- `web/site/check.mjs`: a Node check with no dependencies. For every `.html` under `public/`:
+  - it parses `href`/`src`, and each relative link must resolve to a file under `public/` or match a `_redirects` source;
+  - each page has a `<title>`, `<meta name="viewport">` and `lang="en"`;
+  - `privacy.html` contains "Last updated" and no `<` placeholder text left from the draft (`<developer name>`, `<contact email>`, `<date published>`).
+- `web/site/README.md`: how to deploy, and the one-time setup (below).
+- `.github/workflows/ci.yml`: a `node web/site/check.mjs` step in the `web-proxy` job, renamed "Web (proxy + site)".
+
+**Deploying.**
+- **Deploy:** `cd web/site && npx wrangler pages deploy`.
+- **One-time setup** (document it in the README):
+  - create the `darxen-site` project;
+  - attach the custom domain `darxen.org`, which makes the DNS record;
+  - add `www.darxen.org` as a proxied DNS record with a Cloudflare redirect rule `www.darxen.org/* → https://darxen.org/${1}` (301).
+- **Git integration:** Cloudflare's git integration can deploy it on push instead. Set the root directory to `web/site`, with no build command and output directory `public`.
+- **Analytics:** Cloudflare Web Analytics is allowed on both projects, and the policy describes it.
+  - Its beacon loads from `static.cloudflareinsights.com` and reports to `cloudflareinsights.com`. So when it's on for darxen.org, the CSP adds `script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com`.
+  - On app.darxen.org, the `Cross-Origin-Embedder-Policy: require-corp` header may block the cross-origin beacon. Check that the dashboard shows visits for the app; if not, add the snippet by hand with `crossorigin="anonymous"`, after checking that the beacon is served with CORS headers.
+
+**Policy upkeep.** `docs/store/privacy-policy.md` is the reviewed text. Change it and `privacy.html` together, with a new date, before any release that changes what the app sends or stores. Known cases: in-app crash or error reporting, which also changes the Play data-safety form, and a change to the sites' analytics.
+
+**Links to the page.**
+- Play Console's privacy policy field and the store listing's website: `https://darxen.org/privacy` and `https://darxen.org`.
+- The About/Licenses screen (Planning) gets a "Privacy policy" link to it. On the web, the same screen covers app.darxen.org.
+
+**Verification.**
+- `node web/site/check.mjs` passes, and fails on a broken link or a placeholder left in the text.
+- After deploying:
+  - `curl -sI https://darxen.org/privacy` answers 200 `text/html` with the `_headers` set;
+  - `/privacy.html` and `/privacy-policy` redirect to `/privacy`;
+  - `https://www.darxen.org/privacy` redirects 301 to the apex;
+  - `/nope` answers 404 with the 404 page.
+- At 360 px wide (browser dev tools), both pages read without horizontal scrolling, in light and dark schemes.
+- The browser console shows no CSP violations.
+
+
 # Planning
 
 ## Known issues
@@ -42,7 +104,8 @@ TODO:
    - 152 RSL Archive III status (generic packet 28).
    - Skip: `00hml` (hydrologic XML, not radar), `00nnn`, `00rr2` (no radar sites), `00nll` (product 65, stale since 2023) and super-res `00n*b/g` (stale, already left out).
  * watch boxes (tornado and severe thunderstorm watches) and other zone/county-based alerts: the NWS API gives these with `geometry: null` and a list of `affectedZones`/`geocode.SAME` county codes, so they need county shapes keyed by FIPS. Today `counties.shp` is written without its `.dbf`, so keep the GEOID in the map prep. Draw the watch counties with a fill (red for tornado, blue for severe), below the warning polygons. Builds on the warning polygons spec.
- * warning notifications: alert the user when a warning (tornado first; severe and flash flood opt-in) is issued for, or updated to cover, their location or a saved place. Android needs a foreground or background worker that polls the NWS alerts API by point (`/alerts/active?point=lat,lon`) with the warning feed's parsing; the web can only notify while a tab is open (Notifications API), unless we add a push service. Respect battery: poll only when the user opted in, and back off when there's no convective weather nearby. Don't replace official alerting: say so in the settings text, since Wireless Emergency Alerts and NOAA Weather Radio already do this. Android Auto: check whether the Car App Library's notification rules allow a heads-up for a tornado warning at the car's location. Depends on warning polygons, the location service and the settings screen.
+ * warning notifications: alert the user when a warning (tornado first; severe and flash flood opt-in) is issued for, or updated to cover, their location or a saved place. Decide it on the device, so no location leaves the phone: the worker fetches the national active warnings (`/alerts/active?event=Tornado%20Warning,…`, filtered by event type to keep it small, with no `point=` or `area=`) and tests the location against the polygons with the warning layer's own point-in-polygon. Android needs a periodic background worker for this; the web can only notify while a tab is open (Notifications API), unless we add a push service. Respect battery: poll only when the user opted in, and back off when there's no convective weather nearby. Don't replace official alerting: say so in the settings text, since Wireless Emergency Alerts and NOAA Weather Radio already do this. Android Auto: check whether the Car App Library's notification rules allow a heads-up for a tornado warning at the car's location. Depends on warning polygons, the location service and the settings screen.
+ * precise location: ask for `ACCESS_FINE_LOCATION` alongside `ACCESS_COARSE_LOCATION`, so Android 12+'s prompt offers "Precise" or "Approximate" and the user picks. Approximate fixes can be off by a few kilometres, which makes the location dot's error circle large, and matters more for warning notifications. Keep working with an approximate-only grant. Geolocator's `LocationAccuracy` follows the grant; on the web the browser decides. No policy or data-safety change, since location stays on the device either way, but the policy's permission list already says "precise or approximate".
  * support for displaying multiple products within a single viewport (side by side and quad layouts)
  * support for compositing multiple radar frames from nearby sites (including a nationwide collage view)
  * Android Auto: weather radar on the car display, safely and compliantly. Android Auto only lets third-party apps use approved categories and templates (the Car App Library), with a limited set of interactions and no custom drawing while the car is moving. So find out whether a radar map qualifies (e.g. under the weather or navigation/POI categories, or with a map template, or as a parked-only experience), and design within the driver-distraction rules: glanceable, auto-updating, no fiddly controls, nothing animated that demands attention. Depends on the Android build.
@@ -63,18 +126,20 @@ TODO:
       - A check of edge-to-edge insets and predictive back, both enforced at targetSdk 35+ (the toolbar and loop bar against the status and gesture bars).
       - A run on a small phone and on a tablet.
    4. **Policy forms.**
-      - **Privacy policy URL** (required for every app): a `darxen.org/privacy` page. It should say:
-        - location stays on the device and only picks the nearest radar; no request carries it today;
-        - the app contacts tgftp.nws.noaa.gov, the darxen.org proxy and api.weather.gov;
-        - there's no analytics, ads or account;
-        - the proxy's host may log IP addresses.
-      - **Data safety:** "no data collected or shared", because coarse location isn't sent off the device. Revisit when warning notifications poll `/alerts/active?point=`: that sends location to the NWS.
+      - **Privacy policy URL** (required for every app): `https://darxen.org/privacy`. The "darxen.org: a static site with the privacy policy" spec in Ready to implement covers it. The draft text is `docs/store/privacy-policy.md`. Play's User Data policy wants the policy to name the entity shown as the developer on the store listing. Once the Play Console developer name is set (it can be "Darxen" rather than a personal name), add a line such as "Darxen is published on Google Play by <that name>."
+      - **Data safety:** "no data collected or shared", because location isn't sent off the device, precise or not. Warning notifications keep this true: they're checked on the device.
+        - Google Play's own crash and ANR reports (Android vitals) don't need declaring.
+        - Adding a crash-reporting SDK (Crashlytics, Sentry and the like) would mean declaring "crash logs" and "diagnostics" as collected, and updating the policy.
+        - Cloudflare Web Analytics on the websites doesn't affect the app's form.
       - **Content rating:** the IARC questionnaire (no objectionable content).
       - **Target audience:** 13+, not designed for children.
       - **Ads:** none.
       - **App access:** no login.
       - **Government source:** Play's misrepresentation policy wants apps showing government information to name the source and say they aren't affiliated with it, in the store description. Reuse the THIRD-PARTY.md wording: "Data from the National Weather Service (weather.gov). Darxen is not affiliated with or endorsed by NOAA or the NWS."
-   5. **Store listing.** Keep the text in the repo, in `fastlane/metadata/android/en-US/` layout, so it's reviewed like code and can be uploaded with `fastlane supply` later.
+   5. **Store listing.** The text is in the repo, in `fastlane/metadata/android/en-US/`, so it's reviewed like code and can be uploaded with `fastlane supply` later.
+      - **Drafts:** `title.txt`, `short_description.txt`, `full_description.txt`, and `changelogs/10.txt` (phone) and `11.txt` (auto) for the first versionCodes.
+      - **Set in Play Console:** contact email, website (`https://darxen.org`) and the privacy URL; `fastlane supply` doesn't carry these.
+      - **Screenshots:** they show archived storms without the archive tag, so the description says so ("Screenshots show real past storms…") to keep them from looking like live conditions.
       - **Text:** title (30 chars), short description (80), full description (4000).
       - **Category:** Weather.
       - **Contact:** email and website.
@@ -90,16 +155,38 @@ TODO:
       - **Production:** once the car app passes review and production is open to weather apps, ship the auto flavour to production and retire the phone flavour.
       - **Before submitting:** fix the virtual-display leak in Known issues, and check against the car app quality guidelines (developer.android.com/docs/quality-guidelines/car-app-quality): driver distraction, and no `NAVIGATION_TEMPLATES` alongside `MAP_TEMPLATES`.
    8. **Later.** A CI release job: tag → both AABs → Gradle Play Publisher or `fastlane supply` to the internal track, with a Play service-account key stored as a GitHub secret.
- * art assets: app icons (Android adaptive, iOS, desktop), Play Store feature graphic and screenshots. Today Android has the stock Flutter `ic_launcher.png` in each `mipmap-*`; `app/web/icons/` has the web set.
-   - **Icon.**
-     - A candidate image is at `../favicon.jpeg` (2048² radar-sweep art). Turn it into an adaptive icon: a foreground layer within the 66 dp safe zone over a dark background layer, plus a monochrome layer for Android 13 themed icons. Generate the mipmaps with `flutter_launcher_icons` or Android Studio's Image Asset tool.
-     - The Play icon is a 512×512 32-bit PNG without its own rounding or shadow, since Play adds the mask.
-     - Fine detail like the tick rings disappears at 48 dp, so check it at launcher size.
-   - **Screenshots.**
-     - Store phone and tablet screenshots come from the Android app, made by `tools/screenshots.py --views android` (ROADMAPPED: "Store screenshots from the Android app") into `docs/screenshots/play/`. The desktop `-app.png` and `darxen-render` pictures stay for the README and darxen.org.
-     - Car (DHU) screenshots aren't part of a Play listing for Android Auto; only Automotive OS asks for them. Take them by hand with the DHU's `screenshot` command, for the README and darxen.org.
-   - **Feature graphic.** 1024×500, no device frames. A wide crop of an archive render (Ian's eye, or Mayfield's hook) with the wordmark.
-   - The unbounded frame history item can reuse the `ArchiveSource` for backfill.
+ * **Art assets.** Today:
+   - The web icons (`app/web/icons/`, `favicon.png`) already use the radar-sweep art from `../favicon.jpeg`.
+   - Android (`mipmap-*/ic_launcher.png`), iOS, macOS and Windows still have Flutter's default icon.
+   - Linux has none.
+
+   The list for the artist:
+   1. **App icon, as a vector master (SVG)** in three layers:
+      - foreground: a 108 dp canvas, with what matters inside the central 66 dp circle, since launchers crop it to circles, squircles or rounded squares;
+      - background: a plain fill or simple texture;
+      - monochrome: a one-colour silhouette for Android 13+ themed icons.
+
+      It must read at 48 dp, and at Android Auto's launcher size. The current art's tick rings and fine radar pixels turn to mush there, so the main design job is a bolder, simpler version.
+   2. **Feature graphic**, 1024×500: the Play banner. Keep key detail away from the edges, because Play may overlay a play button or the app name, and use no device frames. For example, the wordmark over a wide `darxen-render` crop of a real storm (Ian's eye, Mayfield's hook) at any size we need.
+   3. **Wordmark or logo:** "Darxen" in a chosen typeface, alone and beside the icon. It's reused in the feature graphic, the README header, darxen.org and the social images.
+   4. **Notification icon:** a white-on-transparent 24 dp silhouette, because Android draws notification icons as a tinted mask. It's for warning notifications, so not needed yet, but it's easiest to get with the rest. It's usually the monochrome icon, simplified further.
+   5. **Social preview images:** about 1200×630 (`og:image` for darxen.org) and 1280×640 (GitHub's social preview). Same recipe as the feature graphic.
+   6. **Brand colour or palette:** the web manifest uses `#101418` for background and theme. It also sets the adaptive icon background and Android 12+'s launch screen.
+
+   **What we make from those:**
+   - from the master: the Android mipmaps and adaptive XML (`flutter_launcher_icons`, or Android Studio's Image Asset tool), the 512×512 Play icon (32-bit PNG, no own rounding or shadow, since Play applies the mask), the web and maskable icons, Windows `app_icon.ico`, the macOS and iOS icon sets (iOS: no transparency), and a Linux hicolor icon with a `.desktop` file;
+   - Android 12+'s launch screen: the icon centred on the brand colour, which fits within the 160 dp circle of the 240 dp splash icon.
+
+   **Not needed:**
+   - Android Auto uses the launcher icon, and its action-strip buttons are built-in vector icons (`ic_car_*`).
+   - Map and storm symbols are drawn in code.
+
+   **Screenshots.**
+   - Store phone and tablet screenshots come from the Android app, made by `tools/screenshots.py --views android` (ROADMAPPED: "Store screenshots from the Android app") into `docs/screenshots/play/`.
+   - The desktop `-app.png` and `darxen-render` pictures stay for the README and darxen.org.
+   - Car (DHU) screenshots aren't part of a Play listing for Android Auto; only Automotive OS asks for them. Take them by hand with the DHU's `screenshot` command, for the README and darxen.org.
+
+   The unbounded frame history item can reuse the `ArchiveSource` for backfill.
  * darxen.org homepage: what Darxen is, screenshots, download links (Play Store, desktop builds), and the source link. Reuse the art assets.
  * open-source license notices in shipped builds (see `THIRD-PARTY.md`):
    - an About / Licenses screen in the app (`showLicensePage`), with the Noto Sans Mono OFL and the public-domain data credits added through `LicenseRegistry.addLicense`, and the Rust crate licenses generated by `cargo-about`;
