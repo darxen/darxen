@@ -23,7 +23,8 @@
 # cross-origin isolated (_headers does it on Pages; `flutter run -d chrome`
 # takes the headers as --web-header=…; see app/README.md).
 # Live data comes from `<origin>/tgftp/…` unless built with
-# --dart-define=DARXEN_HTTPS_BASE=<url>.
+# --dart-define=DARXEN_HTTPS_BASE=<url>. The About screen shows the commit
+# built (DARXEN_COMMIT).
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -47,7 +48,8 @@ fi
 export PATH="$flutter_bin:$PATH"
 
 flutter_rust_bridge_codegen build-web --release
-flutter build web --release "$@"
+flutter build web --release \
+  --dart-define=DARXEN_COMMIT="$(git -C "$root" rev-parse --short HEAD)" "$@"
 
 out="$app/build/web"
 cp "$root/web/cloudflare/_headers" "$out/_headers"

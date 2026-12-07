@@ -155,6 +155,7 @@ struct Args {
     name = "darxen-render",
     version,
     about = "Renders NEXRAD Level III files to a PNG, or a loop of them to an animated GIF",
+    after_help = "Darxen is MIT OR Apache-2.0. --licenses prints its licenses and those of the font and crates built into this binary.",
     args_override_self = true
 )]
 struct Cli {
@@ -234,6 +235,9 @@ struct Cli {
     /// Divides the delays.
     #[arg(long, value_name = "X", default_value_t = 1.0, value_parser = parse_speed)]
     speed: f32,
+    /// Prints the licenses of Darxen, its font and the crates built in, then exits.
+    #[arg(long)]
+    licenses: bool,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -324,6 +328,8 @@ impl Args {
             delay,
             last_delay,
             speed,
+            // Handled in main.
+            licenses: _,
         } = cli;
         let mut site = site.map(|s| s.to_ascii_uppercase());
         let mut size = cli_size.unwrap_or(ImageSize { width_px: 1024, height_px: 1024 });
@@ -961,6 +967,22 @@ fn annotate(
     );
 }
 
+/// Darxen's licenses, then the font's and the crates' (`tools/update-licenses.sh`
+/// writes `licenses/rust.txt`), separated by rules.
+fn licenses() -> String {
+    let rule = "\n".to_owned() + &"-".repeat(78) + "\n\n";
+    [
+        concat!("Darxen\n\n", include_str!("../../../../LICENSE-MIT")),
+        include_str!("../../../../LICENSE-APACHE"),
+        concat!(
+            "Noto Sans Mono (the overlay text font)\n\n",
+            include_str!("../../../../app/assets/fonts/OFL.txt")
+        ),
+        include_str!("../../licenses/rust.txt"),
+    ]
+    .join(&rule)
+}
+
 fn main() -> ExitCode {
     let cli = match Cli::try_parse() {
         Ok(cli) => cli,
@@ -971,6 +993,10 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    if cli.licenses {
+        print!("{}", licenses());
+        return ExitCode::SUCCESS;
+    }
     match Args::from_cli(cli).and_then(run) {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
@@ -983,6 +1009,16 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn licenses_include_the_font_and_crates() {
+        let text = licenses();
+        assert!(text.contains("SIL Open Font License"));
+        assert!(text.contains("Apache License"));
+        assert!(text.contains("wgpu"));
+        let cli = Cli::try_parse_from(["darxen-render", "--licenses"]).unwrap();
+        assert!(cli.licenses, "--licenses needs no input");
+    }
 
     fn args(list: &[&str]) -> Result<Args, String> {
         let cli = Cli::try_parse_from(std::iter::once(&"darxen-render").chain(list)).map_err(|e| e.to_string())?;

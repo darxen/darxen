@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../src/rust/api/products.dart';
+import 'about_page.dart';
 import 'loop_control_bar.dart' show kLoopBarColor, kLoopBarDivider;
 import 'radar_source_controller.dart';
 import 'storm_layers_menu.dart';
@@ -118,16 +119,28 @@ class ProductToolbar extends StatelessWidget {
               child: Row(
                 children: [
                   ?radarChip,
-                  for (final family in quickFamilies)
-                    ProductChip(
-                      key: ValueKey('chip-${family.name}'),
-                      label:
-                          _chipLabels[family] ?? controller.familyName(family),
-                      selected: false,
-                      enabled: false,
-                      tooltip: 'Choose a radar first',
-                      onTap: () {},
+                  // The chips scroll on a narrow phone; the menu stays.
+                  Expanded(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (final family in quickFamilies)
+                            ProductChip(
+                              key: ValueKey('chip-${family.name}'),
+                              label:
+                                  _chipLabels[family] ??
+                                  controller.familyName(family),
+                              selected: false,
+                              enabled: false,
+                              tooltip: 'Choose a radar first',
+                              onTap: () {},
+                            ),
+                        ],
+                      ),
                     ),
+                  ),
+                  const AppMenu(),
                 ],
               ),
             ),
@@ -144,10 +157,13 @@ class ProductToolbar extends StatelessWidget {
                   return Row(
                     children: [
                       ?radarChip,
-                      ProductMenu(controller: controller),
+                      // A long product name ("Storm-relative velocity")
+                      // ellipsizes on a narrow phone.
+                      Flexible(child: ProductMenu(controller: controller)),
                       TiltMenu(controller: controller),
                       const Spacer(),
                       const StormLayersMenu(),
+                      const AppMenu(),
                     ],
                   );
                 }
@@ -157,26 +173,34 @@ class ProductToolbar extends StatelessWidget {
                 return Row(
                   children: [
                     ?radarChip,
-                    // The chips scroll rather than overflow with large
-                    // text; the menus stay put.
-                    Flexible(
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.only(left: 6),
-                        child: Row(
-                          children: [
-                            for (final family in quickFamilies)
-                              _familyChip(family, selected.family),
-                            if (extra != null)
-                              _familyChip(extra, selected.family),
-                          ],
-                        ),
+                    // The chips and More, left; the rest of the space is
+                    // the chips' (not shared with a Spacer), so they
+                    // scroll only when they really don't fit, as with
+                    // large text. The menus stay put.
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              padding: const EdgeInsets.only(left: 6),
+                              child: Row(
+                                children: [
+                                  for (final family in quickFamilies)
+                                    _familyChip(family, selected.family),
+                                  if (extra != null)
+                                    _familyChip(extra, selected.family),
+                                ],
+                              ),
+                            ),
+                          ),
+                          MoreProductsMenu(controller: controller),
+                        ],
                       ),
                     ),
-                    MoreProductsMenu(controller: controller),
-                    const Spacer(),
                     TiltMenu(controller: controller),
                     const StormLayersMenu(),
+                    const AppMenu(),
                     const SizedBox(width: 6),
                   ],
                 );
@@ -199,6 +223,31 @@ class ProductToolbar extends StatelessWidget {
           ? '${controller.familyName(family)} (${Family.values.indexOf(family) + 1})'
           : 'Not available from ${_networkName(controller)} sites',
       onTap: () => controller.selectProduct(family),
+    );
+  }
+}
+
+/// What an [AppMenu] item does.
+enum _AppItem { about }
+
+/// The toolbar's overflow menu, last on the bar: About Darxen.
+class AppMenu extends StatelessWidget {
+  const AppMenu({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<_AppItem>(
+      key: const Key('appMenu'),
+      tooltip: 'Menu',
+      icon: const Icon(Icons.more_vert, size: 20, color: _textColor),
+      onSelected: (item) => switch (item) {
+        _AppItem.about => Navigator.of(
+          context,
+        ).push(MaterialPageRoute<void>(builder: (_) => const AboutPage())),
+      },
+      itemBuilder: (context) => const [
+        PopupMenuItem(value: _AppItem.about, child: Text('About Darxen')),
+      ],
     );
   }
 }
@@ -451,6 +500,9 @@ class ProductMenu extends StatelessWidget {
         child: Text(
           '${selected == null ? '' : controller.familyName(selected)} ▾',
           style: _labelStyle,
+          maxLines: 1,
+          softWrap: false,
+          overflow: TextOverflow.ellipsis,
         ),
       ),
     );

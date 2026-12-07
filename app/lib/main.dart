@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'src/app_prefs.dart';
 import 'src/car_app.dart';
 import 'src/error_handling.dart';
+import 'src/licenses.dart';
 import 'src/location_service.dart';
 import 'src/site_directory.dart';
 import 'src/replay.dart';
@@ -65,6 +66,9 @@ const showSails = bool.fromEnvironment('SHOW_SAILS');
 Future<void> main() async {
   installErrorHandling();
   await RustLib.init();
+  // The About screen's license page: Darxen's, the font's, the data credits
+  // and the Rust crates', read when it opens.
+  registerLicenses();
   // An archived event replayed as live (`DARXEN_ARCHIVE`, `DARXEN_CLOCK`),
   // before anything fetches.
   configureReplay();

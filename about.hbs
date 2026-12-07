@@ -1,0 +1,11 @@
+The Rust crates built into darxen-render, by license
+(tools/update-licenses.sh writes this file; don't edit it).
+
+{{#each licenses}}
+==============================================================================
+{{name}}
+
+Used by:{{#each used_by}} {{crate.name}} {{crate.version}}{{#unless @last}},{{/unless}}{{/each}}
+
+{{{text}}}
+{{/each}}

@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 description = "Headless wgpu renderer for NEXRAD Level III sweeps and map overlays"
 license.workspace = true
+publish = false
 repository.workspace = true
 homepage.workspace = true
 

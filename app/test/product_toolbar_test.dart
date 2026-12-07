@@ -1,4 +1,5 @@
 import 'package:darxen/src/rust/api/products.dart';
+import 'package:darxen/widgets/about_page.dart';
 import 'package:darxen/widgets/product_toolbar.dart';
 import 'package:darxen/widgets/radar_source_controller.dart';
 import 'package:flutter/services.dart';
@@ -19,6 +20,7 @@ void main() {
     WidgetTester tester, {
     String uri = 'live://KTBW/N0Q',
     double width = 900,
+    VoidCallback? onChooseRadar,
   }) async {
     fakes = FakeSources();
     sources = RadarSourceController(
@@ -39,7 +41,10 @@ void main() {
               controller: sources,
               child: Column(
                 children: [
-                  ProductToolbar(controller: sources),
+                  ProductToolbar(
+                    controller: sources,
+                    onChooseRadar: onChooseRadar,
+                  ),
                   const Expanded(
                     child: Focus(autofocus: true, child: SizedBox.expand()),
                   ),
@@ -50,7 +55,9 @@ void main() {
         ),
       ),
     );
-    await fakes.send(tester, uri, window(0, 3));
+    // Not a live site (`mock://`): nothing to send.
+    if (uri.startsWith('live://')) await fakes.send(tester, uri, window(0, 3));
+    await tester.pump();
   }
 
   Finder chip(Family f) => find.byKey(ValueKey('chip-${f.name}'));
@@ -353,4 +360,28 @@ void main() {
       }
     },
   );
+
+  for (final (name, uri, width) in [
+    ('wide', 'live://KTBW/N0Q', 900.0),
+    ('compact', 'live://KTBW/N0Q', 400.0),
+    ('no radar yet', 'mock://', 900.0),
+    ('no radar yet, narrow', 'mock://', 360.0),
+  ]) {
+    testWidgets('$name: the menu opens About Darxen', (tester) async {
+      await pumpBar(tester, uri: uri, width: width, onChooseRadar: () {});
+      if (uri == 'mock://') {
+        expect(
+          tester.widget<ProductChip>(chip(Family.reflectivity)).enabled,
+          isFalse,
+          reason: 'the bar before a radar is chosen',
+        );
+      }
+      await tester.tap(find.byKey(const Key('appMenu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('About Darxen'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(AboutPage), findsOneWidget);
+    });
+  }
 }

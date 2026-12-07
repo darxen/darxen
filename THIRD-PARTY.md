@@ -45,6 +45,13 @@ CDLA-Permissive-2.0 (the Mozilla root certificates in `webpki-roots`). Where a
 dependency offers a choice that includes LGPL (`r-efi`), Darxen uses it under
 MIT/Apache-2.0.
 
-Binary releases should ship these notices. For Rust, generate them with a tool
-such as [`cargo-about`](https://github.com/EmbarkStudios/cargo-about). Flutter
-collects Dart package licenses for `showLicensePage` automatically.
+`deny.toml` lists the allowed licenses and CI fails on any other
+(`cargo deny check licenses`); `about.toml` accepts the same list.
+
+The builds ship these notices. `tools/update-licenses.sh` generates them with
+[`cargo-about`](https://github.com/EmbarkStudios/cargo-about):
+`app/assets/licenses/rust.json` for the app, shown with the rest on the About
+screen's "Open-source licenses" page, and
+`crates/darxen_render/licenses/rust.txt`, printed by `darxen-render
+--licenses`. CI fails if they are out of date. Flutter adds the Dart
+packages' licenses to that page itself.

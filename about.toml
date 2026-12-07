@@ -1,0 +1,40 @@
+# cargo-about: the licenses of the crates built into the app and
+# darxen-render, bundled by tools/update-licenses.sh. deny.toml allows the
+# same list; keep them in step. Order is preference for dual-licensed crates.
+accepted = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "bzip2-1.0.6",
+    "CDLA-Permissive-2.0",
+]
+
+# The platforms the app and darxen-render are built for.
+targets = [
+    "aarch64-linux-android",
+    "armv7-linux-androideabi",
+    "x86_64-linux-android",
+    "x86_64-unknown-linux-gnu",
+    "wasm32-unknown-unknown",
+]
+
+# Build scripts and tests don't ship.
+ignore-build-dependencies = true
+ignore-dev-dependencies = true
+
+# Our own crates: Darxen's license is listed on its own.
+private = { ignore = true }
+
+# No `license` field, only a LICENSE file (the Apache 2.0 text).
+[allo-isolate.clarify]
+license = "Apache-2.0"
+
+[[allo-isolate.clarify.files]]
+path = "LICENSE"
+license = "Apache-2.0"
+checksum = "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"

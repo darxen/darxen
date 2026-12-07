@@ -30,6 +30,23 @@ jobs:
       - run: cargo test --workspace
       - run: cargo clippy --workspace --all-targets
 
+  licenses:
+    name: Licenses (allowed + notices current)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Fails on a crate whose license isn't in deny.toml.
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check licenses
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-about
+      # The bundled notices (app/assets/licenses/, darxen-render's) match
+      # Cargo.lock.
+      - run: tools/update-licenses.sh --check
+
   flutter:
     name: Flutter (unit + widget tests)
     runs-on: ubuntu-latest

@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 description = "Parser for NEXRAD Level III radar products, with palettes, map projections and map overlay geometry"
 license.workspace = true
+publish = false
 repository.workspace = true
 homepage.workspace = true
 

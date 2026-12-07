@@ -153,9 +153,16 @@ Without it, release builds are signed with the debug key (so
 `flutter run --release` works) and Gradle warns that they can't be uploaded.
 
 ```bash
-flutter build appbundle --release --flavor phone
-flutter build appbundle --release --flavor auto
+flutter build appbundle --release --flavor phone \
+  --dart-define=DARXEN_COMMIT=$(git rev-parse --short HEAD)
+flutter build appbundle --release --flavor auto \
+  --dart-define=DARXEN_COMMIT=$(git rev-parse --short HEAD)
 ```
+
+`DARXEN_COMMIT` puts the commit after the version on the About screen
+(`tools/build-web.sh` passes it for the web build). After changing Rust
+dependencies, run `tools/update-licenses.sh` to regenerate the bundled
+license notices (CI checks they are current).
 
 The bundles are `build/app/outputs/bundle/phoneRelease/app-phone-release.aab`
 (production) and `build/app/outputs/bundle/autoRelease/app-auto-release.aab`
