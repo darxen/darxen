@@ -210,31 +210,62 @@ String scanClock(
   return time == TimeDisplay.local ? clock : '$clock · $z';
 }
 
-/// Whether the top-left block, broken only at its ` · `s
-/// ([InfoBlock.breakOnlyAtSeparators]), and the top-right block need more
-/// than [width] side by side (with [kInfoMargin] between them), at
-/// [textScaler]: large system text on a phone.
+/// The width of an [InfoBlock] showing [lines] at [textScaler], box
+/// included: its longest line, or with [wrapped], its widest part between
+/// ` · `s ([InfoBlock.breakOnlyAtSeparators]), the narrowest it can be
+/// without breaking inside one.
+double infoBlockWidth(
+  List<String> lines, {
+  bool wrapped = false,
+  TextScaler textScaler = TextScaler.noScaling,
+}) {
+  final painter = TextPainter(
+    text: TextSpan(
+      text: (wrapped ? lines.map(InfoBlock.breakOnlyAtSeparators) : lines).join(
+        '\n',
+      ),
+      style: infoTextStyle,
+    ),
+    textDirection: TextDirection.ltr,
+    textScaler: textScaler,
+  )..layout();
+  final width = wrapped ? painter.minIntrinsicWidth : painter.maxIntrinsicWidth;
+  painter.dispose();
+  return width + 2 * kInfoPadding;
+}
+
+/// Whether the top-left block, broken only at its ` · `s, and the top-right
+/// block need more than [width] side by side (with [kInfoMargin] between
+/// them), at [textScaler]: large system text on a phone.
 bool topBlocksCrowded({
   required List<String> left,
   required List<String> right,
   required double width,
   TextScaler textScaler = TextScaler.noScaling,
-}) {
-  double measure(List<String> lines, {required bool narrowest}) {
-    final painter = TextPainter(
-      text: TextSpan(text: lines.join('\n'), style: infoTextStyle),
-      textDirection: TextDirection.ltr,
-      textScaler: textScaler,
-    )..layout();
-    final w = narrowest ? painter.minIntrinsicWidth : painter.maxIntrinsicWidth;
-    painter.dispose();
-    return w + 2 * kInfoPadding;
-  }
+}) =>
+    infoBlockWidth(left, wrapped: true, textScaler: textScaler) +
+        kInfoMargin +
+        infoBlockWidth(right, textScaler: textScaler) >
+    width;
 
-  final leftWidth = measure([
-    for (final line in left) InfoBlock.breakOnlyAtSeparators(line),
-  ], narrowest: true);
-  return leftWidth + kInfoMargin + measure(right, narrowest: false) > width;
+/// The time block when the full one crowds the site ([topBlocksCrowded]):
+/// the scan's local time, bare (`10:55:43 AM`), and its local date.
+List<String> compactScanTimes(
+  int epochSeconds, {
+  LocalZoneAt localZone = systemZoneAt,
+}) {
+  String two(int n) => n.toString().padLeft(2, '0');
+  final (offset, _) = localZone(epochSeconds);
+  final local = DateTime.fromMillisecondsSinceEpoch(
+    epochSeconds * 1000,
+    isUtc: true,
+  ).add(Duration(seconds: offset));
+  final hour = local.hour % 12 == 0 ? 12 : local.hour % 12;
+  return [
+    '$hour:${two(local.minute)}:${two(local.second)} '
+        '${local.hour < 12 ? 'AM' : 'PM'}',
+    '${local.year}-${two(local.month)}-${two(local.day)}',
+  ];
 }
 
 /// A [RadarViewport] with a [RadarInfoOverlay] for whichever frame it shows.
@@ -456,35 +487,6 @@ class _RadarInfoOverlayState extends State<RadarInfoOverlay> {
   /// The product line as a SAILS repeat would show it, for sizing.
   List<String>? _reserve;
 
-  /// The time block with local times only, made when [_current]'s (both
-  /// UTC and local) crowds the site block ([topBlocksCrowded]).
-  List<String>? _localTimes;
-  bool _localTimesMade = false;
-
-  /// What [_localTimes] holds, making it on first use.
-  List<String>? get _compactTimes {
-    if (!_localTimesMade) {
-      _localTimesMade = true;
-      final info = widget.frame.info;
-      final (offset, abbrev) = widget.localZone(info.volumeScanEpoch.toInt());
-      _localTimes = widget
-          .annotate(
-            info: info,
-            config: widget.config.copyWith(time: TimeDisplay.local),
-            siteIcao: widget.siteIcao,
-            localOffsetSeconds: offset,
-            localAbbrev: abbrev.isEmpty ? null : abbrev,
-            cut: widget.cut,
-            sailsIndex: widget.sailsIndex,
-          )
-          .blocks
-          .where((b) => b.corner == Corner.topRight)
-          .firstOrNull
-          ?.lines;
-    }
-    return _localTimes;
-  }
-
   Annotations get _current {
     final cached = _annotations;
     final cut = (widget.cut, widget.sailsIndex, widget.reserveSailsIndex);
@@ -502,8 +504,6 @@ class _RadarInfoOverlayState extends State<RadarInfoOverlay> {
     _config = config;
     _siteIcao = widget.siteIcao;
     _cut = cut;
-    _localTimes = null;
-    _localTimesMade = false;
     Annotations annotate(
       FrameCut cut,
       int sailsIndex, {
@@ -574,20 +574,26 @@ class _RadarInfoOverlayState extends State<RadarInfoOverlay> {
                 paletteRgba: widget.frame.paletteRgba,
                 barHeight: barHeight,
               );
-        // UTC and local both, unless that squeezes the site block (large
-        // system text on a phone): then local only.
+        // The full time block, unless it squeezes the site block (large
+        // system text on a phone): then the bare local time. A chosen
+        // UTC-only display is kept.
         final crowded =
             !cleared &&
             fullTimes != null &&
             topLeft != null &&
-            widget.config.time == TimeDisplay.both &&
+            widget.config.time != TimeDisplay.utc &&
             topBlocksCrowded(
               left: topLeft,
               right: fullTimes,
               width: math.max(0, width - 2 * kInfoMargin),
               textScaler: textScaler,
             );
-        final topRight = crowded ? (_compactTimes ?? fullTimes) : fullTimes;
+        final topRight = crowded
+            ? compactScanTimes(
+                widget.frame.info.volumeScanEpoch.toInt(),
+                localZone: widget.localZone,
+              )
+            : fullTimes;
         final left = insets.left + kInfoMargin;
         final right = insets.right + kInfoMargin;
         final top = insets.top + kInfoMargin;
@@ -643,38 +649,42 @@ class _RadarInfoOverlayState extends State<RadarInfoOverlay> {
                 bottom: bottom,
                 child: IgnorePointer(child: legendBox),
               ),
-            // Side by side: a long product line wraps (after a `·`)
-            // rather than running under the bottom-right block.
+            // Side by side, a long product line wrapping (after a `·`)
+            // rather than running under the bottom-right block; stacked,
+            // the bottom-right block above, when even wrapped they don't
+            // fit (large system text on a phone).
             if (bottomLeft != null || bottomRight != null)
               Positioned(
                 left: left,
                 right: right,
+                top: top,
                 bottom: bottom,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+                child: CustomMultiChildLayout(
+                  delegate: BottomBlocksLayout(
+                    productMinWidth: bottomLeft == null
+                        ? 0
+                        : infoBlockWidth(
+                            [...bottomLeft, ...?reserve],
+                            wrapped: true,
+                            textScaler: textScaler,
+                          ),
+                  ),
                   children: [
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.bottomLeft,
-                        child: bottomLeft == null
-                            ? null
-                            : InfoBlock(
-                                key: const Key('productBlock'),
-                                lines: bottomLeft,
-                                reserve: reserve,
-                                wrap: true,
-                              ),
-                      ),
-                    ),
-                    if (bottomRight != null) ...[
-                      const SizedBox(width: kInfoMargin),
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: math.max(0, width - 2 * kInfoMargin) * 0.6,
+                    if (bottomLeft != null)
+                      LayoutId(
+                        id: BottomBlocksLayout.product,
+                        child: InfoBlock(
+                          key: const Key('productBlock'),
+                          lines: bottomLeft,
+                          reserve: reserve,
+                          wrap: true,
                         ),
+                      ),
+                    if (bottomRight != null)
+                      LayoutId(
+                        id: BottomBlocksLayout.status,
                         child: bottomRight,
                       ),
-                    ],
                   ],
                 ),
               ),
@@ -683,6 +693,63 @@ class _RadarInfoOverlayState extends State<RadarInfoOverlay> {
       },
     );
   }
+}
+
+/// The bottom corners: the product block (bottom left) and the status
+/// (bottom right), side by side while the product block fits beside the
+/// status at its [productMinWidth] (broken only at its ` · `s), otherwise
+/// the status stacked above it, both still in their corners.
+class BottomBlocksLayout extends MultiChildLayoutDelegate {
+  BottomBlocksLayout({required this.productMinWidth});
+
+  static const product = 'product';
+  static const status = 'status';
+
+  final double productMinWidth;
+
+  @override
+  void performLayout(Size size) {
+    final loose = BoxConstraints.loose(size);
+    final statusSize = hasChild(status) ? layoutChild(status, loose) : null;
+    if (!hasChild(product)) {
+      if (statusSize != null) {
+        positionChild(
+          status,
+          Offset(
+            size.width - statusSize.width,
+            size.height - statusSize.height,
+          ),
+        );
+      }
+      return;
+    }
+    final sideBySide =
+        statusSize == null ||
+        productMinWidth + kInfoMargin + statusSize.width <= size.width;
+    final productSize = layoutChild(
+      product,
+      loose.copyWith(
+        maxWidth: sideBySide && statusSize != null
+            ? size.width - kInfoMargin - statusSize.width
+            : size.width,
+      ),
+    );
+    positionChild(product, Offset(0, size.height - productSize.height));
+    if (statusSize == null) return;
+    positionChild(
+      status,
+      Offset(
+        size.width - statusSize.width,
+        size.height -
+            statusSize.height -
+            (sideBySide ? 0 : productSize.height + kInfoMargin),
+      ),
+    );
+  }
+
+  @override
+  bool shouldRelayout(BottomBlocksLayout oldDelegate) =>
+      productMinWidth != oldDelegate.productMinWidth;
 }
 
 /// Lines of text in a translucent box. Display only: it ignores the

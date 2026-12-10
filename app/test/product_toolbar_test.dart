@@ -2,6 +2,7 @@ import 'package:darxen/src/rust/api/products.dart';
 import 'package:darxen/widgets/about_page.dart';
 import 'package:darxen/widgets/product_toolbar.dart';
 import 'package:darxen/widgets/radar_source_controller.dart';
+import 'package:darxen/widgets/storm_layers_menu.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -21,6 +22,7 @@ void main() {
     String uri = 'live://KTBW/N0Q',
     double width = 900,
     VoidCallback? onChooseRadar,
+    double textScale = 1,
   }) async {
     fakes = FakeSources();
     sources = RadarSourceController(
@@ -32,6 +34,11 @@ void main() {
     addTearDown(sources.dispose);
     await tester.pumpWidget(
       MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
         home: Align(
           alignment: Alignment.topLeft,
           child: SizedBox(
@@ -300,6 +307,33 @@ void main() {
     await tester.tap(chip(Family.stormRelativeVelocity));
     await tester.pump();
     expect(fakes.opened.length, 1, reason: 'disabled');
+  });
+
+  testWidgets('large text: the bar grows so its labels are not clipped', (
+    tester,
+  ) async {
+    expect(productBarHeight(TextScaler.noScaling), kProductBarHeight);
+    await tester.binding.setSurfaceSize(const Size(1400, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    // The narrow and wide layouts (the test font is wider than Roboto).
+    for (final width in [1200.0, 600.0]) {
+      await pumpBar(tester, width: width, textScale: 2, onChooseRadar: () {});
+      final bar = tester.getRect(find.byType(ProductToolbar));
+      expect(bar.height, productBarHeight(const TextScaler.linear(2)));
+      expect(bar.height, greaterThan(kProductBarHeight));
+      for (final label in [
+        find.text('KTBW ▾'),
+        find.byKey(const Key('tiltLabel')),
+      ]) {
+        final r = tester.getRect(label);
+        expect(r.top, greaterThanOrEqualTo(bar.top), reason: '$width');
+        expect(r.bottom, lessThanOrEqualTo(bar.bottom), reason: '$width');
+      }
+    }
+    // Narrow: the spare width is all the product dropdown's, so it shows.
+    final tilt = tester.getRect(find.byKey(const Key('tiltMenu')));
+    final storms = tester.getRect(find.byType(StormLayersMenu));
+    expect(tilt.right, closeTo(storms.left, 0.5), reason: 'no gap left');
   });
 
   testWidgets('narrow: two dropdowns, product and tilt', (tester) async {

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,6 +10,13 @@ import 'radar_source_controller.dart';
 import 'storm_layers_menu.dart';
 
 const kProductBarHeight = 44.0;
+
+/// The toolbar's height at [textScaler]: [kProductBarHeight], or taller
+/// with large system text, so a label and its 12 dp above and below fit.
+double productBarHeight(TextScaler textScaler) => math.max(
+  kProductBarHeight,
+  textScaler.scale(_labelStyle.fontSize!) * 1.4 + 24,
+);
 
 /// Below this width the toolbar is two dropdowns: product and tilt. The
 /// chips, the More and Tilt menus and the storm layers need about 560 dp,
@@ -115,7 +124,7 @@ class ProductToolbar extends StatelessWidget {
             color: kLoopBarColor,
             shape: const Border(bottom: BorderSide(color: kLoopBarDivider)),
             child: SizedBox(
-              height: kProductBarHeight,
+              height: productBarHeight(MediaQuery.textScalerOf(context)),
               child: Row(
                 children: [
                   ?radarChip,
@@ -150,7 +159,7 @@ class ProductToolbar extends StatelessWidget {
           color: kLoopBarColor,
           shape: const Border(bottom: BorderSide(color: kLoopBarDivider)),
           child: SizedBox(
-            height: kProductBarHeight,
+            height: productBarHeight(MediaQuery.textScalerOf(context)),
             child: LayoutBuilder(
               builder: (context, constraints) {
                 if (constraints.maxWidth < kProductBarCompactWidth) {
@@ -158,10 +167,19 @@ class ProductToolbar extends StatelessWidget {
                     children: [
                       ?radarChip,
                       // A long product name ("Storm-relative velocity")
-                      // ellipsizes on a narrow phone.
-                      Flexible(child: ProductMenu(controller: controller)),
-                      TiltMenu(controller: controller),
-                      const Spacer(),
+                      // ellipsizes on a narrow phone. All the spare width
+                      // is the product's (not shared with a Spacer), so
+                      // with large text it still shows.
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Flexible(
+                              child: ProductMenu(controller: controller),
+                            ),
+                            TiltMenu(controller: controller),
+                          ],
+                        ),
+                      ),
                       const StormLayersMenu(),
                       const AppMenu(),
                     ],

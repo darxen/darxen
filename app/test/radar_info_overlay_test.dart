@@ -224,25 +224,82 @@ void main() {
       child: Center(child: child),
     );
 
-    testWidgets('the times go local-only when they would squeeze the site', (
+    testWidgets(
+      'the times go bare and local when they would squeeze the site',
+      (tester) async {
+        final site = wrapped('MOCK\nVCP 215 · Precip');
+        // Scan time 0: 7 PM EST the evening before.
+        const compactTimes = '7:00:00 PM\n1969-12-31';
+        // The test font is wide: `VT local` crowds the site only below 473.
+        for (final (time, width) in [
+          (TimeDisplay.local, 440.0),
+          (TimeDisplay.both, 540.0),
+        ]) {
+          await tester.pumpWidget(
+            scaled(
+              overlay(
+                mockFrame(),
+                baseConfig.copyWith(time: time),
+                width: width,
+              ),
+              2,
+            ),
+          );
+          expect(find.text(compactTimes), findsOneWidget, reason: '$time');
+          expect(find.text(fakeTimes(time)), findsNothing);
+        }
+        final topLeft = boxOf(tester, site);
+        final topRight = boxOf(tester, compactTimes);
+        expect(topLeft.right, lessThanOrEqualTo(topRight.left - kInfoMargin));
+        // No part of a line broke: 3 lines (MOCK, `VCP 215 ·`, Precip), not 4.
+        final line = 2 * kInfoFontSize * kInfoLineHeight;
+        expect(topLeft.height, lessThan(4 * line + 2 * kInfoPadding));
+      },
+    );
+
+    test('compactScanTimes: the local time without a zone, and the date', () {
+      expect(compactScanTimes(0, localZone: est), ['7:00:00 PM', '1969-12-31']);
+      expect(compactScanTimes(1765382143, localZone: est), [
+        '10:55:43 AM',
+        '2025-12-10',
+      ]);
+    });
+
+    testWidgets('the status stacks above the product block when crowded', (
       tester,
     ) async {
-      final site = wrapped('MOCK\nVCP 215 · Precip');
+      const status = SizedBox(key: Key('status'), width: 200, height: 30);
+      const product = Key('productBlock');
       await tester.pumpWidget(
-        scaled(overlay(mockFrame(), baseConfig, width: 480), 2),
+        scaled(overlay(mockFrame(), baseConfig, bottomRight: status), 1),
       );
-      expect(find.text(fakeTimes(TimeDisplay.local)), findsOneWidget);
-      expect(find.text(fakeTimes(TimeDisplay.both)), findsNothing);
-      final topLeft = boxOf(tester, site);
-      final topRight = boxOf(tester, fakeTimes(TimeDisplay.local));
-      expect(topLeft.right, lessThanOrEqualTo(topRight.left - kInfoMargin));
-      // No part of a line broke: 3 lines (MOCK, `VCP 215 ·`, Precip), not 4.
+      var statusBox = tester.getRect(find.byKey(const Key('status')));
+      var productBox = tester.getRect(find.byKey(product));
+      expect(statusBox.bottom, productBox.bottom, reason: 'side by side');
+      expect(productBox.right, lessThanOrEqualTo(statusBox.left));
+
+      await tester.pumpWidget(
+        scaled(
+          overlay(mockFrame(), baseConfig, bottomRight: status, width: 380),
+          2,
+        ),
+      );
+      statusBox = tester.getRect(find.byKey(const Key('status')));
+      productBox = tester.getRect(find.byKey(product));
+      final screen = tester.getRect(find.byType(RadarInfoOverlay));
+      expect(statusBox.bottom, productBox.top - kInfoMargin, reason: 'above');
+      expect(statusBox.right, screen.right - kInfoMargin);
+      expect(productBox.left, screen.left + kInfoMargin);
+      expect(productBox.bottom, screen.bottom - kInfoMargin);
+      // `max 95 dBZ` kept whole: two lines, `BR 0.5° ·` and the maximum.
       final line = 2 * kInfoFontSize * kInfoLineHeight;
-      expect(topLeft.height, lessThan(4 * line + 2 * kInfoPadding));
+      expect(productBox.height, lessThan(3 * line + 2 * kInfoPadding));
     });
 
     testWidgets('both times while they fit', (tester) async {
-      await tester.pumpWidget(scaled(overlay(mockFrame(), baseConfig), 2));
+      await tester.pumpWidget(
+        scaled(overlay(mockFrame(), baseConfig, width: 1000), 2),
+      );
       expect(find.text(fakeTimes(TimeDisplay.both)), findsOneWidget);
       await tester.pumpWidget(
         scaled(overlay(mockFrame(), baseConfig, width: 440), 1),
