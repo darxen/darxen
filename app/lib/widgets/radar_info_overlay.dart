@@ -210,6 +210,33 @@ String scanClock(
   return time == TimeDisplay.local ? clock : '$clock · $z';
 }
 
+/// Whether the top-left block, broken only at its ` · `s
+/// ([InfoBlock.breakOnlyAtSeparators]), and the top-right block need more
+/// than [width] side by side (with [kInfoMargin] between them), at
+/// [textScaler]: large system text on a phone.
+bool topBlocksCrowded({
+  required List<String> left,
+  required List<String> right,
+  required double width,
+  TextScaler textScaler = TextScaler.noScaling,
+}) {
+  double measure(List<String> lines, {required bool narrowest}) {
+    final painter = TextPainter(
+      text: TextSpan(text: lines.join('\n'), style: infoTextStyle),
+      textDirection: TextDirection.ltr,
+      textScaler: textScaler,
+    )..layout();
+    final w = narrowest ? painter.minIntrinsicWidth : painter.maxIntrinsicWidth;
+    painter.dispose();
+    return w + 2 * kInfoPadding;
+  }
+
+  final leftWidth = measure([
+    for (final line in left) InfoBlock.breakOnlyAtSeparators(line),
+  ], narrowest: true);
+  return leftWidth + kInfoMargin + measure(right, narrowest: false) > width;
+}
+
 /// A [RadarViewport] with a [RadarInfoOverlay] for whichever frame it shows.
 ///
 /// The overlay sits outside the pan/zoom transform, so it stays put while the
@@ -429,6 +456,35 @@ class _RadarInfoOverlayState extends State<RadarInfoOverlay> {
   /// The product line as a SAILS repeat would show it, for sizing.
   List<String>? _reserve;
 
+  /// The time block with local times only, made when [_current]'s (both
+  /// UTC and local) crowds the site block ([topBlocksCrowded]).
+  List<String>? _localTimes;
+  bool _localTimesMade = false;
+
+  /// What [_localTimes] holds, making it on first use.
+  List<String>? get _compactTimes {
+    if (!_localTimesMade) {
+      _localTimesMade = true;
+      final info = widget.frame.info;
+      final (offset, abbrev) = widget.localZone(info.volumeScanEpoch.toInt());
+      _localTimes = widget
+          .annotate(
+            info: info,
+            config: widget.config.copyWith(time: TimeDisplay.local),
+            siteIcao: widget.siteIcao,
+            localOffsetSeconds: offset,
+            localAbbrev: abbrev.isEmpty ? null : abbrev,
+            cut: widget.cut,
+            sailsIndex: widget.sailsIndex,
+          )
+          .blocks
+          .where((b) => b.corner == Corner.topRight)
+          .firstOrNull
+          ?.lines;
+    }
+    return _localTimes;
+  }
+
   Annotations get _current {
     final cached = _annotations;
     final cut = (widget.cut, widget.sailsIndex, widget.reserveSailsIndex);
@@ -446,6 +502,8 @@ class _RadarInfoOverlayState extends State<RadarInfoOverlay> {
     _config = config;
     _siteIcao = widget.siteIcao;
     _cut = cut;
+    _localTimes = null;
+    _localTimesMade = false;
     Annotations annotate(
       FrameCut cut,
       int sailsIndex, {
@@ -482,7 +540,9 @@ class _RadarInfoOverlayState extends State<RadarInfoOverlay> {
     final siteLines = lines(Corner.topLeft);
     final topLeftLines = cleared ? const ['—'] : [...?siteLines, ?warnings];
     final topLeft = topLeftLines.isEmpty ? null : topLeftLines;
-    final topRight = cleared ? const ['—'] : lines(Corner.topRight);
+    final fullTimes = cleared ? const ['—'] : lines(Corner.topRight);
+    final textScaler =
+        MediaQuery.maybeTextScalerOf(context) ?? TextScaler.noScaling;
     final bottomLeft = cleared ? null : lines(Corner.bottomLeft);
     final reserve = cleared ? null : _reserve;
     final legend = cleared ? null : annotations.legend;
@@ -514,6 +574,20 @@ class _RadarInfoOverlayState extends State<RadarInfoOverlay> {
                 paletteRgba: widget.frame.paletteRgba,
                 barHeight: barHeight,
               );
+        // UTC and local both, unless that squeezes the site block (large
+        // system text on a phone): then local only.
+        final crowded =
+            !cleared &&
+            fullTimes != null &&
+            topLeft != null &&
+            widget.config.time == TimeDisplay.both &&
+            topBlocksCrowded(
+              left: topLeft,
+              right: fullTimes,
+              width: math.max(0, width - 2 * kInfoMargin),
+              textScaler: textScaler,
+            );
+        final topRight = crowded ? (_compactTimes ?? fullTimes) : fullTimes;
         final left = insets.left + kInfoMargin;
         final right = insets.right + kInfoMargin;
         final top = insets.top + kInfoMargin;

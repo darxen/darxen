@@ -115,7 +115,7 @@ class FakeAnnotator {
         if (config.showTimes)
           AnnotationBlock(
             corner: Corner.topRight,
-            lines: ['VT ${config.time.name}', 'date'],
+            lines: [fakeTimeLine(config.time), 'date'],
           ),
         if (config.showProduct)
           AnnotationBlock(
@@ -138,6 +138,14 @@ class FakeAnnotator {
     );
   }
 }
+
+/// The fake's first time line: with both UTC and local times it is the
+/// widest, as the real one is.
+String fakeTimeLine(TimeDisplay time) =>
+    time == TimeDisplay.both ? 'VT both UTC and local' : 'VT ${time.name}';
+
+/// The fake's whole time block.
+String fakeTimes(TimeDisplay time) => '${fakeTimeLine(time)}\ndate';
 
 (int, String) est(int epochSeconds) => (-5 * 3600, 'EST');
 
@@ -181,7 +189,7 @@ void main() {
     find.ancestor(of: find.text(text), matching: find.byType(InfoBox)).first,
   );
 
-  testWidgets('a long warnings line wraps beside the time block on a phone', (
+  testWidgets('a long warnings line wraps beside the time block', (
     tester,
   ) async {
     const warnings = '⚠ 1 tornado · 1 extreme wind (IEM)';
@@ -192,11 +200,11 @@ void main() {
     final oneLine = boxOf(tester, text).height;
     await tester.pumpWidget(
       Center(
-        child: overlay(mockFrame(), baseConfig, warnings: warnings, width: 380),
+        child: overlay(mockFrame(), baseConfig, warnings: warnings, width: 600),
       ),
     );
     final topLeft = boxOf(tester, text);
-    final topRight = boxOf(tester, 'VT both\ndate');
+    final topRight = boxOf(tester, fakeTimes(TimeDisplay.both));
     expect(
       topLeft.right,
       lessThanOrEqualTo(topRight.left - kInfoMargin),
@@ -210,11 +218,73 @@ void main() {
     );
   });
 
+  group('large system text', () {
+    Widget scaled(Widget child, double scale) => MediaQuery(
+      data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+      child: Center(child: child),
+    );
+
+    testWidgets('the times go local-only when they would squeeze the site', (
+      tester,
+    ) async {
+      final site = wrapped('MOCK\nVCP 215 · Precip');
+      await tester.pumpWidget(
+        scaled(overlay(mockFrame(), baseConfig, width: 480), 2),
+      );
+      expect(find.text(fakeTimes(TimeDisplay.local)), findsOneWidget);
+      expect(find.text(fakeTimes(TimeDisplay.both)), findsNothing);
+      final topLeft = boxOf(tester, site);
+      final topRight = boxOf(tester, fakeTimes(TimeDisplay.local));
+      expect(topLeft.right, lessThanOrEqualTo(topRight.left - kInfoMargin));
+      // No part of a line broke: 3 lines (MOCK, `VCP 215 ·`, Precip), not 4.
+      final line = 2 * kInfoFontSize * kInfoLineHeight;
+      expect(topLeft.height, lessThan(4 * line + 2 * kInfoPadding));
+    });
+
+    testWidgets('both times while they fit', (tester) async {
+      await tester.pumpWidget(scaled(overlay(mockFrame(), baseConfig), 2));
+      expect(find.text(fakeTimes(TimeDisplay.both)), findsOneWidget);
+      await tester.pumpWidget(
+        scaled(overlay(mockFrame(), baseConfig, width: 440), 1),
+      );
+      expect(find.text(fakeTimes(TimeDisplay.both)), findsOneWidget);
+    });
+
+    testWidgets('a chosen UTC-only display is kept', (tester) async {
+      await tester.pumpWidget(
+        scaled(
+          overlay(
+            mockFrame(),
+            baseConfig.copyWith(time: TimeDisplay.utc),
+            width: 300,
+          ),
+          2,
+        ),
+      );
+      expect(find.text(fakeTimes(TimeDisplay.utc)), findsOneWidget);
+    });
+
+    test('topBlocksCrowded measures the site at its narrowest', () {
+      const left = ['KTBW', 'VCP 212 · Precip'];
+      const right = ['VT 15:55:43Z  10:55:43 AM EST'];
+      expect(topBlocksCrowded(left: left, right: right, width: 1000), isFalse);
+      expect(
+        topBlocksCrowded(
+          left: left,
+          right: right,
+          width: 1000,
+          textScaler: const TextScaler.linear(3),
+        ),
+        isTrue,
+      );
+    });
+  });
+
   testWidgets('puts each block in its corner', (tester) async {
     await tester.pumpWidget(overlay(mockFrame(), baseConfig));
     final screen = tester.getRect(find.byType(RadarInfoOverlay));
     final topLeft = boxOf(tester, wrapped('MOCK\nVCP 215 · Precip'));
-    final topRight = boxOf(tester, 'VT both\ndate');
+    final topRight = boxOf(tester, fakeTimes(TimeDisplay.both));
     final bottomLeft = boxOf(
       tester,
       InfoBlock.breakOnlyAtSeparators('BR 0.5° · max 95 dBZ'),
@@ -437,7 +507,7 @@ void main() {
       ),
     );
     final topLeft = boxOf(tester, wrapped('MOCK\nVCP 215 · Precip'));
-    final topRight = boxOf(tester, 'VT both\ndate');
+    final topRight = boxOf(tester, fakeTimes(TimeDisplay.both));
     final bottomLeft = boxOf(
       tester,
       InfoBlock.breakOnlyAtSeparators('BR 0.5° · max 95 dBZ'),
@@ -703,7 +773,7 @@ void main() {
           ),
         ),
       );
-      expect(find.text('VT both\ndate'), findsOneWidget);
+      expect(find.text(fakeTimes(TimeDisplay.both)), findsOneWidget);
 
       for (final expected in [
         TimeDisplay.utc,
@@ -713,7 +783,7 @@ void main() {
         await tester.sendKeyEvent(LogicalKeyboardKey.keyT);
         await tester.pump();
         expect(config.value.time, expected);
-        expect(find.text('VT ${expected.name}\ndate'), findsOneWidget);
+        expect(find.text(fakeTimes(expected)), findsOneWidget);
       }
 
       await tester.sendKeyEvent(LogicalKeyboardKey.keyL);
