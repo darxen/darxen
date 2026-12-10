@@ -70,6 +70,42 @@ a custom domain, not on `*.pages.dev`. `UPSTREAM_BASE_URL` (in
 `wrangler.toml` or the dashboard) points `/tgftp/*` at another server with
 tgftp's layout, such as `darxend`.
 
+## Android emulator
+
+An x86_64 emulator with KVM runs the app at full speed. Use a Google Play
+image: Android Auto (see below) only updates from Play.
+
+```bash
+# Once: the emulator, a Play image and an AVD
+sdkmanager "emulator" "system-images;android-36;google_apis_playstore;x86_64"
+avdmanager create avd -n darxen-api36 -d pixel_8 \
+  -k "system-images;android-36;google_apis_playstore;x86_64"
+
+# Boot it (detached, so it outlives the shell)
+setsid -f emulator -avd darxen-api36 -gpu host -no-snapshot
+
+# Build and install (`auto` is the default flavour)
+flutter build apk --debug --target-platform android-x64
+adb -s emulator-5554 install -r build/app/outputs/flutter-apk/app-auto-debug.apk
+```
+
+`emulator -accel-check` says whether KVM is usable. The window stays blank
+for several seconds while the guest starts. In
+`~/.android/avd/darxen-api36.avd/config.ini`, check
+`PlayStore.enabled=yes`, `hw.gpu.enabled=yes`, a `hw.ramSize` of 4G or so,
+and no `disk.dataPartition.path=<temp>` line (that line throws away the
+data partition, sign-ins included, on every boot).
+
+If `sdkmanager` stalls or drops the system image download, fetch the zip
+with `curl -C -` (rerun it until it finishes). Its URL, size and SHA-1 are
+in
+`https://dl.google.com/android/repository/sys-img/google_apis_playstore/sys-img2-4.xml`.
+Unzip it into `$ANDROID_HOME/system-images/android-36/google_apis_playstore/`
+(it holds an `x86_64/` folder).
+
+"Use my location" didn't find a position on the emulator, even after
+`adb emu geo fix <lon> <lat>`; use **Choose a radar** there.
+
 ## Android Auto
 
 On Android Auto, Darxen is a weather app (`androidx.car.app.category.WEATHER`,
