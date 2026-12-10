@@ -117,7 +117,10 @@ overlay, without its toolbar and loop bar. The host draws the controls (an
 action strip with product and loop buttons; location, zoom and pan on the
 map) and forwards its touchpad, rotary and touch input over the
 `org.darxen.darxen/car` channel. The radar follows the driver: with location
-granted on the phone, a radar more than 50 km nearer is switched to.
+granted on the phone, a radar more than 50 km nearer is switched to. With
+no radar remembered and no location permission, the car asks the driver to
+open Darxen on the phone, and looks again every 2 seconds and whenever its
+screen comes back: the two engines share preferences, but not listeners.
 
 Testing with Google's Desktop Head Unit (DHU) and a phone on USB:
 

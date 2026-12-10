@@ -16,7 +16,6 @@ import androidx.car.app.SurfaceContainer
 import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
 import androidx.car.app.model.CarIcon
-import androidx.car.app.model.Header
 import androidx.car.app.model.ItemList
 import androidx.car.app.model.ListTemplate
 import androidx.car.app.model.Row
@@ -243,18 +242,25 @@ class DarxenCarScreen(carContext: CarContext, private val engine: FlutterEngine)
     }
 
     /**
-     * The card in the top-left corner: the radar and tilt as its header, the
-     * newest scan's time and maximum as its one row (or why nothing shows).
-     * On the DHU a `MessageTemplate` or `PaneTemplate` card is the same size;
-     * a list keeps its text left-aligned.
+     * The card in the top-left corner, kept small: one row, no header. The
+     * radar and tilt as its title, the newest scan's time and maximum under
+     * it. With no radar to show, only a short title: the map's own text says
+     * why at full length (the card would cut it off).
      */
     private fun card(): Template {
         val message = state["message"] as? String
-        val summary = message ?: state["summary"] as? String ?: "Finding a radar…"
-        val detail = if (message == null) state["detail"] as? String else null
+        val summary = state["summary"] as? String
+        val detail = state["detail"] as? String
+        val row = Row.Builder().setTitle(
+            when {
+                message != null -> "No radar chosen"
+                summary != null -> summary
+                else -> "Finding a radar…"
+            },
+        )
+        if (message == null && detail != null) row.addText(detail)
         return ListTemplate.Builder()
-            .setHeader(Header.Builder().setTitle(summary).build())
-            .setSingleList(ItemList.Builder().addItem(Row.Builder().setTitle(detail ?: " ").build()).build())
+            .setSingleList(ItemList.Builder().addItem(row.build()).build())
             .build()
     }
 

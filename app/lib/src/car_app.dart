@@ -56,6 +56,11 @@ const carNoRadarMessage =
 /// Zoom factor of the car's `+` button (`−` is its inverse).
 const carZoomStep = 1.4;
 
+/// How often the car display looks again, while it shows
+/// [carNoRadarMessage], for a radar or location permission the phone app
+/// got since (the two engines share preferences, not listeners).
+const carRecheckEvery = Duration(seconds: 2);
+
 /// How far the car moves from where the driver picked a radar by hand
 /// before following the nearest radar again.
 const carManualPickHoldKm = 75.0;
@@ -132,25 +137,79 @@ class CarController extends ChangeNotifier {
   String? get message => _message;
   String? _message;
 
+  /// Looks again for a radar every [carRecheckEvery] while [message] shows.
+  Timer? _recheckTimer;
+  bool _rechecking = false;
+
+  /// The location permission when last looked at, so a new grant is
+  /// noticed once.
+  LocationStatus? _seenStatus;
+
+  /// The car screen coming back (from another car app, or the host's home
+  /// screen): look again at once.
+  AppLifecycleListener? _lifecycle;
+
+  void _setMessage(String? message) {
+    _message = message;
+    if (message == null) {
+      _recheckTimer?.cancel();
+      _recheckTimer = null;
+    } else {
+      _recheckTimer ??= Timer.periodic(
+        carRecheckEvery,
+        (_) => unawaited(recheck()),
+      );
+    }
+  }
+
   /// Listens to the host and opens a radar.
   Future<void> start() async {
     channel.setMethodCallHandler(_handle);
     startup.addListener(_onStartup);
+    _lifecycle = AppLifecycleListener(onResume: () => unawaited(recheck()));
     await startup.start();
     if (_disposed) return;
     _watchSources();
     if (startup.phase == StartupPhase.national) {
       // First run in the car: only a permission the phone already has can
       // help (the car shows no permission prompt).
-      if (await startup.location.status() == LocationStatus.granted) {
+      _seenStatus = await startup.location.status();
+      if (_seenStatus == LocationStatus.granted) {
         await startup.useMyLocation();
       }
       if (_disposed) return;
-      if (startup.sources?.active == null &&
-          startup.sources?.switchingTo == null)
-        _message = carNoRadarMessage;
+      if (!_hasRadar) _setMessage(carNoRadarMessage);
     }
     _changed();
+  }
+
+  bool get _hasRadar =>
+      startup.sources?.active != null || startup.sources?.switchingTo != null;
+
+  /// While [message] shows: opens the radar chosen on the phone since, or
+  /// the nearest one once the phone app has been granted location.
+  Future<void> recheck() async {
+    if (_message == null || _rechecking || _disposed) return;
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (lifecycle == AppLifecycleState.paused ||
+        lifecycle == AppLifecycleState.hidden)
+      return; // off the car screen: the resume looks again
+    _rechecking = true;
+    try {
+      if (!await startup.reloadRemembered()) {
+        if (_disposed) return;
+        final status = await startup.location.status();
+        final granted =
+            status == LocationStatus.granted &&
+            _seenStatus != LocationStatus.granted;
+        _seenStatus = status;
+        if (granted && !_disposed) await startup.useMyLocation();
+      }
+      if (!_disposed && _hasRadar) _setMessage(null);
+    } finally {
+      _rechecking = false;
+      _changed();
+    }
   }
 
   void _watchSources() {
@@ -164,8 +223,7 @@ class CarController extends ChangeNotifier {
     _watchSources();
     // Along the way, a nearer radar is switched to (not just suggested).
     if (startup.suggestion != null && !_holdsPick()) startup.acceptSuggestion();
-    if (startup.sources?.switchingTo != null || startup.sources?.active != null)
-      _message = null;
+    if (_hasRadar) _setMessage(null);
     _changed();
   }
 
@@ -383,9 +441,7 @@ class CarController extends ChangeNotifier {
     _pickedAt = null;
     if (startup.fix.value == null) {
       await startup.useMyLocation();
-      if (startup.sources?.active == null &&
-          startup.sources?.switchingTo == null)
-        _message = carNoRadarMessage;
+      if (!_disposed && !_hasRadar) _setMessage(carNoRadarMessage);
     } else {
       await startup.refreshFix();
     }
@@ -395,6 +451,8 @@ class CarController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _recheckTimer?.cancel();
+    _lifecycle?.dispose();
     channel.setMethodCallHandler(null);
     startup.removeListener(_onStartup);
     _sources?.removeListener(_changed);

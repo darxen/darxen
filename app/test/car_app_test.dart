@@ -396,4 +396,70 @@ void main() {
     await host(tester, 'followLocation');
     expect(fakes.opened.single.$1, 'live://KTBW/N0Q');
   });
+
+  group('blocked on the phone, then unblocked there', () {
+    /// The phone app's engine writing the shared preferences.
+    late MemoryStore shared;
+
+    Future<void> bootBlocked(WidgetTester tester) async {
+      await boot(
+        tester,
+        saved: const {},
+        loc: FakeLocationService(statusValue: LocationStatus.denied),
+      );
+      expect(car.message, carNoRadarMessage);
+      shared = (car.startup.prefs.store as MemoryStore);
+    }
+
+    testWidgets('a radar picked on the phone opens within a recheck', (
+      tester,
+    ) async {
+      await bootBlocked(tester);
+      shared.values.addAll({'v1.site': 'KJAX', 'v1.product': 'N0U'});
+      await tester.pump(carRecheckEvery);
+      await settle(tester);
+      expect(fakes.opened.single.$1, 'live://KJAX/N0U');
+      expect(car.message, isNull);
+      expect(find.text(carNoRadarMessage), findsNothing);
+      expect(states.last['message'], isNull);
+      expect(states.last['site'], 'KJAX');
+      // Nothing left to look for: no more rechecks.
+      shared.values['v1.site'] = 'KTBW';
+      await tester.pump(carRecheckEvery * 3);
+      await settle(tester);
+      expect(fakes.opened.length, 1);
+    });
+
+    testWidgets('location granted on the phone opens the nearest radar', (
+      tester,
+    ) async {
+      await bootBlocked(tester);
+      await tester.pump(carRecheckEvery);
+      await settle(tester);
+      expect(fakes.opened, isEmpty);
+      location.statusValue = LocationStatus.granted;
+      location.fix = tampa;
+      await tester.pump(carRecheckEvery);
+      await settle(tester);
+      expect(fakes.opened.single.$1, 'live://KTBW/N0Q');
+      expect(car.message, isNull);
+    });
+
+    testWidgets('the car screen coming back looks again at once', (
+      tester,
+    ) async {
+      await bootBlocked(tester);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      shared.values['v1.site'] = 'KJAX';
+      await tester.pump(carRecheckEvery);
+      await settle(tester);
+      expect(fakes.opened, isEmpty, reason: 'off the car screen');
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await settle(tester);
+      expect(fakes.opened.single.$1, 'live://KJAX/N0Q');
+    });
+  });
 }

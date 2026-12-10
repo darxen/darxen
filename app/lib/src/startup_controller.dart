@@ -187,6 +187,34 @@ class StartupController extends ChangeNotifier {
     }
   }
 
+  /// While no radar is shown or opening (the national view), reads the
+  /// remembered radar again: another engine sharing the preferences (the
+  /// phone app, for the car display) may have chosen one since [start].
+  /// Opens it and returns true if so.
+  Future<bool> reloadRemembered() async {
+    bool idle() =>
+        !_disposed &&
+        _phase == StartupPhase.national &&
+        _sources?.active == null &&
+        _sources?.switchingTo == null &&
+        !_locating;
+    if (!idle()) return false;
+    await prefs.load();
+    final status = await location.status();
+    if (!idle()) return false;
+    _status = status;
+    final site = prefs.site;
+    if (site == null || directory.byIcao(site) == null) return false;
+    final national = _sources?..removeListener(_onSources);
+    _sources = _makeSources('live://$site/${prefs.product ?? defaultProduct}');
+    _phase = StartupPhase.radar;
+    _onSources();
+    notifyListeners();
+    national?.dispose();
+    if (prefs.locationOptIn == LocationOptIn.yes) unawaited(_locateAtLaunch());
+    return true;
+  }
+
   /// Remembers what is shown whenever the active source changes.
   void _onSources() {
     final sources = _sources;
