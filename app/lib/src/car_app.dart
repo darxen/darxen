@@ -67,8 +67,9 @@ const carManualPickHoldKm = 75.0;
 
 /// The car display's overlay profile: the compact HUD
 /// ([AnnotationConfigEdits.compactHud]: the legend in the bottom-left
-/// corner, the scan clock in the bottom-right one) in local time. The site,
-/// product and scan go on the host's card instead ([CarController.state]).
+/// corner; in the bottom-right one, the loop position and scan clock only
+/// while looping, and `offline`) in local time. The site, product and
+/// newest scan go on the host's card instead ([CarController.state]).
 AnnotationConfig carAnnotationConfig(AnnotationConfig base) => base.copyWith(
   time: TimeDisplay.local,
   showSite: false,

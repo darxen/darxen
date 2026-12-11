@@ -165,7 +165,9 @@ extension AnnotationConfigEdits on AnnotationConfig {
   /// The compact HUD: with neither the site nor the product block, the
   /// legend moves to the bottom-left corner (clear of anything in the top
   /// left), and [NextUpdateLine] shrinks to the scan clock and loop
-  /// position (`2:18 PM`, `7/12 · 2:18 PM`). Any profile can choose it;
+  /// position (`2:18 PM`, `7/12 · 2:18 PM`). Without [showTimes] the clock
+  /// shows only away from the newest scan (`7/12 · 2:18 PM`): the car's
+  /// card already gives the newest scan's time. Any profile can choose it;
   /// the car display does by default.
   bool get compactHud => !showSite && !showProduct;
 
@@ -1086,6 +1088,8 @@ class _LegendPainter extends CustomPainter {
 /// line without the countdown: the shown scan's clock time ([scanClock]),
 /// after the loop position while looping and with `offline` when the server
 /// is unreachable: `2:18 PM`, `7/12 · 2:18 PM`, `2:18 PM · offline`.
+/// Without the config's `showTimes`, the clock goes with the loop position:
+/// on the newest scan the line is empty and not drawn.
 class NextUpdateLine extends StatefulWidget {
   const NextUpdateLine({
     super.key,
@@ -1146,12 +1150,15 @@ class _NextUpdateLineState extends State<NextUpdateLine> {
         }
         if (config != null && config.compactHud) {
           final shown = controller.selectedFrame;
+          final position = player == null ? null : compactLoopLabel(player);
+          final clockShown = config.showTimes || position != null;
+          if (!clockShown && !update.offline) return const SizedBox.shrink();
           return InfoBlock(
             key: const Key('compactStatus'),
             lines: [
               [
-                if (player != null) ?compactLoopLabel(player),
-                if (shown != null)
+                ?position,
+                if (shown != null && clockShown)
                   scanClock(
                     shown.scanTimeEpoch.toInt(),
                     config.time,

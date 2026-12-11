@@ -787,11 +787,19 @@ void main() {
         ),
       );
       final now = clock.now().millisecondsSinceEpoch ~/ 1000;
-      // Scan time 0: 00:00 UTC, 7:00 PM EST.
+      // Without the time block (the car, whose card has the newest scan's
+      // time): nothing on the newest scan, unless offline.
+      await send(tester, update(nextCheck: now + 60));
+      expect(find.byKey(const Key('compactStatus')), findsNothing);
+      await send(tester, update(nextCheck: now + 60, offline: true));
+      expect(find.text('offline'), findsOneWidget);
+      // With it, the clock. Scan time 0: 00:00 UTC, 7:00 PM EST.
+      config.value = config.value.copyWith(showTimes: true);
+      await tester.pump();
+      expect(find.text('7:00 PM · offline'), findsOneWidget);
       await send(tester, update(nextCheck: now + 60));
       expect(find.text('7:00 PM'), findsOneWidget);
       await send(tester, update(nextCheck: now + 60, offline: true));
-      expect(find.text('7:00 PM · offline'), findsOneWidget);
       config.value = config.value.copyWith(showSite: true);
       await tester.pump();
       expect(find.text('Next update 01:00\noffline (cached)'), findsOneWidget);
