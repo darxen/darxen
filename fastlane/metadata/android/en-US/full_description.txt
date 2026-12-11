@@ -1,9 +1,19 @@
-Darxen is a weather radar viewer for the US NEXRAD network. It shows the radar data the National Weather Service publishes, scan by scan, the way storm spotters and weather enthusiasts like to see it: every tilt, every product, on a real map.
+Darxen is a weather radar viewer for the US NEXRAD network. It's just radar, and it's fast. It shows the radar data the National Weather Service publishes, scan by scan, the way storm spotters and weather enthusiasts like to see it: every tilt, every product, on a real map.
 
 LIVE RADAR FROM EVERY SITE
 • All NEXRAD (WSR-88D) and TDWR radar sites.
-• New scans arrive about once per volume scan. A countdown shows when the next one is due.
-• Opens on the radar nearest you (optional, approximate location), or search by site ID, name, city, state or ZIP code.
+• New scans arrive every few minutes, and a countdown shows when the next one is due.
+• Opens on the radar nearest you, or search by site ID, name, city, state or ZIP code.
+
+BUILT FOR ANY SIGNAL
+• Darxen doesn't download pictures of the radar. It downloads the radar's own data, the compact files the National Weather Service publishes (often just tens of kilobytes per scan), and draws it on your phone.
+• The map is built into the app, so there are no map tiles to download.
+• Each scan is downloaded once and cached.
+• Radar keeps loading on a weak connection: in the car, out in the country, or when the network is overloaded during a storm.
+
+A REAL MAP
+• States, counties, highways, rivers and cities, from a single radar out to the whole country. Tap any radar on the map to switch to it.
+• Drawn on your phone, the radar stays sharp as you zoom in, down to the radar's own resolution.
 
 MORE THAN REFLECTIVITY
 • Reflectivity, velocity, storm-relative velocity and spectrum width.
@@ -21,16 +31,13 @@ WARNINGS AND STORM CELLS
 KNOW WHEN A RADAR IS DOWN
 • Planned maintenance and outage notices from each radar, and a clear message when a site goes quiet.
 
-A REAL MAP
-• States, counties, highways, rivers and cities, from a single radar out to the whole country. Tap any radar on the map to switch to it.
-
 PRIVATE BY DESIGN
-• No account, no ads, no analytics, no tracking. Your location stays on your phone.
+• No account, no ads, no tracking. Your location stays on your phone.
 
 OPEN SOURCE
 • Darxen is free and open source: https://github.com/darxen/darxen
 • Also runs in your browser at https://app.darxen.org
 
-Screenshots show real past storms (Hurricane Ian, 2022, and others) replayed in the app.
+Screenshots show real past storms replayed in the app.
 
 Data from the National Weather Service (weather.gov). Darxen is not affiliated with or endorsed by NOAA or the National Weather Service. It is not a source of official forecasts or warnings: for alerts, rely on Wireless Emergency Alerts, NOAA Weather Radio and your local NWS office.
