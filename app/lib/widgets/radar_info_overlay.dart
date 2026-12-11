@@ -11,6 +11,7 @@ import '../src/rust/api/live.dart';
 import '../src/rust/api/radar.dart';
 import '../src/storm_feed.dart';
 import '../src/warning_feed.dart';
+import 'frame_errors.dart';
 import 'live_radar.dart';
 import 'radar_loop.dart';
 import 'radar_view.dart';
@@ -1077,9 +1078,11 @@ class _LegendPainter extends CustomPainter {
   return (every, anchor);
 }
 
-/// `Next update 02:23`, counting down to the live source's next check, with
-/// `offline (cached)` under it when the server is unreachable, or the error
-/// when there are no frames. With a [player], the loop label
+/// `Next update 02:23`, counting down to the live source's next check. A
+/// failure ([FrameError.ofLive]) goes under it as a [FrameErrorLine]
+/// (`Couldn't reach the radar server. Showing saved scans.`), or replaces it
+/// when there are no frames; `offline (cached)` is left for an offline
+/// update without errors. With a [player], the loop label
 /// ([loopLabel], e.g. `7/12 · 1×`) goes on the first line.
 ///
 /// Ticks with its own one-second timer, so only this line rebuilds.
@@ -1087,7 +1090,8 @@ class _LegendPainter extends CustomPainter {
 /// With the compact HUD ([config]'s [AnnotationConfigEdits.compactHud]), one
 /// line without the countdown: the shown scan's clock time ([scanClock]),
 /// after the loop position while looping and with `offline` when the server
-/// is unreachable: `2:18 PM`, `7/12 · 2:18 PM`, `2:18 PM · offline`.
+/// is unreachable: `2:18 PM`, `7/12 · 2:18 PM`, `2:18 PM · offline`. With
+/// no frames, a failure's short message alone.
 /// Without the config's `showTimes`, the clock goes with the loop position:
 /// on the newest scan the line is empty and not drawn.
 class NextUpdateLine extends StatefulWidget {
@@ -1141,14 +1145,15 @@ class _NextUpdateLineState extends State<NextUpdateLine> {
         final player = widget.player;
         final config = widget.config?.value;
         final update = controller.lastUpdate;
-        final error = controller.streamError ?? update?.error;
-        if (update == null) {
+        final failure = FrameError.ofLive(controller);
+        final compact = config?.compactHud ?? false;
+        if (update == null || (failure != null && controller.frames.isEmpty)) {
+          if (failure != null) {
+            return FrameErrorLine(error: failure);
+          }
           return InfoBlock(lines: ['${controller.label} · loading…']);
         }
-        if (controller.frames.isEmpty && error != null) {
-          return InfoBlock(lines: ['$error'], color: kInfoErrorColor);
-        }
-        if (config != null && config.compactHud) {
+        if (config != null && compact) {
           final shown = controller.selectedFrame;
           final position = player == null ? null : compactLoopLabel(player);
           final clockShown = config.showTimes || position != null;
@@ -1172,11 +1177,22 @@ class _NextUpdateLineState extends State<NextUpdateLine> {
         final label = player == null ? null : loopLabel(player);
         final now = clock.now().millisecondsSinceEpoch ~/ 1000;
         final remaining = update.nextCheckEpoch.toInt() - now;
-        return InfoBlock(
+        final block = InfoBlock(
           lines: [
             ?label,
             remaining > 0 ? 'Next update ${countdown(remaining)}' : 'Checking…',
-            if (update.offline) 'offline (cached)',
+            if (update.offline && failure == null) 'offline (cached)',
+          ],
+        );
+        if (failure == null) return block;
+        // Scans are on screen, and the server can't be reached (or the
+        // device can't keep them): say so under the usual lines.
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            block,
+            FrameErrorLine(error: failure),
           ],
         );
       },

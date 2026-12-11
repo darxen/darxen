@@ -18,7 +18,7 @@ use std::{
 
 use chrono::{DateTime, Utc};
 
-use crate::{remote::Via, CachedFrame};
+use crate::{remote::Via, CachedFrame, FetchErrorKind};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::{remote::RadarRemote, FetchError, RadarCache, SourceId};
 
@@ -200,6 +200,8 @@ pub struct MonitorUpdate {
     pub offline: bool,
     /// Problems during this poll.
     pub errors: Vec<String>,
+    /// The most serious kind among [`MonitorUpdate::errors`], if any.
+    pub error_kind: Option<FetchErrorKind>,
     /// How the server was last listed for this source, if it has been by
     /// this monitor.
     pub via: Option<Via>,
@@ -377,9 +379,9 @@ where
     /// The first update: whatever is cached, without touching the network.
     fn emit_cached(&mut self) -> ControlFlow<()> {
         let frame_count = self.shared.control().frame_count;
-        let (frames, errors) = match self.cache.cached_frames(&self.source) {
-            Ok(frames) => (newest(frames, frame_count), Vec::new()),
-            Err(e) => (Vec::new(), vec![e.to_string()]),
+        let (frames, errors, error_kind) = match self.cache.cached_frames(&self.source) {
+            Ok(frames) => (newest(frames, frame_count), Vec::new(), None),
+            Err(e) => (Vec::new(), vec![e.to_string()], Some(e.kind())),
         };
         (self.on_update)(MonitorUpdate {
             frames,
@@ -388,6 +390,7 @@ where
             next_check: self.cache.now(),
             offline: false,
             errors,
+            error_kind,
             via: None,
             no_frames: false,
         })
@@ -415,6 +418,7 @@ where
                 next_check: now,
                 offline: false,
                 errors: Vec::new(),
+                error_kind: None,
                 via,
                 no_frames: false,
             };
@@ -424,7 +428,7 @@ where
             return None;
         }
         let no_frames = matches!(synced, Err(FetchError::NoFrames(_)));
-        let (frames, new_frames, listed, offline, failed, errors) = match synced {
+        let (frames, new_frames, listed, offline, failed, errors, error_kind) = match synced {
             Ok(report) => {
                 if report.via.is_some() {
                     self.via = report.via;
@@ -433,9 +437,10 @@ where
                 let offline = !report.listed && !report.errors.is_empty();
                 let failed = offline || (report.downloaded == 0 && report.errors.iter().any(is_remote_error));
                 let errors = report.errors.iter().map(ToString::to_string).collect();
-                (report.frames, report.downloaded, report.listed.then_some(report.downloaded), offline, failed, errors)
+                let kind = worst_kind(&report.errors);
+                (report.frames, report.downloaded, report.listed.then_some(report.downloaded), offline, failed, errors, kind)
             }
-            Err(e) => (Vec::new(), 0, None, false, true, vec![e.to_string()]),
+            Err(e) => (Vec::new(), 0, None, false, true, vec![e.to_string()], Some(e.kind())),
         };
         let next_state = PollState {
             consecutive_errors: if failed { state.consecutive_errors.saturating_add(1) } else { 0 },
@@ -454,6 +459,7 @@ where
             next_check: now + chrono_duration(delay),
             offline,
             errors,
+            error_kind,
             via: self.via,
             no_frames,
         };
@@ -483,6 +489,12 @@ where
 fn newest(mut frames: Vec<CachedFrame>, count: usize) -> Vec<CachedFrame> {
     frames.drain(..frames.len().saturating_sub(count));
     frames
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+/// The most serious kind among `errors` (see [`FetchErrorKind`]'s order).
+fn worst_kind(errors: &[FetchError]) -> Option<FetchErrorKind> {
+    errors.iter().map(FetchError::kind).max()
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -520,6 +532,19 @@ mod tests {
 
     fn secs(d: Duration) -> u64 {
         d.as_secs()
+    }
+
+    #[test]
+    fn the_worst_error_kind_wins() {
+        let remote = || FetchError::Remote { op: "LIST", message: "timed out".into() };
+        let missing = || FetchError::Missing { op: "RETR", file: "sn.0001".into() };
+        let bad = || FetchError::InvalidFrame { source_id: "KTBW".into(), file: "sn.0002".into(), reason: "x".into() };
+        let io = || FetchError::Io { path: PathBuf::from("/c"), source: std::io::Error::other("full") };
+        assert_eq!(worst_kind(&[]), None);
+        assert_eq!(worst_kind(&[missing()]), Some(FetchErrorKind::Missing));
+        assert_eq!(worst_kind(&[missing(), bad()]), Some(FetchErrorKind::BadData));
+        assert_eq!(worst_kind(&[bad(), remote(), missing()]), Some(FetchErrorKind::Unreachable));
+        assert_eq!(worst_kind(&[remote(), io(), bad()]), Some(FetchErrorKind::Storage));
     }
 
     #[test]

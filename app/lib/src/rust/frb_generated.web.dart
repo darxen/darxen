@@ -161,6 +161,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Legend dco_decode_box_autoadd_legend(dynamic raw);
 
   @protected
+  LiveErrorKind dco_decode_box_autoadd_live_error_kind(dynamic raw);
+
+  @protected
   ProductRef dco_decode_box_autoadd_product_ref(dynamic raw);
 
   @protected
@@ -326,6 +329,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<WebFrameMeta> dco_decode_list_web_frame_meta(dynamic raw);
 
   @protected
+  LiveErrorKind dco_decode_live_error_kind(dynamic raw);
+
+  @protected
   LiveFrameInfo dco_decode_live_frame_info(dynamic raw);
 
   @protected
@@ -363,6 +369,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Legend? dco_decode_opt_box_autoadd_legend(dynamic raw);
+
+  @protected
+  LiveErrorKind? dco_decode_opt_box_autoadd_live_error_kind(dynamic raw);
 
   @protected
   ProductRef? dco_decode_opt_box_autoadd_product_ref(dynamic raw);
@@ -613,6 +622,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Legend sse_decode_box_autoadd_legend(SseDeserializer deserializer);
 
   @protected
+  LiveErrorKind sse_decode_box_autoadd_live_error_kind(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ProductRef sse_decode_box_autoadd_product_ref(SseDeserializer deserializer);
 
   @protected
@@ -808,6 +822,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  LiveErrorKind sse_decode_live_error_kind(SseDeserializer deserializer);
+
+  @protected
   LiveFrameInfo sse_decode_live_frame_info(SseDeserializer deserializer);
 
   @protected
@@ -849,6 +866,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Legend? sse_decode_opt_box_autoadd_legend(SseDeserializer deserializer);
+
+  @protected
+  LiveErrorKind? sse_decode_opt_box_autoadd_live_error_kind(
+    SseDeserializer deserializer,
+  );
 
   @protected
   ProductRef? sse_decode_opt_box_autoadd_product_ref(
@@ -1143,6 +1165,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_legend(Legend self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_live_error_kind(
+    LiveErrorKind self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_product_ref(
     ProductRef self,
     SseSerializer serializer,
@@ -1407,6 +1435,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_live_error_kind(LiveErrorKind self, SseSerializer serializer);
+
+  @protected
   void sse_encode_live_frame_info(LiveFrameInfo self, SseSerializer serializer);
 
   @protected
@@ -1460,6 +1491,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_legend(
     Legend? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_live_error_kind(
+    LiveErrorKind? self,
     SseSerializer serializer,
   );
 

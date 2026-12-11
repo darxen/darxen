@@ -1,6 +1,77 @@
 
 # Completed
 
+## Frame-load errors: a short message, with details to copy
+
+**Goal.** When a scan, a switch or a whole source fails to load, show a short message in plain words, and put the technical text behind a "Details" tap, where it can be selected and copied. Today the raw error chain is printed in the corner in red (`KTBW Reflectivity: list SI.ktbw: …; …`), and it can't be selected. Testers will send us these, so the details have to be easy to grab.
+
+**Where errors show today.** All come from `LiveUpdate.error`, a `; `-joined string, or from the stream's own error:
+- `RadarSourceController.status` (`app/lib/widgets/radar_source_controller.dart`): `'$name: $error'` while switching, drawn as a red `InfoBlock` or `NoticeLine`;
+- `_LiveMessage` (`app/lib/widgets/live_radar.dart`): before the first frame;
+- the info overlay (`radar_info_overlay.dart`, around line 1144): when there are no frames;
+- `RadarView` (`radar_view.dart`): `'Radar load failed: $error'`, for a file that fails to decode;
+- the web watcher (`app/lib/src/web_live_watch.dart`) builds the same `error` string from its `_Failure`s.
+
+**Technical design.**
+- **Classify errors where they're made, not by parsing strings.**
+  - `darxen_fetch`: add `FetchError::kind() -> FetchErrorKind`, an enum:
+    - `Unreachable` (`Remote`);
+    - `Missing`;
+    - `BadData` (`InvalidFrame`);
+    - `NoFrames`;
+    - `Storage` (`Io`);
+    - `Invalid` (`InvalidSite`/`InvalidProduct`/`InvalidUri`).
+  - `MonitorUpdate` (`crates/darxen_fetch/src/monitor.rs`) keeps `errors: Vec<String>` for the details, and gains `error_kind: Option<FetchErrorKind>`: the most serious kind in this poll. A suggested order is `Storage` > `BadData` > `Unreachable` > `Missing` > `NoFrames` > `Invalid`; use whichever order reads best.
+  - The bridge's `LiveUpdate` (`app/rust/src/api/live.rs`) gains `error_kind: Option<LiveErrorKind>` (a mirrored enum); regenerate the bindings.
+  - The web watcher sets the same kind from its `_Failure`s: `isRemote` → `unreachable`, `invalid` → `badData`.
+- **The wording comes from one pure Dart function,** `frameErrorMessage({kind, offline, hasFrames, site, product})`, beside `status` or in a small `frame_errors.dart`. For example:
+  - unreachable, with frames: "Couldn't reach the radar server. Showing saved scans."
+  - unreachable, no frames: "Couldn't reach the radar server. Check your connection."
+  - missing, or a single bad scan while the others load: no message. It's routine, and the loop skips that frame.
+  - bad data in every frame: "This radar's data couldn't be read."
+  - storage: "Couldn't save radar data on this device."
+  - no frames: keep today's "No recent scans" lines.
+  - anything else: "Couldn't load KTBW Reflectivity."
+- **The details sheet.** Tapping the red line opens a sheet titled with the short message: `showModalBottomSheet` on phones, a dialog when wide, like `site_notice.dart`. It has:
+  - a `SelectableText` block in the mono font with:
+    - the full error chain;
+    - the site and product, and the live URI;
+    - the transport (`HTTPS`/`FTP`, and whether it was a fallback) and the last listing time;
+    - the app version and commit (`PackageInfo` and `DARXEN_COMMIT`, as on the About screen);
+  - a **Copy** button (`Clipboard.setData`), which shows a "Copied" SnackBar.
+
+  Build the text in a pure function, `frameErrorReport(...)`, so it can be tested.
+- **The red line keeps its place and colour.** It gets a trailing "Details" affordance and becomes a button for screen readers (`Semantics(button: true)`), with a hit area of at least 48 dp.
+- **Car HUD:** no sheet. Show only the short message, which can be read at a glance; the car can't copy anyway.
+- **`RadarView`'s decode failure** goes through the same widget, with kind `badData`.
+
+**Verification.**
+- Rust unit tests:
+  - `FetchError::kind()` for every variant;
+  - `MonitorUpdate.error_kind` picks the most serious kind.
+- Dart unit tests:
+  - `frameErrorMessage`: each kind, with and without frames;
+  - `frameErrorReport`: has the chain, the URI, the transport and the version.
+- A widget test:
+  - a controller in a failed switch shows the short line;
+  - tapping it opens the sheet;
+  - Copy puts the report on the clipboard (mock `SystemChannels.platform`).
+- By hand:
+  - On the phone in airplane mode, with a radar open: the line says "Couldn't reach the radar server. Showing saved scans.", and Details shows the error chain.
+  - With `DARXEN_TRANSPORT=ftp` and FTP blocked: the details say FTP.
+  - On the web, with the proxy unreachable (DevTools offline): the same short line.
+
+**Done (2026-12-10).**
+- `FetchError::kind()` and `FetchErrorKind` in `darxen_fetch`; `MonitorUpdate.error_kind`; the bridge's `LiveUpdate.error_kind` (`LiveErrorKind`); the web watcher sets the same kinds.
+- The order chosen, least to most serious: `Invalid` < `NoFrames` < `Missing` < `BadData` < `Unreachable` < `Storage`. An unreachable server explains more than one unreadable file, so it ranks above `BadData`.
+- `app/lib/widgets/frame_errors.dart`: `frameErrorMessage`, `FrameError` (`FrameError.ofLive` for a live source), `frameErrorReport`, `FrameErrorLine`, and the details sheet (a dialog from 600 dp wide).
+- With scans on screen and the server unreachable, the full HUD shows the red line under the countdown, in place of `offline (cached)`. The compact HUD keeps `offline`.
+- The car turns details off with `FrameErrorDetailsScope(enabled: false)` around its app, rather than a flag on each widget. That also covers `RadarView`, which has no HUD config.
+- After Copy, the button itself says "Copied", instead of a SnackBar: one on the screen's Scaffold would sit behind the sheet's scrim.
+- A failed switch to a radar with a notice shows two lines, the failure and the notice, and each opens its own details.
+- The invalid start URI message in `main.dart` uses the same line.
+- Checked on the Pixel 6 in airplane mode: "Couldn't reach the radar server. Showing saved scans." under the countdown; Details shows the DNS failure, the URI and the version; Copy fills the clipboard. Not checked by hand: forced FTP with FTP blocked, and the web offline.
+
 ## App icon and Play art from the 2014 Darxen art
 
 **Goal.** Give Darxen one icon everywhere: the original Darxen radar disc, redrawn to today's icon rules. Today Android, iOS, macOS and Windows still show Flutter's default icon. The web uses the newer radar-sweep art from `../favicon.jpeg`, which this replaces. Also make the Play icon and feature graphic. Keep editable masters and one render script in the tree, with a README that maps every output, so the artist's second pass (Planning: "Art assets") only swaps the masters and re-runs the script.

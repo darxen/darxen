@@ -460,14 +460,17 @@ void main() {
             'live://KDGX/N0Q',
             [],
             error: 'no frames available',
+            errorKind: LiveErrorKind.noFrames,
             noFrames: true,
           );
           await tester.pump();
           await tester.pump();
           expect(api.asked, contains('KDGX'));
+          // The failure and the notice, each opening its own details.
+          expect(find.text('No recent scans  Details'), findsOneWidget);
           expect(
             find.text(
-              'KDGX: no frames available · KDGX: "The DGX radar will be down for planned maintenance" (1 h ago)',
+              'KDGX: "The DGX radar will be down for planned maintenance" (1 h ago)',
             ),
             findsOneWidget,
           );

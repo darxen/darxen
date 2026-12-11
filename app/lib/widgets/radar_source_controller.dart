@@ -9,6 +9,7 @@ import '../src/rust/api/annotation.dart';
 import '../src/rust/api/products.dart';
 import '../src/rust/api/sites.dart';
 import '../src/site_status.dart';
+import 'frame_errors.dart';
 import 'live_radar.dart';
 import 'radar_info_overlay.dart';
 import 'site_layer.dart';
@@ -585,8 +586,8 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
     final site = _pendingSite;
     if (site != null) {
       final name = _pendingIsProduct ? _pendingProductName() : site;
-      final error = _switchError;
-      if (error != null) return (text: '$name: $error', error: true);
+      final failure = switchFailure;
+      if (failure != null) return (text: failure.message, error: true);
       return (
         text: _pendingIsProduct ? 'Loading $name…' : 'Switching to $site…',
         error: false,
@@ -606,6 +607,25 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
       return (text: 'No recent scans at this tilt$vcp', error: false);
     }
     return null;
+  }
+
+  /// Why the switch failed, in plain words with its details (see
+  /// [switchError]); `null` while it hasn't.
+  FrameError? get switchFailure {
+    final site = _pendingSite;
+    final error = _switchError;
+    if (site == null || error == null) return null;
+    final name = '$site ${_pendingProductName()}';
+    final pending = _pending;
+    final failure = pending == null
+        ? null
+        : FrameError.ofLive(pending, name: name);
+    return failure ??
+        FrameError(
+          message: "Couldn't load $name.",
+          detail: '$error',
+          uri: _pendingUri,
+        );
   }
 
   String _pendingProductName() {
@@ -889,7 +909,6 @@ class SwitchStatusLine extends StatefulWidget {
 
   final RadarSourceController controller;
   final Widget child;
-
   @override
   State<SwitchStatusLine> createState() => _SwitchStatusLineState();
 }
@@ -942,9 +961,21 @@ class _SwitchStatusLineState extends State<SwitchStatusLine> {
         final siteStatus = site == null ? null : feed?.statusOf(site);
         final note = statusNote(siteStatus, quiet: quiet, now: now);
 
+        final failure = failed ? controller.switchFailure : null;
         if (note != null &&
             siteStatus != null &&
             (status == null || !status.error || failed)) {
+          if (failure != null) {
+            // Both open their own details: the failure's, the notice's.
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                FrameErrorLine(error: failure),
+                NoticeLine(text: note, status: siteStatus),
+              ],
+            );
+          }
           final text = status == null ? note : '${status.text} · $note';
           final line = NoticeLine(
             text: text,
@@ -959,6 +990,7 @@ class _SwitchStatusLineState extends State<SwitchStatusLine> {
           );
         }
         if (status == null) return child;
+        if (failure != null) return FrameErrorLine(error: failure);
         if (status.error)
           return InfoBlock(lines: [status.text], color: kInfoErrorColor);
         if (switching != null) return InfoBlock(lines: [status.text]);

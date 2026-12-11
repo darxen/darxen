@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../widgets/frame_errors.dart' show FrameErrorDetailsScope;
 import '../widgets/live_radar.dart';
 import '../widgets/location_layer.dart';
 import '../widgets/radar_info_overlay.dart';
@@ -483,11 +484,16 @@ class CarRadarApp extends StatelessWidget {
     return MaterialApp(
       title: 'Darxen',
       debugShowCheckedModeBanner: false,
-      home: ColoredBox(
-        color: background,
-        child: ListenableBuilder(
-          listenable: controller,
-          builder: (context, _) => _body(context),
+      // A glance is all the car gets: failures show their short message
+      // without details.
+      home: FrameErrorDetailsScope(
+        enabled: false,
+        child: ColoredBox(
+          color: background,
+          child: ListenableBuilder(
+            listenable: controller,
+            builder: (context, _) => _body(context),
+          ),
         ),
       ),
     );

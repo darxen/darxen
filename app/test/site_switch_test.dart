@@ -40,6 +40,7 @@ class FakeSources {
     String uri,
     List<LiveFrameInfo> frames, {
     String? error,
+    LiveErrorKind? errorKind,
     bool offline = false,
     bool listed = true,
     bool noFrames = false,
@@ -61,6 +62,7 @@ class FakeSources {
         transportFallback: false,
         offline: offline,
         error: error,
+        errorKind: errorKind,
       ),
     );
     await tester.pump(); // delivers the update
@@ -168,7 +170,14 @@ void main() {
       error: 'no such directory',
       offline: true,
     );
-    expect(find.text('KJAX: no such directory'), findsOneWidget);
+    expect(
+      find.textContaining(
+        "Couldn't reach the radar server. Check your connection.",
+      ),
+      findsOneWidget,
+    );
+    expect(sources.status?.error, isTrue);
+    expect(sources.switchFailure?.detail, 'no such directory');
     expect(sources.activeSite, 'KTBW', reason: 'the old picture stays');
     expect(
       sources.selectedSite,

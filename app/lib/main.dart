@@ -16,7 +16,9 @@ import 'src/warning_feed.dart';
 
 import 'src/rust/api/animation.dart';
 import 'src/rust/api/annotation.dart';
+import 'src/rust/api/live.dart' show LiveErrorKind;
 import 'src/rust/frb_generated.dart';
+import 'widgets/frame_errors.dart';
 import 'widgets/live_radar.dart';
 import 'widgets/location_layer.dart';
 import 'widgets/loop_control_bar.dart' show kLoopBarHeight;
@@ -544,10 +546,20 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
                     ),
                   );
                 }
+                final uri = sources.activeUri ?? '';
                 return Center(
-                  child: Text(
-                    '${sources.activeUri}: ${sources.error}',
-                    style: const TextStyle(color: Color(0xFFFF6E6E)),
+                  child: FrameErrorLine(
+                    error: FrameError(
+                      message: frameErrorMessage(
+                        kind: LiveErrorKind.invalid,
+                        offline: false,
+                        hasFrames: false,
+                        name: liveSourceLabel(uri),
+                      )!,
+                      detail: '${sources.error}',
+                      kind: LiveErrorKind.invalid,
+                      uri: uri,
+                    ),
                   ),
                 );
               },

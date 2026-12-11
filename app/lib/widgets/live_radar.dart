@@ -7,6 +7,7 @@ import '../src/rust/api/annotation.dart';
 import '../src/rust/api/live.dart';
 import '../src/rust/api/radar.dart' show RadarFrame;
 import '../src/web_live_watch.dart';
+import 'frame_errors.dart';
 import 'radar_info_overlay.dart';
 import 'radar_loop.dart';
 import 'radar_source_controller.dart';
@@ -24,6 +25,7 @@ class LiveRadarController extends ChangeNotifier implements LoopSource {
   LiveRadarController(
     Stream<LiveUpdate> updates, {
     this.label = '',
+    this.uri,
     this.onDispose,
     this.onFrameCount,
     this._frameCount = 12,
@@ -41,6 +43,7 @@ class LiveRadarController extends ChangeNotifier implements LoopSource {
       return LiveRadarController(
         watch.subscribe(),
         label: liveSourceLabel(uri),
+        uri: uri,
         frameCount: frameCount,
         onFrameCount: watch.setFrameCount,
         onDispose: watch.stop,
@@ -50,6 +53,7 @@ class LiveRadarController extends ChangeNotifier implements LoopSource {
     return LiveRadarController(
       watch.subscribe(),
       label: liveSourceLabel(uri),
+      uri: uri,
       frameCount: frameCount,
       onFrameCount: (n) => watch.setFrameCount(n: n),
       onDispose: () {
@@ -66,6 +70,9 @@ class LiveRadarController extends ChangeNotifier implements LoopSource {
 
   /// `KTBW N0Q`, shown until the first update names the source.
   final String label;
+
+  /// The `live://` URI watched, when known (for error details).
+  final String? uri;
 
   /// Called once by [dispose] (stops the Rust watch).
   final VoidCallback? onDispose;
@@ -260,17 +267,16 @@ class _LiveMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final error = FrameError.ofLive(controller);
+    if (error != null) return FrameErrorLine(error: error);
     final update = controller.lastUpdate;
-    final error = controller.streamError ?? update?.error;
     final name = update == null
         ? controller.label
         : '${update.site} ${update.product}';
     return Text(
-      error == null ? 'Loading $name…' : '$name: $error',
+      'Loading $name…',
       textDirection: TextDirection.ltr,
-      style: infoTextStyle.copyWith(
-        color: error == null ? kInfoTextColor : kInfoErrorColor,
-      ),
+      style: infoTextStyle,
     );
   }
 }

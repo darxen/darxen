@@ -8,7 +8,7 @@ use std::sync::{Mutex, PoisonError};
 #[cfg(not(target_arch = "wasm32"))]
 use std::{ops::ControlFlow, path::Path, sync::Arc};
 
-use darxen_fetch::{SourceId, LIVE_URI_SCHEME};
+use darxen_fetch::{FetchErrorKind, SourceId, LIVE_URI_SCHEME};
 #[cfg(not(target_arch = "wasm32"))]
 use darxen_fetch::{AnyRemote, MonitorConfig, MonitorUpdate, RadarCache, RadarMonitor};
 use flutter_rust_bridge::frb;
@@ -55,6 +55,8 @@ pub struct LiveUpdate {
     pub offline: bool,
     /// Problems during this poll, joined.
     pub error: Option<String>,
+    /// The most serious kind among them, for a message in plain words.
+    pub error_kind: Option<LiveErrorKind>,
     /// How the server was last listed: `HTTPS`, `FTP`, or empty before the
     /// first listing.
     pub transport: String,
@@ -63,6 +65,37 @@ pub struct LiveUpdate {
     /// The server has no files for this product and none are cached: an
     /// empty directory (some tilts exist but are never filled).
     pub no_frames: bool,
+}
+
+/// What sort of failure a [`LiveUpdate::error`] is (`FetchErrorKind`), from
+/// least to most serious.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LiveErrorKind {
+    /// The source itself is wrong: a bad site, product or URI.
+    Invalid,
+    /// The server has no files for this source.
+    NoFrames,
+    /// A listed file was gone when fetched (the ring moved on).
+    Missing,
+    /// A downloaded file was not a usable product.
+    BadData,
+    /// The server, or the connection to it, failed.
+    Unreachable,
+    /// The cache on this device could not be read or written.
+    Storage,
+}
+
+impl From<FetchErrorKind> for LiveErrorKind {
+    fn from(kind: FetchErrorKind) -> Self {
+        match kind {
+            FetchErrorKind::Invalid => LiveErrorKind::Invalid,
+            FetchErrorKind::NoFrames => LiveErrorKind::NoFrames,
+            FetchErrorKind::Missing => LiveErrorKind::Missing,
+            FetchErrorKind::BadData => LiveErrorKind::BadData,
+            FetchErrorKind::Unreachable => LiveErrorKind::Unreachable,
+            FetchErrorKind::Storage => LiveErrorKind::Storage,
+        }
+    }
 }
 
 /// A watched `live://` source. Create it, then [`LiveWatch::subscribe`].
@@ -213,6 +246,7 @@ fn live_update(site: &str, product: &str, update: MonitorUpdate, cuts: &mut CutM
         next_check_epoch: update.next_check.timestamp(),
         offline: update.offline,
         error: (!update.errors.is_empty()).then(|| update.errors.join("; ")),
+        error_kind: update.error_kind.map(LiveErrorKind::from),
         transport: update.via.map_or(String::new(), |via| via.transport.to_string()),
         transport_fallback: update.via.is_some_and(|via| via.fallback),
         no_frames: update.no_frames,

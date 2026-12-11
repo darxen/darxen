@@ -1,67 +1,7 @@
 
 # Ready to implement
 
-These three are the cleanup before open testing (the Play release path, step 6). Do them in this order.
-
-## Frame-load errors: a short message, with details to copy
-
-**Goal.** When a scan, a switch or a whole source fails to load, show a short message in plain words, and put the technical text behind a "Details" tap, where it can be selected and copied. Today the raw error chain is printed in the corner in red (`KTBW Reflectivity: list SI.ktbw: …; …`), and it can't be selected. Testers will send us these, so the details have to be easy to grab.
-
-**Where errors show today.** All come from `LiveUpdate.error`, a `; `-joined string, or from the stream's own error:
-- `RadarSourceController.status` (`app/lib/widgets/radar_source_controller.dart`): `'$name: $error'` while switching, drawn as a red `InfoBlock` or `NoticeLine`;
-- `_LiveMessage` (`app/lib/widgets/live_radar.dart`): before the first frame;
-- the info overlay (`radar_info_overlay.dart`, around line 1144): when there are no frames;
-- `RadarView` (`radar_view.dart`): `'Radar load failed: $error'`, for a file that fails to decode;
-- the web watcher (`app/lib/src/web_live_watch.dart`) builds the same `error` string from its `_Failure`s.
-
-**Technical design.**
-- **Classify errors where they're made, not by parsing strings.**
-  - `darxen_fetch`: add `FetchError::kind() -> FetchErrorKind`, an enum:
-    - `Unreachable` (`Remote`);
-    - `Missing`;
-    - `BadData` (`InvalidFrame`);
-    - `NoFrames`;
-    - `Storage` (`Io`);
-    - `Invalid` (`InvalidSite`/`InvalidProduct`/`InvalidUri`).
-  - `MonitorUpdate` (`crates/darxen_fetch/src/monitor.rs`) keeps `errors: Vec<String>` for the details, and gains `error_kind: Option<FetchErrorKind>`: the most serious kind in this poll. A suggested order is `Storage` > `BadData` > `Unreachable` > `Missing` > `NoFrames` > `Invalid`; use whichever order reads best.
-  - The bridge's `LiveUpdate` (`app/rust/src/api/live.rs`) gains `error_kind: Option<LiveErrorKind>` (a mirrored enum); regenerate the bindings.
-  - The web watcher sets the same kind from its `_Failure`s: `isRemote` → `unreachable`, `invalid` → `badData`.
-- **The wording comes from one pure Dart function,** `frameErrorMessage({kind, offline, hasFrames, site, product})`, beside `status` or in a small `frame_errors.dart`. For example:
-  - unreachable, with frames: "Couldn't reach the radar server. Showing saved scans."
-  - unreachable, no frames: "Couldn't reach the radar server. Check your connection."
-  - missing, or a single bad scan while the others load: no message. It's routine, and the loop skips that frame.
-  - bad data in every frame: "This radar's data couldn't be read."
-  - storage: "Couldn't save radar data on this device."
-  - no frames: keep today's "No recent scans" lines.
-  - anything else: "Couldn't load KTBW Reflectivity."
-- **The details sheet.** Tapping the red line opens a sheet titled with the short message: `showModalBottomSheet` on phones, a dialog when wide, like `site_notice.dart`. It has:
-  - a `SelectableText` block in the mono font with:
-    - the full error chain;
-    - the site and product, and the live URI;
-    - the transport (`HTTPS`/`FTP`, and whether it was a fallback) and the last listing time;
-    - the app version and commit (`PackageInfo` and `DARXEN_COMMIT`, as on the About screen);
-  - a **Copy** button (`Clipboard.setData`), which shows a "Copied" SnackBar.
-
-  Build the text in a pure function, `frameErrorReport(...)`, so it can be tested.
-- **The red line keeps its place and colour.** It gets a trailing "Details" affordance and becomes a button for screen readers (`Semantics(button: true)`), with a hit area of at least 48 dp.
-- **Car HUD:** no sheet. Show only the short message, which can be read at a glance; the car can't copy anyway.
-- **`RadarView`'s decode failure** goes through the same widget, with kind `badData`.
-
-**Verification.**
-- Rust unit tests:
-  - `FetchError::kind()` for every variant;
-  - `MonitorUpdate.error_kind` picks the most serious kind.
-- Dart unit tests:
-  - `frameErrorMessage`: each kind, with and without frames;
-  - `frameErrorReport`: has the chain, the URI, the transport and the version.
-- A widget test:
-  - a controller in a failed switch shows the short line;
-  - tapping it opens the sheet;
-  - Copy puts the report on the clipboard (mock `SystemChannels.platform`).
-- By hand:
-  - On the phone in airplane mode, with a radar open: the line says "Couldn't reach the radar server. Showing saved scans.", and Details shows the error chain.
-  - With `DARXEN_TRANSPORT=ftp` and FTP blocked: the details say FTP.
-  - On the web, with the proxy unreachable (DevTools offline): the same short line.
+These two are the cleanup before open testing (the Play release path, step 6). Do them in this order. (The first of three, frame-load errors with copyable details, is done: ROADMAPPED.)
 
 ## Back gesture and screen edges (targetSdk 36)
 
@@ -114,7 +54,7 @@ These three are the cleanup before open testing (the Play release path, step 6).
 - "Use my location" is only on the first-run welcome card.
 - `G` only recentres on a location the app already has.
 
-Public testers who said no at first would be stuck. This spec replaces that Known issues line, removed in the same edit (as is the frame-load errors line, replaced by the first spec).
+Public testers who said no at first would be stuck. This spec replaces that Known issues line, removed in the same edit (as was the frame-load errors line, by the frame-load errors spec, now done).
 
 **Technical design.**
 - **The button:**
@@ -216,8 +156,8 @@ TODO:
       - **16 KB pages.** The 64-bit native libs are 16 KB-aligned; the 32-bit `armeabi-v7a` `libdarxen_bridge.so` is 4 KB, which Play allows (its 16 KB rule is for 64-bit code).
    3. **Must-haves before testers.**
       - The About screen and license notices: done (ROADMAPPED: "About screen and open-source license notices"). Checked on the phone and the web.
-      - The three specs in Ready to implement:
-        - frame-load errors with copyable details;
+      - Frame-load errors with copyable details: done (ROADMAPPED: "Frame-load errors: a short message, with details to copy"). Checked on the phone in airplane mode.
+      - The two specs in Ready to implement:
         - back gesture and screen edges, which includes the small-phone and tablet runs, now on the emulator;
         - the "My location" button, so testers who said no to location can opt back in.
    4. **Policy forms.**
@@ -248,7 +188,7 @@ TODO:
         - Anyone can join from the store listing ("Join the beta"), and new builds reach them before production.
         - It needs the full store listing, the policy forms and a Play review, the same as production.
         - Set a tester limit if wanted (at least 1,000), and turn on private feedback, which arrives through the Console.
-        - Before opening it: the three specs in Ready to implement (step 3).
+        - Before opening it: the specs in Ready to implement (step 3).
         - Each release goes internal → open testing → production, promoting the same build each time.
       - **Production.** The *phone* flavour, starting with a staged rollout. Before switching, read the pre-launch report: Play's automatic crawl on real devices, with crashes, ANRs and accessibility findings.
    7. **Android Auto.**

@@ -2468,6 +2468,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  LiveErrorKind dco_decode_box_autoadd_live_error_kind(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_live_error_kind(raw);
+  }
+
+  @protected
   ProductRef dco_decode_box_autoadd_product_ref(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_product_ref(raw);
@@ -2902,6 +2908,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  LiveErrorKind dco_decode_live_error_kind(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return LiveErrorKind.values[raw as int];
+  }
+
+  @protected
   LiveFrameInfo dco_decode_live_frame_info(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -2935,8 +2947,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   LiveUpdate dco_decode_live_update(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 11)
-      throw Exception('unexpected arr length: expect 11 but see ${arr.length}');
+    if (arr.length != 12)
+      throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
     return LiveUpdate(
       site: dco_decode_String(arr[0]),
       product: dco_decode_String(arr[1]),
@@ -2946,9 +2958,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       nextCheckEpoch: dco_decode_i_64(arr[5]),
       offline: dco_decode_bool(arr[6]),
       error: dco_decode_opt_String(arr[7]),
-      transport: dco_decode_String(arr[8]),
-      transportFallback: dco_decode_bool(arr[9]),
-      noFrames: dco_decode_bool(arr[10]),
+      errorKind: dco_decode_opt_box_autoadd_live_error_kind(arr[8]),
+      transport: dco_decode_String(arr[9]),
+      transportFallback: dco_decode_bool(arr[10]),
+      noFrames: dco_decode_bool(arr[11]),
     );
   }
 
@@ -3010,6 +3023,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Legend? dco_decode_opt_box_autoadd_legend(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_legend(raw);
+  }
+
+  @protected
+  LiveErrorKind? dco_decode_opt_box_autoadd_live_error_kind(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_live_error_kind(raw);
   }
 
   @protected
@@ -3746,6 +3765,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  LiveErrorKind sse_decode_box_autoadd_live_error_kind(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_live_error_kind(deserializer));
+  }
+
+  @protected
   ProductRef sse_decode_box_autoadd_product_ref(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_product_ref(deserializer));
@@ -4371,6 +4398,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  LiveErrorKind sse_decode_live_error_kind(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return LiveErrorKind.values[inner];
+  }
+
+  @protected
   LiveFrameInfo sse_decode_live_frame_info(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_path = sse_decode_String(deserializer);
@@ -4415,6 +4449,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_nextCheckEpoch = sse_decode_i_64(deserializer);
     var var_offline = sse_decode_bool(deserializer);
     var var_error = sse_decode_opt_String(deserializer);
+    var var_errorKind = sse_decode_opt_box_autoadd_live_error_kind(
+      deserializer,
+    );
     var var_transport = sse_decode_String(deserializer);
     var var_transportFallback = sse_decode_bool(deserializer);
     var var_noFrames = sse_decode_bool(deserializer);
@@ -4427,6 +4464,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       nextCheckEpoch: var_nextCheckEpoch,
       offline: var_offline,
       error: var_error,
+      errorKind: var_errorKind,
       transport: var_transport,
       transportFallback: var_transportFallback,
       noFrames: var_noFrames,
@@ -4542,6 +4580,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_box_autoadd_legend(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  LiveErrorKind? sse_decode_opt_box_autoadd_live_error_kind(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_live_error_kind(deserializer));
     } else {
       return null;
     }
@@ -5407,6 +5458,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_live_error_kind(
+    LiveErrorKind self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_live_error_kind(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_product_ref(
     ProductRef self,
     SseSerializer serializer,
@@ -5969,6 +6029,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_live_error_kind(
+    LiveErrorKind self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
   void sse_encode_live_frame_info(
     LiveFrameInfo self,
     SseSerializer serializer,
@@ -6005,6 +6074,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_64(self.nextCheckEpoch, serializer);
     sse_encode_bool(self.offline, serializer);
     sse_encode_opt_String(self.error, serializer);
+    sse_encode_opt_box_autoadd_live_error_kind(self.errorKind, serializer);
     sse_encode_String(self.transport, serializer);
     sse_encode_bool(self.transportFallback, serializer);
     sse_encode_bool(self.noFrames, serializer);
@@ -6122,6 +6192,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_legend(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_live_error_kind(
+    LiveErrorKind? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_live_error_kind(self, serializer);
     }
   }
 

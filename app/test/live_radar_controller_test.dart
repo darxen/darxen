@@ -23,6 +23,7 @@ LiveUpdate update(
   List<LiveFrameInfo> frames, {
   bool offline = false,
   String? error,
+  LiveErrorKind? errorKind,
 }) => LiveUpdate(
   noFrames: false,
   site: 'KTBW',
@@ -34,6 +35,7 @@ LiveUpdate update(
   transportFallback: false,
   offline: offline,
   error: error,
+  errorKind: errorKind,
 );
 
 const testAnnotationConfig = AnnotationConfig(
@@ -163,10 +165,25 @@ void main() {
         reason: 'the bar is there before any frame',
       );
 
-      updates.add(update(const [], error: 'LIST: connection refused'));
+      updates.add(
+        update(
+          const [],
+          offline: true,
+          error: 'LIST: connection refused',
+          errorKind: LiveErrorKind.unreachable,
+        ),
+      );
       await tester.pump();
       await tester.pump();
-      expect(find.text('KTBW N0Q: LIST: connection refused'), findsOneWidget);
+      // In plain words, with the technical text behind Details.
+      expect(
+        find.textContaining(
+          "Couldn't reach the radar server. Check your connection.",
+        ),
+        findsWidgets,
+      );
+      expect(find.textContaining('connection refused'), findsNothing);
+      expect(find.byKey(const Key('frameError')), findsWidgets);
     });
   });
 }

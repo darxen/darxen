@@ -97,9 +97,68 @@ pub enum FetchError {
     Io { path: PathBuf, source: io::Error },
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl FetchError {
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn io(path: &Path, source: io::Error) -> Self {
         FetchError::Io { path: path.to_owned(), source }
+    }
+
+    /// What sort of failure this is, for a message in plain words.
+    pub fn kind(&self) -> FetchErrorKind {
+        match self {
+            FetchError::Remote { .. } => FetchErrorKind::Unreachable,
+            FetchError::Missing { .. } => FetchErrorKind::Missing,
+            FetchError::InvalidFrame { .. } => FetchErrorKind::BadData,
+            FetchError::NoFrames(_) => FetchErrorKind::NoFrames,
+            FetchError::Io { .. } => FetchErrorKind::Storage,
+            FetchError::InvalidSite(_) | FetchError::InvalidProduct(_) | FetchError::InvalidUri(_) => {
+                FetchErrorKind::Invalid
+            }
+        }
+    }
+}
+
+/// A [`FetchError`] sorted for the user: what went wrong, not where.
+///
+/// Ordered from least to most serious, so the worst of several is their
+/// [`Iterator::max`]. A storage failure is the worst (nothing can be kept),
+/// then an unreachable server (it explains everything else that failed),
+/// then unreadable data; a file gone from the ring is routine.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum FetchErrorKind {
+    /// The source itself is wrong: a bad site, product or URI.
+    Invalid,
+    /// The server has no files for this source.
+    NoFrames,
+    /// A listed file was gone when fetched (the ring moved on).
+    Missing,
+    /// A downloaded file was not a usable product.
+    BadData,
+    /// The server, or the connection to it, failed.
+    Unreachable,
+    /// The cache on this device could not be read or written.
+    Storage,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_error_has_a_kind() {
+        use FetchErrorKind::*;
+        let cases = [
+            (FetchError::InvalidSite("X".into()), Invalid),
+            (FetchError::InvalidProduct("X".into()), Invalid),
+            (FetchError::InvalidUri("X".into()), Invalid),
+            (FetchError::Remote { op: "LIST", message: "timed out".into() }, Unreachable),
+            (FetchError::Missing { op: "RETR", file: "sn.0001".into() }, Missing),
+            (FetchError::InvalidFrame { source_id: "KTBW".into(), file: "f".into(), reason: "r".into() }, BadData),
+            (FetchError::NoFrames("KTBW".into()), NoFrames),
+            (FetchError::Io { path: PathBuf::from("/c"), source: io::Error::other("full") }, Storage),
+        ];
+        for (error, kind) in cases {
+            assert_eq!(error.kind(), kind, "{error}");
+        }
     }
 }

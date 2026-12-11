@@ -5,12 +5,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import '../src/rust/api/live.dart' show LiveErrorKind;
 import '../src/rust/api/overlay.dart' show CityPoint;
 import '../src/rust/api/radar.dart';
 import '../src/site_status.dart';
 import '../src/storm_feed.dart';
 import '../src/warning_feed.dart';
 import 'city_painter.dart';
+import 'frame_errors.dart';
 import 'location_layer.dart';
 import 'overlay_painter.dart';
 import 'radar_geometry.dart';
@@ -353,10 +355,18 @@ class _RadarViewState extends State<RadarView> {
     final error = _error;
     if (error != null) {
       return Center(
-        child: Text(
-          'Radar load failed: $error',
-          textDirection: TextDirection.ltr,
-          style: const TextStyle(color: Color(0xFFFF6E6E)),
+        child: FrameErrorLine(
+          error: FrameError(
+            message: frameErrorMessage(
+              kind: LiveErrorKind.badData,
+              offline: false,
+              hasFrames: false,
+              name: widget.filePath ?? 'the radar file',
+            )!,
+            detail: '$error',
+            kind: LiveErrorKind.badData,
+            uri: widget.filePath,
+          ),
         ),
       );
     }

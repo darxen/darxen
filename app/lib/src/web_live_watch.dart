@@ -113,11 +113,27 @@ class _Failure {
   /// The server, or the way to it, failed (not the data).
   bool get isRemote => kind == _Kind.remote || kind == _Kind.missing;
 
+  /// As `FetchError::kind` sorts it.
+  LiveErrorKind get errorKind => switch (kind) {
+    _Kind.remote => LiveErrorKind.unreachable,
+    _Kind.missing => LiveErrorKind.missing,
+    _Kind.invalid => LiveErrorKind.badData,
+    _Kind.noFrames => LiveErrorKind.noFrames,
+  };
+
   @override
   String toString() => message;
 }
 
 enum _Kind { remote, missing, invalid, noFrames }
+
+/// The most serious of [kinds] (the enum runs from least to most), as
+/// `MonitorUpdate::error_kind` picks it; `null` for none.
+@visibleForTesting
+LiveErrorKind? worstErrorKind(Iterable<LiveErrorKind> kinds) => kinds.fold(
+  null,
+  (worst, k) => worst == null || k.index > worst.index ? k : worst,
+);
 
 /// A frame in the store: its name gives scan, mtime and slot; [meta] and the
 /// in-memory copy in Rust come once it enters the window.
@@ -266,6 +282,8 @@ class WebLiveWatch {
         listedAt: null,
         nextCheck: _now,
         error: '$e',
+        // Reading the browser's store failed.
+        errorKind: LiveErrorKind.storage,
       );
     }
     _polling = false;
@@ -357,6 +375,7 @@ class WebLiveWatch {
       nextCheck: now + delay.inSeconds,
       offline: offline,
       error: errors.isEmpty ? null : errors.join('; '),
+      errorKind: worstErrorKind([for (final e in errors) e.errorKind]),
       noFrames: failure?.kind == _Kind.noFrames,
     );
     if (_stopped) return;
@@ -525,6 +544,7 @@ class WebLiveWatch {
     required int nextCheck,
     bool offline = false,
     String? error,
+    LiveErrorKind? errorKind,
     bool noFrames = false,
   }) {
     final updates = _updates;
@@ -548,6 +568,7 @@ class WebLiveWatch {
         nextCheckEpoch: PlatformInt64Util.from(nextCheck),
         offline: offline,
         error: error,
+        errorKind: errorKind,
         transport: 'HTTPS',
         transportFallback: false,
         noFrames: noFrames,

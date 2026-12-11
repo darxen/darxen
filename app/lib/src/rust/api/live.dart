@@ -9,7 +9,7 @@ import 'annotation.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `live_update`, `lock`, `product_label`, `stop_in_background`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `drop`, `eq`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `drop`, `eq`, `eq`, `fmt`, `fmt`, `from`
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LiveWatch>>
 abstract class LiveWatch implements RustOpaqueInterface {
@@ -35,6 +35,28 @@ abstract class LiveWatch implements RustOpaqueInterface {
   /// (no network), then one per poll. Subscribing again replaces the
   /// previous stream; closing the stream stops the watch.
   Stream<LiveUpdate> subscribe();
+}
+
+/// What sort of failure a [`LiveUpdate::error`] is (`FetchErrorKind`), from
+/// least to most serious.
+enum LiveErrorKind {
+  /// The source itself is wrong: a bad site, product or URI.
+  invalid,
+
+  /// The server has no files for this source.
+  noFrames,
+
+  /// A listed file was gone when fetched (the ring moved on).
+  missing,
+
+  /// A downloaded file was not a usable product.
+  badData,
+
+  /// The server, or the connection to it, failed.
+  unreachable,
+
+  /// The cache on this device could not be read or written.
+  storage,
 }
 
 /// One cached scan in the window.
@@ -110,6 +132,9 @@ class LiveUpdate {
   /// Problems during this poll, joined.
   final String? error;
 
+  /// The most serious kind among them, for a message in plain words.
+  final LiveErrorKind? errorKind;
+
   /// How the server was last listed: `HTTPS`, `FTP`, or empty before the
   /// first listing.
   final String transport;
@@ -130,6 +155,7 @@ class LiveUpdate {
     required this.nextCheckEpoch,
     required this.offline,
     this.error,
+    this.errorKind,
     required this.transport,
     required this.transportFallback,
     required this.noFrames,
@@ -145,6 +171,7 @@ class LiveUpdate {
       nextCheckEpoch.hashCode ^
       offline.hashCode ^
       error.hashCode ^
+      errorKind.hashCode ^
       transport.hashCode ^
       transportFallback.hashCode ^
       noFrames.hashCode;
@@ -162,6 +189,7 @@ class LiveUpdate {
           nextCheckEpoch == other.nextCheckEpoch &&
           offline == other.offline &&
           error == other.error &&
+          errorKind == other.errorKind &&
           transport == other.transport &&
           transportFallback == other.transportFallback &&
           noFrames == other.noFrames;

@@ -744,13 +744,16 @@ void main() {
     });
 
     testWidgets(
-      'shows offline under the countdown, and errors without frames',
+      'shows a failure under the countdown, or alone without frames',
       (tester) async {
         await tester.pumpWidget(host());
         final now = clock.now().millisecondsSinceEpoch ~/ 1000;
         await send(tester, update(nextCheck: now + 60, offline: true));
+        expect(find.text('Next update 01:00'), findsOneWidget);
         expect(
-          find.text('Next update 01:00\noffline (cached)'),
+          find.text(
+            "Couldn't reach the radar server. Showing saved scans.  Details",
+          ),
           findsOneWidget,
         );
 
@@ -758,7 +761,10 @@ void main() {
           tester,
           update(nextCheck: now + 60, frames: false, error: 'LIST: refused'),
         );
-        final text = tester.widget<Text>(find.text('LIST: refused'));
+        expect(find.textContaining('Next update'), findsNothing);
+        final text = tester.widget<Text>(
+          find.text("Couldn't load KTBW N0Q.  Details"),
+        );
         expect(text.style?.color, kInfoErrorColor);
       },
     );
@@ -802,7 +808,11 @@ void main() {
       await send(tester, update(nextCheck: now + 60, offline: true));
       config.value = config.value.copyWith(showSite: true);
       await tester.pump();
-      expect(find.text('Next update 01:00\noffline (cached)'), findsOneWidget);
+      expect(find.text('Next update 01:00'), findsOneWidget);
+      expect(
+        find.textContaining("Couldn't reach the radar server."),
+        findsOneWidget,
+      );
     });
 
     test('countdown format', () {

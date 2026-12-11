@@ -3094,6 +3094,22 @@ impl SseDecode for Vec<crate::api::web_live::WebFrameMeta> {
     }
 }
 
+impl SseDecode for crate::api::live::LiveErrorKind {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::live::LiveErrorKind::Invalid,
+            1 => crate::api::live::LiveErrorKind::NoFrames,
+            2 => crate::api::live::LiveErrorKind::Missing,
+            3 => crate::api::live::LiveErrorKind::BadData,
+            4 => crate::api::live::LiveErrorKind::Unreachable,
+            5 => crate::api::live::LiveErrorKind::Storage,
+            _ => unreachable!("Invalid variant for LiveErrorKind: {}", inner),
+        };
+    }
+}
+
 impl SseDecode for crate::api::live::LiveFrameInfo {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -3141,6 +3157,7 @@ impl SseDecode for crate::api::live::LiveUpdate {
         let mut var_nextCheckEpoch = <i64>::sse_decode(deserializer);
         let mut var_offline = <bool>::sse_decode(deserializer);
         let mut var_error = <Option<String>>::sse_decode(deserializer);
+        let mut var_errorKind = <Option<crate::api::live::LiveErrorKind>>::sse_decode(deserializer);
         let mut var_transport = <String>::sse_decode(deserializer);
         let mut var_transportFallback = <bool>::sse_decode(deserializer);
         let mut var_noFrames = <bool>::sse_decode(deserializer);
@@ -3153,6 +3170,7 @@ impl SseDecode for crate::api::live::LiveUpdate {
             next_check_epoch: var_nextCheckEpoch,
             offline: var_offline,
             error: var_error,
+            error_kind: var_errorKind,
             transport: var_transport,
             transport_fallback: var_transportFallback,
             no_frames: var_noFrames,
@@ -3266,6 +3284,17 @@ impl SseDecode for Option<crate::api::annotation::Legend> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<crate::api::annotation::Legend>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::live::LiveErrorKind> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::live::LiveErrorKind>::sse_decode(deserializer));
         } else {
             return None;
         }
@@ -4488,6 +4517,31 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::annotation::LegendTick>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::live::LiveErrorKind {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Invalid => 0.into_dart(),
+            Self::NoFrames => 1.into_dart(),
+            Self::Missing => 2.into_dart(),
+            Self::BadData => 3.into_dart(),
+            Self::Unreachable => 4.into_dart(),
+            Self::Storage => 5.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::live::LiveErrorKind
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::live::LiveErrorKind>
+    for crate::api::live::LiveErrorKind
+{
+    fn into_into_dart(self) -> crate::api::live::LiveErrorKind {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::live::LiveFrameInfo {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -4547,6 +4601,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::live::LiveUpdate {
             self.next_check_epoch.into_into_dart().into_dart(),
             self.offline.into_into_dart().into_dart(),
             self.error.into_into_dart().into_dart(),
+            self.error_kind.into_into_dart().into_dart(),
             self.transport.into_into_dart().into_dart(),
             self.transport_fallback.into_into_dart().into_dart(),
             self.no_frames.into_into_dart().into_dart(),
@@ -5821,6 +5876,26 @@ impl SseEncode for Vec<crate::api::web_live::WebFrameMeta> {
     }
 }
 
+impl SseEncode for crate::api::live::LiveErrorKind {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::live::LiveErrorKind::Invalid => 0,
+                crate::api::live::LiveErrorKind::NoFrames => 1,
+                crate::api::live::LiveErrorKind::Missing => 2,
+                crate::api::live::LiveErrorKind::BadData => 3,
+                crate::api::live::LiveErrorKind::Unreachable => 4,
+                crate::api::live::LiveErrorKind::Storage => 5,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
 impl SseEncode for crate::api::live::LiveFrameInfo {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -5854,6 +5929,7 @@ impl SseEncode for crate::api::live::LiveUpdate {
         <i64>::sse_encode(self.next_check_epoch, serializer);
         <bool>::sse_encode(self.offline, serializer);
         <Option<String>>::sse_encode(self.error, serializer);
+        <Option<crate::api::live::LiveErrorKind>>::sse_encode(self.error_kind, serializer);
         <String>::sse_encode(self.transport, serializer);
         <bool>::sse_encode(self.transport_fallback, serializer);
         <bool>::sse_encode(self.no_frames, serializer);
@@ -5956,6 +6032,16 @@ impl SseEncode for Option<crate::api::annotation::Legend> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <crate::api::annotation::Legend>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::live::LiveErrorKind> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::live::LiveErrorKind>::sse_encode(value, serializer);
         }
     }
 }

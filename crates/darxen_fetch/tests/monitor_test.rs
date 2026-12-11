@@ -15,7 +15,7 @@ use std::{
 use chrono::{DateTime, TimeDelta, Utc};
 use darxen_core::radar::wmo::frame;
 use darxen_fetch::{
-    remote::FakeRemote, CacheConfig, MonitorConfig, MonitorUpdate, PollSchedule, RadarCache, RadarMonitor, SourceId,
+    remote::FakeRemote, CacheConfig, FetchErrorKind, MonitorConfig, MonitorUpdate, PollSchedule, RadarCache, RadarMonitor, SourceId,
 };
 
 const TIMEOUT: Duration = Duration::from_secs(10);
@@ -135,6 +135,7 @@ fn the_first_update_comes_from_the_cache_alone() {
     assert_eq!(scans(&first), env.last_scans(3), "whatever was cached");
     assert_eq!(first.new_frames, 0);
     assert!(!first.offline && first.errors.is_empty());
+    assert_eq!(first.error_kind, None);
     assert!(first.listed_at.is_some(), "the earlier sync's listing time");
 
     // Then the first real poll fills the window.
@@ -197,6 +198,7 @@ fn backfill_new_scans_resizing_offline_and_stop() {
     let (update, _) = next(&rx);
     assert!(update.offline);
     assert_eq!(update.errors.len(), 1, "{:?}", update.errors);
+    assert_eq!(update.error_kind, Some(FetchErrorKind::Unreachable));
     assert_eq!(scans(&update), env.last_scans(4));
 
     // Stopping joins promptly and closes the connection.
