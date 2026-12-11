@@ -1,15 +1,157 @@
 
 # Ready to implement
 
+These three are the cleanup before open testing (the Play release path, step 6). Do them in this order.
+
+## Frame-load errors: a short message, with details to copy
+
+**Goal.** When a scan, a switch or a whole source fails to load, show a short message in plain words, and put the technical text behind a "Details" tap, where it can be selected and copied. Today the raw error chain is printed in the corner in red (`KTBW Reflectivity: list SI.ktbw: …; …`), and it can't be selected. Testers will send us these, so the details have to be easy to grab.
+
+**Where errors show today.** All come from `LiveUpdate.error`, a `; `-joined string, or from the stream's own error:
+- `RadarSourceController.status` (`app/lib/widgets/radar_source_controller.dart`): `'$name: $error'` while switching, drawn as a red `InfoBlock` or `NoticeLine`;
+- `_LiveMessage` (`app/lib/widgets/live_radar.dart`): before the first frame;
+- the info overlay (`radar_info_overlay.dart`, around line 1144): when there are no frames;
+- `RadarView` (`radar_view.dart`): `'Radar load failed: $error'`, for a file that fails to decode;
+- the web watcher (`app/lib/src/web_live_watch.dart`) builds the same `error` string from its `_Failure`s.
+
+**Technical design.**
+- **Classify errors where they're made, not by parsing strings.**
+  - `darxen_fetch`: add `FetchError::kind() -> FetchErrorKind`, an enum:
+    - `Unreachable` (`Remote`);
+    - `Missing`;
+    - `BadData` (`InvalidFrame`);
+    - `NoFrames`;
+    - `Storage` (`Io`);
+    - `Invalid` (`InvalidSite`/`InvalidProduct`/`InvalidUri`).
+  - `MonitorUpdate` (`crates/darxen_fetch/src/monitor.rs`) keeps `errors: Vec<String>` for the details, and gains `error_kind: Option<FetchErrorKind>`: the most serious kind in this poll. A suggested order is `Storage` > `BadData` > `Unreachable` > `Missing` > `NoFrames` > `Invalid`; use whichever order reads best.
+  - The bridge's `LiveUpdate` (`app/rust/src/api/live.rs`) gains `error_kind: Option<LiveErrorKind>` (a mirrored enum); regenerate the bindings.
+  - The web watcher sets the same kind from its `_Failure`s: `isRemote` → `unreachable`, `invalid` → `badData`.
+- **The wording comes from one pure Dart function,** `frameErrorMessage({kind, offline, hasFrames, site, product})`, beside `status` or in a small `frame_errors.dart`. For example:
+  - unreachable, with frames: "Couldn't reach the radar server. Showing saved scans."
+  - unreachable, no frames: "Couldn't reach the radar server. Check your connection."
+  - missing, or a single bad scan while the others load: no message. It's routine, and the loop skips that frame.
+  - bad data in every frame: "This radar's data couldn't be read."
+  - storage: "Couldn't save radar data on this device."
+  - no frames: keep today's "No recent scans" lines.
+  - anything else: "Couldn't load KTBW Reflectivity."
+- **The details sheet.** Tapping the red line opens a sheet titled with the short message: `showModalBottomSheet` on phones, a dialog when wide, like `site_notice.dart`. It has:
+  - a `SelectableText` block in the mono font with:
+    - the full error chain;
+    - the site and product, and the live URI;
+    - the transport (`HTTPS`/`FTP`, and whether it was a fallback) and the last listing time;
+    - the app version and commit (`PackageInfo` and `DARXEN_COMMIT`, as on the About screen);
+  - a **Copy** button (`Clipboard.setData`), which shows a "Copied" SnackBar.
+
+  Build the text in a pure function, `frameErrorReport(...)`, so it can be tested.
+- **The red line keeps its place and colour.** It gets a trailing "Details" affordance and becomes a button for screen readers (`Semantics(button: true)`), with a hit area of at least 48 dp.
+- **Car HUD:** no sheet. Show only the short message, which can be read at a glance; the car can't copy anyway.
+- **`RadarView`'s decode failure** goes through the same widget, with kind `badData`.
+
+**Verification.**
+- Rust unit tests:
+  - `FetchError::kind()` for every variant;
+  - `MonitorUpdate.error_kind` picks the most serious kind.
+- Dart unit tests:
+  - `frameErrorMessage`: each kind, with and without frames;
+  - `frameErrorReport`: has the chain, the URI, the transport and the version.
+- A widget test:
+  - a controller in a failed switch shows the short line;
+  - tapping it opens the sheet;
+  - Copy puts the report on the clipboard (mock `SystemChannels.platform`).
+- By hand:
+  - On the phone in airplane mode, with a radar open: the line says "Couldn't reach the radar server. Showing saved scans.", and Details shows the error chain.
+  - With `DARXEN_TRANSPORT=ftp` and FTP blocked: the details say FTP.
+  - On the web, with the proxy unreachable (DevTools offline): the same short line.
+
+## Back gesture and screen edges (targetSdk 36)
+
+**Goal.** Android enforces two behaviours for apps that target API 35+. Check both, and fix them where needed, before a wider audience sees the app:
+- the app is drawn edge to edge, with nothing hidden under the system bars or cutouts;
+- predictive back works.
+
+**Today.**
+- **Insets:**
+  - `AppFrame` (`app/lib/main.dart`) wraps the whole app in one `SafeArea`, with transparent bars and light icons.
+  - That meets the rule, since nothing is under the bars.
+  - But the map stops at the bars too, which leaves dark strips.
+- **Back:**
+  - The manifest has no `android:enableOnBackInvokedCallback`.
+  - At targetSdk 36 on Android 16, predictive back is on anyway, and `onBackPressed` is no longer called.
+- **The radar chooser:** when it can't be dismissed (first run, opened from the welcome card), it handles back differently on wide and narrow screens:
+  - the dialog (wide screens) has `PopScope(canPop: dismissible)`, which blocks back;
+  - the bottom sheet (phones) only sets `isDismissible`/`enableDrag`, and neither stops system back.
+
+**Technical design.**
+- **Predictive back:**
+  - Add `android:enableOnBackInvokedCallback="true"` to `<application>` in `app/android/app/src/main/AndroidManifest.xml`, so Android 13–15 behave like 16.
+  - Set `MaterialApp.theme.pageTransitionsTheme` to use `PredictiveBackPageTransitionsBuilder` on Android, so the About page and the license pages follow the back gesture.
+  - At the root (the radar), back leaves the app, with the system's back-to-home animation. Nothing at the root may block back.
+  - Sheets and dialogs close on back: the chooser, storm details, warning details, the site notice and the error details.
+  - The first-run chooser: back closes it and returns to the welcome card, in both the sheet and the dialog. Remove the `PopScope` rather than trapping the user.
+- **Edge to edge:** draw the map under the status and navigation bars, and keep the controls inset.
+  - Move the `SafeArea` from `AppFrame` to the overlays: the product toolbar, the loop bar, the info boxes, the welcome card and the corner text. The map (`RadarViewport` / the national map) fills the whole window.
+  - Use `MediaQuery.viewPaddingOf` for the bars, and `MediaQuery.paddingOf` where the keyboard matters (the chooser's search field).
+  - In landscape, the cutout and the 3-button navigation bar can be on the left or the right; the overlays must follow them.
+  - Label placement's keep-out regions move with the inset toolbar. (The Known issue about labels under the toolbar is the same problem.)
+  - Gesture navigation: a map pan that starts in the bottom gesture area belongs to the system. Nothing needs doing as long as the loop bar is inset, but check that scrubbing the loop bar doesn't trigger the home gesture.
+  - The car (`car_app.dart`) keeps its own layout: it's a virtual display without system bars.
+- **Small screens:** at 360×640 dp with the largest system font, the toolbar's compact layout and the stacked bottom blocks (b210759) still fit with the insets applied.
+
+**Verification.**
+- Widget tests:
+  - With `MediaQuery` padding of 24 top, 48 bottom and 32 left (a landscape cutout), the toolbar, loop bar and corner text sit inside the padding, and the map fills the whole window.
+  - System back (`tester.binding.handlePopRoute()`) closes an open sheet. With nothing open, back isn't handled (the app would exit).
+- On the emulator, which is now available, and on the phone:
+  - **Android 16 with gesture navigation:** on the About page, a back swipe shows the radar peeking out behind it; on the radar, it shows the back-to-home animation; on the chooser, it closes it.
+  - **3-button navigation, portrait and landscape:** use an AVD with a display cutout (a Pixel with a punch hole, or "Display cutout: corner" in developer options). No control is under a bar or the cutout, and the map runs under the bars.
+  - **A small phone AVD** (360×640 dp), with Settings → Display → Font size at its largest.
+  - **A tablet AVD** (Pixel Tablet), in both orientations.
+- Take one screenshot of each for the PR.
+
+## "My location" map button: opt back in to location
+
+**Goal.** Fix the Known issue: once a remembered radar opens, there's no way to turn location on again.
+- "Use my location" is only on the first-run welcome card.
+- `G` only recentres on a location the app already has.
+
+Public testers who said no at first would be stuck. This spec replaces that Known issues line, removed in the same edit (as is the frame-load errors line, replaced by the first spec).
+
+**Technical design.**
+- **The button:**
+  - round, with `Icons.my_location`, or `Icons.location_disabled` when location is off or blocked;
+  - `Key('myLocation')`;
+  - at the map's bottom-right, above the loop bar, inside the insets from "Back gesture and screen edges";
+  - hidden when the platform has no location service (`LocationService` is null, as on Linux without a provider).
+- **On tap**, through `LocationService` (`app/lib/src/location_service.dart`):
+  - **With a location:** recentre, like `G`.
+  - **No location yet, permission `denied` or never asked:** call `request()`. If that returns `granted`:
+    - remember the opt-in (`v1.locationOptIn` in `AppPrefs`);
+    - start getting the location and show the dot;
+    - don't switch radars on its own. If the nearest radar is a different site, offer it through the nearest-radar suggestion the app already has (the `v1.dismissedSuggestion` logic).
+  - **Permission `deniedForever`** (Android's "Don't ask again", or the browser has blocked the site): show a SnackBar.
+    - Android: "Location is off for Darxen. Turn it on in Settings.", with a **Settings** action (Geolocator's `openAppSettings()`).
+    - Web: "Location is blocked for this site. Allow it from the address bar."
+- `G` does the same as the button, so the keyboard path matches.
+- The welcome card's "Use my location" calls the same code.
+- **Car:** no button; the car follows the phone's setting.
+
+**Verification.**
+- Widget tests with a fake `LocationService`:
+  - with a location, a tap recentres;
+  - denied → `request()` → granted shows the dot and saves the opt-in;
+  - `deniedForever` shows the SnackBar, with the right text for each platform.
+- By hand:
+  - **Android, first refusal:** say no at first run, pick a radar, then tap the button. Android asks again.
+  - **Android, "Don't allow" twice:** tap the button. The SnackBar appears, and its Settings action opens the app's settings page.
+  - **Web, in Firefox:** block location for the site, then tap. The blocked message appears.
+
 # Planning
 
 ## Known issues
 
 Misc:
  * loading darxen.org for the first time shows a confusing blank screen before the map loads
- * frame load errors aren't copy/pastable, and the UX is rough. Show a short human-readable message (e.g. "Couldn't reach the radar server, showing cached data") with the technical details (error chain, URI, site/product, transport) behind a "Details" expander, as selectable text with a copy button.
  * site names (and other map labels) can render under the product selector toolbar when they're near the top of the map view. Treat the toolbar (and the other overlay corners) as keep-out regions in label placement, or inset the label area.
- * once a remembered radar opens there's no way to opt back in to location: "Use my location" is only on the first-run welcome card, and `G` only recentres an existing fix. After saying no to the browser's prompt (the web asks once per load until the grant is permanent or refused), the user is stuck, and Firefox's site-permissions panel lists location only after the site has asked. Add a "My location" map button: with a fix it recentres (like `G`); without one it calls `request()` (opting back in) and shows the dot; when the browser has blocked the site it says so ("Location is blocked for this site; allow it from the address bar").
 
 ## New features
 
@@ -74,9 +216,10 @@ TODO:
       - **16 KB pages.** The 64-bit native libs are 16 KB-aligned; the 32-bit `armeabi-v7a` `libdarxen_bridge.so` is 4 KB, which Play allows (its 16 KB rule is for 64-bit code).
    3. **Must-haves before testers.**
       - The About screen and license notices: done (ROADMAPPED: "About screen and open-source license notices"). Checked on the phone and the web.
-      - The frame-load error UX from Known issues.
-      - A check of edge-to-edge insets and predictive back, both enforced at targetSdk 35+ (the toolbar and loop bar against the status and gesture bars).
-      - A run on a small phone and on a tablet.
+      - The three specs in Ready to implement:
+        - frame-load errors with copyable details;
+        - back gesture and screen edges, which includes the small-phone and tablet runs, now on the emulator;
+        - the "My location" button, so testers who said no to location can opt back in.
    4. **Policy forms.**
       - **Privacy policy URL** (required for every app): `https://darxen.org/privacy`. The "darxen.org: a static site with the privacy policy" spec in Ready to implement covers it. The draft text is `docs/store/privacy-policy.md`. Play's User Data policy wants the policy to name the entity shown as the developer on the store listing. Once the Play Console developer name is set (it can be "Darxen" rather than a personal name), add a line such as "Darxen is published on Google Play by <that name>."
       - **Data safety:** "no data collected or shared", because location isn't sent off the device, precise or not. Warning notifications keep this true: they're checked on the device.
@@ -100,6 +243,13 @@ TODO:
    6. **Tracks.**
       - **Internal testing.** Both flavours in one release: phone (versionCode 10) and auto (11). Testers get the auto build, since it has the higher versionCode. Internal testing is the quickest way to get Darxen into a real car (Known issues). Android Auto has no dedicated track: the auto bundle goes on the normal (mobile) internal testing track, and adding the Android Auto form factor (step 7) asks for an Android Auto bundle on a testing track. Don't add "Android Automotive OS": that's Android built into cars, needs `android.hardware.type.automotive`, and its dedicated-track choice is permanent.
       - **Closed testing.** The *phone* flavour, run for the 14 days if the account needs it.
+      - **Open testing (the public beta).** The *phone* flavour only.
+        - Open testing has a blocking car review, so the auto flavour can't go there until it passes. Internal testers keep getting auto (versionCode 11).
+        - Anyone can join from the store listing ("Join the beta"), and new builds reach them before production.
+        - It needs the full store listing, the policy forms and a Play review, the same as production.
+        - Set a tester limit if wanted (at least 1,000), and turn on private feedback, which arrives through the Console.
+        - Before opening it: the three specs in Ready to implement (step 3).
+        - Each release goes internal → open testing → production, promoting the same build each time.
       - **Production.** The *phone* flavour, starting with a staged rollout. Before switching, read the pre-launch report: Play's automatic crawl on real devices, with crashes, ANRs and accessibility findings.
    7. **Android Auto.**
       - **Opt in:** Play Console → Advanced settings → Form factors → Add form factor → Android Auto.
