@@ -169,6 +169,7 @@ class DarxenApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Darxen',
+      theme: darxenTheme,
       home: AppFrame(
         child: RadarHome(
           source: radarFile,
@@ -184,10 +185,23 @@ class DarxenApp extends StatelessWidget {
   }
 }
 
-/// The app's window: a dark page that keeps [child] clear of the system's
-/// status and navigation bars (and display cutouts). Android 15 draws every
-/// app edge to edge, under those bars; the bars themselves get light icons
-/// over the dark background.
+/// The phone app's theme: pages (About, the licenses) follow Android's
+/// predictive back gesture, the page behind peeking out as it's dragged.
+final darxenTheme = ThemeData(
+  pageTransitionsTheme: PageTransitionsTheme(
+    builders: {
+      ...const PageTransitionsTheme().builders,
+      TargetPlatform.android: const PredictiveBackPageTransitionsBuilder(),
+    },
+  ),
+);
+
+/// The app's window: a dark page drawn edge to edge, under the system's
+/// status and navigation bars (Android 15+ always draws apps that way). The
+/// bars are transparent with light icons; [child] lays out against
+/// `MediaQuery.paddingOf`, so the toolbar and loop bar paint under them and
+/// keep their controls clear ([SystemBarBackdrop]), and the map fills the
+/// window.
 class AppFrame extends StatelessWidget {
   const AppFrame({super.key, required this.child});
 
@@ -200,13 +214,13 @@ class AppFrame extends StatelessWidget {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light.copyWith(
         statusBarColor: const Color(0x00000000),
-        systemNavigationBarColor: background,
+        systemNavigationBarColor: const Color(0x00000000),
         systemNavigationBarIconBrightness: Brightness.light,
+        // The bars sit over the toolbar and loop bar, dark already: no scrim.
+        systemNavigationBarContrastEnforced: false,
+        systemStatusBarContrastEnforced: false,
       ),
-      child: Scaffold(
-        backgroundColor: background,
-        body: SafeArea(child: child),
-      ),
+      child: Scaffold(backgroundColor: background, body: child),
     );
   }
 }
@@ -443,56 +457,58 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
                   return _keys(
                     ProductShortcuts(
                       controller: sources,
-                      child: Column(
-                        children: [
-                          ProductToolbar(
-                            controller: sources,
-                            onChooseRadar: chooser,
-                          ),
-                          if (suggestion != null)
-                            SiteSwitchBanner(
-                              icao: suggestion.icao,
-                              km: suggestion.km,
-                              onSwitch: startup.acceptSuggestion,
-                              onDismiss: startup.dismissSuggestion,
+                      child: ToolbarLayout(
+                        toolbar: ProductToolbar(
+                          controller: sources,
+                          onChooseRadar: chooser,
+                        ),
+                        banner: suggestion == null
+                            ? null
+                            : SiteSwitchBanner(
+                                icao: suggestion.icao,
+                                km: suggestion.km,
+                                onSwitch: startup.acceptSuggestion,
+                                onDismiss: startup.dismissSuggestion,
+                              ),
+                        body: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            MapViewHandoffScope(
+                              handoff: _handoff,
+                              child: LiveRadarViewport(
+                                key: const ValueKey('live'),
+                                controller: active,
+                                config: widget.config,
+                                sourceController: sources,
+                              ),
                             ),
-                          Expanded(
-                            child: Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                MapViewHandoffScope(
-                                  handoff: _handoff,
-                                  child: LiveRadarViewport(
-                                    key: const ValueKey('live'),
-                                    controller: active,
-                                    config: widget.config,
-                                    sourceController: sources,
+                            if (switched != null)
+                              Positioned(
+                                left: 0,
+                                right: 0,
+                                bottom:
+                                    kLoopBarHeight +
+                                    16 +
+                                    MediaQuery.paddingOf(context).bottom,
+                                child: Center(
+                                  child: AutoSwitchToast(
+                                    key: ValueKey('toast-${switched.to}'),
+                                    icao: switched.to,
+                                    onUndo: startup.undoAutoSwitch,
+                                    onTimeout: startup.dismissAutoSwitch,
                                   ),
                                 ),
-                                if (switched != null)
-                                  Positioned(
-                                    left: 0,
-                                    right: 0,
-                                    bottom: kLoopBarHeight + 16,
-                                    child: Center(
-                                      child: AutoSwitchToast(
-                                        key: ValueKey('toast-${switched.to}'),
-                                        icao: switched.to,
-                                        onUndo: startup.undoAutoSwitch,
-                                        onTimeout: startup.dismissAutoSwitch,
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ],
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   );
                 }
                 final path = sources.filePath;
                 if (path != null) {
+                  // No toolbar to take the status bar: the overlay corners
+                  // keep clear of it themselves ([InfoInsets.of]).
                   return FileRadarHome(
                     path: path,
                     config: widget.config,
@@ -507,58 +523,63 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
                       controller: sources,
                       child: Focus(
                         autofocus: true,
-                        child: Column(
-                          children: [
-                            ProductToolbar(
-                              controller: sources,
-                              onChooseRadar: chooser,
-                            ),
-                            Expanded(
-                              child: NationalMapView(
-                                key: _nationalKey,
-                                controller: _nationalView,
-                                siteLookup:
-                                    widget.siteLookup ?? const FfiSiteLookup(),
-                                children: [
-                                  if (startup.showWelcome)
-                                    WelcomeCard(
-                                      locationAvailable:
-                                          startup.locationAvailable,
-                                      locating: startup.locating,
-                                      message: startup.welcomeMessage,
-                                      onUseLocation: _useMyLocation,
-                                      onChoose: openChooser,
-                                    ),
-                                  Positioned(
-                                    right: kInfoMargin,
-                                    bottom: kInfoMargin,
-                                    child: SwitchStatusLine(
-                                      controller: sources,
-                                      child: const SizedBox.shrink(),
-                                    ),
+                        child: ToolbarLayout(
+                          toolbar: ProductToolbar(
+                            controller: sources,
+                            onChooseRadar: chooser,
+                          ),
+                          body: NationalMapView(
+                            key: _nationalKey,
+                            controller: _nationalView,
+                            siteLookup:
+                                widget.siteLookup ?? const FfiSiteLookup(),
+                            children: [
+                              if (startup.showWelcome)
+                                SafeArea(
+                                  top: false,
+                                  child: WelcomeCard(
+                                    locationAvailable:
+                                        startup.locationAvailable,
+                                    locating: startup.locating,
+                                    message: startup.welcomeMessage,
+                                    onUseLocation: _useMyLocation,
+                                    onChoose: openChooser,
                                   ),
-                                ],
+                                ),
+                              Positioned(
+                                right:
+                                    kInfoMargin +
+                                    MediaQuery.paddingOf(context).right,
+                                bottom:
+                                    kInfoMargin +
+                                    MediaQuery.paddingOf(context).bottom,
+                                child: SwitchStatusLine(
+                                  controller: sources,
+                                  child: const SizedBox.shrink(),
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   );
                 }
                 final uri = sources.activeUri ?? '';
-                return Center(
-                  child: FrameErrorLine(
-                    error: FrameError(
-                      message: frameErrorMessage(
+                return SafeArea(
+                  child: Center(
+                    child: FrameErrorLine(
+                      error: FrameError(
+                        message: frameErrorMessage(
+                          kind: LiveErrorKind.invalid,
+                          offline: false,
+                          hasFrames: false,
+                          name: liveSourceLabel(uri),
+                        )!,
+                        detail: '${sources.error}',
                         kind: LiveErrorKind.invalid,
-                        offline: false,
-                        hasFrames: false,
-                        name: liveSourceLabel(uri),
-                      )!,
-                      detail: '${sources.error}',
-                      kind: LiveErrorKind.invalid,
-                      uri: uri,
+                        uri: uri,
+                      ),
                     ),
                   ),
                 );

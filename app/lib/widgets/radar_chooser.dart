@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -345,13 +346,22 @@ Future<String?> showRadarChooser(
       isDismissible: dismissible,
       enableDrag: dismissible,
       backgroundColor: const Color(0xFF181C20),
-      builder: (context) => Theme(
-        data: theme,
-        child: SizedBox(
-          height: MediaQuery.sizeOf(context).height * 0.9,
-          child: panel(context),
-        ),
-      ),
+      builder: (context) {
+        // The keyboard (the search field) pushes the sheet up and shortens
+        // it, so the list's end stays reachable.
+        final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+        final height = MediaQuery.sizeOf(context).height * 0.9 - keyboard;
+        return Theme(
+          data: theme,
+          child: Padding(
+            padding: EdgeInsets.only(bottom: keyboard),
+            child: SizedBox(
+              height: math.max(height, 160),
+              child: panel(context),
+            ),
+          ),
+        );
+      },
     );
   }
   return showDialog<String>(
@@ -363,7 +373,7 @@ Future<String?> showRadarChooser(
         backgroundColor: const Color(0xFF181C20),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480, maxHeight: 560),
-          child: PopScope(canPop: dismissible, child: panel(context)),
+          child: panel(context),
         ),
       ),
     ),

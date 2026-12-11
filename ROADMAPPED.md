@@ -1,6 +1,68 @@
 
 # Completed
 
+## Back gesture and screen edges (targetSdk 36)
+
+**Goal.** Android enforces two behaviours for apps that target API 35+. Check both, and fix them where needed, before a wider audience sees the app:
+- the app is drawn edge to edge, with nothing hidden under the system bars or cutouts;
+- predictive back works.
+
+**Today.**
+- **Insets:**
+  - `AppFrame` (`app/lib/main.dart`) wraps the whole app in one `SafeArea`, with transparent bars and light icons.
+  - That meets the rule, since nothing is under the bars.
+  - But the map stops at the bars too, which leaves dark strips.
+- **Back:**
+  - The manifest has no `android:enableOnBackInvokedCallback`.
+  - At targetSdk 36 on Android 16, predictive back is on anyway, and `onBackPressed` is no longer called.
+- **The radar chooser:** when it can't be dismissed (first run, opened from the welcome card), it handles back differently on wide and narrow screens:
+  - the dialog (wide screens) has `PopScope(canPop: dismissible)`, which blocks back;
+  - the bottom sheet (phones) only sets `isDismissible`/`enableDrag`, and neither stops system back.
+
+**Technical design.**
+- **Predictive back:**
+  - Add `android:enableOnBackInvokedCallback="true"` to `<application>` in `app/android/app/src/main/AndroidManifest.xml`, so Android 13–15 behave like 16.
+  - Set `MaterialApp.theme.pageTransitionsTheme` to use `PredictiveBackPageTransitionsBuilder` on Android, so the About page and the license pages follow the back gesture.
+  - At the root (the radar), back leaves the app, with the system's back-to-home animation. Nothing at the root may block back.
+  - Sheets and dialogs close on back: the chooser, storm details, warning details, the site notice and the error details.
+  - The first-run chooser: back closes it and returns to the welcome card, in both the sheet and the dialog. Remove the `PopScope` rather than trapping the user.
+- **Edge to edge:** draw the map under the status and navigation bars, and keep the controls inset.
+  - Move the `SafeArea` from `AppFrame` to the overlays: the product toolbar, the loop bar, the info boxes, the welcome card and the corner text. The map (`RadarViewport` / the national map) fills the whole window.
+  - Use `MediaQuery.viewPaddingOf` for the bars, and `MediaQuery.paddingOf` where the keyboard matters (the chooser's search field).
+  - In landscape, the cutout and the 3-button navigation bar can be on the left or the right; the overlays must follow them.
+  - Label placement's keep-out regions move with the inset toolbar. (The Known issue about labels under the toolbar is the same problem.)
+  - Gesture navigation: a map pan that starts in the bottom gesture area belongs to the system. Nothing needs doing as long as the loop bar is inset, but check that scrubbing the loop bar doesn't trigger the home gesture.
+  - The car (`car_app.dart`) keeps its own layout: it's a virtual display without system bars.
+- **Small screens:** at 360×640 dp with the largest system font, the toolbar's compact layout and the stacked bottom blocks (b210759) still fit with the insets applied.
+
+**Verification.**
+- Widget tests:
+  - With `MediaQuery` padding of 24 top, 48 bottom and 32 left (a landscape cutout), the toolbar, loop bar and corner text sit inside the padding, and the map fills the whole window.
+  - System back (`tester.binding.handlePopRoute()`) closes an open sheet. With nothing open, back isn't handled (the app would exit).
+- On the emulator, which is now available, and on the phone:
+  - **Android 16 with gesture navigation:** on the About page, a back swipe shows the radar peeking out behind it; on the radar, it shows the back-to-home animation; on the chooser, it closes it.
+  - **3-button navigation, portrait and landscape:** use an AVD with a display cutout (a Pixel with a punch hole, or "Display cutout: corner" in developer options). No control is under a bar or the cutout, and the map runs under the bars.
+  - **A small phone AVD** (360×640 dp), with Settings → Display → Font size at its largest.
+  - **A tablet AVD** (Pixel Tablet), in both orientations.
+- Take one screenshot of each for the PR.
+
+**Done (2026-12-10).**
+- **Predictive back:** `android:enableOnBackInvokedCallback="true"`; `darxenTheme` (main.dart) uses `PredictiveBackPageTransitionsBuilder` on Android; the chooser's `PopScope` is gone, so back closes the first-run chooser (sheet or dialog) and returns to the welcome card. Nothing at the root handles back.
+- **Edge to edge:** `AppFrame` has no `SafeArea`, and both system bars are transparent with no contrast scrim.
+  - Where it differs from the spec: the toolbar and the loop bar are docked, opaque bars above and below the map, not over it. So instead of the map running under the status and navigation bars, those bars' colours do: `SystemBarBackdrop` (loop_control_bar.dart) paints the bar's colour under the system bar on its edge and under the side insets, and insets the controls. The map runs under the side insets (a landscape cutout, 3-button navigation on the side), and under the bottom bar where nothing is docked (the national map, a single file).
+  - `ToolbarLayout` (product_toolbar.dart) puts the banner and the map below the toolbar without the top inset; `RadarLoopView` removes the bottom inset above its loop bar.
+  - `InfoInsets.of` now also returns at least `MediaQuery.paddingOf`, so the overlay corners keep clear of whatever system insets are left, on every screen; the car's own insets still count where they're larger.
+  - The welcome card, the national map's status line and the auto-switch toast follow the insets; the banner keeps clear of the side insets.
+  - The label keep-out: unchanged, since the toolbar isn't over the map. The Known issue about labels under the toolbar stays open.
+- **The chooser's sheet** shortens above the keyboard (`MediaQuery.viewInsetsOf`), so the list's end stays reachable.
+- **Tests:** `app_frame_test.dart` (edge to edge; the toolbar, loop bar and map with a 24/48/32 inset; the overlay insets; back closing a sheet and not handled with none; the page transitions), and a chooser test for back on first launch.
+- **Checked by hand:**
+  - Pixel 6, 3-button navigation: portrait, and both landscapes (the navigation bar on either side, the cutout).
+  - Pixel 6, gesture navigation: the About page follows a held back swipe with the radar peeking out; the radar shows the back-to-home preview; the chooser closes on back (after the keyboard).
+  - Emulator at 360×640 dp with font scale 2.0: the compact toolbar and the stacked bottom blocks fit.
+  - Emulator at 800×1280 dp (a tablet size), both orientations: the loop bar sits above the taskbar.
+  - Not checked: a punch-hole cutout in portrait on the emulator (the Pixel 6's own is checked), or a Pixel Tablet AVD itself (the emulator was resized instead).
+
 ## Frame-load errors: a short message, with details to copy
 
 **Goal.** When a scan, a switch or a whole source fails to load, show a short message in plain words, and put the technical text behind a "Details" tap, where it can be selected and copied. Today the raw error chain is printed in the corner in red (`KTBW Reflectivity: list SI.ktbw: …; …`), and it can't be selected. Testers will send us these, so the details have to be easy to grab.

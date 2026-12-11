@@ -770,24 +770,30 @@ class RadarLoopViewState extends State<RadarLoopView> {
         child: Column(
           children: [
             Expanded(
-              child: ListenableBuilder(
-                listenable: widget.source,
-                builder: (context, _) {
-                  final frames = widget.source.frames;
-                  if (frames.isEmpty) return const SizedBox.expand();
-                  return AnnotatedRadarViewport(
-                    filePath: frames[widget.source.selectedIndex].path,
-                    loop: frames,
-                    config: widget.config,
-                    sweeps: sweeps,
-                    onFrame: widget.onFrame,
-                    showSweep: widget.showSweep,
-                    siteIcao: widget.siteIcao?.call(),
-                    bottomRight:
-                        widget.bottomRight?.call(player) ??
-                        LoopStatusLine(player: player),
-                  );
-                },
+              // The bar takes the navigation bar's inset; the map and its
+              // corners above it don't.
+              child: MediaQuery.removePadding(
+                context: context,
+                removeBottom: widget.showControls,
+                child: ListenableBuilder(
+                  listenable: widget.source,
+                  builder: (context, _) {
+                    final frames = widget.source.frames;
+                    if (frames.isEmpty) return const SizedBox.expand();
+                    return AnnotatedRadarViewport(
+                      filePath: frames[widget.source.selectedIndex].path,
+                      loop: frames,
+                      config: widget.config,
+                      sweeps: sweeps,
+                      onFrame: widget.onFrame,
+                      showSweep: widget.showSweep,
+                      siteIcao: widget.siteIcao?.call(),
+                      bottomRight:
+                          widget.bottomRight?.call(player) ??
+                          LoopStatusLine(player: player),
+                    );
+                  },
+                ),
               ),
             ),
             if (widget.showControls)

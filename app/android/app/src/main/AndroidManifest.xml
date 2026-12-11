@@ -5,10 +5,13 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Android Auto's permissions, service and meta-data are in the `auto`
          flavour (src/auto/AndroidManifest.xml). -->
+    <!-- Predictive back (the back-to-home and page peek animations) on
+         Android 13–15 too; 16 has it on for targetSdk 36 anyway. -->
     <application
         android:label="Darxen"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:enableOnBackInvokedCallback="true">
         <activity
             android:name=".MainActivity"
             android:exported="true"

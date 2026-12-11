@@ -5,7 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../src/rust/api/products.dart';
 import 'about_page.dart';
-import 'loop_control_bar.dart' show kLoopBarColor, kLoopBarDivider;
+import 'loop_control_bar.dart'
+    show SystemBarBackdrop, kLoopBarColor, kLoopBarDivider;
 import 'radar_source_controller.dart';
 import 'storm_layers_menu.dart';
 
@@ -104,8 +105,13 @@ class ProductToolbar extends StatelessWidget {
   /// Opens the radar chooser (`/`).
   final VoidCallback? onChooseRadar;
 
+  /// Docked at the top: its colour runs up under the status bar
+  /// ([SystemBarBackdrop]), even with nothing in it.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      SystemBarBackdrop(top: true, child: _bar(context));
+
+  Widget _bar(BuildContext context) {
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
@@ -265,6 +271,41 @@ class AppMenu extends StatelessWidget {
       },
       itemBuilder: (context) => const [
         PopupMenuItem(value: _AppItem.about, child: Text('About Darxen')),
+      ],
+    );
+  }
+}
+
+/// The screen under a [toolbar] docked at the top: an optional [banner]
+/// below it, then [body] filling the rest. The toolbar takes the status
+/// bar's inset (it paints under it, [SystemBarBackdrop]), so the banner
+/// and body lay out without it; the banner keeps clear of side insets.
+class ToolbarLayout extends StatelessWidget {
+  const ToolbarLayout({
+    super.key,
+    required this.toolbar,
+    this.banner,
+    required this.body,
+  });
+
+  final Widget toolbar;
+  final Widget? banner;
+  final Widget body;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget below(Widget child) => MediaQuery.removePadding(
+      context: context,
+      removeTop: true,
+      child: child,
+    );
+    final banner = this.banner;
+    return Column(
+      children: [
+        toolbar,
+        if (banner != null)
+          below(SafeArea(top: false, bottom: false, child: banner)),
+        Expanded(child: below(body)),
       ],
     );
   }

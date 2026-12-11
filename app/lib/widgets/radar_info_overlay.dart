@@ -402,8 +402,9 @@ class _AnnotatedRadarViewportState extends State<AnnotatedRadarViewport> {
   }
 }
 
-/// Keeps the overlay's corner blocks and legend inside part of the map: the
-/// car display's visible area, clear of the host's status bar and controls,
+/// Keeps the overlay's corner blocks and legend inside part of the map (as
+/// well as clear of the system bars, which [of] adds): the car display's
+/// visible area, clear of the host's status bar and controls,
 /// while the map itself still fills the screen.
 ///
 /// The host reports one rectangle, so a card in its top-left corner insets
@@ -415,10 +416,21 @@ class InfoInsets extends InheritedWidget {
 
   final EdgeInsets insets;
 
-  /// The insets above [context]; none by default.
-  static EdgeInsets of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<InfoInsets>()?.insets ??
-      EdgeInsets.zero;
+  /// The insets above [context], and at least the system bars and cutouts
+  /// left there (`MediaQuery.paddingOf`: the window is drawn edge to edge,
+  /// and a docked bar removes the inset it takes).
+  static EdgeInsets of(BuildContext context) {
+    final given =
+        context.dependOnInheritedWidgetOfExactType<InfoInsets>()?.insets ??
+        EdgeInsets.zero;
+    final bars = MediaQuery.paddingOf(context);
+    return EdgeInsets.fromLTRB(
+      math.max(given.left, bars.left),
+      math.max(given.top, bars.top),
+      math.max(given.right, bars.right),
+      math.max(given.bottom, bars.bottom),
+    );
+  }
 
   @override
   bool updateShouldNotify(InfoInsets oldWidget) => insets != oldWidget.insets;

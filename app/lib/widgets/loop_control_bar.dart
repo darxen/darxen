@@ -14,6 +14,40 @@ const kLoopBarHeight = 56.0;
 const kLoopBarColor = Color(0xFF181C20);
 const kLoopBarDivider = Color(0xFF2A3038);
 
+/// A bar docked at the [top] or bottom of the window (the product toolbar,
+/// the loop bar): paints [color] under the system bar on that edge and
+/// under any side insets (a landscape cutout, 3-button navigation), and
+/// keeps [child] clear of them all (`MediaQuery.paddingOf`).
+class SystemBarBackdrop extends StatelessWidget {
+  const SystemBarBackdrop({
+    super.key,
+    required this.top,
+    this.color = kLoopBarColor,
+    required this.child,
+  });
+
+  final bool top;
+  final Color color;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final bars = MediaQuery.paddingOf(context);
+    return ColoredBox(
+      color: color,
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: bars.left,
+          right: bars.right,
+          top: top ? bars.top : 0,
+          bottom: top ? 0 : bars.bottom,
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+
 /// Below this width the bar keeps play/pause and the timeline, and moves
 /// the rest into an overflow menu. The full bar's buttons, end labels and
 /// menus take about 590 dp, so this leaves its timeline at least 170.
@@ -146,66 +180,70 @@ class LoopControlBar extends StatelessWidget {
         final atStart = n < 2 || player.index <= 0;
         final atEnd = n < 2 || player.index >= n - 1;
         // Its own Material: the buttons' ink needs one wherever it is docked.
-        return Material(
-          color: kLoopBarColor,
-          shape: const Border(top: BorderSide(color: kLoopBarDivider)),
-          child: SizedBox(
-            height: kLoopBarHeight,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final compact = constraints.maxWidth < kLoopBarCompactWidth;
-                final timeline = Expanded(
-                  child: n < 2
-                      ? const _EmptyTrack()
-                      : LoopTimeline(
-                          player: player,
-                          config: config,
-                          zoneAt: zoneAt,
-                          showLabels: !compact,
-                        ),
-                );
-                if (compact) {
+        // Under the navigation bar, the bar's colour continues.
+        return SystemBarBackdrop(
+          top: false,
+          child: Material(
+            color: kLoopBarColor,
+            shape: const Border(top: BorderSide(color: kLoopBarDivider)),
+            child: SizedBox(
+              height: kLoopBarHeight,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final compact = constraints.maxWidth < kLoopBarCompactWidth;
+                  final timeline = Expanded(
+                    child: n < 2
+                        ? const _EmptyTrack()
+                        : LoopTimeline(
+                            player: player,
+                            config: config,
+                            zoneAt: zoneAt,
+                            showLabels: !compact,
+                          ),
+                  );
+                  if (compact) {
+                    return Row(
+                      children: [
+                        _PlayButton(player: player, enabled: enabled),
+                        timeline,
+                        _OverflowMenu(player: player, enabled: enabled),
+                      ],
+                    );
+                  }
                   return Row(
                     children: [
+                      _button(
+                        Icons.first_page,
+                        'Oldest (Home)',
+                        atStart ? null : player.first,
+                      ),
+                      _button(
+                        Icons.chevron_left,
+                        'Step back (←)',
+                        atStart ? null : () => player.step(-1),
+                      ),
                       _PlayButton(player: player, enabled: enabled),
+                      _button(
+                        Icons.chevron_right,
+                        'Step forward (→)',
+                        atEnd ? null : () => player.step(1),
+                      ),
+                      _button(
+                        Icons.last_page,
+                        'Newest (End)',
+                        atEnd ? null : player.last,
+                      ),
+                      const SizedBox(width: 8),
                       timeline,
-                      _OverflowMenu(player: player, enabled: enabled),
+                      const SizedBox(width: 8),
+                      SpeedMenu(player: player),
+                      FrameCountMenu(player: player),
+                      if (player.source.isLive) LiveBadge(player: player),
+                      const SizedBox(width: 8),
                     ],
                   );
-                }
-                return Row(
-                  children: [
-                    _button(
-                      Icons.first_page,
-                      'Oldest (Home)',
-                      atStart ? null : player.first,
-                    ),
-                    _button(
-                      Icons.chevron_left,
-                      'Step back (←)',
-                      atStart ? null : () => player.step(-1),
-                    ),
-                    _PlayButton(player: player, enabled: enabled),
-                    _button(
-                      Icons.chevron_right,
-                      'Step forward (→)',
-                      atEnd ? null : () => player.step(1),
-                    ),
-                    _button(
-                      Icons.last_page,
-                      'Newest (End)',
-                      atEnd ? null : player.last,
-                    ),
-                    const SizedBox(width: 8),
-                    timeline,
-                    const SizedBox(width: 8),
-                    SpeedMenu(player: player),
-                    FrameCountMenu(player: player),
-                    if (player.source.isLive) LiveBadge(player: player),
-                    const SizedBox(width: 8),
-                  ],
-                );
-              },
+                },
+              ),
             ),
           ),
         );

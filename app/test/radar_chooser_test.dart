@@ -168,6 +168,39 @@ void main() {
     },
   );
 
+  testWidgets(
+    'on first launch, back closes the chooser, sheet or dialog, with no pick',
+    (tester) async {
+      late BuildContext ctx;
+      addTearDown(tester.view.reset);
+      for (final size in const [Size(400, 800), Size(1000, 800)]) {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Builder(
+              builder: (context) {
+                ctx = context;
+                return const SizedBox.expand();
+              },
+            ),
+          ),
+        );
+        final result = showRadarChooser(
+          ctx,
+          directory: FakeSiteDirectory(),
+          dismissible: false,
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(RadarChooserPanel), findsOneWidget);
+        expect(await tester.binding.handlePopRoute(), isTrue);
+        await tester.pumpAndSettle();
+        expect(find.byType(RadarChooserPanel), findsNothing, reason: '$size');
+        expect(await result, isNull);
+      }
+    },
+  );
+
   test(
     'the location dot sits at the projected fix and its ring scales with zoom',
     () {

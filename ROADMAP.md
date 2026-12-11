@@ -1,52 +1,7 @@
 
 # Ready to implement
 
-These two are the cleanup before open testing (the Play release path, step 6). Do them in this order. (The first of three, frame-load errors with copyable details, is done: ROADMAPPED.)
-
-## Back gesture and screen edges (targetSdk 36)
-
-**Goal.** Android enforces two behaviours for apps that target API 35+. Check both, and fix them where needed, before a wider audience sees the app:
-- the app is drawn edge to edge, with nothing hidden under the system bars or cutouts;
-- predictive back works.
-
-**Today.**
-- **Insets:**
-  - `AppFrame` (`app/lib/main.dart`) wraps the whole app in one `SafeArea`, with transparent bars and light icons.
-  - That meets the rule, since nothing is under the bars.
-  - But the map stops at the bars too, which leaves dark strips.
-- **Back:**
-  - The manifest has no `android:enableOnBackInvokedCallback`.
-  - At targetSdk 36 on Android 16, predictive back is on anyway, and `onBackPressed` is no longer called.
-- **The radar chooser:** when it can't be dismissed (first run, opened from the welcome card), it handles back differently on wide and narrow screens:
-  - the dialog (wide screens) has `PopScope(canPop: dismissible)`, which blocks back;
-  - the bottom sheet (phones) only sets `isDismissible`/`enableDrag`, and neither stops system back.
-
-**Technical design.**
-- **Predictive back:**
-  - Add `android:enableOnBackInvokedCallback="true"` to `<application>` in `app/android/app/src/main/AndroidManifest.xml`, so Android 13–15 behave like 16.
-  - Set `MaterialApp.theme.pageTransitionsTheme` to use `PredictiveBackPageTransitionsBuilder` on Android, so the About page and the license pages follow the back gesture.
-  - At the root (the radar), back leaves the app, with the system's back-to-home animation. Nothing at the root may block back.
-  - Sheets and dialogs close on back: the chooser, storm details, warning details, the site notice and the error details.
-  - The first-run chooser: back closes it and returns to the welcome card, in both the sheet and the dialog. Remove the `PopScope` rather than trapping the user.
-- **Edge to edge:** draw the map under the status and navigation bars, and keep the controls inset.
-  - Move the `SafeArea` from `AppFrame` to the overlays: the product toolbar, the loop bar, the info boxes, the welcome card and the corner text. The map (`RadarViewport` / the national map) fills the whole window.
-  - Use `MediaQuery.viewPaddingOf` for the bars, and `MediaQuery.paddingOf` where the keyboard matters (the chooser's search field).
-  - In landscape, the cutout and the 3-button navigation bar can be on the left or the right; the overlays must follow them.
-  - Label placement's keep-out regions move with the inset toolbar. (The Known issue about labels under the toolbar is the same problem.)
-  - Gesture navigation: a map pan that starts in the bottom gesture area belongs to the system. Nothing needs doing as long as the loop bar is inset, but check that scrubbing the loop bar doesn't trigger the home gesture.
-  - The car (`car_app.dart`) keeps its own layout: it's a virtual display without system bars.
-- **Small screens:** at 360×640 dp with the largest system font, the toolbar's compact layout and the stacked bottom blocks (b210759) still fit with the insets applied.
-
-**Verification.**
-- Widget tests:
-  - With `MediaQuery` padding of 24 top, 48 bottom and 32 left (a landscape cutout), the toolbar, loop bar and corner text sit inside the padding, and the map fills the whole window.
-  - System back (`tester.binding.handlePopRoute()`) closes an open sheet. With nothing open, back isn't handled (the app would exit).
-- On the emulator, which is now available, and on the phone:
-  - **Android 16 with gesture navigation:** on the About page, a back swipe shows the radar peeking out behind it; on the radar, it shows the back-to-home animation; on the chooser, it closes it.
-  - **3-button navigation, portrait and landscape:** use an AVD with a display cutout (a Pixel with a punch hole, or "Display cutout: corner" in developer options). No control is under a bar or the cutout, and the map runs under the bars.
-  - **A small phone AVD** (360×640 dp), with Settings → Display → Font size at its largest.
-  - **A tablet AVD** (Pixel Tablet), in both orientations.
-- Take one screenshot of each for the PR.
+This is the last of the cleanup before open testing (the Play release path, step 6). The other two, frame-load errors with copyable details and the back gesture and screen edges, are done (ROADMAPPED).
 
 ## "My location" map button: opt back in to location
 
@@ -157,9 +112,8 @@ TODO:
    3. **Must-haves before testers.**
       - The About screen and license notices: done (ROADMAPPED: "About screen and open-source license notices"). Checked on the phone and the web.
       - Frame-load errors with copyable details: done (ROADMAPPED: "Frame-load errors: a short message, with details to copy"). Checked on the phone in airplane mode.
-      - The two specs in Ready to implement:
-        - back gesture and screen edges, which includes the small-phone and tablet runs, now on the emulator;
-        - the "My location" button, so testers who said no to location can opt back in.
+      - Back gesture and screen edges: done (ROADMAPPED: "Back gesture and screen edges (targetSdk 36)"). Checked on the phone (3-button and gesture navigation, both landscapes) and on the emulator (360×640 dp at the largest font; a tablet size, both orientations).
+      - The spec in Ready to implement: the "My location" button, so testers who said no to location can opt back in.
    4. **Policy forms.**
       - **Privacy policy URL** (required for every app): `https://darxen.org/privacy`. The "darxen.org: a static site with the privacy policy" spec in Ready to implement covers it. The draft text is `docs/store/privacy-policy.md`. Play's User Data policy wants the policy to name the entity shown as the developer on the store listing. Once the Play Console developer name is set (it can be "Darxen" rather than a personal name), add a line such as "Darxen is published on Google Play by <that name>."
       - **Data safety:** "no data collected or shared", because location isn't sent off the device, precise or not. Warning notifications keep this true: they're checked on the device.
