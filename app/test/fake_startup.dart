@@ -39,6 +39,15 @@ class FakeLocationService implements LocationService {
     currents++;
     return fix;
   }
+
+  int appSettingsOpened = 0;
+  int locationSettingsOpened = 0;
+
+  @override
+  Future<void> openAppSettings() async => appSettingsOpened++;
+
+  @override
+  Future<void> openLocationSettings() async => locationSettingsOpened++;
 }
 
 RadarSiteInfo _site(

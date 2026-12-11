@@ -1,44 +1,7 @@
 
 # Ready to implement
 
-This is the last of the cleanup before open testing (the Play release path, step 6). The other two, frame-load errors with copyable details and the back gesture and screen edges, are done (ROADMAPPED).
-
-## "My location" map button: opt back in to location
-
-**Goal.** Fix the Known issue: once a remembered radar opens, there's no way to turn location on again.
-- "Use my location" is only on the first-run welcome card.
-- `G` only recentres on a location the app already has.
-
-Public testers who said no at first would be stuck. This spec replaces that Known issues line, removed in the same edit (as was the frame-load errors line, by the frame-load errors spec, now done).
-
-**Technical design.**
-- **The button:**
-  - round, with `Icons.my_location`, or `Icons.location_disabled` when location is off or blocked;
-  - `Key('myLocation')`;
-  - at the map's bottom-right, above the loop bar, inside the insets from "Back gesture and screen edges";
-  - hidden when the platform has no location service (`LocationService` is null, as on Linux without a provider).
-- **On tap**, through `LocationService` (`app/lib/src/location_service.dart`):
-  - **With a location:** recentre, like `G`.
-  - **No location yet, permission `denied` or never asked:** call `request()`. If that returns `granted`:
-    - remember the opt-in (`v1.locationOptIn` in `AppPrefs`);
-    - start getting the location and show the dot;
-    - don't switch radars on its own. If the nearest radar is a different site, offer it through the nearest-radar suggestion the app already has (the `v1.dismissedSuggestion` logic).
-  - **Permission `deniedForever`** (Android's "Don't ask again", or the browser has blocked the site): show a SnackBar.
-    - Android: "Location is off for Darxen. Turn it on in Settings.", with a **Settings** action (Geolocator's `openAppSettings()`).
-    - Web: "Location is blocked for this site. Allow it from the address bar."
-- `G` does the same as the button, so the keyboard path matches.
-- The welcome card's "Use my location" calls the same code.
-- **Car:** no button; the car follows the phone's setting.
-
-**Verification.**
-- Widget tests with a fake `LocationService`:
-  - with a location, a tap recentres;
-  - denied → `request()` → granted shows the dot and saves the opt-in;
-  - `deniedForever` shows the SnackBar, with the right text for each platform.
-- By hand:
-  - **Android, first refusal:** say no at first run, pick a radar, then tap the button. Android asks again.
-  - **Android, "Don't allow" twice:** tap the button. The SnackBar appears, and its Settings action opens the app's settings page.
-  - **Web, in Firefox:** block location for the site, then tap. The blocked message appears.
+The cleanup before open testing (the Play release path, step 6) is done: frame-load errors with copyable details, the back gesture and screen edges, and the "My location" button (ROADMAPPED).
 
 # Planning
 
@@ -113,7 +76,7 @@ TODO:
       - The About screen and license notices: done (ROADMAPPED: "About screen and open-source license notices"). Checked on the phone and the web.
       - Frame-load errors with copyable details: done (ROADMAPPED: "Frame-load errors: a short message, with details to copy"). Checked on the phone in airplane mode.
       - Back gesture and screen edges: done (ROADMAPPED: "Back gesture and screen edges (targetSdk 36)"). Checked on the phone (3-button and gesture navigation, both landscapes) and on the emulator (360×640 dp at the largest font; a tablet size, both orientations).
-      - The spec in Ready to implement: the "My location" button, so testers who said no to location can opt back in.
+      - The "My location" button, so testers who said no to location can opt back in: done (ROADMAPPED: "\"My location\" map button: opt back in to location"). Checked on the emulator and on the phone with real location.
    4. **Policy forms.**
       - **Privacy policy URL** (required for every app): `https://darxen.org/privacy`. The "darxen.org: a static site with the privacy policy" spec in Ready to implement covers it. The draft text is `docs/store/privacy-policy.md`. Play's User Data policy wants the policy to name the entity shown as the developer on the store listing. Once the Play Console developer name is set (it can be "Darxen" rather than a personal name), add a line such as "Darxen is published on Google Play by <that name>."
       - **Data safety:** "no data collected or shared", because location isn't sent off the device, precise or not. Warning notifications keep this true: they're checked on the device.

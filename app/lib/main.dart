@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -21,6 +23,7 @@ import 'src/rust/frb_generated.dart';
 import 'widgets/frame_errors.dart';
 import 'widgets/live_radar.dart';
 import 'widgets/location_layer.dart';
+import 'widgets/my_location_button.dart';
 import 'widgets/loop_control_bar.dart' show kLoopBarHeight;
 import 'widgets/national_map_view.dart';
 import 'widgets/product_toolbar.dart';
@@ -384,9 +387,41 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
 
   Future<void> _useMyLocation() async {
     _fitFirst = true;
-    await startup.useMyLocation();
+    final result = await startup.useMyLocation();
     // No fix: a pip clicked later keeps the map's zoom.
     if (startup.showWelcome) _fitFirst = false;
+    _explain(result, welcome: true);
+  }
+
+  /// The "My location" button and `G`.
+  Future<void> _locateMe() async {
+    if (startup.showWelcome && startup.fix.value == null)
+      return _useMyLocation();
+    _explain(await startup.locateMe());
+  }
+
+  /// Says why there is no location, when only the user can change that.
+  /// (The welcome card shows its own message for a missing fix.)
+  void _explain(LocateResult result, {bool welcome = false}) {
+    final message = locationMessage(result, web: kIsWeb, welcome: welcome);
+    if (message == null || !mounted) return;
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          key: const Key('locationMessage'),
+          content: Text(message.text),
+          action: switch (message.settings) {
+            null => null,
+            final page => SnackBarAction(
+              label: 'Settings',
+              onPressed: () => unawaited(
+                startup.openSettings(app: page == SettingsPage.app),
+              ),
+            ),
+          },
+        ),
+      );
   }
 
   /// `/` opens the chooser and `G` centres the location, wherever the
@@ -402,7 +437,7 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
         return KeyEventResult.handled;
       }
       if (event.logicalKey == LogicalKeyboardKey.keyG) {
-        startup.recenterOnLocation();
+        unawaited(_locateMe());
         return KeyEventResult.handled;
       }
       return KeyEventResult.ignored;
@@ -415,12 +450,29 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
     final warnings = widget.warnings;
     final storms = widget.storms;
     final siteStatus = widget.siteStatus;
-    var home = _home(context);
+    var home = _myLocation(_home(context));
     if (siteStatus != null)
       home = SiteStatusScope(feed: siteStatus, child: home);
     if (storms != null) home = StormScope(layer: storms, child: home);
     return warnings == null ? home : WarningScope(layer: warnings, child: home);
   }
+
+  /// The map's "My location" button, where location can be had (not for a
+  /// `RADAR_FILE` override).
+  Widget _myLocation(Widget home) => ListenableBuilder(
+    listenable: startup,
+    builder: (context, child) =>
+        startup.locationAvailable &&
+            !(startup.sourceOverride?.isNotEmpty ?? false)
+        ? MyLocationScope(
+            on: startup.locationOn,
+            locating: startup.locating,
+            onPressed: _locateMe,
+            child: child!,
+          )
+        : child!,
+    child: home,
+  );
 
   Widget _home(BuildContext context) {
     return ListenableBuilder(

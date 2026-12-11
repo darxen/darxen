@@ -20,6 +20,30 @@ enum StartupPhase {
   radar,
 }
 
+/// What [StartupController.locateMe] (or `useMyLocation`) did.
+enum LocateResult {
+  /// Centred the location already shown.
+  recentred,
+
+  /// Got a fix (and centred it, or opened the radar nearest it).
+  located,
+
+  /// Already asking or locating.
+  busy,
+
+  /// The user said no to the prompt (they can be asked again).
+  denied,
+
+  /// Refused for good: only the system settings can change it.
+  blocked,
+
+  /// The device's location services are off.
+  servicesOff,
+
+  /// Permitted (or unsupported), but no fix came.
+  noFix,
+}
+
 /// A nearer radar the user may switch to: `You're near KJAX (35 km)`.
 typedef SiteSuggestion = ({String icao, double km});
 
@@ -106,6 +130,9 @@ class StartupController extends ChangeNotifier {
   /// Granted for this load only ([askEachLoad]): the permission query still
   /// answers "prompt", but fixes come without asking.
   bool _grantedThisLoad = false;
+
+  /// The location message sent the user to Settings ([openSettings]).
+  bool _inSettings = false;
 
   /// Who chose the next site to be shown, and where the user was.
   SiteChosenBy? _nextChosenBy;
@@ -263,37 +290,100 @@ class StartupController extends ChangeNotifier {
     sources.selectSite(icao);
   }
 
-  /// "Use my location": asks for permission (the only OS prompt), then
-  /// opens the radar nearest the fix.
-  Future<void> useMyLocation() async {
-    if (_locating) return;
+  /// "Use my location" on the welcome card: asks for permission (the OS
+  /// prompt appears only here and in [locateMe]), then opens the radar
+  /// nearest the fix.
+  Future<LocateResult> useMyLocation() async {
+    if (_locating) return LocateResult.busy;
     _locating = true;
     _welcomeMessage = null;
     notifyListeners();
-    final status = _status = await location.request();
-    if (status != LocationStatus.granted) {
-      if (status == LocationStatus.denied ||
-          status == LocationStatus.deniedForever) {
-        await prefs.setLocationOptIn(LocationOptIn.no);
-      }
+    final (result, f) = await _optIn();
+    if (_disposed) return result;
+    if (f == null) {
       _fail();
-      return;
+      return result;
     }
+    final site = directory.nearestPreferring(f.lat, f.lon);
+    if (site == null) {
+      _fail();
+      return LocateResult.noFix;
+    }
+    _locating = false;
+    chooseSite(site.icao, by: SiteChosenBy.location);
+    notifyListeners();
+    return LocateResult.located;
+  }
+
+  /// The map's "My location" button, and `G`: centres the location, getting
+  /// it first if there is none. Without permission, asks for it (opting back
+  /// in); a nearer radar is only suggested, never switched to. On the
+  /// welcome card's map, does what "Use my location" does.
+  Future<LocateResult> locateMe() async {
+    if (fix.value != null) {
+      recenterRequests.value++;
+      return LocateResult.recentred;
+    }
+    if (showWelcome) return useMyLocation();
+    if (_locating) return LocateResult.busy;
+    _locating = true;
+    notifyListeners();
+    final (result, f) = await _optIn();
+    if (_disposed) return result;
+    _locating = false;
+    if (f != null) {
+      _applyMoved(f);
+      recenterRequests.value++;
+    }
+    notifyListeners();
+    return result;
+  }
+
+  /// Asks for permission and, once granted, opts in and gets a fix (the
+  /// cached one first, for an instant dot). Refusing opts out.
+  Future<(LocateResult, Fix?)> _optIn() async {
+    final status = _status = await location.request();
+    if (_disposed) return (LocateResult.noFix, null);
+    switch (status) {
+      case LocationStatus.granted:
+        break;
+      case LocationStatus.denied || LocationStatus.deniedForever:
+        await prefs.setLocationOptIn(LocationOptIn.no);
+        return (
+          status == LocationStatus.denied
+              ? LocateResult.denied
+              : LocateResult.blocked,
+          null,
+        );
+      case LocationStatus.servicesOff:
+        return (LocateResult.servicesOff, null);
+      case LocationStatus.unsupported:
+        return (LocateResult.noFix, null);
+    }
+    if (askEachLoad) _grantedThisLoad = true;
     await prefs.setLocationOptIn(LocationOptIn.yes);
+    _startRefresh();
     final last = await location.lastKnown();
+    if (_disposed) return (LocateResult.noFix, null);
     if (last != null) _setFix(last);
     final current = await location.current();
     final f = current ?? last;
-    if (_disposed) return;
-    if (f == null) return _fail();
+    if (_disposed || f == null) return (LocateResult.noFix, null);
     _setFix(f);
-    final site = directory.nearestPreferring(f.lat, f.lon);
-    if (site == null) return _fail();
-    _locating = false;
-    chooseSite(site.icao, by: SiteChosenBy.location);
-    _startRefresh();
-    notifyListeners();
+    return (LocateResult.located, f);
   }
+
+  /// Centres the map on the location, if there is one (the car).
+  void recenterOnLocation() {
+    if (fix.value != null) recenterRequests.value++;
+  }
+
+  /// Whether the location is on: shown, or opted in and permitted (the
+  /// button's icon).
+  bool get locationOn =>
+      fix.value != null ||
+      (_status == LocationStatus.granted &&
+          prefs.locationOptIn == LocationOptIn.yes);
 
   void _fail() {
     if (_disposed) return;
@@ -357,12 +447,32 @@ class StartupController extends ChangeNotifier {
     _applyMoved(f);
   }
 
-  /// The app came back to the foreground: refresh a fix older than
-  /// [resumeAfter].
+  /// The location message's Settings action: Darxen's own page ([app]) or
+  /// the device's location settings. Coming back with location allowed turns
+  /// it on, as a tap of "My location" would.
+  Future<void> openSettings({required bool app}) {
+    _inSettings = true;
+    return app ? location.openAppSettings() : location.openLocationSettings();
+  }
+
+  /// The app came back to the foreground: from Settings ([openSettings]),
+  /// locates if location is now allowed; otherwise refreshes a fix older
+  /// than [resumeAfter].
   void onResumed() {
+    if (_inSettings) {
+      _inSettings = false;
+      unawaited(_backFromSettings());
+      return;
+    }
     final last = _lastFixAt;
     if (last == null || clock.now().difference(last) > resumeAfter)
       unawaited(refreshFix());
+  }
+
+  Future<void> _backFromSettings() async {
+    final status = await location.status();
+    if (_disposed || status != LocationStatus.granted) return;
+    await locateMe(); // granted: no prompt
   }
 
   void _startRefresh() {
@@ -444,11 +554,6 @@ class StartupController extends ChangeNotifier {
         )),
       );
     notifyListeners();
-  }
-
-  /// Centres the map on the location (`G`).
-  void recenterOnLocation() {
-    if (fix.value != null) recenterRequests.value++;
   }
 
   @override

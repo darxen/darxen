@@ -8,6 +8,7 @@ import '../src/rust/api/live.dart';
 import '../src/rust/api/radar.dart' show RadarFrame;
 import '../src/web_live_watch.dart';
 import 'frame_errors.dart';
+import 'my_location_button.dart';
 import 'radar_info_overlay.dart';
 import 'radar_loop.dart';
 import 'radar_source_controller.dart';
@@ -219,6 +220,7 @@ class LiveRadarViewport extends StatelessWidget {
     // The loop view (and its control bar) stays mounted from the start, so
     // the map's size never changes; before the first frame the message is
     // drawn over the empty map.
+    final myLocation = MyLocationScope.maybeOf(context) != null;
     final view = RadarLoopView(
       key: loopKey,
       source: controller,
@@ -239,9 +241,20 @@ class LiveRadarViewport extends StatelessWidget {
           config: config,
         );
         final switching = sourceController;
-        return switching == null
+        final status = switching == null
             ? line
             : SwitchStatusLine(controller: switching, child: line);
+        if (!myLocation) return status;
+        // The button sits above the status, so it moves with it.
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            const MyLocationButton(),
+            const SizedBox(height: kInfoMargin),
+            status,
+          ],
+        );
       },
     );
     return Stack(

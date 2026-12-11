@@ -54,6 +54,13 @@ abstract interface class LocationService {
 
   /// A fresh low-accuracy fix, or `null` after [fixTimeout].
   Future<Fix?> current();
+
+  /// Opens the app's page in the system settings, where a lasting refusal
+  /// can be undone.
+  Future<void> openAppSettings();
+
+  /// Opens the system's location settings, to turn location services on.
+  Future<void> openLocationSettings();
 }
 
 /// How long [LocationService.current] waits for a fix.
@@ -130,5 +137,19 @@ class GeolocatorLocationService implements LocationService {
     } catch (_) {
       return null;
     }
+  }
+
+  @override
+  Future<void> openAppSettings() async {
+    try {
+      await Geolocator.openAppSettings();
+    } catch (_) {}
+  }
+
+  @override
+  Future<void> openLocationSettings() async {
+    try {
+      await Geolocator.openLocationSettings();
+    } catch (_) {}
   }
 }

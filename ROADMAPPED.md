@@ -1,6 +1,51 @@
 
 # Completed
 
+## "My location" map button: opt back in to location
+
+**Goal.** Fix the Known issue: once a remembered radar opens, there's no way to turn location on again.
+- "Use my location" is only on the first-run welcome card.
+- `G` only recentres on a location the app already has.
+
+Public testers who said no at first would be stuck. This spec replaces that Known issues line, removed in the same edit (as was the frame-load errors line, by the frame-load errors spec, now done).
+
+**Technical design.**
+- **The button:**
+  - round, with `Icons.my_location`, or `Icons.location_disabled` when location is off or blocked;
+  - `Key('myLocation')`;
+  - at the map's bottom-right, above the loop bar, inside the insets from "Back gesture and screen edges";
+  - hidden when the platform has no location service (`LocationService` is null, as on Linux without a provider).
+- **On tap**, through `LocationService` (`app/lib/src/location_service.dart`):
+  - **With a location:** recentre, like `G`.
+  - **No location yet, permission `denied` or never asked:** call `request()`. If that returns `granted`:
+    - remember the opt-in (`v1.locationOptIn` in `AppPrefs`);
+    - start getting the location and show the dot;
+    - don't switch radars on its own. If the nearest radar is a different site, offer it through the nearest-radar suggestion the app already has (the `v1.dismissedSuggestion` logic).
+  - **Permission `deniedForever`** (Android's "Don't ask again", or the browser has blocked the site): show a SnackBar.
+    - Android: "Location is off for Darxen. Turn it on in Settings.", with a **Settings** action (Geolocator's `openAppSettings()`).
+    - Web: "Location is blocked for this site. Allow it from the address bar."
+- `G` does the same as the button, so the keyboard path matches.
+- The welcome card's "Use my location" calls the same code.
+- **Car:** no button; the car follows the phone's setting.
+
+**Verification.**
+- Widget tests with a fake `LocationService`:
+  - with a location, a tap recentres;
+  - denied → `request()` → granted shows the dot and saves the opt-in;
+  - `deniedForever` shows the SnackBar, with the right text for each platform.
+- By hand:
+  - **Android, first refusal:** say no at first run, pick a radar, then tap the button. Android asks again.
+  - **Android, "Don't allow" twice:** tap the button. The SnackBar appears, and its Settings action opens the app's settings page.
+  - **Web, in Firefox:** block location for the site, then tap. The blocked message appears.
+
+**Done (2026-12-11).**
+- **The button** (`app/lib/widgets/my_location_button.dart`) sits above the bottom-right status box, in the same corner layout, so it moves with it and keeps the insets. A spinner shows while a fix is sought. The home provides it through `MyLocationScope`; the car and file views have none, so they show no button. It is also hidden while `LocationService.status()` is `unsupported`.
+- **`StartupController.locateMe()`** recentres a shown location, or asks, opts in, gets a fix, applies the moved rule (a nearer radar is only suggested, unless location chose the current site) and recentres. The welcome card's `useMyLocation()` shares the asking part (`_optIn`). Both return a `LocateResult`. `G` calls the same path; on the welcome card's map it does what "Use my location" does.
+- **Messages** come from `locationMessage(result, web:)`: the two blocked texts in the spec, plus two the spec didn't name. "Location is turned off on this device." (location services off) has a Settings action that opens the system's location settings. "Couldn't get your location." shows when the button gets no fix. A refused prompt says nothing. `LocationService` gained `openAppSettings()` and `openLocationSettings()`. The Settings action goes through `StartupController.openSettings()`. If location is allowed on the way back, it locates as a tap would. Without that, a refusal's opt-out would leave it off until another tap (found on the Pixel).
+- **Tests:** `app/test/my_location_test.dart` (10 tests) drives the home through the button's scope, because the map overlay needs a decoded frame, which takes Rust. It also tests the button on its own and the wording for each platform.
+- **By hand, on the emulator (Android 16), not the phone:** the Pixel 6 was locked. After "Don't allow" at first run, a KTBW pick, and a tap, Android asked again, and "While using the app" turned the icon on. With the permission set to "Don't ask again", a tap showed the Settings message, and its action opened Darxen's App info page. The emulator never delivered a fix to the app, even from mock providers.
+- **By hand, on the Pixel 6 (real location):** a tap recentred after a pan. On KTLH, with location revoked, a tap asked, and "While using the app" showed the dot and "You're near KTBW (44 km)" without switching. Two refusals, then a tap, showed the Settings message. Allowing location in Settings and coming back showed the dot with no further tap. Firefox wasn't checked.
+
 ## Back gesture and screen edges (targetSdk 36)
 
 **Goal.** Android enforces two behaviours for apps that target API 35+. Check both, and fix them where needed, before a wider audience sees the app:
