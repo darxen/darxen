@@ -3,7 +3,7 @@ description: "Darxen NEXRAD Level III radar viewer."
 publish_to: 'none'
 # name+N: each release bumps the build number N, which gives the Android
 # bundles their versionCodes (phone N*10, auto N*10+1; build.gradle.kts).
-version: 0.1.0+1
+version: 0.1.0+2
 
 environment:
   sdk: ^3.15.0-118.1.beta
