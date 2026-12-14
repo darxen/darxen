@@ -436,7 +436,7 @@ class InfoInsets extends InheritedWidget {
   bool updateShouldNotify(InfoInsets oldWidget) => insets != oldWidget.insets;
 }
 
-/// GRLevel3-style annotations over a radar view: site and VCP (top left),
+/// Annotations over a radar view: site and VCP (top left),
 /// scan and product times (top right), product and maximum (bottom left), a
 /// colour legend under the site, and an optional [bottomRight] widget.
 ///

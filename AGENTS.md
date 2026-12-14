@@ -38,7 +38,6 @@ This Cargo workspace (`resolver = "3"`, Rust 2024 edition for core crates) conta
 
 * `doc/*.pdf` and `../icd-product-specification.txt` / `../icd-rpg-to-class-1-user.txt`: Official WSR-88D NEXRAD ICD specifications for product codes, packet codes, and binary layouts.
 * `../system-teardown-and-specification.md`: Architectural teardown of the legacy C (`../darxen-c`) and Android (`../darxen-android`) implementations.
-* `../grlevel3_screenshots/`: Visual reference targets for radar rendering and metadata overlays.
 * `sample_data/` & `crates/darxen_core/tests/fixtures/`: Real NEXRAD Level III product samples for testing.
 
 ## Common Build & Verification Commands
