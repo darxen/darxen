@@ -78,7 +78,21 @@ jobs:
     defaults:
       run:
         working-directory: app
+    # Debug bundles of the Rust bridge are large (about 1.5 GB of objects
+    # per ABI with debug info), and the runner has about 14 GB free. CI
+    # only checks that each flavour builds, so: one ABI, no Rust debug
+    # info, and the runner's unused toolchains removed first.
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
     steps:
+      - name: Free disk space
+        working-directory: /
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup \
+            /usr/local/share/boost /usr/local/share/powershell \
+            /usr/local/lib/node_modules "$AGENT_TOOLSDIRECTORY/CodeQL"
+          df -h /
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
@@ -86,7 +100,7 @@ jobs:
           java-version: '17'
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+          targets: aarch64-linux-android
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: app/rust
@@ -94,8 +108,12 @@ jobs:
         with:
           channel: master
       - run: flutter pub get
-      - run: flutter build appbundle --debug --flavor phone
-      - run: flutter build appbundle --debug --flavor auto
+      - run: flutter build appbundle --debug --flavor phone --target-platform android-arm64
+      # The Rust objects are shared; the phone bundle's Gradle outputs aren't.
+      - run: rm -rf build/app && df -h /
+      - run: flutter build appbundle --debug --flavor auto --target-platform android-arm64
+      - run: df -h /
+        if: always()
 
   web-proxy:
     name: Web (proxy + site)
