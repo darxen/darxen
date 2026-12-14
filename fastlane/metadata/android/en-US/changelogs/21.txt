@@ -1,0 +1,6 @@
+• Clearer errors, with details you can copy.
+• "My location" button, which can also turn location back on.
+• Predictive back; the map runs edge to edge.
+• Better fit with large system text.
+• Radar catches up right away after the phone sleeps.
+• Android Auto: a radar picked on the phone shows in the car right away.
