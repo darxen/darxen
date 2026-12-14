@@ -206,3 +206,46 @@ license notices (CI checks they are current).
 The bundles are `build/app/outputs/bundle/phoneRelease/app-phone-release.aab`
 (production) and `build/app/outputs/bundle/autoRelease/app-auto-release.aab`
 (internal testing), each with `armeabi-v7a`, `arm64-v8a` and `x86_64`.
+
+### Releasing with fastlane
+
+fastlane uploads the bundles and their release notes, so a release needs
+no copying into Play Console. Run it from `darxen-rust/` (the `Gemfile` is
+there; `bundle install` once).
+
+**Key.** Play's API uses a Google Cloud service account invited in Play
+Console (Users and permissions) with release permissions for Darxen. Its
+JSON key lives wherever `DARXEN_PLAY_KEY` points (`fastlane/Appfile`).
+Check it with
+
+```bash
+bundle exec fastlane run validate_play_store_json_key json_key:$HOME/.android/darxen-fastlane.json
+```
+
+**Each release:**
+
+1. Bump `N` in `pubspec.yaml`'s `version: <name>+N`.
+2. Write the release notes, at most 500 characters each:
+   `fastlane/metadata/android/en-US/changelogs/<N*10>.txt` (phone) and
+   `<N*10+1>.txt` (auto, usually the phone notes plus any car line).
+   `bundle exec fastlane android notes` checks them.
+3. Commit, then build both bundles and upload them to internal testing:
+
+   ```bash
+   bundle exec fastlane android internal
+   ```
+
+   Both go in one internal release, which shows the auto notes.
+4. Once it has been tried, promote the phone build to open testing:
+
+   ```bash
+   bundle exec fastlane android open_testing
+   ```
+
+   This sends the release to Play's review. Only the phone versionCode
+   moves; the auto bundle would put the release under the car app review.
+
+Add `validate:true` (`bundle exec fastlane android internal validate:true`)
+to have Play check an upload or promotion without publishing it. The lanes
+leave the store listing alone. Change it in Play Console, and keep the copy
+under `fastlane/metadata/` in step by hand.

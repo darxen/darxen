@@ -1,0 +1,108 @@
+# Play releases. See app/README.md ("Releasing with fastlane").
+#
+#   bundle exec fastlane android notes          # check the release notes only
+#   bundle exec fastlane android internal       # build both bundles, upload to internal testing
+#   bundle exec fastlane android open_testing   # promote the phone build to open testing
+#
+# Add validate:true to any upload lane to have Play check it without
+# publishing anything.
+
+default_platform(:android)
+skip_docs # lanes are documented above and in app/README.md
+
+ROOT = File.expand_path("..", __dir__)
+APP = File.join(ROOT, "app")
+CHANGELOGS = File.join(__dir__, "metadata/android/en-US/changelogs")
+NOTES_LIMIT = 500 # Play's limit per language
+
+# pubspec's `version: <name>+N`: phone is versionCode N*10, auto N*10+1
+# (android/app/build.gradle.kts).
+def pubspec_version
+  line = File.read(File.join(APP, "pubspec.yaml"))[/^version:\s*(\S+)/, 1]
+  name, build = line.to_s.split("+")
+  UI.user_error!("pubspec.yaml has no `version: <name>+<build>`") unless name && build
+  { name: name, phone: build.to_i * 10, auto: build.to_i * 10 + 1 }
+end
+
+def check_notes(codes)
+  codes.each do |code|
+    path = File.join(CHANGELOGS, "#{code}.txt")
+    UI.user_error!("No release notes for #{code}: write #{path}") unless File.exist?(path)
+    text = File.read(path, encoding: "UTF-8").strip
+    UI.user_error!("#{path} is empty") if text.empty?
+    if text.length > NOTES_LIMIT
+      UI.user_error!("#{path} is #{text.length} characters; Play allows #{NOTES_LIMIT}")
+    end
+    UI.message("#{code}.txt: #{text.length} characters")
+  end
+end
+
+def bundle_path(flavor)
+  File.join(APP, "build/app/outputs/bundle/#{flavor}Release/app-#{flavor}-release.aab")
+end
+
+# Releases change the release only. The listing text and pictures are
+# edited in Play Console.
+SKIP_LISTING = {
+  skip_upload_metadata: true,
+  skip_upload_images: true,
+  skip_upload_screenshots: true,
+}.freeze
+
+platform :android do
+  desc "Check that both bundles' release notes exist and fit Play's limit"
+  lane :notes do
+    v = pubspec_version
+    check_notes([v[:phone], v[:auto]])
+  end
+
+  desc "Build the phone and auto bundles and upload them to internal testing"
+  lane :internal do |options|
+    v = pubspec_version
+    check_notes([v[:phone], v[:auto]])
+
+    unless File.exist?(File.join(APP, "android/key.properties"))
+      UI.user_error!("app/android/key.properties is missing: the bundles would be debug-signed")
+    end
+
+    commit = sh("git", "-C", ROOT, "rev-parse", "--short", "HEAD", log: false).strip
+    %w[phone auto].each do |flavor|
+      Dir.chdir(APP) do
+        sh("flutter", "build", "appbundle", "--release", "--flavor", flavor,
+           "--dart-define=DARXEN_COMMIT=#{commit}")
+      end
+    end
+
+    # One internal release holds both bundles, so it has one set of notes.
+    # The auto bundle goes last, so its notes (21.txt) are the ones kept;
+    # internal testers get the auto build anyway.
+    upload_to_play_store(
+      track: "internal",
+      aab_paths: [bundle_path("phone"), bundle_path("auto")],
+      version_name: "#{v[:phone]} (#{v[:name]})",
+      validate_only: options[:validate] || false,
+      **SKIP_LISTING
+    )
+  end
+
+  desc "Promote the phone build from internal testing to open testing"
+  lane :open_testing do |options|
+    v = pubspec_version
+    check_notes([v[:phone]])
+
+    # Promoting the internal release would carry the auto bundle too, and
+    # open testing reviews Android Auto against the car app guidelines. Build
+    # a release with the phone versionCode alone instead.
+    upload_to_play_store(
+      track: "internal",
+      track_promote_to: "beta", # the API's name for open testing
+      track_promote_force: true,
+      version_code: v[:phone],
+      version_name: "#{v[:phone]} (#{v[:name]})",
+      skip_upload_aab: true,
+      skip_upload_apk: true,
+      validate_only: options[:validate] || false,
+      **SKIP_LISTING
+    )
+  end
+end

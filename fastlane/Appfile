@@ -1,0 +1,4 @@
+# The Play service account key stays out of the repo. Set DARXEN_PLAY_KEY to
+# use another path.
+json_key_file(ENV.fetch("DARXEN_PLAY_KEY", File.expand_path("~/.android/darxen-fastlane.json")))
+package_name("org.darxen.darxen")
