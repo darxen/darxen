@@ -153,6 +153,18 @@ class StormLayer extends ChangeNotifier {
   }
 
   final List<LiveRadarController> _watches = [];
+  bool _foreground = true;
+
+  /// Whether the app is in sight: the storm watches poll only then, as the
+  /// radar's do ([LiveRadarController.setPaused]).
+  void setForeground(bool foreground) {
+    if (foreground == _foreground) return;
+    _foreground = foreground;
+    for (final w in _watches) {
+      w.setPaused(!foreground);
+    }
+  }
+
   String? _watchedSite;
 
   /// Starts, resizes or stops the watches to match what is wanted.
@@ -165,7 +177,9 @@ class StormLayer extends ChangeNotifier {
       for (final product in stormProducts) {
         try {
           _watches.add(
-            _open('live://$want/$product', _frameCount)..addListener(_onWindow),
+            _open('live://$want/$product', _frameCount)
+              ..setPaused(!_foreground)
+              ..addListener(_onWindow),
           );
         } catch (error) {
           debugPrint('storms: $want $product: $error');

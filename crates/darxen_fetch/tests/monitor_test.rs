@@ -225,6 +225,40 @@ fn a_short_ring_does_not_backfill_forever() {
 }
 
 #[test]
+fn a_grown_window_backfills_past_old_cached_scans() {
+    // Scans from two days ago fill the cache: enough files for any window,
+    // but none of them belong in it.
+    let mut env = Env::new(5);
+    env.push(12);
+    for _ in 0..3 {
+        env.advance();
+        env.cache.sync(&env.source, 12).unwrap();
+    }
+    env.next_scan += TimeDelta::days(2);
+    env.push(20);
+
+    let (monitor, rx) = env.start(4);
+    next(&rx);
+    next(&rx); // the newest scan alone
+    let (update, _) = next(&rx);
+    assert_eq!(scans(&update), env.last_scans(4));
+
+    // Growing the window lists again at once, and the backfill keeps
+    // listing, though the last check was moments ago and the cache holds
+    // 12 frames.
+    monitor.set_frame_count(12);
+    let full = loop {
+        let (update, _) = next(&rx);
+        assert!(update.errors.is_empty(), "{:?}", update.errors);
+        if update.next_check > env.cache.now() {
+            break update;
+        }
+    };
+    assert_eq!(scans(&full), env.last_scans(12));
+    monitor.stop();
+}
+
+#[test]
 fn break_from_the_callback_ends_the_thread() {
     let mut env = Env::new(15);
     env.push(2);
@@ -264,4 +298,55 @@ fn dropping_the_receiver_stops_the_monitor() {
         std::thread::sleep(Duration::from_millis(5));
     }
     drop(monitor);
+}
+
+#[test]
+fn pausing_holds_the_schedule_and_resuming_catches_up() {
+    let mut env = Env::new(5);
+    env.push(3);
+    let (monitor, rx) = env.start(3);
+    loop {
+        let (update, _) = next(&rx);
+        if update.frames.len() == 3 && update.next_check > env.cache.now() {
+            break;
+        }
+    }
+
+    // Back again moments after the last poll: no extra poll.
+    monitor.set_paused(true);
+    monitor.set_paused(false);
+    assert!(rx.recv_timeout(Duration::from_millis(300)).is_err(), "within resume_gap of the last poll");
+
+    // Paused: the connection is closed, and nothing polls.
+    monitor.set_paused(true);
+    let deadline = Instant::now() + TIMEOUT;
+    while env.remote.release_count() == 0 {
+        assert!(Instant::now() < deadline, "the paused monitor releases the connection");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(rx.recv_timeout(Duration::from_millis(200)).is_err());
+
+    // Back after a while, with the network still down: polls at once, and
+    // the error backoff starts from `resume_retry`, not the hour-long one.
+    env.push(1);
+    env.advance();
+    env.remote.set_offline(true);
+    monitor.set_paused(false);
+    let (update, _) = next(&rx);
+    assert!(update.offline, "polled");
+    let schedule = PollSchedule::default();
+    assert_eq!((update.next_check - env.cache.now()).to_std().unwrap(), schedule.resume_retry);
+
+    // The retries double from there.
+    monitor.poll_now();
+    let (update, _) = next(&rx);
+    assert_eq!((update.next_check - env.cache.now()).to_std().unwrap(), schedule.resume_retry * 2);
+
+    // Once the network is back, the window catches up on the missed scan.
+    env.remote.set_offline(false);
+    monitor.poll_now();
+    let (update, _) = next(&rx);
+    assert!(!update.offline);
+    assert_eq!(scans(&update), env.last_scans(3));
+    assert!(update.next_check - env.cache.now() >= TimeDelta::minutes(30), "the long schedule again");
 }

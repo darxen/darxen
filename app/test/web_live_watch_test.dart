@@ -61,6 +61,9 @@ class FakeServer {
 class FakeRust {
   final inRust = <String, Uint8List>{};
 
+  /// The error state of each poll's delay: (consecutive errors, resumed).
+  final delays = <(int, bool)>[];
+
   late final api = WebLiveApi(
     parseSource: (uri) => const LiveSourceSpec(
       site: 'KTBW',
@@ -103,7 +106,10 @@ class FakeRust {
         ),
     ],
     // Backfill at once, else every 5 minutes (as `PollSchedule` roughly does).
-    nextDelaySecs: (now, window, errors, backfill) => backfill ? 0 : 300,
+    nextDelaySecs: (now, window, errors, backfill, resumed) {
+      delays.add((errors, resumed));
+      return backfill ? 0 : 300;
+    },
     putFrame: (path, bytes) => inRust[path] = bytes,
     retainFrames: (prefix, keep) =>
         inRust.removeWhere((p, _) => p.startsWith(prefix) && !keep.contains(p)),
@@ -299,6 +305,29 @@ void main() {
     },
   );
 
+  test('a grown window backfills past old stored scans', () async {
+    // Scans from two days ago fill the store: enough for any window, but
+    // none of them belong in it.
+    const twoDays = 2 * 86400;
+    for (var i = 0; i < 30; i++) {
+      final scan = t0 - twoDays - 300 * (30 - i);
+      store.entries[stored(scan, 200 + i)] = frame(scan);
+    }
+    for (var i = 0; i < 50; i++) {
+      server.put(i, t0 - 300 * (50 - i));
+    }
+    start(frameCount: 4);
+    await settle();
+    expect(scans(updates.last), [for (var i = 4; i > 0; i--) t0 - 300 * i]);
+
+    // Moments after that listing, growing the window lists again, and so
+    // does each backfill poll: 15, 15, then the last 6.
+    withClock(Clock(() => now), () => watch!.setFrameCount(40));
+    await settle();
+    expect(server.downloads.length, 4 + 36);
+    expect(scans(updates.last), [for (var i = 40; i > 0; i--) t0 - 300 * i]);
+  });
+
   test(
     'when the server is unreachable, the stored frames come back offline',
     () async {
@@ -342,6 +371,36 @@ void main() {
       expect(rust.inRust, isNotEmpty);
       watch!.stop();
       expect(rust.inRust, isEmpty);
+    },
+  );
+
+  test(
+    'pausing holds the polls; resuming catches up, at most every 20 s',
+    () async {
+      server.put(10, t0 - 300);
+      start(frameCount: 1);
+      await settle();
+      final listed = server.listings;
+
+      // Back moments after the last poll: no extra poll.
+      void paused(bool p) => withClock(Clock(() => now), () {
+        watch!.setPaused(p);
+      });
+      paused(true);
+      paused(false);
+      await settle();
+      expect(server.listings, listed);
+
+      // Back a minute later, offline: polls at once, errors counted afresh.
+      paused(true);
+      now = now.add(const Duration(minutes: 1));
+      server.offline = true;
+      final requests = server.requests.length;
+      paused(false);
+      await settle();
+      expect(server.requests.length, greaterThan(requests));
+      expect(updates.last.offline, isTrue);
+      expect(rust.delays.last, (1, true), reason: 'the resume retry');
     },
   );
 }

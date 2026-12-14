@@ -146,12 +146,19 @@ fn cut_key(f: &WebFrameMeta) -> CutKey {
 
 /// Seconds until the next poll after one at `now_epoch` that left `frames`
 /// (the window, oldest first): [`PollSchedule::next_delay`] with the default
-/// schedule, the native monitor's cadence and backoff.
+/// schedule, the native monitor's cadence and backoff. `resumed`: the
+/// failures began with the first poll after the app came back into view.
 #[frb(sync)]
-pub fn next_poll_delay_secs(now_epoch: i64, frames: Vec<WebFrameMeta>, consecutive_errors: u32, backfill: bool) -> u32 {
+pub fn next_poll_delay_secs(
+    now_epoch: i64,
+    frames: Vec<WebFrameMeta>,
+    consecutive_errors: u32,
+    backfill: bool,
+    resumed: bool,
+) -> u32 {
     let Some(now) = DateTime::from_timestamp(now_epoch, 0) else { return 60 };
     let frames: Vec<CachedFrame> = frames.iter().filter_map(cached_frame).collect();
-    let state = PollState { consecutive_errors, backfill };
+    let state = PollState { consecutive_errors, backfill, resumed };
     secs(PollSchedule::default().next_delay(now, &frames, &state))
 }
 
@@ -295,19 +302,24 @@ mod tests {
         let frames = vec![meta(t0, t0 + 60, 1), meta(t0 + 300, t0 + 360, 1), meta(t0 + 600, t0 + 660, 1)];
         let native: Vec<CachedFrame> = frames.iter().filter_map(cached_frame).collect();
         let schedule = PollSchedule::default();
-        for (now, errors, backfill) in
-            [(t0 + 700, 0, false), (t0 + 2000, 0, false), (t0 + 5000, 0, false), (t0 + 700, 3, false), (t0 + 700, 0, true)]
-        {
-            let state = PollState { consecutive_errors: errors, backfill };
+        for (now, errors, backfill, resumed) in [
+            (t0 + 700, 0, false, false),
+            (t0 + 2000, 0, false, false),
+            (t0 + 5000, 0, false, false),
+            (t0 + 700, 3, false, false),
+            (t0 + 700, 0, true, false),
+            (t0 + 700, 1, false, true),
+        ] {
+            let state = PollState { consecutive_errors: errors, backfill, resumed };
             let expected = schedule.next_delay(DateTime::from_timestamp(now, 0).unwrap(), &native, &state);
             assert_eq!(
-                next_poll_delay_secs(now, frames.clone(), errors, backfill),
+                next_poll_delay_secs(now, frames.clone(), errors, backfill, resumed),
                 secs(expected),
-                "now +{} errors {errors} backfill {backfill}",
+                "now +{} errors {errors} backfill {backfill} resumed {resumed}",
                 now - t0
             );
         }
         let empty = schedule.next_delay(DateTime::from_timestamp(t0, 0).unwrap(), &[], &PollState::default());
-        assert_eq!(next_poll_delay_secs(t0, vec![], 0, false), secs(empty));
+        assert_eq!(next_poll_delay_secs(t0, vec![], 0, false, false), secs(empty));
     }
 }

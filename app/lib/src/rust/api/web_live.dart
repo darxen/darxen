@@ -45,17 +45,20 @@ List<LiveFrameInfo> classifyWebWindow({required List<WebFrameMeta> frames}) =>
 
 /// Seconds until the next poll after one at `now_epoch` that left `frames`
 /// (the window, oldest first): [`PollSchedule::next_delay`] with the default
-/// schedule, the native monitor's cadence and backoff.
+/// schedule, the native monitor's cadence and backoff. `resumed`: the
+/// failures began with the first poll after the app came back into view.
 int nextPollDelaySecs({
   required PlatformInt64 nowEpoch,
   required List<WebFrameMeta> frames,
   required int consecutiveErrors,
   required bool backfill,
+  required bool resumed,
 }) => RustLib.instance.api.crateApiWebLiveNextPollDelaySecs(
   nowEpoch: nowEpoch,
   frames: frames,
   consecutiveErrors: consecutiveErrors,
   backfill: backfill,
+  resumed: resumed,
 );
 
 /// Where a `live://` source lives on the server and in the web cache.

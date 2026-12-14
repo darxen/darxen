@@ -185,17 +185,23 @@ impl<R: RadarRemote> RadarCache<R> {
     /// `count` is capped at [`CacheConfig::max_frames_per_product`].
     /// Fails only when nothing at all can be returned.
     pub fn sync(&self, source: &SourceId, count: usize) -> Result<SyncReport, FetchError> {
-        self.sync_with_progress(source, count, |_| {})
+        self.sync_with_progress(source, count, false, |_| {})
     }
 
     /// [`RadarCache::sync`], calling `progress` with the newest scan alone
     /// when it had to be downloaded and older ones are about to follow (a
     /// cold start or a new site): a view can show it while the rest of the
     /// window backfills. Not called when one download (or none) does it.
+    ///
+    /// `relist` lists the server even if it was checked within
+    /// [`CacheConfig::min_recheck_interval`]: enough cached frames don't
+    /// mean the window is complete (some may be days old), so a caller
+    /// still backfilling, or that just grew its window, must look.
     pub fn sync_with_progress(
         &self,
         source: &SourceId,
         count: usize,
+        relist: bool,
         mut progress: impl FnMut(&[CachedFrame]),
     ) -> Result<SyncReport, FetchError> {
         let count = count.clamp(1, self.config.max_frames_per_product.max(1));
@@ -209,7 +215,7 @@ impl<R: RadarRemote> RadarCache<R> {
         let cached = self.disk.frames(source)?;
         let newest_cached = |n: usize| cached[cached.len().saturating_sub(n)..].to_vec();
 
-        let recently_checked = self.disk.last_checked(source).is_some_and(|checked| {
+        let recently_checked = !relist && self.disk.last_checked(source).is_some_and(|checked| {
             let age = now.signed_duration_since(checked);
             age >= chrono::Duration::zero()
                 && age.to_std().is_ok_and(|age| age < self.config.min_recheck_interval)

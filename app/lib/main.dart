@@ -329,7 +329,21 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
     if (identical(sources, _followed)) return;
     _followed?.removeListener(_onSelectedSite);
     _followed = sources?..addListener(_onSelectedSite);
+    sources?.setForeground(_foreground);
     _onSelectedSite();
+  }
+
+  bool _foreground = true;
+
+  /// Warnings, site status, the radar and storms are polled only while the
+  /// app is visible (an unfocused desktop window is `inactive`, and still
+  /// shown). Back in view, each catches up.
+  void _setForeground(bool foreground) {
+    _foreground = foreground;
+    widget.warnings?.feed.setForeground(foreground);
+    widget.siteStatus?.setForeground(foreground);
+    _followed?.setForeground(foreground);
+    widget.storms?.setForeground(foreground);
   }
 
   void _onSelectedSite() {
@@ -345,17 +359,13 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) startup.onResumed();
-    // Warnings are polled only while the app is visible (an unfocused
-    // desktop window is `inactive`, and still shown).
     switch (state) {
       case AppLifecycleState.resumed:
-        widget.warnings?.feed.setForeground(true);
-        widget.siteStatus?.setForeground(true);
+        _setForeground(true);
       case AppLifecycleState.hidden ||
           AppLifecycleState.paused ||
           AppLifecycleState.detached:
-        widget.warnings?.feed.setForeground(false);
-        widget.siteStatus?.setForeground(false);
+        _setForeground(false);
       case AppLifecycleState.inactive:
         break;
     }

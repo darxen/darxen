@@ -27,6 +27,12 @@ abstract class LiveWatch implements RustOpaqueInterface {
   /// shrinking it trims the next update.
   void setFrameCount({required int n});
 
+  /// Pauses polling while the app is out of sight, or resumes it: back in
+  /// view, it polls at once for the scans missed (unless it polled within
+  /// the last 20 s), and errors retry after 15 s rather than the backoff
+  /// they had reached. See `RadarMonitor::set_paused`.
+  void setPaused({required bool paused});
+
   /// Stops watching. Returns at once; a poll in progress finishes in the
   /// background and the server connection is closed.
   void stop();

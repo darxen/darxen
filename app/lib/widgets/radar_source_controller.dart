@@ -212,7 +212,7 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
     if (isLiveUri(initial)) {
       _activeUri = initial;
       try {
-        _setActive(_open(initial, defaultFrameCount));
+        _setActive(_openWatch(initial, defaultFrameCount));
         _activeGate = _startGate(() {
           if (_checkActiveGate()) notifyListeners();
         });
@@ -224,6 +224,24 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
   }
 
   final LiveControllerFactory _open;
+
+  bool _foreground = true;
+
+  /// Opens a watch, paused while the app is out of sight.
+  LiveRadarController _openWatch(String uri, int frameCount) =>
+      _open(uri, frameCount)..setPaused(!_foreground);
+
+  /// Whether the app is in sight. Out of sight, the watches stop polling;
+  /// back in view, they poll for the scans missed. See
+  /// [LiveRadarController.setPaused].
+  void setForeground(bool foreground) {
+    if (foreground == _foreground) return;
+    _foreground = foreground;
+    for (final watch in {_active, _pending, _warm}.nonNulls) {
+      watch.setPaused(!foreground);
+    }
+  }
+
   final SiteUriBuilder _uriForSite;
   final ProductCatalog catalog;
 
@@ -679,7 +697,10 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
     _pendingUri = uri;
     _pendingIsProduct = site == activeSite && _active != null;
     try {
-      final controller = _open(uri, _active?.frameCount ?? defaultFrameCount);
+      final controller = _openWatch(
+        uri,
+        _active?.frameCount ?? defaultFrameCount,
+      );
       _pending = controller;
       _pendingGate = _startGate(_onPending);
       controller.addListener(_onPending);

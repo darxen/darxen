@@ -29,6 +29,7 @@ class LiveRadarController extends ChangeNotifier implements LoopSource {
     this.uri,
     this.onDispose,
     this.onFrameCount,
+    this.onPaused,
     this._frameCount = 12,
   }) {
     _subscription = updates.listen(_onUpdate, onError: _onError);
@@ -47,6 +48,7 @@ class LiveRadarController extends ChangeNotifier implements LoopSource {
         uri: uri,
         frameCount: frameCount,
         onFrameCount: watch.setFrameCount,
+        onPaused: watch.setPaused,
         onDispose: watch.stop,
       );
     }
@@ -57,6 +59,7 @@ class LiveRadarController extends ChangeNotifier implements LoopSource {
       uri: uri,
       frameCount: frameCount,
       onFrameCount: (n) => watch.setFrameCount(n: n),
+      onPaused: (paused) => watch.setPaused(paused: paused),
       onDispose: () {
         watch.stop();
         watch.dispose();
@@ -80,6 +83,24 @@ class LiveRadarController extends ChangeNotifier implements LoopSource {
 
   /// Called by [setFrameCount] (resizes the Rust watch, which backfills).
   final ValueChanged<int>? onFrameCount;
+
+  /// Called by [setPaused] (pauses or resumes the watch's polling).
+  final ValueChanged<bool>? onPaused;
+
+  bool _paused = false;
+  bool _disposed = false;
+
+  /// Whether polling is paused ([setPaused]).
+  bool get paused => _paused;
+
+  /// Pauses polling while the app is out of sight, or resumes it: back in
+  /// view, the watch polls at once for the scans missed (at most every
+  /// 20 s), and errors retry sooner than the backoff they had reached.
+  void setPaused(bool paused) {
+    if (paused == _paused || _disposed) return;
+    _paused = paused;
+    onPaused?.call(paused);
+  }
 
   int _frameCount;
 
@@ -164,6 +185,7 @@ class LiveRadarController extends ChangeNotifier implements LoopSource {
 
   @override
   void dispose() {
+    _disposed = true;
     _subscription.cancel();
     onDispose?.call();
     super.dispose();

@@ -1,6 +1,48 @@
 
 # Completed
 
+## Backfill no longer stops on old cached scans
+
+**Problem.** Seen on the phone: after switching KTBW to 60 frames, the loop had gaps, and they filled in only about 15 scans per scheduled update. The cache skips listing the server when it was checked under a minute ago and holds at least as many files as the window. But those files can be days old: KTBW held 47 current scans plus 13 from two days before, so 60 files. A backfill poll that came straight after a listing took that shortcut. It got the stale window back, didn't list, and so stopped backfilling until the next scheduled poll. The same shortcut could also skip the listing after the window grew.
+
+**Fix.** `RadarCache::sync_with_progress` takes `relist`, which lists the server even after a recent check. `RadarMonitor` sets it while backfilling and when the window has grown since the last poll. The first poll still takes the shortcut, so a quick restart shows the cache without a request. `WebLiveWatch` does the same in the browser.
+
+**Tests.** `monitor_test.rs` `a_grown_window_backfills_past_old_cached_scans` and the web test `a grown window backfills past old stored scans`: the cache holds scans from two days ago, then the window grows right after a listing. Each test fails without the fix: the old scans stay in the window.
+
+**On the Pixel 6:** after the update, KTBW's cache held 60 consecutive scans, with no stale ones. Switching to KTLH (14 cached scans from two days before) at 60 frames gave 60/60 consecutive scans in about 16 s, with no gaps in the timeline.
+
+## Live polling pauses out of sight, and catches up on return
+
+**Problem.** Seen on the phone: after the screen was off for a while, Darxen came back to "Couldn't reach the radar server. Showing saved scans." for KTBW, with scans hours old. Doze blocks the network, so the monitor's polls failed (a DNS lookup failure) and backed off to 10 minutes. The backoff waits on the monotonic clock, which stops while the device sleeps, and nothing polled when the app came back. In that case, 6 hours passed without a successful listing. The app showed the error and the old scans for up to another 10 minutes of awake time.
+
+**Design** (as the 2014 app did: no polling out of sight).
+- **`RadarMonitor::set_paused`** (`crates/darxen_fetch/src/monitor.rs`):
+  - While paused, the monitor makes no scheduled polls and closes the server connection. A poll in progress finishes, and `poll_now`/`set_frame_count` still poll.
+  - Resuming polls at once, which backfills the scans missed. The exception is a resume within `PollSchedule::resume_gap` (20 s) of the last poll: it waits out the rest of the gap, or less if the next scheduled poll comes sooner. Switching apps back and forth polls at most about three times a minute.
+  - Resuming also restarts the error backoff. Failures right after a resume (`PollState::resumed`) retry after `resume_retry` (15 s), then double: 15, 30, 60 s and so on, up to the usual 10-minute cap. The network can take a moment to return after sleep.
+- **Bridge:** `LiveWatch.set_paused`. `next_poll_delay_secs` gained `resumed`, so `WebLiveWatch.setPaused` follows the same rules in the browser.
+- **App:**
+  - `LiveRadarController.setPaused`, plus `RadarSourceController.setForeground` and `StormLayer.setForeground`, which pause the active, pending, warm and storm watches. Watches opened while out of sight start paused.
+  - `RadarHomeState` calls these from `didChangeAppLifecycleState`, together with the warning and site-status feeds: paused on `hidden`, `paused` or `detached`, resumed on `resumed`. An unfocused desktop window (`inactive`) is still shown, and keeps polling.
+  - The car app is left as it was: it has its own engine and lifecycle.
+
+**Tests.**
+- `monitor_test.rs` `pausing_holds_the_schedule_and_resuming_catches_up`:
+  - no extra poll within the gap;
+  - the connection is closed while paused, and nothing polls;
+  - a resume while offline polls at once, then retries after 15 s and 30 s;
+  - the window catches up once the network is back.
+- The schedule's unit test covers the resume ladder. The web delay test covers `resumed`.
+- `web_live_watch_test.dart` covers the same rules for the web watch.
+- `foreground_test.dart`: the sources pause their watches and open new ones paused, and the home pauses on `hidden`/`paused` but not on `inactive`. `storm_layer_test.dart` covers the storm watches.
+
+**By hand, on the emulator (Android 16)** (the Pixel 6 was locked), on TTPA, logging the app's TCP sockets every 3 s:
+- In the foreground, a radar-server connection opened about every minute.
+- After Home, there were none for 4 minutes. After reopening, one opened within 3 s, and the scan that arrived meanwhile (18:41:55Z) appeared.
+- Six Home-and-back cycles in 30 s opened one radar-server connection.
+- **The original case:** with the app in front, I turned the screen off and forced deep Doze for 10 minutes. There were no connections while it slept. One second after waking, the newest scan was 18:54Z, up from 18:41Z, with no error. (Before this change, the same test showed "Couldn't reach the radar server" for about 50 s.)
+- Not checked: the Pixel itself, and the web build in a browser tab.
+
 ## "My location" map button: opt back in to location
 
 **Goal.** Fix the Known issue: once a remembered radar opens, there's no way to turn location on again.

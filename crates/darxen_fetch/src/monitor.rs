@@ -30,7 +30,9 @@ use crate::{remote::RadarRemote, FetchError, RadarCache, SourceId};
 ///    download cap, so the server may hold more: poll again at once (the
 ///    remote paces its own transfers).
 /// 2. **Errors**: after failed polls, back off [`error_backoff`] doubling per
-///    consecutive failure, up to [`max_error_backoff`].
+///    consecutive failure, up to [`max_error_backoff`]. Failures right after
+///    a resume ([`PollState::resumed`]) start from [`resume_retry`] instead:
+///    the network may take a moment to come back after the device sleeps.
 /// 3. **Empty**: nothing cached at all: poll every [`empty_interval`].
 /// 4. **Expected arrival**: the next scan is expected one cadence after the
 ///    newest one appeared on the server, plus [`arrival_slack`] (server
@@ -47,6 +49,7 @@ use crate::{remote::RadarRemote, FetchError, RadarCache, SourceId};
 ///
 /// [`error_backoff`]: Self::error_backoff
 /// [`max_error_backoff`]: Self::max_error_backoff
+/// [`resume_retry`]: Self::resume_retry
 /// [`empty_interval`]: Self::empty_interval
 /// [`arrival_slack`]: Self::arrival_slack
 /// [`min_recheck_interval`]: Self::min_recheck_interval
@@ -82,6 +85,14 @@ pub struct PollSchedule {
     pub error_backoff: Duration,
     /// Longest wait after failures.
     pub max_error_backoff: Duration,
+    /// Wait after the first failure following a resume; doubles like
+    /// [`PollSchedule::error_backoff`].
+    pub resume_retry: Duration,
+    /// Resuming polls at once unless the last poll started less than this
+    /// long ago; then it polls once this much has passed (or at the
+    /// scheduled time, if sooner). Switching apps back and forth polls at
+    /// most this often.
+    pub resume_gap: Duration,
     /// Close the server connection before waits at least this long (the NWS
     /// server drops sessions idle for 5 minutes).
     pub release_after: Duration,
@@ -101,6 +112,8 @@ impl Default for PollSchedule {
             empty_interval: Duration::from_secs(2 * 60),
             error_backoff: Duration::from_secs(60),
             max_error_backoff: Duration::from_secs(10 * 60),
+            resume_retry: Duration::from_secs(15),
+            resume_gap: Duration::from_secs(20),
             release_after: Duration::from_secs(3 * 60),
         }
     }
@@ -114,6 +127,8 @@ pub struct PollState {
     /// The window is short of frames and the last sync downloaded as many
     /// files as it was allowed to, so the server may have more.
     pub backfill: bool,
+    /// The failures (if any) began with the first poll after a resume.
+    pub resumed: bool,
 }
 
 impl PollSchedule {
@@ -125,7 +140,8 @@ impl PollSchedule {
         }
         if state.consecutive_errors > 0 {
             let doublings = (state.consecutive_errors - 1).min(16);
-            return self.error_backoff.saturating_mul(1 << doublings).min(self.max_error_backoff);
+            let first = if state.resumed { self.resume_retry } else { self.error_backoff };
+            return first.saturating_mul(1 << doublings).min(self.max_error_backoff);
         }
         let Some(newest) = frames.last() else {
             return self.empty_interval;
@@ -215,7 +231,8 @@ pub struct MonitorUpdate {
 ///
 /// Stops when [`RadarMonitor::stop`]ped or dropped, or when the update
 /// callback returns [`ControlFlow::Break`]; it closes the server connection
-/// as it stops.
+/// as it stops. [`RadarMonitor::set_paused`] holds the schedule while the
+/// app is out of sight.
 pub struct RadarMonitor {
     shared: Arc<Shared>,
     thread: Option<JoinHandle<()>>,
@@ -233,6 +250,10 @@ struct Control {
     stop: bool,
     /// Something changed (poll requested, window resized): poll now.
     woken: bool,
+    /// No scheduled polls ([`RadarMonitor::set_paused`]).
+    paused: bool,
+    /// Unpaused since the worker last looked.
+    resumed: bool,
     frame_count: usize,
 }
 
@@ -263,6 +284,8 @@ impl RadarMonitor {
             control: Mutex::new(Control {
                 stop: false,
                 woken: false,
+                paused: false,
+                resumed: false,
                 frame_count: config.frame_count.clamp(1, max_frames),
             }),
             wake: Condvar::new(),
@@ -281,6 +304,22 @@ impl RadarMonitor {
     /// Polls now instead of waiting for the schedule.
     pub fn poll_now(&self) {
         self.shared.update(|c| c.woken = true);
+    }
+
+    /// Pauses or resumes the schedule: for an app out of sight, or a device
+    /// asleep. A poll in progress finishes; after that, only [`poll_now`]
+    /// and [`set_frame_count`] poll, and the server connection is closed.
+    /// Resuming polls at once (catching up on the scans missed), unless the
+    /// last poll was under [`PollSchedule::resume_gap`] ago, and restarts
+    /// the error backoff from [`PollSchedule::resume_retry`].
+    ///
+    /// [`poll_now`]: Self::poll_now
+    /// [`set_frame_count`]: Self::set_frame_count
+    pub fn set_paused(&self, paused: bool) {
+        self.shared.update(|c| {
+            c.resumed |= c.paused && !paused;
+            c.paused = paused;
+        });
     }
 
     /// Resizes the window (capped like [`MonitorConfig::frame_count`]) and
@@ -344,6 +383,9 @@ where
             return;
         }
         let mut state = PollState::default();
+        // The window the last poll synced. The first poll may take a fresh
+        // enough cache as it is, as a quick restart should.
+        let mut synced_count = self.shared.control().frame_count;
         loop {
             let frame_count = {
                 let mut control = self.shared.control();
@@ -358,10 +400,15 @@ where
             // however long the downloads took.
             let started = Instant::now();
             let now = self.cache.now();
-            let Some((update, next_state)) = self.poll(now, frame_count, state) else {
+            // Backfilling or a grown window: the cache can't tell from its
+            // own files whether the window is complete, so list.
+            let relist = state.backfill || frame_count > synced_count;
+            synced_count = frame_count;
+            let Some((update, next_state)) = self.poll(now, frame_count, relist, state) else {
                 return;
             };
             state = next_state;
+            state.resumed &= state.consecutive_errors > 0;
             let delay = (update.next_check - now).to_std().unwrap_or_default();
             if (self.on_update)(update).is_break() {
                 return;
@@ -370,8 +417,10 @@ where
                 self.cache.release_remote();
             }
             // A replayed event's clock may run faster than real time.
-            if !self.wait_until(started + crate::replay::real_duration(delay)) {
-                return;
+            match self.wait_until(started + crate::replay::real_duration(delay), now) {
+                Wake::Stop => return,
+                Wake::Poll { resumed: false } => {}
+                Wake::Poll { resumed: true } => state = PollState { consecutive_errors: 0, resumed: true, ..state },
             }
         }
     }
@@ -400,13 +449,19 @@ where
     /// older ones are still to come, an interim update goes out first, so a
     /// new source shows its newest scan without waiting for the backfill.
     /// `None` when the listener asked to stop.
-    fn poll(&mut self, now: DateTime<Utc>, frame_count: usize, state: PollState) -> Option<(MonitorUpdate, PollState)> {
+    fn poll(
+        &mut self,
+        now: DateTime<Utc>,
+        frame_count: usize,
+        relist: bool,
+        state: PollState,
+    ) -> Option<(MonitorUpdate, PollState)> {
         let max_files = self.cache.config().max_files_per_sync;
         let cache = Arc::clone(&self.cache);
         let on_update = &mut self.on_update;
         let via = self.via;
         let mut stopped = false;
-        let synced = cache.sync_with_progress(&self.source, frame_count, |so_far| {
+        let synced = cache.sync_with_progress(&self.source, frame_count, relist, |so_far| {
             if stopped {
                 return;
             }
@@ -444,6 +499,7 @@ where
         };
         let next_state = PollState {
             consecutive_errors: if failed { state.consecutive_errors.saturating_add(1) } else { 0 },
+            resumed: state.resumed,
             backfill: match listed {
                 // Stop once a listed sync comes back under the cap: the
                 // server has nothing more, however short the window is.
@@ -466,23 +522,54 @@ where
         Some((update, next_state))
     }
 
-    /// Sleeps until `deadline`. Returns early, `true`, when woken for a poll;
-    /// `false` when asked to stop.
-    fn wait_until(&self, deadline: Instant) -> bool {
+    /// Sleeps until `deadline`, or while paused until resumed. Returns
+    /// early when woken for a poll. A resume moves `deadline` up to
+    /// [`PollSchedule::resume_gap`] after `last_poll`.
+    fn wait_until(&self, mut deadline: Instant, last_poll: DateTime<Utc>) -> Wake {
         let mut control = self.shared.control();
+        let mut resumed = false;
+        let mut released = false;
         loop {
             if control.stop {
-                return false;
+                return Wake::Stop;
+            }
+            if control.resumed {
+                control.resumed = false;
+                resumed = true;
+                let since = (self.cache.now() - last_poll).to_std().unwrap_or_default();
+                let gap = self.schedule.resume_gap.saturating_sub(since);
+                deadline = deadline.min(Instant::now() + crate::replay::real_duration(gap));
             }
             if control.woken {
-                return true;
+                return Wake::Poll { resumed };
+            }
+            if control.paused {
+                if !released {
+                    // A paused wait may last hours: don't hold a session
+                    // the server will drop.
+                    released = true;
+                    drop(control);
+                    self.cache.release_remote();
+                    control = self.shared.control();
+                    continue;
+                }
+                control = self.shared.wake.wait(control).unwrap_or_else(PoisonError::into_inner);
+                continue;
             }
             let Some(remaining) = deadline.checked_duration_since(Instant::now()).filter(|d| !d.is_zero()) else {
-                return true;
+                return Wake::Poll { resumed };
             };
             control = self.shared.wake.wait_timeout(control, remaining).unwrap_or_else(PoisonError::into_inner).0;
         }
     }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+/// Why [`Worker::wait_until`] returned.
+enum Wake {
+    /// Poll; `resumed` when unpaused during the wait.
+    Poll { resumed: bool },
+    Stop,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -527,7 +614,7 @@ mod tests {
             .collect()
     }
 
-    const OK: PollState = PollState { consecutive_errors: 0, backfill: false };
+    const OK: PollState = PollState { consecutive_errors: 0, backfill: false, resumed: false };
     const MIN: u64 = 60;
 
     fn secs(d: Duration) -> u64 {
@@ -567,11 +654,17 @@ mod tests {
         let window = frames(6, 300, "2026-11-17T19:00:00Z");
         let now = at("2026-11-17T19:01:00Z");
         let delays: Vec<u64> = (1..=6)
-            .map(|n| secs(s.next_delay(now, &window, &PollState { consecutive_errors: n, backfill: false })))
+            .map(|n| secs(s.next_delay(now, &window, &PollState { consecutive_errors: n, ..OK })))
             .collect();
         assert_eq!(delays, [60, 120, 240, 480, 600, 600]);
-        let huge = PollState { consecutive_errors: u32::MAX, backfill: false };
+        let huge = PollState { consecutive_errors: u32::MAX, ..OK };
         assert_eq!(s.next_delay(now, &window, &huge), s.max_error_backoff);
+
+        // Failures right after a resume retry sooner, then join the ladder.
+        let resumed: Vec<u64> = (1..=7)
+            .map(|n| secs(s.next_delay(now, &window, &PollState { consecutive_errors: n, resumed: true, ..OK })))
+            .collect();
+        assert_eq!(resumed, [15, 30, 60, 120, 240, 480, 600]);
     }
 
     #[test]

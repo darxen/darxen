@@ -55,6 +55,7 @@ class WebLiveApi {
     List<rust.WebFrameMeta> window,
     int errors,
     bool backfill,
+    bool resumed,
   )
   nextDelaySecs;
   final void Function(String path, Uint8List bytes) putFrame;
@@ -82,11 +83,13 @@ class WebLiveApi {
     List<rust.WebFrameMeta> window,
     int errors,
     bool backfill,
+    bool resumed,
   ) => rust.nextPollDelaySecs(
     nowEpoch: PlatformInt64Util.from(now),
     frames: window,
     consecutiveErrors: errors,
     backfill: backfill,
+    resumed: resumed,
   );
   static void _putFrame(String path, Uint8List bytes) =>
       radar.putCachedFrameBytes(path: path, bytes: bytes);
@@ -98,6 +101,10 @@ class WebLiveApi {
 const _minRecheck = Duration(seconds: 60);
 const _maxFilesPerSync = 15;
 const _maxFramesPerProduct = 60;
+
+/// Resuming polls at once unless the last poll started this recently, as
+/// the native `PollSchedule::resume_gap`.
+const resumeGap = Duration(seconds: 20);
 const _requestTimeout = Duration(seconds: 20);
 
 /// A failed request or download, sorted as the native `FetchError` is.
@@ -187,6 +194,7 @@ class _Sync {
 /// * When the server cannot be reached, the update carries the stored
 ///   frames and `offline: true`.
 /// * Polls follow `PollSchedule` (`next_poll_delay_secs`), as natively.
+/// * [setPaused] holds them while the app is out of sight, as natively.
 class WebLiveWatch {
   WebLiveWatch(
     this.uri, {
@@ -196,6 +204,7 @@ class WebLiveWatch {
     this.api = const WebLiveApi(),
     String? baseUrl,
   }) : _frameCount = frameCount.clamp(1, _maxFramesPerProduct),
+       _syncedCount = frameCount.clamp(1, _maxFramesPerProduct),
        _client = client ?? http.Client(),
        _ownsClient = client == null,
        _store = store ?? BrowserFrameStore.platform(),
@@ -219,6 +228,16 @@ class WebLiveWatch {
   Timer? _timer;
   int _consecutiveErrors = 0;
   bool _backfill = false;
+
+  /// The window the last poll synced. The first poll may take a fresh
+  /// enough store as it is, as a quick reload should.
+  int _syncedCount;
+  bool _paused = false;
+
+  /// The failures (if any) began with the first poll after a resume.
+  bool _resumed = false;
+  DateTime? _lastPollAt;
+  DateTime? _nextPollAt;
   List<String> _inRust = const [];
 
   /// By path; loaded from the store on the first update.
@@ -241,6 +260,32 @@ class WebLiveWatch {
     }
     _timer?.cancel();
     unawaited(_poll());
+  }
+
+  /// Pauses polling while the app is out of sight, or resumes it, as the
+  /// native `RadarMonitor::set_paused`: back in view, it polls at once for
+  /// the scans missed, unless the last poll was under [resumeGap] ago, and
+  /// errors retry sooner. A poll in progress finishes either way.
+  void setPaused(bool paused) {
+    if (paused == _paused) return;
+    _paused = paused;
+    if (_stopped) return;
+    _timer?.cancel();
+    _timer = null;
+    if (paused) return;
+    _consecutiveErrors = 0;
+    _resumed = true;
+    if (_polling || _updates == null) return; // its end schedules the next
+    final now = clock.now();
+    final last = _lastPollAt;
+    var due = last == null ? now : last.add(resumeGap);
+    final scheduled = _nextPollAt;
+    if (scheduled != null && scheduled.isBefore(due)) due = scheduled;
+    final wait = due.difference(now);
+    _timer = Timer(
+      wait.isNegative ? Duration.zero : wait,
+      () => unawaited(_poll()),
+    );
   }
 
   /// Resizes the window (at most 60): growing it downloads older scans.
@@ -327,13 +372,17 @@ class WebLiveWatch {
   Future<void> _poll() async {
     if (_stopped) return;
     _polling = true;
-    final started = clock.now();
+    final started = _lastPollAt = clock.now();
     final now = _now;
     final count = _frameCount;
+    // Backfilling or a grown window: the stored frames can't say whether
+    // the window is complete (some may be days old), so list.
+    final relist = _backfill || count > _syncedCount;
+    _syncedCount = count;
     _Sync? sync;
     _Failure? failure;
     try {
-      sync = await _sync(now, count);
+      sync = await _sync(now, count, relist: relist);
     } on _Failure catch (e) {
       failure = e;
     } catch (e) {
@@ -365,8 +414,15 @@ class WebLiveWatch {
         sync.downloaded >= _maxFilesPerSync;
     final metas = [for (final f in frames) f.meta!];
     final delay = Duration(
-      seconds: api.nextDelaySecs(now, metas, _consecutiveErrors, _backfill),
+      seconds: api.nextDelaySecs(
+        now,
+        metas,
+        _consecutiveErrors,
+        _backfill,
+        _resumed,
+      ),
     );
+    if (!failed) _resumed = false;
     final errors = [...?sync?.errors, ?failure];
     _emit(
       frames,
@@ -384,6 +440,8 @@ class WebLiveWatch {
       unawaited(_poll());
       return;
     }
+    _nextPollAt = started.add(delay);
+    if (_paused) return; // resuming schedules it
     final wait = delay - clock.now().difference(started);
     _timer = Timer(
       wait.isNegative ? Duration.zero : wait,
@@ -392,10 +450,11 @@ class WebLiveWatch {
   }
 
   /// The native `RadarCache::sync_with_progress`, over HTTP and the store.
-  Future<_Sync> _sync(int now, int count) async {
+  Future<_Sync> _sync(int now, int count, {required bool relist}) async {
     final cached = _sorted();
     final lastChecked = await _lastChecked();
     final recent =
+        !relist &&
         lastChecked != null &&
         now >= lastChecked &&
         now - lastChecked < _minRecheck.inSeconds;

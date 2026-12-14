@@ -19,6 +19,9 @@ class FakeSources {
   final opened = <(String, int)>[];
   final disposed = <String>[];
 
+  /// Whether each URI's watch was last paused or resumed.
+  final paused = <String, bool>{};
+
   LiveRadarController open(String uri, int frameCount) {
     opened.add((uri, frameCount));
     final updates = streams[uri] = StreamController<LiveUpdate>();
@@ -27,6 +30,7 @@ class FakeSources {
       label: liveSourceLabel(uri),
       frameCount: frameCount,
       onDispose: () => disposed.add(uri),
+      onPaused: (p) => paused[uri] = p,
     );
   }
 

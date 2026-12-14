@@ -110,6 +110,8 @@ pub struct LiveWatch {
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     product_label: String,
     frame_count: Mutex<u32>,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    paused: Mutex<bool>,
     /// The cache at creation: a later `set_radar_cache_dir` does not move a
     /// running watch.
     #[cfg(not(target_arch = "wasm32"))]
@@ -131,6 +133,7 @@ impl LiveWatch {
             product_label: product_label(&uri, &source),
             source,
             frame_count: Mutex::new(frame_count.max(1)),
+            paused: Mutex::new(false),
             #[cfg(not(target_arch = "wasm32"))]
             cache: live_cache(),
             #[cfg(not(target_arch = "wasm32"))]
@@ -156,6 +159,9 @@ impl LiveWatch {
                     Err(_) => ControlFlow::Break(()), // the Dart stream is gone
                 }
             });
+            if *lock(&self.paused) {
+                monitor.set_paused(true);
+            }
             if let Some(previous) = lock(&self.monitor).replace(monitor) {
                 stop_in_background(previous);
             }
@@ -168,6 +174,19 @@ impl LiveWatch {
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(monitor) = lock(&self.monitor).as_ref() {
             monitor.poll_now();
+        }
+    }
+
+    /// Pauses polling while the app is out of sight, or resumes it: back in
+    /// view, it polls at once for the scans missed (unless it polled within
+    /// the last 20 s), and errors retry after 15 s rather than the backoff
+    /// they had reached. See `RadarMonitor::set_paused`.
+    #[frb(sync)]
+    pub fn set_paused(&self, paused: bool) {
+        *lock(&self.paused) = paused;
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(monitor) = lock(&self.monitor).as_ref() {
+            monitor.set_paused(paused);
         }
     }
 

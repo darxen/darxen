@@ -55,6 +55,9 @@ class FakeWatches {
   final streams = <String, StreamController<LiveUpdate>>{};
   final opened = <String>[];
 
+  /// Whether each URI's watch was last paused or resumed.
+  final paused = <String, bool>{};
+
   LiveRadarController open(String uri, int frameCount) {
     opened.add(uri);
     final updates = streams[uri] = StreamController<LiveUpdate>();
@@ -62,6 +65,7 @@ class FakeWatches {
       updates.stream,
       frameCount: frameCount,
       onDispose: () => streams.remove(uri),
+      onPaused: (p) => paused[uri] = p,
     );
   }
 
@@ -100,6 +104,27 @@ void main() {
   });
 
   group('StormLayer', () {
+    test('pauses its watches out of sight, and opens new ones paused', () {
+      final watches = FakeWatches();
+      final layer = StormLayer(
+        visible: true,
+        open: watches.open,
+        parse: (_) async => scene(const []),
+      );
+      addTearDown(layer.dispose);
+      layer.follow(site: 'KTLX');
+      layer.setForeground(false);
+      expect(watches.paused.values, [true, true, true, true]);
+      layer.follow(site: 'KFWS');
+      expect(
+        watches.paused['live://KFWS/NST'],
+        isTrue,
+        reason: 'opened paused',
+      );
+      layer.setForeground(true);
+      expect(watches.paused['live://KFWS/NST'], isFalse);
+    });
+
     test('is off by default, watching nothing until shown', () {
       final watches = FakeWatches();
       final layer = StormLayer(
