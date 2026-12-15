@@ -8,7 +8,7 @@
 **Rust** (`app/rust/src/api/update.rs`, implementation in `app/rust/src/updater.rs`).
 - `update_status()`, `watch_updates(sink)`, `check_for_updates()` and `restart_to_update()`. `UpdateStatus` is one flat struct (no freezed): an `UpdateState` (`Unavailable`, `Idle`, `Checking`, `Downloading`, `Ready`, `ManualDownload`, `Failed`) with the installed and new versions, percent, notes, release-page URL, message and the last check time.
 - Off Linux and Windows (Android, the web) a stub always says `Unavailable`; on them, so does any copy Velopack didn't install (`flutter run`, a plain bundle).
-- The feed is `https://github.com/darxen/darxen/releases/latest/download` through Velopack's `HttpSource`, wrapped in `GithubFeed`, which drops the random per-install "staging" id Velopack adds to feed requests. Timeouts: 30 s for the feed, 30 min for a package. `DARXEN_UPDATE_URL` points an install at another feed, for testing (app/README.md).
+- The feed is `https://darxen.org/releases/desktop`, which `web/site/public/_redirects` sends (302, query string kept) to `https://github.com/darxen/darxen/releases/latest/download`, so the host can change without a release. It goes through Velopack's `HttpSource`, wrapped in `ReleaseFeed`, which drops the random per-install "staging" id Velopack adds to feed requests; a test checks requests follow a redirect to another host. Timeouts: 30 s for the feed, 30 min for a package. A build made with `DARXEN_UPDATE_URL` set uses another feed, for testing (app/README.md). It's read with `option_env!` when the library compiles, never at run time, so no environment or launcher can point a release build elsewhere; the name isn't in the binary, and cargo rebuilds when it changes.
 - A check and its download run on a background thread; the check-and-claim happens under one lock, so a second call while busy does nothing. A download left from last session shows as `Ready` at start.
 - On Linux, if the AppImage's folder isn't writable, nothing downloads (Velopack would ask for a password through `pkexec` at the next start): the state is `ManualDownload`, linking to the release page.
 - Applying stays with the startup hook (auto-apply on start). "Restart now" calls `wait_exit_then_apply_updates`, and the app then quits with `exitApplication(AppExitType.required)`, as the window's close button does. Velopack's `apply_updates_and_restart` calls `exit()` from a bridge worker thread, which tore the NVIDIA GL driver down under Flutter's raster thread: a SIGSEGV on every restart, though the update still applied. Velopack's `public-utils` feature is on, to implement `UpdateSource`.
@@ -27,9 +27,9 @@
 - 0.1.1 downloaded 0.1.2 a minute after start; the SnackBar and About showed it ready, with its notes. Quitting and reopening applied it in place (the AppImage became 0.1.2) with no prompt, and no second notice.
 - "Check now" reported "Up to date (checked 10:09 PM)". With 0.1.3 added to the feed, "Check now" downloaded it as a delta, and "Restart now" applied it and started 0.1.3.
 - "Restart now" from About applied 0.1.2 and started it, with no core dump: `coredumpctl` had logged one for each earlier restart (`_glBindFramebuffer` on `io.flutter.rast`), before the clean exit above.
-- An AppImage in a read-only folder downloaded nothing and offered the release page; a feed that refused connections showed "Couldn't reach GitHub (…)".
+- An AppImage in a read-only folder downloaded nothing and offered the release page; a feed that refused connections showed "Couldn't reach GitHub (…)" (now "Couldn't reach the update server (…)", since the check goes to darxen.org first).
 
-**Not yet seen:** the real GitHub feed through `releases/latest/download` (it needs a published release) and Windows. Both are the end-to-end check with v0.1.1 and v0.1.2.
+**Not yet seen:** the real feed through darxen.org and GitHub's `releases/latest/download` (it needs a published release, and the site deployed with the redirect) and Windows. Both are the end-to-end check with v0.1.1 and v0.1.2.
 
 ## Desktop releases: Velopack packages on GitHub Releases
 

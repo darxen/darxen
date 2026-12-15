@@ -278,10 +278,15 @@ To try the build without publishing, run the workflow by hand
 (`gh workflow run desktop-release.yml`): the packages become workflow
 artifacts and nothing is released.
 
-**Testing updates without a release.** An installed copy reads its feed from
-`DARXEN_UPDATE_URL` when that's set, instead of GitHub. Pack two versions of
-one build into a folder with `vpk pack … -o feed` (as the workflow does),
-serve it (`python3 -m http.server 8765 --bind 127.0.0.1` in `feed`), and run
-the older AppImage with `DARXEN_UPDATE_URL=http://127.0.0.1:8765`. The first
-check is a minute after start ("Check now" in About is sooner); the
-download goes to `/var/tmp/velopack/org.darxen.darxen/packages`.
+**Testing updates without a release.** Installs check
+`https://darxen.org/releases/desktop`, which redirects to the latest GitHub
+release's assets. A build made with `DARXEN_UPDATE_URL` set checks that feed
+instead; it's read when the Rust library compiles, never at run time, so a
+release build can't be pointed elsewhere. Build each version with it (for
+example `DARXEN_UPDATE_URL=http://127.0.0.1:8765 flutter build linux
+--release --build-name=0.1.1`), pack them into one folder with
+`vpk pack … -o feed` (as the workflow does), serve it
+(`python3 -m http.server 8765 --bind 127.0.0.1` in `feed`), and run the
+older AppImage. The first check is a minute after start ("Check now" in
+About is sooner); the download goes to
+`/var/tmp/velopack/org.darxen.darxen/packages`.

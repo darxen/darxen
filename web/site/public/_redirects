@@ -1,2 +1,5 @@
 /privacy-policy /privacy 301
 /app https://app.darxen.org/ 302
+# The desktop apps' update feed (app/rust/src/updater.rs): the latest GitHub
+# release's assets. 302, so a later host change isn't cached by clients.
+/releases/desktop/* https://github.com/darxen/darxen/releases/latest/download/:splat 302

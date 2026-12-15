@@ -19,7 +19,9 @@ Keep notes and tooling (this file, `check.mjs`, `wrangler.toml`) outside it.
 - `public/style.css`: the one stylesheet. No web fonts and no scripts, as the
   Content-Security-Policy in `public/_headers` requires.
 - `public/_headers`, `public/_redirects`: response headers for every path;
-  `/privacy-policy` → `/privacy`, `/app` → app.darxen.org. Pages serves
+  `/privacy-policy` → `/privacy`, `/app` → app.darxen.org,
+  `/releases/desktop/*` → the latest GitHub release's assets (the desktop
+  apps' update feed; deploy it before their first release). Pages serves
   `privacy.html` at `/privacy` and redirects `/privacy.html` there itself.
 
 ## Check

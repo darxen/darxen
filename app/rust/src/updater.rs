@@ -1,9 +1,19 @@
 //! The desktop updater behind `api::update`: Velopack on an installed
 //! Linux or Windows Darxen, a stub that is always unavailable elsewhere.
 
-/// The feed and packages: the newest published release's assets.
+/// The feed and packages: the newest published release's assets. darxen.org
+/// redirects `/releases/desktop/*` to GitHub's `releases/latest/download/*`
+/// (web/site/public/_redirects), so the host can change without a release.
+///
+/// A build can use another feed, to test updates (app/README.md): set
+/// `DARXEN_UPDATE_URL` when building. It's read at compile time only, so
+/// nothing at run time (an environment, a launcher) can point a release
+/// build somewhere else.
 #[cfg_attr(not(any(target_os = "linux", target_os = "windows")), allow(dead_code))]
-const FEED_URL: &str = "https://github.com/darxen/darxen/releases/latest/download";
+const FEED_URL: &str = match option_env!("DARXEN_UPDATE_URL") {
+    Some(url) => url,
+    None => "https://darxen.org/releases/desktop",
+};
 
 /// A release's page, linked when Darxen can't replace itself.
 #[cfg_attr(not(any(target_os = "linux", target_os = "windows")), allow(dead_code))]
@@ -86,15 +96,15 @@ mod velopack_impl {
     /// The feed through [`HttpSource`], without the random per-install
     /// "staging" id Velopack adds to every feed request: Darxen doesn't
     /// stage rollouts, and the privacy policy promises no identifiers.
-    pub(crate) struct GithubFeed {
+    pub(crate) struct ReleaseFeed {
         feed: HttpSource,
         packages: HttpSource,
     }
 
-    impl GithubFeed {
+    impl ReleaseFeed {
         pub(crate) fn new(url: &str) -> Self {
             let timeout = |ms| HttpOptions { Headers: Vec::new(), TimeoutMilliseconds: ms };
-            GithubFeed {
+            ReleaseFeed {
                 // The feed is small; a full package is tens of megabytes.
                 feed: HttpSource::new_with_options(url, timeout(30_000)),
                 packages: HttpSource::new_with_options(url, timeout(30 * 60_000)),
@@ -102,7 +112,7 @@ mod velopack_impl {
         }
     }
 
-    impl UpdateSource for GithubFeed {
+    impl UpdateSource for ReleaseFeed {
         fn get_release_feed(
             &self,
             channel: &str,
@@ -136,9 +146,7 @@ mod velopack_impl {
         static SHARED: OnceLock<Shared> = OnceLock::new();
         SHARED.get_or_init(|| {
             // Fails unless Darxen was installed by Velopack.
-            // DARXEN_UPDATE_URL: another feed, to test updates (app/README.md).
-            let url = std::env::var("DARXEN_UPDATE_URL").unwrap_or_else(|_| FEED_URL.to_string());
-            let manager = UpdateManager::new(GithubFeed::new(&url), None, None).ok();
+            let manager = UpdateManager::new(ReleaseFeed::new(FEED_URL), None, None).ok();
             let status = match &manager {
                 None => UpdateStatus::unavailable(),
                 Some(m) => initial_status(&m.current(), m.get_update_pending_restart().as_ref()),
@@ -284,7 +292,7 @@ mod velopack_impl {
     pub(crate) fn failure_message(e: &Error) -> String {
         match e {
             Error::Network(n) => match n.as_ref() {
-                NetworkError::Http(h) => format!("Couldn't reach GitHub ({h})"),
+                NetworkError::Http(h) => format!("Couldn't reach the update server ({h})"),
                 NetworkError::Url(u) => format!("Bad update address ({u})"),
             },
             Error::ChecksumInvalid(..) | Error::SizeInvalid(..) => {
@@ -457,7 +465,7 @@ mod tests {
                 // Nothing listens on port 1: a real connection failure.
                 check: || {
                     let manifest = Manifest { id: "x".into(), ..Default::default() };
-                    GithubFeed::new("http://127.0.0.1:1").get_release_feed("linux", &manifest, "")?;
+                    ReleaseFeed::new("http://127.0.0.1:1").get_release_feed("linux", &manifest, "")?;
                     unreachable!()
                 },
                 download: downloads,
@@ -468,7 +476,7 @@ mod tests {
         assert_eq!(seen.len(), 1);
         assert_eq!(seen[0].state, UpdateState::Failed);
         assert_eq!(seen[0].checked_at_epoch, Some(500));
-        assert!(seen[0].message.starts_with("Couldn't reach GitHub ("), "{}", seen[0].message);
+        assert!(seen[0].message.starts_with("Couldn't reach the update server ("), "{}", seen[0].message);
     }
 
     #[test]
@@ -515,6 +523,15 @@ mod tests {
 
     /// Serves one request: returns the request line, answers `body`.
     fn serve_once(body: &'static str) -> (String, thread::JoinHandle<String>) {
+        respond_once(move |_| format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()))
+    }
+
+    /// A one-request HTTP server on `127.0.0.1` at `/download`: `respond`
+    /// gets the request line and gives the whole response. Joins to the
+    /// request line.
+    fn respond_once(
+        respond: impl FnOnce(&str) -> String + Send + 'static,
+    ) -> (String, thread::JoinHandle<String>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}/download", listener.local_addr().unwrap());
         let handle = thread::spawn(move || {
@@ -529,12 +546,7 @@ mod tests {
                     break;
                 }
             }
-            write!(
-                stream,
-                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-                body.len()
-            )
-            .unwrap();
+            write!(stream, "{}", respond(&request_line)).unwrap();
             request_line
         });
         (url, handle)
@@ -544,11 +556,27 @@ mod tests {
     fn the_feed_request_carries_no_staging_id() {
         let (url, server) = serve_once(r#"{"Assets":[{"PackageId":"org.darxen.darxen","Version":"0.1.2","Type":"Full","FileName":"a.nupkg"}]}"#);
         let manifest = Manifest { id: "org.darxen.darxen".into(), version: "0.1.1".parse().unwrap(), ..Default::default() };
-        let feed = GithubFeed::new(&url).get_release_feed("linux", &manifest, "c0ffee-staging-id").unwrap();
+        let feed = ReleaseFeed::new(&url).get_release_feed("linux", &manifest, "c0ffee-staging-id").unwrap();
         assert_eq!(feed.Assets[0].Version, "0.1.2");
         let request = server.join().unwrap();
         assert!(request.starts_with("GET /download/releases.linux.json?"), "{request}");
         assert!(request.contains("&stagingId= HTTP/1.1"), "{request}");
         assert!(!request.contains("c0ffee"), "{request}");
+    }
+
+    /// darxen.org redirects the feed to GitHub, which redirects again to
+    /// its asset host: requests follow redirects to other hosts.
+    #[test]
+    fn the_feed_follows_a_redirect_to_another_host() {
+        let (target, github) = serve_once(r#"{"Assets":[{"PackageId":"org.darxen.darxen","Version":"0.1.2","Type":"Full","FileName":"a.nupkg"}]}"#);
+        let (url, site) = respond_once(move |request| {
+            let path = request.split(' ').nth(1).unwrap().trim_start_matches("/download");
+            format!("HTTP/1.1 302 Found\r\nLocation: {target}{path}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+        });
+        let manifest = Manifest { id: "org.darxen.darxen".into(), version: "0.1.1".parse().unwrap(), ..Default::default() };
+        let feed = ReleaseFeed::new(&url).get_release_feed("linux", &manifest, "").unwrap();
+        assert_eq!(feed.Assets[0].Version, "0.1.2");
+        assert!(site.join().unwrap().starts_with("GET /download/releases.linux.json?"));
+        assert!(github.join().unwrap().starts_with("GET /download/releases.linux.json?localVersion=0.1.1"));
     }
 }

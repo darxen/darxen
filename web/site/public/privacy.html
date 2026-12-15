@@ -13,7 +13,7 @@
   <header><a href="/">Darxen</a></header>
   <main>
     <h1>Darxen privacy policy</h1>
-    <p class="updated">Last updated: Dec 14, 2026</p>
+    <p class="updated">Last updated: Dec 15, 2026</p>
     <p>Darxen is a free, open-source weather radar viewer, made by Katie Wells. This policy covers:</p>
     <ul>
       <li>the Darxen Android app, including Android Auto;</li>
@@ -69,8 +69,8 @@
       <li><strong>The National Weather Service's data server</strong> (tgftp.nws.noaa.gov): the radar data. If HTTPS fails, Darxen falls back to FTP. It logs in to FTP anonymously, with Darxen's own address as the password, not yours.</li>
       <li><strong>The National Weather Service API</strong> (api.weather.gov): active and recent warnings.</li>
       <li><strong>The Iowa Environmental Mesonet</strong> at Iowa State University (mesonet.agron.iastate.edu): some past warnings.</li>
-      <li><strong>Cloudflare</strong> (web version only): serves the web app at app.darxen.org and this site. It also relays the web app's radar requests to the National Weather Service, since browsers can't fetch that data directly. Cloudflare processes IP addresses to deliver and protect these sites. We don't keep request logs.</li>
-      <li><strong>GitHub</strong> (github.com, desktop apps only): the Linux and Windows apps check github.com for new versions of Darxen a minute after they start and every 12 hours after that, and download a new version from GitHub when there is one. The check names the version you have and whether it's the Linux or Windows app, and nothing about you. You can turn automatic checks off in About Darxen.</li>
+      <li><strong>Cloudflare</strong> (web version, and the desktop apps' update checks): serves the web app at app.darxen.org and this site. It also relays the web app's radar requests to the National Weather Service, since browsers can't fetch that data directly, and sends the desktop apps' update checks on to GitHub. Cloudflare processes IP addresses to deliver and protect these sites. We don't keep request logs.</li>
+      <li><strong>GitHub</strong> (github.com, desktop apps only): the Linux and Windows apps check for new versions of Darxen a minute after they start and every 12 hours after that, at darxen.org, which sends the check on to GitHub, where Darxen's releases are. When there is a new version, they download it from GitHub. The check names the version you have and whether it's the Linux or Windows app, and nothing about you. You can turn automatic checks off in About Darxen.</li>
     </ul>
 
     <h2>Usage and crash information</h2>

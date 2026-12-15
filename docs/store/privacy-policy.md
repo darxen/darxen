@@ -8,7 +8,7 @@ in-app crash reporting), or the analytics on darxen.org and app.darxen.org.
 
 # Darxen privacy policy
 
-Last updated: Dec 14, 2026
+Last updated: Dec 15, 2026
 
 Darxen is a free, open-source weather radar viewer, made by Katie Wells.
 This policy covers:
@@ -86,17 +86,19 @@ version. The servers Darxen uses are:
   warnings.
 - **The Iowa Environmental Mesonet** at Iowa State University
   (mesonet.agron.iastate.edu): some past warnings.
-- **Cloudflare** (web version only): serves the web app at app.darxen.org and
-  this site. It also relays the web app's radar requests to the National
-  Weather Service, since browsers can't fetch that data directly. Cloudflare
-  processes IP addresses to deliver and protect these sites. We don't keep
-  request logs.
-- **GitHub** (github.com, desktop apps only): the Linux and Windows apps
-  check github.com for new versions of Darxen a minute after they start and
-  every 12 hours after that, and download a new version from GitHub when
-  there is one. The check names the version you have and whether it's the
-  Linux or Windows app, and nothing about you. You can turn automatic checks
-  off in About Darxen.
+- **Cloudflare** (web version, and the desktop apps' update checks): serves
+  the web app at app.darxen.org and this site. It also relays the web app's
+  radar requests to the National Weather Service, since browsers can't fetch
+  that data directly, and sends the desktop apps' update checks on to GitHub.
+  Cloudflare processes IP addresses to deliver and protect these sites. We
+  don't keep request logs.
+- **GitHub** (github.com, desktop apps only): the Linux and Windows apps check
+  for new versions of Darxen a minute after they start and every 12 hours
+  after that, at darxen.org, which sends the check on to GitHub, where
+  Darxen's releases are. When there is a new version, they download it from
+  GitHub. The check names the version you have and whether it's the Linux or
+  Windows app, and nothing about you. You can turn automatic checks off in
+  About Darxen.
 
 ## Usage and crash information
 
