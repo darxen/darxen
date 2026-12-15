@@ -249,3 +249,31 @@ Add `validate:true` (`bundle exec fastlane android internal validate:true`)
 to have Play check an upload or promotion without publishing it. The lanes
 leave the store listing alone. Change it in Play Console, and keep the copy
 under `fastlane/metadata/` in step by hand.
+
+## Releasing the desktop app
+
+The Linux AppImage and the Windows installer are built, packed with
+[Velopack](https://docs.velopack.io) and published as one GitHub release by
+`.github/workflows/desktop-release.yml`. Installed copies update from that
+release: each update is applied the next time Darxen starts.
+
+**Each release:**
+
+1. Bump `<name>` in `pubspec.yaml`'s `version: <name>+N`. Velopack needs a
+   version that grows with every desktop release; the `+N` stays Play's.
+2. Write `docs/releases/<name>.md`: a few plain lines, like the Play
+   changelogs. They go in the update feed and on the GitHub release.
+3. Commit, push, then tag and push the tag:
+
+   ```bash
+   git tag v<name> && git push origin v<name>
+   ```
+
+4. Watch the workflow (`gh run watch`). It checks the tag matches the
+   version and the notes exist, builds both platforms, and uploads them
+   with the update feed to a draft release. Only when both are in does the
+   release go public, as the latest.
+
+To try the build without publishing, run the workflow by hand
+(`gh workflow run desktop-release.yml`): the packages become workflow
+artifacts and nothing is released.

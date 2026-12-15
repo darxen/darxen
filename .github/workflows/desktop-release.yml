@@ -1,0 +1,153 @@
+name: Desktop release
+
+# Pushing a tag `v<name>` (pubspec's version name) builds the Linux AppImage
+# and the Windows installer, packs them with Velopack, and publishes them
+# with the update feed as one GitHub release. Run it by hand
+# (workflow_dispatch) for a dry run: the packages become workflow artifacts
+# and nothing is published.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  # Velopack's CLI; the app's `velopack` crate (app/rust/Cargo.toml) is the
+  # same version.
+  VPK_VERSION: 1.2.161
+  REPO_URL: https://github.com/darxen/darxen
+
+jobs:
+  check:
+    name: Check version and notes
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      publish: ${{ steps.version.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: version
+        run: |
+          version=$(sed -n 's/^version: *\([^+]*\).*/\1/p' app/pubspec.yaml)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          notes="docs/releases/$version.md"
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+              echo "::error::Tag $GITHUB_REF_NAME doesn't match pubspec's version $version"
+              exit 1
+            fi
+            if [ ! -f "$notes" ]; then
+              echo "::error::$notes is missing"
+              exit 1
+            fi
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            [ -f "$notes" ] || echo "::warning::$notes is missing; the dry run uses placeholder notes"
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    name: Build ${{ matrix.channel }}
+    needs: check
+    strategy:
+      matrix:
+        include:
+          # 22.04 for an older glibc (2.35), so the AppImage runs on more
+          # distros.
+          - os: ubuntu-22.04
+            channel: linux
+            platform: linux
+            bundle: app/build/linux/x64/auto/release/bundle
+            main_exe: darxen
+            python: python3
+            pack_args: >-
+              --icon app/linux/packaging/icons/hicolor/256x256/apps/org.darxen.darxen.png
+              --categories Utility
+          - os: windows-latest
+            channel: win
+            platform: windows
+            bundle: app/build/windows/x64/auto/runner/Release
+            main_exe: darxen.exe
+            python: python
+            pack_args: --icon app/windows/runner/resources/app_icon.ico
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the Linux desktop build tools
+        if: matrix.platform == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang cmake ninja-build pkg-config libgtk-3-dev
+      - uses: dtolnay/rust-toolchain@stable
+      # The app's Dart SDK constraint is a pre-release, so use the master channel.
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: master
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet tool install -g vpk --version "$VPK_VERSION"
+      - run: flutter pub get
+        working-directory: app
+      - run: flutter build ${{ matrix.platform }} --release --dart-define=DARXEN_COMMIT=$(git rev-parse --short HEAD)
+        working-directory: app
+      - name: Release notes
+        run: |
+          notes="docs/releases/$VERSION.md"
+          [ -f "$notes" ] || { mkdir -p "$RUNNER_TEMP/notes"; notes="$RUNNER_TEMP/notes/$VERSION.md"; echo "Dry run of Darxen $VERSION." > "$notes"; }
+          echo "NOTES=$notes" >> "$GITHUB_ENV"
+      # The latest published release, so `vpk pack` can make a delta
+      # package from it. There is none before the first release.
+      - name: Download the previous release
+        run: |
+          vpk download github --repoUrl "$REPO_URL" --channel ${{ matrix.channel }} \
+            --token "${{ secrets.GITHUB_TOKEN }}" -o releases \
+            || echo "::notice::No previous ${{ matrix.channel }} release; packing without a delta"
+      - name: Pack
+        run: |
+          vpk pack --packId org.darxen.darxen --packTitle Darxen --packAuthors Darxen \
+            --packVersion "$VERSION" --packDir "${{ matrix.bundle }}" \
+            --mainExe ${{ matrix.main_exe }} --channel ${{ matrix.channel }} \
+            --releaseNotes "$NOTES" -o releases ${{ matrix.pack_args }}
+          ${{ matrix.python }} tools/desktop-assets.py releases ${{ matrix.channel }}
+          ls -l releases
+      - uses: actions/upload-artifact@v4
+        with:
+          name: darxen-${{ matrix.channel }}
+          path: releases/
+          if-no-files-found: error
+
+  # One job uploads both channels in turn, so the two never race to create
+  # the release. It stays a draft until both are in: a failed build or
+  # upload publishes nothing.
+  publish:
+    name: Publish the release
+    needs: [check, build]
+    if: needs.check.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet tool install -g vpk --version "$VPK_VERSION"
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Upload both channels to a draft release
+        run: |
+          for channel in linux win; do
+            vpk upload github --repoUrl "$REPO_URL" --token "$GH_TOKEN" \
+              --channel "$channel" -o "artifacts/darxen-$channel" \
+              --tag "v$VERSION" --releaseName "Darxen $VERSION" --merge
+          done
+      - run: gh release edit "v$VERSION" --draft=false --latest --notes-file "docs/releases/$VERSION.md"
