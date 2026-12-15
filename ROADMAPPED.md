@@ -1,6 +1,30 @@
 
 # Completed
 
+## Desktop releases: Velopack packages on GitHub Releases
+
+**Goal.** Pushing a tag `v<name>` builds the Linux AppImage and the Windows installer and publishes them, with their update feed, as one GitHub release. Run by hand, the same workflow is a dry run.
+
+**Startup hook.** `darxen_desktop_startup` (`app/rust/src/desktop.rs`) runs `VelopackApp::build().run()`, inside `catch_unwind`, so it never unwinds into C or stops Darxen from starting. `velopack` (=1.2.161) is a dependency only on Linux and Windows. Both runners call the hook first in `main()`: Linux links it directly. Windows looks it up in `darxen_bridge.dll` beside the executable, and starts without updates if that fails. A plain build (`flutter build`, `flutter run`) runs as before, and Velopack writes no files.
+
+**Workflow** (`.github/workflows/desktop-release.yml`).
+- **Check:** on a tag, the tag must be `v` + pubspec's version name, and `docs/releases/<name>.md` must exist. A dry run uses placeholder notes if they're missing.
+- **Build:** on `ubuntu-22.04` (glibc 2.35) and `windows-latest`: `flutter build --release` with `DARXEN_COMMIT`, then `vpk download github` (a delta base; skipped before the first release), then `vpk pack` (pack ID `org.darxen.darxen`, title Darxen). The packages go up as workflow artifacts.
+- **Publish** (tags only): one job uploads both channels in turn with `vpk upload github --merge` into a draft, then makes it public as the latest. Two build jobs uploading at once could race to create the release, and a failed build or upload publishes nothing.
+- `tools/desktop-assets.py` renames the downloads to `Darxen-linux.AppImage`, `Darxen-win-Setup.exe` and `Darxen-win-Portable.zip`, and updates `assets.<channel>.json` to match. Velopack names them after the pack ID, and the update feed lists only the `.nupkg` files. The pack ID itself stays `org.darxen.darxen`: Windows paths ignore case, so a pack ID of "Darxen" would install into the radar cache folder `%LOCALAPPDATA%\darxen`, and uninstalling would delete it.
+
+**Docs.** The README has an Install section (Linux AppImage, Windows Setup with the SmartScreen note), `app/README.md` has "Releasing the desktop app", and darxen.org links to the latest release. Deploy the site only once a release exists.
+
+**Verified.**
+- The dry run ([run 49439860901](https://github.com/darxen/darxen/actions/runs/49439860901)) produced `Darxen-linux.AppImage`, `Darxen-win-Setup.exe`, `Darxen-win-Portable.zip`, `releases.linux.json`, `releases.win.json` and the full `.nupkg` for each, with the notes in the feed.
+- Linux (Arch): a locally packed AppImage starts with the Darxen title and icon, shows live radar, and has the commit compiled in. A plain bundle starts normally.
+- Windows 10 VM, with the dry run's `Setup.exe` run as a non-admin user:
+  - it installs to `%LOCALAPPDATA%\org.darxen.darxen` with Start menu and desktop shortcuts and an uninstall entry ("Darxen" 0.1.0);
+  - the Start menu shortcut starts Darxen, which shows live KTLX with a 12/12 loop;
+  - `darxen.exe` started with a hook argument exits in about 0.4 s without a window;
+  - uninstalling with the entry's command removes the install folder, the shortcuts and the entry, and leaves the radar cache and preferences alone.
+- Not yet seen: a published release, a delta package, and an older distro running the AppImage. The first tag (`v0.1.1`) covers the first.
+
 ## Desktop builds: Windows for the first time, and a named, iconed Linux app
 
 **Problem.** Only Linux had ever been built. `app/windows/` was untouched Flutter scaffolding, titled "darxen", and the Linux window had no title of its own and no icon.

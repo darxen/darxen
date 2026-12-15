@@ -1,7 +1,7 @@
 
 # Ready to implement
 
-These are the rest of the desktop release: Linux and Windows downloads that update themselves, with each update applied the next time Darxen starts. Do them in this order. macOS waits for an Apple Developer account (Planning: "Desktop distribution, later").
+This is the rest of the desktop release: Linux and Windows downloads that update themselves, with each update applied the next time Darxen starts. The packages and their GitHub release are done (ROADMAPPED: "Desktop releases"). macOS waits for an Apple Developer account (Planning: "Desktop distribution, later").
 
 **Tools chosen.**
 - **Flutter** builds the app folder (`flutter build linux|windows`) and nothing more. It has no installer and no updater.
@@ -16,68 +16,6 @@ These are the rest of the desktop release: Linux and Windows downloads that upda
 - The desktop version is `pubspec.yaml`'s version name, e.g. `0.1.1`, and each desktop release bumps it. Velopack needs a semantic version that grows with every release.
 - The `+N` build number stays Play's (versionCodes N\*10 and N\*10+1), so one bump can serve both stores.
 - The release tag is `v<name>`.
-
- * **Desktop releases: Velopack packages on GitHub Releases**
-
-   **Goal.**
-   - Pushing a tag `v<name>` builds the Linux AppImage and the Windows installer in CI and publishes them, with the update feed, as one GitHub release.
-   - A user downloads `Darxen-linux.AppImage` or `Darxen-win-Setup.exe` from the release page and has a working Darxen.
-
-   **Files.**
-   - `.github/workflows/desktop-release.yml` (new);
-   - `app/rust/Cargo.toml`, `app/rust/src/desktop.rs` (new);
-   - `app/linux/runner/main.cc`, `app/windows/runner/main.cpp`;
-   - `docs/releases/<version>.md` (new, one per release);
-   - `README.md`, `app/README.md`;
-   - `web/site/public/index.html`.
-
-   **Technical design.**
-   1. **Startup hook.** Velopack needs `VelopackApp::build().run()` before anything else in the process. On Windows the installer starts the exe with hook arguments, such as `--veloapp-install`, and expects it to exit quickly without opening a window.
-      - In `darxen_bridge`, add `#[no_mangle] pub extern "C" fn darxen_desktop_startup()`, which calls `VelopackApp::build().run()`.
-      - `velopack` is a dependency only under `[target.'cfg(any(target_os = "linux", target_os = "windows"))'.dependencies]`, so Android and web don't build it.
-      - Call it first thing in `main()`, before the Flutter engine or a window exists:
-        - **Linux** (`main.cc`): declare it `extern "C"` and call it. The runner already links the bridge (`rust_builder/linux/CMakeLists.txt`).
-        - **Windows** (`main.cpp`): `LoadLibraryW(L"darxen_bridge.dll")` and `GetProcAddress`, since there the bridge is only a bundled DLL. If either fails, carry on without updates rather than refusing to start.
-      - Check that it's a no-op under `flutter run` and in builds not installed by Velopack (no feed, no locator). If it isn't, catch the locator error inside `darxen_desktop_startup`.
-   2. **Pack ID** `org.darxen.darxen`, title "Darxen". Velopack installs Windows per user at `%LOCALAPPDATA%\org.darxen.darxen`, which keeps it separate from the radar cache in `%LOCALAPPDATA%\darxen`, so uninstalling doesn't touch the cache folder. Channels are Velopack's defaults: `linux` and `win`.
-   3. **Workflow** `desktop-release.yml`:
-      - **Triggers:**
-        - `push: tags: ['v*']`;
-        - `workflow_dispatch` with `publish: false`, which uploads the packages as workflow artifacts only. Use it to dry-run before the first tag.
-      - **Check job:**
-        - the tag equals `v` + pubspec's version name;
-        - `docs/releases/<name>.md` exists.
-      - **Build jobs,** one each on `ubuntu-22.04` and `windows-latest`. Use 22.04 for an older glibc (2.35), so the AppImage runs on more distros. Each job:
-        1. Flutter master, Rust, and the .NET SDK, then pin `vpk`: `dotnet tool install -g vpk --version <pinned>`.
-        2. Run `flutter build <os> --release --dart-define=DARXEN_COMMIT=$(git rev-parse --short HEAD)`.
-        3. Run `vpk download github --repoUrl https://github.com/darxen/darxen --channel <ch>` to fetch the previous release, so `vpk pack` can make a delta.
-        4. Pack:
-           ```
-           vpk pack --packId org.darxen.darxen --packTitle Darxen --packVersion <name>
-             --packDir <bundle dir> --mainExe darxen[.exe] --channel <ch>
-             --releaseNotes docs/releases/<name>.md
-           ```
-           Linux also takes `--icon` (the 256 px PNG) and `--categories Utility`. Windows takes `--icon app/windows/runner/resources/app_icon.ico`.
-        5. Run `vpk upload github --repoUrl … --token ${{ secrets.GITHUB_TOKEN }} --tag v<name> --releaseName "Darxen <name>" --merge`. Both jobs upload into one draft release.
-      - **Publish job:** after both build jobs succeed, `gh release edit v<name> --draft=false --notes-file docs/releases/<name>.md`. A failed build leaves a draft and nothing goes out.
-      - Check every `vpk` flag against `vpk pack -h` / `vpk upload github -h` for the pinned version. The flags above come from the 1.x docs.
-      - The workflow needs `permissions: contents: write`.
-   4. **Release notes** in `docs/releases/<name>.md`: plain text of a few lines, written like the Play changelogs. Velopack puts them in the feed (spec 3 shows them), and the GitHub release shows the same text.
-   5. **Install notes.** `README.md` gets an "Install" section:
-      - **Linux:** download the AppImage, `chmod +x`, run it. Keep it somewhere you can write to (e.g. `~/Applications`), so updates can replace it without a password. Older distros may need `libfuse2`.
-      - **Windows:** run `Setup.exe`. If SmartScreen warns about an unknown publisher, choose "More info" then "Run anyway". It installs for your user only, adds a Start menu entry, and uninstalls from Settings → Apps.
-
-      darxen.org's home page links to `https://github.com/darxen/darxen/releases/latest`, a step towards the Planning homepage item. `app/README.md` gets a "Releasing the desktop app" section: bump the name, write the notes, tag, push, watch the workflow.
-
-   **Verification.**
-   - A `workflow_dispatch` dry run produces `Darxen-linux.AppImage`, `Darxen-win-Setup.exe`, `Darxen-win-Portable.zip`, `releases.linux.json`, `releases.win.json` and the `.nupkg` files as artifacts.
-   - **Linux** (Arch, and one older distro if handy, e.g. an Ubuntu 22.04 VM): the AppImage starts, shows "Darxen" with its icon, fetches live radar, and its About page shows the version and commit.
-   - **Windows:**
-     - Setup installs without admin and adds a Start menu entry;
-     - the app runs and shows live radar;
-     - uninstalling from Settings removes `%LOCALAPPDATA%\org.darxen.darxen` and leaves `%LOCALAPPDATA%\darxen` alone.
-   - `flutter run -d linux` still starts normally, with the hook doing nothing.
-   - The first real tag (`v0.1.1`) publishes one release with both platforms' files.
 
  * **Desktop updates: download in the background, apply on the next start**
 
