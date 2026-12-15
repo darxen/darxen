@@ -195,6 +195,12 @@ class Renderer:
         images[-1].save(path, format="ICO", sizes=[(s, s) for s in sizes], append_images=images[:-1])
         self.wrote(path)
 
+    def linux(self) -> None:
+        # The hicolor theme set the .desktop file's `Icon=` names; the 256 px
+        # one is also the window icon (app/linux/CMakeLists.txt installs it).
+        for px in (16, 32, 48, 64, 128, 256, 512):
+            self.save(f"app/linux/packaging/icons/hicolor/{px}x{px}/apps/org.darxen.darxen.png", self.icon(px, LAUNCHER_DP))
+
     def apple(self) -> None:
         # iOS: opaque full squares (the App Store rejects alpha).
         ios = "app/ios/Runner/Assets.xcassets/AppIcon.appiconset"
@@ -213,6 +219,7 @@ class Renderer:
         self.play()
         self.web()
         self.windows()
+        self.linux()
         self.apple()
 
     # -- The contact sheet ----------------------------------------------------

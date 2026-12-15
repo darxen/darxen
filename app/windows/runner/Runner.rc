@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "org.darxen" "\0"
-            VALUE "FileDescription", "darxen" "\0"
+            VALUE "CompanyName", "Darxen" "\0"
+            VALUE "FileDescription", "Darxen weather radar" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "darxen" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 org.darxen. All rights reserved." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 the Darxen contributors" "\0"
             VALUE "OriginalFilename", "darxen.exe" "\0"
-            VALUE "ProductName", "darxen" "\0"
+            VALUE "ProductName", "Darxen" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

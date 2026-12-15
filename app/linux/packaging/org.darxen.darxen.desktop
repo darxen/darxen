@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Darxen
+GenericName=Weather Radar
+Comment=Live NEXRAD weather radar
+Exec=darxen
+Icon=org.darxen.darxen
+Terminal=false
+Categories=Utility;
+StartupWMClass=org.darxen.darxen

@@ -64,11 +64,10 @@ It's defined in the script (`BRAND`); there's no SVG for it.
 | `app/web/favicon.png`, `web/site/public/favicon.png` | 32 | RGBA | small, middle 72 dp | Favicons |
 | `web/site/public/icons/Icon-192.png`, `app/assets/icon/darxen-192.png` | 192 | RGBA | foreground, middle 72 dp | darxen.org; the About screen (`appIconAsset`) |
 | `app/windows/runner/resources/app_icon.ico` | 16, 24, 32, 48, 64, 256 | ICO | small ≤ 32, else foreground; middle 72 dp | Windows |
+| `app/linux/packaging/icons/hicolor/<px>x<px>/apps/org.darxen.darxen.png` | 16, 32, 48, 64, 128, 256, 512 | RGBA | small ≤ 32, else foreground; middle 72 dp | Linux: the hicolor theme set the `.desktop` file names (`Icon=org.darxen.darxen`); the 256 px one is also the window icon |
 | `app/ios/Runner/Assets.xcassets/AppIcon.appiconset/*.png` | as its `Contents.json` lists | RGB | small ≤ 32, else foreground; middle 90 dp on the brand colour | iOS: full squares, no alpha |
 | `app/macos/Runner/Assets.xcassets/AppIcon.appiconset/*.png` | as its `Contents.json` lists | RGBA | the same, on an 824/1024 rounded square (radius 185.4/1024), centred on transparent | macOS |
 | `art/contact-sheet.png` | | RGB | everything | For comparing passes (`--sheet`) |
-
-**Not yet: Linux.** The window has no icon. A hicolor icon set and a `.desktop` file (`org.darxen.darxen`) belong with Linux packaging.
 
 ## Requirements
 

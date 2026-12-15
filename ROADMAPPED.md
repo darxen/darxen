@@ -1,6 +1,32 @@
 
 # Completed
 
+## Desktop builds: Windows for the first time, and a named, iconed Linux app
+
+**Problem.** Only Linux had ever been built. `app/windows/` was untouched Flutter scaffolding, titled "darxen", and the Linux window had no title of its own and no icon.
+
+**Windows.**
+- `Runner.rc` names the company and product "Darxen", with the description "Darxen weather radar" and a copyright line. The window is titled "Darxen" (`main.cpp`). The executable stays `darxen.exe`, with the icon already rendered into `app_icon.ico`.
+- No Rust changes were needed: `cargo test --workspace` passes on Windows 10, the `darxen_render` GPU tests included (they found the GTX 1080 there; CI's runner may differ).
+- New CI job `windows` on `windows-latest`: `cargo test --workspace`, then `flutter build windows --release`.
+
+**Linux.**
+- The window is titled "Darxen" and sets its icon from `data/org.darxen.darxen.png` beside the binary (`my_application.cc`, `set_window_icon`). `app/linux/CMakeLists.txt` installs that PNG.
+- `render-art.py linux()` renders the hicolor set at `app/linux/packaging/icons/hicolor/<size>x<size>/apps/org.darxen.darxen.png`, 16 to 512 px, with the Windows ICO's recipe. `art/README.md` lists it.
+- `app/linux/packaging/org.darxen.darxen.desktop` is ready for packaging. Its categories are `Utility;` only: `desktop-file-validate` warns that two main categories (Utility, Science) list the app twice in menus.
+- CI's `flutter` job now also runs `flutter build linux --release`.
+
+**README.** Windows joins the platforms badge and the requirements. The location plugin (`geolocator_windows`) fetches a NuGet package at build time, so NuGet needs nuget.org as a source; the README gives the one-line fix.
+
+**Verified.**
+- Linux: the release bundle's window is "Darxen" with a 256 px `_NET_WM_ICON`; `render-art.py --check` and `desktop-file-validate` pass.
+- Windows 10 VM, release build with VS Build Tools 2022 and Flutter master:
+  - the file properties show the new metadata, and the window and taskbar show the name and icon;
+  - the national map and radar status markers appear on first run;
+  - with KTLX chosen, a live 12-frame loop plays, and scans are cached under `%LOCALAPPDATA%\darxen\level3\ktlx`.
+  - Not checked by hand on Windows: warnings, storm cells and the About page.
+- Not yet seen: the new CI jobs, which run on the next push.
+
 ## Backfill no longer stops on old cached scans
 
 **Problem.** Seen on the phone: after switching KTBW to 60 frames, the loop had gaps, and they filled in only about 15 scans per scheduled update. The cache skips listing the server when it was checked under a minute ago and holds at least as many files as the window. But those files can be days old: KTBW held 47 current scans plus 13 from two days before, so 60 files. A backfill poll that came straight after a listing took that shortcut. It got the stale window back, didn't list, and so stopped backfilling until the next scheduled poll. The same shortcut could also skip the listing after the window grew.

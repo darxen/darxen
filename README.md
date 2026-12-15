@@ -18,7 +18,7 @@
   <a href="https://wgpu.rs"><img alt="wgpu" src="https://img.shields.io/badge/GPU-wgpu-5e3fbe"></a>
   <a href="https://webassembly.org"><img alt="WebAssembly" src="https://img.shields.io/badge/WebAssembly-654FF0?logo=webassembly&logoColor=white"></a>
   <br>
-  <img alt="Platforms" src="https://img.shields.io/badge/platforms-Linux%20%7C%20Android%20%7C%20Android%20Auto%20%7C%20Web-informational">
+  <img alt="Platforms" src="https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20%7C%20Android%20%7C%20Android%20Auto%20%7C%20Web-informational">
   <a href="https://www.weather.gov/tg/"><img alt="Data: NOAA NWS Level III" src="https://img.shields.io/badge/data-NOAA%2FNWS%20Level%20III-0a5fa8"></a>
   <a href="https://github.com/darxen/darxen/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/darxen/darxen"></a>
   <a href="https://github.com/darxen/darxen/issues"><img alt="Issues" src="https://img.shields.io/github/issues/darxen/darxen"></a>
@@ -84,7 +84,7 @@
   - replayed data carries an "Archive" tag, so it can't pass for live.
 - **Headless CLI renderer:** `darxen-render` draws any product, a directory of products, or a live site to a PNG, or a loop to an animated GIF, on the GPU with `wgpu`, with warning polygons from a saved file or the NWS API, and storm cells (`--storms`).
 - **Everywhere:**
-  - Linux desktop and Android;
+  - Linux and Windows desktops, and Android;
   - **Android Auto**, in the car app weather category;
   - the browser at **[app.darxen.org](https://app.darxen.org)**, with all decoding compiled to WebAssembly.
 
@@ -98,6 +98,7 @@ Try it in the browser at **[app.darxen.org](https://app.darxen.org)**, or build 
 | --- | --- |
 | Rust crates and CLI | [Rust](https://rustup.rs) stable (edition 2024) |
 | The app | [Flutter](https://docs.flutter.dev/get-started/install). The app tracks a pre-release Dart SDK, so use the `master` channel. |
+| Windows desktop | [Visual Studio 2022](https://visualstudio.microsoft.com/vs/) with "Desktop development with C++" (the standalone Build Tools do), plus the Rust toolchain above (see Flutter's [Windows setup](https://docs.flutter.dev/platform-integration/windows/setup)). The location plugin fetches a NuGet package, so NuGet needs nuget.org as a source: `dotnet nuget add source https://api.nuget.org/v3/index.json -n nuget.org` if yours has none |
 | Linux desktop | `clang`, `cmake`, `ninja-build`, `pkg-config`, `libgtk-3-dev` (see Flutter's [Linux setup](https://docs.flutter.dev/platform-integration/linux/setup)) and a Vulkan- or GL-capable GPU driver |
 | Android / Android Auto | Android SDK and NDK. Cargokit installs the Rust Android targets through `rustup` on the first build. |
 | Web | nightly Rust with `rust-src`, `wasm-pack`, and `wasm-bindgen-cli` matching `Cargo.lock` |
@@ -107,7 +108,7 @@ Try it in the browser at **[app.darxen.org](https://app.darxen.org)**, or build 
 ```bash
 git clone https://github.com/darxen/darxen.git
 cd darxen/app
-flutter run -d linux        # or: -d <android device>
+flutter run -d linux        # or: -d windows, -d <android device>
 ```
 
 On first launch Darxen offers to find the nearest radar from your location, or you can search for one or click a site on the map. To open a local Level III file instead, pass it with `--dart-define`:

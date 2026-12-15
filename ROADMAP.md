@@ -1,7 +1,7 @@
 
 # Ready to implement
 
-These three are the desktop release: Linux and Windows downloads that update themselves, with each update applied the next time Darxen starts. Do them in this order. macOS waits for an Apple Developer account (Planning: "Desktop distribution, later").
+These are the rest of the desktop release: Linux and Windows downloads that update themselves, with each update applied the next time Darxen starts. Do them in this order. macOS waits for an Apple Developer account (Planning: "Desktop distribution, later").
 
 **Tools chosen.**
 - **Flutter** builds the app folder (`flutter build linux|windows`) and nothing more. It has no installer and no updater.
@@ -16,59 +16,6 @@ These three are the desktop release: Linux and Windows downloads that update the
 - The desktop version is `pubspec.yaml`'s version name, e.g. `0.1.1`, and each desktop release bumps it. Velopack needs a semantic version that grows with every release.
 - The `+N` build number stays Play's (versionCodes N\*10 and N\*10+1), so one bump can serve both stores.
 - The release tag is `v<name>`.
-
- * **Desktop builds: Windows for the first time, and a named, iconed Linux app**
-
-   **Goal.**
-   - `flutter build windows --release` gives a working Darxen, and CI keeps it building.
-   - Both desktop builds call themselves "Darxen", with the Darxen icon on the window, the taskbar and the launcher.
-   - Today only Linux has ever been built. `app/windows/` is untouched Flutter scaffolding ("darxen", "org.darxen"), and the Linux window has no icon (`art/README.md`: "Not yet: Linux").
-
-   **Files.**
-   - `app/windows/runner/Runner.rc`, `app/windows/runner/main.cpp`, `app/windows/CMakeLists.txt`;
-   - `app/linux/runner/my_application.cc`, `app/linux/CMakeLists.txt`, a new `app/linux/packaging/`;
-   - `tools/render-art.py`, `art/README.md`;
-   - `crates/darxen_fetch` (any Windows path fixes);
-   - `.github/workflows/ci.yml`;
-   - `README.md`.
-
-   **Technical design.**
-   1. **Windows metadata.**
-      - `Runner.rc`: CompanyName "Darxen", FileDescription "Darxen weather radar", ProductName "Darxen", LegalCopyright "Copyright (C) 2026 the Darxen contributors".
-      - Window title "Darxen" (`main.cpp`).
-      - The executable stays `darxen.exe` (`BINARY_NAME`). The icon is already rendered: `app/windows/runner/resources/app_icon.ico`.
-   2. **Linux identity.**
-      - Window title "Darxen" (`my_application.cc`, in both the header-bar and plain-title branches).
-      - `render-art.py` gains `linux()`: a hicolor set at `app/linux/packaging/icons/hicolor/<size>x<size>/apps/org.darxen.darxen.png` for 16, 32, 48, 64, 128, 256 and 512. Use the same recipe as the Windows ICO: `small.svg` at 32 and below, otherwise the foreground with the middle 72 dp.
-      - `app/linux/packaging/org.darxen.darxen.desktop`:
-        - `Name=Darxen`, `GenericName=Weather Radar`, `Comment=Live NEXRAD weather radar`;
-        - `Exec=darxen`, `Icon=org.darxen.darxen`;
-        - `Categories=Utility;Science;Geography;`;
-        - `StartupWMClass=org.darxen.darxen`.
-      - `art/README.md`: replace "Not yet: Linux" with these rows. `render-art.py --check` (CI's art job) covers them.
-      - Set the window icon from the 256 px PNG, installed next to the binary by `app/linux/CMakeLists.txt`'s `install()` into `data/`. A desktop session would show the hicolor icon anyway, but X11 window lists and a bare `flutter run` won't.
-   3. **Windows correctness.** The Rust crates have only ever run on Linux and Android. Under `cargo test --workspace` on `windows-latest`, look for:
-      - cache file names joined with `/` or containing `:`;
-      - `tempfile`-dependent tests;
-      - `darxen_render` tests, which need a GPU adapter. Skip them on Windows CI with a `cfg` gate or an env check if there's no adapter. Don't install a software Vulkan driver on Windows.
-
-      The cache root is already `%LOCALAPPDATA%\darxen` (`default_cache_dir`). `geolocator` has a Windows implementation, so "My location" works there. Linux has none, so the welcome card's chooser stays the way in.
-   4. **CI.** Add a `windows` job to `ci.yml`:
-      - `windows-latest`, with `subosito/flutter-action` on master and `dtolnay/rust-toolchain`;
-      - `Swatinem/rust-cache` on `app/rust`;
-      - `cargo test --workspace`, then `flutter build windows --release` from `app/`.
-
-      Add `flutter build linux --release` to an existing ubuntu job (the `flutter` job, after its tests). It needs the README's Linux packages: `clang cmake ninja-build pkg-config libgtk-3-dev`.
-   5. **README.** The platforms badge and the requirements table gain Windows: Visual Studio 2022 with "Desktop development with C++", plus the Rust toolchain.
-
-   **Verification.**
-   - CI: the new `windows` job and the Linux release build pass.
-   - On a Windows machine or VM:
-     - `flutter run -d windows` shows the live radar for a chosen site, with loops, warnings, storm cells and the About page;
-     - the taskbar and window show the Darxen icon and name;
-     - the cache appears under `%LOCALAPPDATA%\darxen`.
-   - On Linux: the window title is "Darxen" and the window has the icon.
-   - `python3 tools/render-art.py --check` passes.
 
  * **Desktop releases: Velopack packages on GitHub Releases**
 
