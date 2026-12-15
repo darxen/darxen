@@ -300,7 +300,11 @@ mod velopack_impl {
         let shared = shared();
         let manager = shared.manager.as_ref().ok_or("Updates aren't available in this build")?;
         let pending = manager.get_update_pending_restart().ok_or("No update is ready")?;
-        manager.apply_updates_and_restart(&pending).map_err(|e| e.to_string())
+        // Velopack's apply_updates_and_restart calls exit() from this
+        // worker thread, which tears the GL driver down under Flutter's
+        // raster thread (a SIGSEGV on every restart). Instead the updater
+        // waits for this process, and the app quits normally.
+        manager.wait_exit_then_apply_updates(&pending, false, true, Vec::<String>::new()).map_err(|e| e.to_string())
     }
 
     fn now_epoch() -> i64 {

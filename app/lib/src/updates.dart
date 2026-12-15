@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' show AppExitType;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../widgets/loop_control_bar.dart' show kLoopBarHeight;
 import 'app_prefs.dart';
 import 'rust/api/update.dart' as rust;
 import 'rust/api/update.dart' show UpdateState, UpdateStatus;
@@ -40,7 +43,12 @@ class RustUpdateBridge implements UpdateBridge {
   void check() => rust.checkForUpdates();
 
   @override
-  Future<void> restart() => rust.restartToUpdate();
+  Future<void> restart() async {
+    await rust.restartToUpdate();
+    // The updater is waiting for this process to end. Quit the way the
+    // window's close button does, so the engine shuts down first.
+    await ServicesBinding.instance.exitApplication(AppExitType.required);
+  }
 }
 
 /// When the app checks for updates by itself.
@@ -259,13 +267,19 @@ class _UpdateNoticesState extends State<UpdateNotices> {
     final messenger = ScaffoldMessenger.maybeOf(context);
     if (messenger == null) return;
     final ready = notice.state == UpdateState.ready;
+    // Floats above the loop bar, at most 560 wide, so the map and the loop
+    // controls stay usable while it's up.
+    final width = MediaQuery.sizeOf(context).width;
+    final side = math.max(8.0, (width - 560) / 2);
     messenger.showSnackBar(
       SnackBar(
         key: const Key('updateNotice'),
         content: Text(noticeText(notice)),
+        behavior: SnackBarBehavior.floating,
+        margin: EdgeInsets.fromLTRB(side, 0, side, kLoopBarHeight + 8),
+        showCloseIcon: true,
         duration: const Duration(seconds: 10),
-        // Gone after 10 s even with its action: it sits over the loop bar,
-        // and About keeps "Restart now".
+        // Gone after 10 s even with its action: About keeps "Restart now".
         persist: false,
         action: SnackBarAction(
           label: ready ? 'Restart now' : 'Download',

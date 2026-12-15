@@ -11,12 +11,12 @@
 - The feed is `https://github.com/darxen/darxen/releases/latest/download` through Velopack's `HttpSource`, wrapped in `GithubFeed`, which drops the random per-install "staging" id Velopack adds to feed requests. Timeouts: 30 s for the feed, 30 min for a package. `DARXEN_UPDATE_URL` points an install at another feed, for testing (app/README.md).
 - A check and its download run on a background thread; the check-and-claim happens under one lock, so a second call while busy does nothing. A download left from last session shows as `Ready` at start.
 - On Linux, if the AppImage's folder isn't writable, nothing downloads (Velopack would ask for a password through `pkexec` at the next start): the state is `ManualDownload`, linking to the release page.
-- Applying stays with the startup hook (auto-apply on start), or `apply_updates_and_restart` for "Restart now". Velopack's `public-utils` feature is on, to implement `UpdateSource`.
+- Applying stays with the startup hook (auto-apply on start). "Restart now" calls `wait_exit_then_apply_updates`, and the app then quits with `exitApplication(AppExitType.required)`, as the window's close button does. Velopack's `apply_updates_and_restart` calls `exit()` from a bridge worker thread, which tore the NVIDIA GL driver down under Flutter's raster thread: a SIGSEGV on every restart, though the update still applied. Velopack's `public-utils` feature is on, to implement `UpdateSource`.
 
 **Dart** (`app/lib/src/updates.dart`).
 - `UpdateController` (a `ChangeNotifier`) over an `UpdateBridge`, with an `UpdatePolicy`: `desktop` (first check 60 s after start, then every 12 hours, no retries in between) on Linux and Windows, `none` (never touches the updater) on Android, the web and the car.
 - Prefs: `v1.desktopUpdates` (automatic checks, on by default) and `v1.updateNoticeShown` (the last version announced, so a version's notice shows once, across runs).
-- `UpdateNotices` (in `MaterialApp.builder`) shows the one SnackBar: "Darxen 0.1.2 is ready. It starts next time you open Darxen." with "Restart now", or "… is out" with "Download" for a manual download. It goes after 10 s despite its action (`persist: false`), since it covers the loop bar.
+- `UpdateNotices` (in `MaterialApp.builder`) shows the one SnackBar: "Darxen 0.1.2 is ready. It starts next time you open Darxen." with "Restart now", or "… is out" with "Download" for a manual download. It floats above the loop bar, at most 560 px wide, has a close button, and goes after 10 s despite its action (`persist: false`), so it never stands between anyone and the version they're using.
 - About's "Updates" section (only when the updater is available, via `UpdateScope`): the installed version, the state in words ("Up to date (checked 2:14 PM)", "Downloading 0.1.2… 40%", "0.1.2 is ready: it starts next time", the failure), the notes, "Check now" (works with automatic checks off), "Restart now" or "Download", and the "Check for updates automatically" switch.
 
 **Privacy.** `docs/store/privacy-policy.md` and `privacy.html` (Dec 14, 2026) now cover the desktop apps: the GitHub check and what it sends (the installed version and the Linux or Windows app, nothing about the user), the downloaded update and the setting kept on the device, and how to remove desktop data.
@@ -26,6 +26,7 @@
 **Verified** on Linux, with a local feed (`DARXEN_UPDATE_URL`) and AppImages packed by `vpk`:
 - 0.1.1 downloaded 0.1.2 a minute after start; the SnackBar and About showed it ready, with its notes. Quitting and reopening applied it in place (the AppImage became 0.1.2) with no prompt, and no second notice.
 - "Check now" reported "Up to date (checked 10:09 PM)". With 0.1.3 added to the feed, "Check now" downloaded it as a delta, and "Restart now" applied it and started 0.1.3.
+- "Restart now" from About applied 0.1.2 and started it, with no core dump: `coredumpctl` had logged one for each earlier restart (`_glBindFramebuffer` on `io.flutter.rast`), before the clean exit above.
 - An AppImage in a read-only folder downloaded nothing and offered the release page; a feed that refused connections showed "Couldn't reach GitHub (…)".
 
 **Not yet seen:** the real GitHub feed through `releases/latest/download` (it needs a published release) and Windows. Both are the end-to-end check with v0.1.1 and v0.1.2.

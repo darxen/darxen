@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:darxen/src/app_prefs.dart';
 import 'package:darxen/src/updates.dart';
 import 'package:darxen/widgets/about_page.dart';
-import 'package:flutter/foundation.dart';
+import 'package:darxen/widgets/loop_control_bar.dart' show kLoopBarHeight;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -266,6 +266,25 @@ void main() {
       await tester.pump(const Duration(seconds: 10));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('updateNotice')), findsNothing);
+    });
+
+    testWidgets('closes with its close button, clear of the loop bar', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      bridge.push(st(UpdateState.ready, version: '0.1.2'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      final notice = find.byKey(const Key('updateNotice'));
+      final screen = tester.getSize(find.byType(MaterialApp));
+      final box = tester.getRect(
+        find.descendant(of: notice, matching: find.byType(Material)).first,
+      );
+      expect(box.bottom, lessThanOrEqualTo(screen.height - kLoopBarHeight));
+      await tester.tap(find.byIcon(Icons.close));
+      await tester.pumpAndSettle();
+      expect(notice, findsNothing);
+      expect(bridge.restarts, 0);
     });
 
     testWidgets('a manual download offers the release page', (tester) async {

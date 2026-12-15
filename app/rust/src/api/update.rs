@@ -94,8 +94,9 @@ pub fn check_for_updates() {
     imp::check();
 }
 
-/// Quits, applies the downloaded update and starts the new version. Only
-/// returns on failure: nothing ready, or the updater wouldn't start.
+/// Starts the updater, which waits for Darxen to quit, applies the
+/// downloaded update and starts the new version. The caller quits the app
+/// next. Fails when nothing is ready or the updater wouldn't start.
 pub fn restart_to_update() -> Result<(), String> {
     imp::restart()
 }
