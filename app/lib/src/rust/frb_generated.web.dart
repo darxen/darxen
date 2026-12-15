@@ -16,6 +16,7 @@ import 'api/replay.dart';
 import 'api/sites.dart';
 import 'api/status.dart';
 import 'api/storms.dart';
+import 'api/update.dart';
 import 'api/warnings.dart';
 import 'api/web_live.dart';
 
@@ -111,6 +112,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   RustStreamSink<LiveUpdate> dco_decode_StreamSink_live_update_Sse(dynamic raw);
+
+  @protected
+  RustStreamSink<UpdateStatus> dco_decode_StreamSink_update_status_Sse(
+    dynamic raw,
+  );
 
   @protected
   String dco_decode_String(dynamic raw);
@@ -485,6 +491,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void dco_decode_unit(dynamic raw);
 
   @protected
+  UpdateState dco_decode_update_state(dynamic raw);
+
+  @protected
+  UpdateStatus dco_decode_update_status(dynamic raw);
+
+  @protected
   BigInt dco_decode_usize(dynamic raw);
 
   @protected
@@ -564,6 +576,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   RustStreamSink<LiveUpdate> sse_decode_StreamSink_live_update_Sse(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  RustStreamSink<UpdateStatus> sse_decode_StreamSink_update_status_Sse(
     SseDeserializer deserializer,
   );
 
@@ -996,6 +1013,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_decode_unit(SseDeserializer deserializer);
 
   @protected
+  UpdateState sse_decode_update_state(SseDeserializer deserializer);
+
+  @protected
+  UpdateStatus sse_decode_update_status(SseDeserializer deserializer);
+
+  @protected
   BigInt sse_decode_usize(SseDeserializer deserializer);
 
   @protected
@@ -1089,6 +1112,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_StreamSink_live_update_Sse(
     RustStreamSink<LiveUpdate> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_StreamSink_update_status_Sse(
+    RustStreamSink<UpdateStatus> self,
     SseSerializer serializer,
   );
 
@@ -1640,6 +1669,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_unit(void self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_update_state(UpdateState self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_update_status(UpdateStatus self, SseSerializer serializer);
 
   @protected
   void sse_encode_usize(BigInt self, SseSerializer serializer);

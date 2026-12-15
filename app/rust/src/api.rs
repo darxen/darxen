@@ -8,5 +8,6 @@ pub mod replay;
 pub mod sites;
 pub mod status;
 pub mod storms;
+pub mod update;
 pub mod web_live;
 pub mod warnings;

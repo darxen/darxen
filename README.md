@@ -91,10 +91,10 @@
 ## Install
 
 - **In the browser:** **[app.darxen.org](https://app.darxen.org)**, nothing to install.
-- **Linux:** download `Darxen-linux.AppImage` from the [latest release](https://github.com/darxen/darxen/releases/latest), make it executable (`chmod +x Darxen-linux.AppImage`) and run it. Keep it somewhere you can write to, such as `~/Applications`, so updates can replace it without a password. Older distributions may need `libfuse2`.
+- **Linux:** download `Darxen-linux.AppImage` from the [latest release](https://github.com/darxen/darxen/releases/latest), make it executable (`chmod +x Darxen-linux.AppImage`) and run it. Keep it somewhere you can write to, such as `~/Applications`, so it can update itself; anywhere else, it tells you when a new version is out instead. Older distributions may need `libfuse2`.
 - **Windows:** run `Darxen-win-Setup.exe` from the [latest release](https://github.com/darxen/darxen/releases/latest). It isn't signed yet, so SmartScreen may warn about an unknown publisher: choose **More info**, then **Run anyway**. It installs for your user only (no administrator needed), adds a Start menu entry, and uninstalls from Settings → Apps.
 
-Both desktop versions update themselves: a new release is downloaded in the background and applied the next time Darxen starts.
+Both desktop versions update themselves: a new release is downloaded in the background and applied the next time Darxen starts (About Darxen has "Restart now", and a switch to turn the checks off).
 
 ## Quick start
 

@@ -1,6 +1,6 @@
 <!--
 Draft text for https://darxen.org/privacy (web/site/public/privacy.html).
-Check the four outside links, then copy the text into the HTML page. Keep
+Check the five outside links, then copy the text into the HTML page. Keep
 this file and the page in step: update both, with a new "Last updated" date,
 before any release that changes what the app sends or stores (for example
 in-app crash reporting), or the analytics on darxen.org and app.darxen.org.
@@ -8,11 +8,12 @@ in-app crash reporting), or the analytics on darxen.org and app.darxen.org.
 
 # Darxen privacy policy
 
-Last updated: Dec 5, 2026
+Last updated: Dec 14, 2026
 
 Darxen is a free, open-source weather radar viewer, made by Katie Wells.
 This policy covers:
 - the Darxen Android app, including Android Auto;
+- the Darxen desktop apps for Linux and Windows;
 - the web version at app.darxen.org;
 - this site, darxen.org.
 
@@ -54,14 +55,18 @@ Darxen saves a few settings so it opens the way you left it:
 - the radar and product you last viewed;
 - your recent radars;
 - your location choice;
-- which tips you've dismissed.
+- which tips you've dismissed;
+- on the desktop, whether to check for updates automatically.
 
 It also keeps a cache of downloaded radar data, so it doesn't download the
-same scans twice.
+same scans twice. The desktop apps also keep a downloaded update until it's
+installed.
 
 This stays on your device, or in your browser's storage for the web version,
 and is never sent anywhere. To remove it:
 - **Android:** clear the app's storage, or uninstall it;
+- **Linux and Windows:** uninstalling leaves your settings and the radar
+  cache in your user folder; delete Darxen's folders there to remove them;
 - **web:** clear the site data for app.darxen.org.
 
 ## Who Darxen talks to
@@ -86,6 +91,12 @@ version. The servers Darxen uses are:
   Weather Service, since browsers can't fetch that data directly. Cloudflare
   processes IP addresses to deliver and protect these sites. We don't keep
   request logs.
+- **GitHub** (github.com, desktop apps only): the Linux and Windows apps
+  check github.com for new versions of Darxen a minute after they start and
+  every 12 hours after that, and download a new version from GitHub when
+  there is one. The check names the version you have and whether it's the
+  Linux or Windows app, and nothing about you. You can turn automatic checks
+  off in About Darxen.
 
 ## Usage and crash information
 
@@ -108,9 +119,10 @@ These organisations run their own servers under their own privacy policies:
 - NOAA: https://www.noaa.gov/protecting-your-privacy
 - Cloudflare: https://www.cloudflare.com/privacypolicy/
 - Google (Play and Android diagnostics): https://policies.google.com/privacy
+- GitHub: https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement
 
 Darxen is not affiliated with or endorsed by NOAA, the National Weather
-Service, Iowa State University or Cloudflare.
+Service, Iowa State University, Cloudflare or GitHub.
 
 ## Android permissions
 

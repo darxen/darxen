@@ -4,3 +4,4 @@ mod cut_memo;
 mod desktop;
 mod frb_generated;
 mod projection;
+mod updater;

@@ -4,6 +4,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../src/licenses.dart' show appIconAsset;
+import '../src/updates.dart';
 
 /// The commit a release was built from: `--dart-define=DARXEN_COMMIT=…`
 /// (tools/build-web.sh, app/README.md "Release builds").
@@ -35,8 +36,9 @@ String versionLine(PackageInfo info, {String commit = darxenCommit}) {
   return 'Version ${info.version}$build$from';
 }
 
-/// Darxen's version, the data notice, links to the privacy policy, website
-/// and source, and the open-source licenses.
+/// Darxen's version, the data notice, the desktop app's updates (when it
+/// has them, from [UpdateScope]), links to the privacy policy, website and
+/// source, and the open-source licenses.
 class AboutPage extends StatefulWidget {
   const AboutPage({super.key});
 
@@ -73,6 +75,7 @@ class _AboutPageState extends State<AboutPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final updates = UpdateScope.maybeOf(context);
     return Scaffold(
       backgroundColor: _background,
       appBar: AppBar(
@@ -125,6 +128,10 @@ class _AboutPageState extends State<AboutPage> {
                         ],
                       ),
                     ),
+                    if (updates != null && updates.available) ...[
+                      const SizedBox(height: 16),
+                      UpdatesSection(controller: updates),
+                    ],
                     const SizedBox(height: 16),
                     _link('Privacy policy', privacyUrl),
                     _link('Website', websiteUrl),
@@ -171,4 +178,128 @@ class _AboutPageState extends State<AboutPage> {
     trailing: const Icon(Icons.open_in_new, size: 18, color: _dimColor),
     onTap: () => _open(url),
   );
+}
+
+/// The updater's state in words: "Up to date (checked 2:14 PM)",
+/// "Downloading 0.1.2… 40%", "0.1.2 is ready: it starts next time".
+/// [time] formats a check's time.
+String updateStateText(UpdateStatus status, String Function(DateTime) time) {
+  final checked = status.checkedAtEpoch == null
+      ? null
+      : time(
+          DateTime.fromMillisecondsSinceEpoch(
+            status.checkedAtEpoch!.toInt() * 1000,
+          ),
+        );
+  return switch (status.state) {
+    UpdateState.unavailable => 'Updates aren\'t available in this build',
+    UpdateState.idle when checked == null => 'Not checked yet',
+    UpdateState.idle => 'Up to date (checked $checked)',
+    UpdateState.checking => 'Checking for updates…',
+    UpdateState.downloading =>
+      'Downloading ${status.version}… ${status.percent}%',
+    UpdateState.ready => '${status.version} is ready: it starts next time',
+    UpdateState.manualDownload =>
+      '${status.version} is out. This copy can\'t update itself, so '
+          'download the new one from its release page.',
+    UpdateState.failed => status.message,
+  };
+}
+
+/// "2:14 PM" today, else "Dec 14, 2:14 PM", in local time.
+String checkTime(BuildContext context, DateTime at, {DateTime? now}) {
+  final local = at.toLocal();
+  final today = (now ?? DateTime.now()).toLocal();
+  final l10n = MaterialLocalizations.of(context);
+  final time = l10n.formatTimeOfDay(TimeOfDay.fromDateTime(local));
+  final sameDay =
+      local.year == today.year &&
+      local.month == today.month &&
+      local.day == today.day;
+  return sameDay ? time : '${l10n.formatShortMonthDay(local)}, $time';
+}
+
+/// About's "Updates": the installed version, what the updater is doing,
+/// the new version's notes, "Check now" / "Restart now", and the
+/// automatic-checks switch.
+class UpdatesSection extends StatelessWidget {
+  const UpdatesSection({super.key, required this.controller});
+
+  final UpdateController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final status = controller.status!;
+    final ready = status.state == UpdateState.ready;
+    final manual = status.state == UpdateState.manualDownload;
+    final hasNotes = (ready || manual) && status.notes.trim().isNotEmpty;
+    return Padding(
+      key: const Key('aboutUpdates'),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Updates',
+            style: TextStyle(color: _textColor, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Installed: ${status.current}',
+            style: const TextStyle(color: _dimColor),
+          ),
+          Text(
+            updateStateText(status, (at) => checkTime(context, at)),
+            key: const Key('updateState'),
+            style: const TextStyle(color: _textColor),
+          ),
+          if (hasNotes) ...[
+            const SizedBox(height: 8),
+            Text(
+              status.notes.trim(),
+              key: const Key('updateNotes'),
+              style: const TextStyle(color: _dimColor, fontSize: 13),
+            ),
+          ],
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 8,
+            children: [
+              if (!ready)
+                TextButton(
+                  key: const Key('updateCheckNow'),
+                  style: TextButton.styleFrom(
+                    disabledForegroundColor: _dimColor,
+                  ),
+                  onPressed: controller.canCheck ? controller.checkNow : null,
+                  child: const Text('Check now'),
+                ),
+              if (ready)
+                TextButton(
+                  key: const Key('updateRestart'),
+                  onPressed: () => restartWithMessage(context, controller),
+                  child: const Text('Restart now'),
+                ),
+              if (manual)
+                TextButton(
+                  key: const Key('updateDownload'),
+                  onPressed: () => openUpdateUrl(context, status.url),
+                  child: const Text('Download'),
+                ),
+            ],
+          ),
+          SwitchListTile(
+            key: const Key('updateAutomatic'),
+            contentPadding: EdgeInsets.zero,
+            title: const Text(
+              'Check for updates automatically',
+              style: TextStyle(color: _textColor),
+            ),
+            value: controller.automatic,
+            onChanged: controller.setAutomatic,
+          ),
+        ],
+      ),
+    );
+  }
 }

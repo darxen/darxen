@@ -14,6 +14,7 @@ import 'src/replay.dart';
 import 'src/site_status.dart';
 import 'src/startup_controller.dart';
 import 'src/storm_feed.dart';
+import 'src/updates.dart';
 import 'src/warning_feed.dart';
 
 import 'src/rust/api/animation.dart';
@@ -93,6 +94,14 @@ Future<void> main() async {
   // The RPG's storm cells, tracks, hail, mesocyclones and TVSs: off until
   // `K` or the toolbar's storm menu shows them (four more watches).
   final storms = StormLayer();
+  // The desktop app's own updates (Linux and Windows installs only): the
+  // first check a minute in, then every 12 hours.
+  final updates = UpdateController(
+    bridge: const RustUpdateBridge(),
+    prefs: AppPrefs(SharedPreferencesStore()),
+    policy: UpdatePolicy.forPlatform(),
+  );
+  unawaited(updates.start());
   if (event != null) {
     // The event's first radar at the default product, with choices kept in
     // memory (the real ones stay as they were), no site status, and only
@@ -104,6 +113,7 @@ Future<void> main() async {
         storms: storms,
         prefs: AppPrefs(MemoryStore({'v1.site': event.sites.first})),
         siteLookup: SubsetSiteLookup(const FfiSiteLookup(), event.sites),
+        updates: updates,
       ),
     );
     return;
@@ -118,6 +128,7 @@ Future<void> main() async {
       warnings: warnings,
       storms: storms,
       siteStatus: siteStatus,
+      updates: updates,
     ),
   );
 }
@@ -155,6 +166,7 @@ class DarxenApp extends StatelessWidget {
     this.siteStatus,
     this.prefs,
     this.siteLookup,
+    this.updates,
   });
 
   final ValueNotifier<AnnotationConfig> config;
@@ -168,11 +180,20 @@ class DarxenApp extends StatelessWidget {
   /// The national map's sites; all of them by default.
   final SiteLookup? siteLookup;
 
+  /// The desktop app's updates, for About and the "ready" notice; `null`
+  /// for none.
+  final UpdateController? updates;
+
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    final updates = this.updates;
+    final app = MaterialApp(
       title: 'Darxen',
       theme: darxenTheme,
+      builder: updates == null
+          ? null
+          : (context, child) =>
+                UpdateNotices(controller: updates, child: child!),
       home: AppFrame(
         child: RadarHome(
           source: radarFile,
@@ -185,6 +206,7 @@ class DarxenApp extends StatelessWidget {
         ),
       ),
     );
+    return updates == null ? app : UpdateScope(controller: updates, child: app);
   }
 }
 

@@ -78,6 +78,8 @@ class AppPrefs {
   static const _recentSites = 'v1.recentSites';
   static const _locationOptIn = 'v1.locationOptIn';
   static const _dismissedSuggestion = 'v1.dismissedSuggestion';
+  static const _desktopUpdates = 'v1.desktopUpdates';
+  static const _updateNoticeShown = 'v1.updateNoticeShown';
 
   String? _siteValue;
   String? _productValue;
@@ -86,6 +88,8 @@ class AppPrefs {
   List<String> _recent = const [];
   LocationOptIn _optIn = LocationOptIn.unset;
   DismissedSuggestion? _dismissed;
+  bool _updates = true;
+  String? _noticeShown;
 
   /// The last site shown (ICAO, upper case).
   String? get site => _siteValue;
@@ -101,6 +105,12 @@ class AppPrefs {
   List<String> get recentSites => _recent;
   LocationOptIn get locationOptIn => _optIn;
   DismissedSuggestion? get dismissedSuggestion => _dismissed;
+
+  /// The desktop app checks for updates by itself (on unless turned off).
+  bool get desktopUpdates => _updates;
+
+  /// The last version whose "update ready" notice was shown.
+  String? get updateNoticeShown => _noticeShown;
 
   /// Reads every key.
   Future<void> load() async {
@@ -137,6 +147,8 @@ class AppPrefs {
     _dismissed = at != null && _isIcao(dismissed![0])
         ? (icao: dismissed[0], at: at)
         : null;
+    _updates = await read(_desktopUpdates) != 'false';
+    _noticeShown = await read(_updateNoticeShown);
   }
 
   static bool _isIcao(String s) => RegExp(r'^[A-Z]{4}$').hasMatch(s);
@@ -223,5 +235,15 @@ class AppPrefs {
       _dismissedSuggestion,
       value == null ? null : '${value.icao}|${_formatLatLon(value.at)}',
     );
+  }
+
+  Future<void> setDesktopUpdates(bool on) async {
+    _updates = on;
+    await _write(_desktopUpdates, on ? 'true' : 'false');
+  }
+
+  Future<void> setUpdateNoticeShown(String version) async {
+    _noticeShown = version;
+    await _write(_updateNoticeShown, version);
   }
 }

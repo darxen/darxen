@@ -33,10 +33,15 @@ void main() {
       icao: 'KMLB',
       at: (lat: 28.0, lon: -82.0),
     ));
+    expect(prefs.desktopUpdates, isTrue, reason: 'on by default');
+    await prefs.setDesktopUpdates(false);
+    await prefs.setUpdateNoticeShown('0.1.2');
     expect(store.values.keys, everyElement(startsWith('v1.')));
 
     final again = AppPrefs(store);
     await again.load();
+    expect(again.desktopUpdates, isFalse);
+    expect(again.updateNoticeShown, '0.1.2');
     expect((again.site, again.product), ('KTBW', 'N0S'));
     expect(
       again.siteChosenBy,

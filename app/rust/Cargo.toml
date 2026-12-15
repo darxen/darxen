@@ -19,7 +19,8 @@ log = "0.4"
 
 # The desktop installer and updater: not built for Android or the web.
 [target.'cfg(any(target_os = "linux", target_os = "windows"))'.dependencies]
-velopack = "=1.2.161"
+# public-utils: `bundle::Manifest`, to implement `UpdateSource` (api/update.rs).
+velopack = { version = "=1.2.161", features = ["public-utils"] }
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
