@@ -105,7 +105,7 @@ Try it in the browser at **[app.darxen.org](https://app.darxen.org)**, or build 
 | For | You need |
 | --- | --- |
 | Rust crates and CLI | [Rust](https://rustup.rs) stable (edition 2024) |
-| The app | [Flutter](https://docs.flutter.dev/get-started/install). The app tracks a pre-release Dart SDK, so use the `master` channel. |
+| The app | [Flutter](https://docs.flutter.dev/get-started/install), the `stable` channel. |
 | Windows desktop | [Visual Studio 2022](https://visualstudio.microsoft.com/vs/) with "Desktop development with C++" (the standalone Build Tools do), plus the Rust toolchain above (see Flutter's [Windows setup](https://docs.flutter.dev/platform-integration/windows/setup)). The location plugin fetches a NuGet package, so NuGet needs nuget.org as a source: `dotnet nuget add source https://api.nuget.org/v3/index.json -n nuget.org` if yours has none |
 | Linux desktop | `clang`, `cmake`, `ninja-build`, `pkg-config`, `libgtk-3-dev` (see Flutter's [Linux setup](https://docs.flutter.dev/platform-integration/linux/setup)) and a Vulkan- or GL-capable GPU driver |
 | Android / Android Auto | Android SDK and NDK. Cargokit installs the Rust Android targets through `rustup` on the first build. |

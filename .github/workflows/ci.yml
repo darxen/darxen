@@ -65,10 +65,9 @@ jobs:
         working-directory: app
     steps:
       - uses: actions/checkout@v4
-      # The app's Dart SDK constraint is a pre-release, so use the master channel.
       - uses: subosito/flutter-action@v2
         with:
-          channel: master
+          channel: stable
       - run: flutter pub get
       - run: flutter test
       # The Linux desktop build: the runner (title, icon) and the Rust
@@ -88,7 +87,7 @@ jobs:
       - run: cargo test --workspace
       - uses: subosito/flutter-action@v2
         with:
-          channel: master
+          channel: stable
       - run: flutter pub get
         working-directory: app
       - run: flutter build windows --release
@@ -128,7 +127,7 @@ jobs:
           workspaces: app/rust
       - uses: subosito/flutter-action@v2
         with:
-          channel: master
+          channel: stable
       - run: flutter pub get
       - run: flutter build appbundle --debug --flavor phone --target-platform android-arm64
       # The Rust objects are shared; the phone bundle's Gradle outputs aren't.
