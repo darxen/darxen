@@ -123,6 +123,18 @@ TODO:
       - **Production:** once the car app passes review and production is open to weather apps, ship the auto flavour to production and retire the phone flavour.
       - **Before submitting:** check against the car app quality guidelines (developer.android.com/docs/quality-guidelines/car-app-quality): driver distraction, and no `NAVIGATION_TEMPLATES` alongside `MAP_TEMPLATES`.
    8. **Later.** A CI release job: tag → both AABs → Gradle Play Publisher or `fastlane supply` to the internal track, with a Play service-account key stored as a GitHub secret.
+ * **National mosaic (desktop first, maybe web).**
+   - **Source:** NOAA's MRMS, which radar.weather.gov also draws from. Use `ReflectivityAtLowestAltitude` or `MergedBaseReflectivityQC`.
+   - **Format:** GRIB2 (PNG-packed, template 5.41), 7000×3500 cells at 0.01° over 20–55°N, 130–60°W. About 1.4 MB gzipped, every 2 minutes. It includes Canadian radars.
+   - **Coverage:** separate ALASKA, HAWAII, CARIB and GUAM grids.
+   - **Where to get it:**
+     - live from `mrms.ncep.noaa.gov/2D/…`, which sends no CORS header, so the web app goes through the proxy;
+     - from AWS `noaa-mrms-pds`, which sends CORS `*` and has an archive back to October 2020.
+   - **Older replays:** Iowa State's N0Q composite (0.005° PNG, 7.3 MB a frame, since 2010) covers archive replays before 2020, such as Moore 2013.
+   - **Projection:** resample in Rust into the view's azimuthal equidistant grid, centred on the site or on the national map's centre. Use `RadarProjection::unproject` per cell, then the N0B 8-bit levels, then `radar.frag`'s grid mode. About 2 km cells nationally and 1 km near a site, so textures stay under 4096 px. Resample only when the centre or the zoom's cell size changes.
+   - **Not for the phone:** 1.4 MB a frame is too much for a radar-picking preview on the phone, where the site's own data costs less. Decide per platform; desktop is the first fit.
+   - **Regional alternative:** combine 4–8 nearby sites from Level III, which needs no new source. It goes with the multi-site compositing idea.
+   - **Privacy policy:** name the new host when this ships.
  * **Desktop distribution, later.** After the three desktop specs in Ready to implement:
    - **macOS:** needs an Apple Developer account ($99/year). Velopack signs and notarizes the `.pkg` and the app (`--signAppIdentity`, `--notaryProfile`). Without notarization, Gatekeeper blocks the app. Build on GitHub's macOS runners; `render-art.py` already writes the macOS icons.
    - **Windows signing:** Azure Artifact Signing ($9.99/month, takes individuals in the US; check sign-up is open) removes the SmartScreen warning. `vpk pack --azureTrustedSignFile` signs the installer and the app.
