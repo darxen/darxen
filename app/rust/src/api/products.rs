@@ -83,6 +83,10 @@ pub struct TiltInfo {
     /// What a pseudo-tilt is called: `225 nmi` (TDWR long range),
     /// `124 nmi`, `Low 0–24 kft`… `None` for elevations and `v`.
     pub label: Option<String>,
+    /// Whether this tilt has a super-resolution (HD) twin: WSR-88D
+    /// reflectivity at every tilt from 0.5°, velocity at 0.5°–1.3°
+    /// (`catalog::hd_variant`).
+    pub hd_available: bool,
 }
 
 // Rust-side helpers only: the Dart side has its own (`radar_source_controller.dart`),
@@ -116,6 +120,8 @@ pub struct ProductRef {
     pub family: Family,
     pub tilt_id: String,
     pub tdwr: bool,
+    /// Super resolution (HD): `N0B`, `N1G`…
+    pub hd: bool,
 }
 
 /// Every family, in [`Family`] order: the digit-key families, then the
@@ -143,6 +149,7 @@ fn products_at(network: Network, icao: &str) -> Vec<ProductChoiceInfo> {
             id: choice.tilt.id().to_owned(),
             nominal_deg: choice.tilt.nominal_deg(network),
             label: choice.tilt.label(network).map(str::to_owned),
+            hd_available: catalog::hd_variant(network, choice).is_some(),
         };
         let family = Family::from(choice.family);
         match out.last_mut() {
@@ -154,25 +161,38 @@ fn products_at(network: Network, icao: &str) -> Vec<ProductChoiceInfo> {
 }
 
 /// The `live://` URI for `family` at tilt `tilt_id` on site `icao`, named
-/// by the product's alias: `live://KTBW/N1U`.
+/// by the product's alias: `live://KTBW/N1U`. With `hd`, its
+/// super-resolution twin (`live://KTBW/N1G`); an error where it has none.
 #[frb(sync)]
-pub fn live_uri_for(icao: String, family: Family, tilt_id: String) -> Result<String, String> {
+pub fn live_uri_for(icao: String, family: Family, tilt_id: String, hd: bool) -> Result<String, String> {
     let site = sites::by_icao(&icao).ok_or_else(|| format!("unknown radar site {icao}"))?;
     let tilt = Tilt::from_id(&tilt_id).ok_or_else(|| format!("unknown tilt {tilt_id:?}"))?;
-    let choice = ProductChoice::new(family.into(), tilt);
-    let offered = catalog::offers(site.network, &site.icao, choice);
+    let network_name = match site.network {
+        Network::Wsr88d => "WSR-88D",
+        Network::Tdwr => "TDWR",
+    };
+    let standard = ProductChoice::new(family.into(), tilt);
+    let offered = catalog::offers(site.network, &site.icao, standard);
+    let choice = if hd && offered {
+        catalog::hd_variant(site.network, standard).ok_or_else(|| {
+            format!("{} {tilt_id} has no HD from {network_name} sites", ProductFamily::from(family).display_name())
+        })?
+    } else {
+        standard
+    };
     let spec = ProductSpec::for_choice(site.network, choice).filter(|_| offered).ok_or_else(|| {
-        let network = match site.network {
-            Network::Wsr88d => "WSR-88D",
-            Network::Tdwr => "TDWR",
-        };
-        format!("{} {} is not available from {network} sites", ProductFamily::from(family).display_name(), tilt_id)
+        format!(
+            "{} {} is not available from {network_name} sites",
+            ProductFamily::from(family).display_name(),
+            tilt_id
+        )
     })?;
     let label = spec.alias().map_or_else(|| spec.name().to_ascii_uppercase(), str::to_owned);
     Ok(format!("live://{}/{label}", site.icao))
 }
 
-/// The site, family and tilt `uri` shows, if it is a catalogue product.
+/// The site, family, tilt and resolution `uri` shows, if it is a catalogue
+/// product.
 #[frb(sync)]
 pub fn product_of_uri(uri: String) -> Option<ProductRef> {
     let id = SourceId::parse_live_uri(&uri).ok()?;
@@ -184,6 +204,7 @@ pub fn product_of_uri(uri: String) -> Option<ProductRef> {
         family: choice.family.into(),
         tilt_id: choice.tilt.id().to_owned(),
         tdwr: network == Network::Tdwr,
+        hd: choice.high_res,
     })
 }
 
@@ -233,7 +254,7 @@ mod tests {
 
     #[test]
     fn uris_round_trip() {
-        let uri = |icao: &str, f, t: &str| live_uri_for(icao.into(), f, t.into());
+        let uri = |icao: &str, f, t: &str| live_uri_for(icao.into(), f, t.into(), false);
         assert_eq!(uri("KTBW", Family::Velocity, "1").unwrap(), "live://KTBW/N1U");
         assert_eq!(uri("KTBW", Family::CorrelationCoefficient, "0").unwrap(), "live://KTBW/N0C");
         assert_eq!(uri("KTBW", Family::SpectrumWidth, "0").unwrap(), "live://KTBW/NSW");
@@ -260,5 +281,30 @@ mod tests {
         assert_eq!((r.family, r.tilt_id.as_str(), r.tdwr), (Family::CompositeReflectivity, "124", true));
         let r = product_of_uri("live://KTBW/NVL".into()).unwrap();
         assert_eq!((r.family, r.tilt_id.as_str(), r.tdwr), (Family::Vil, "v", false));
+    }
+
+    #[test]
+    fn hd_twins_and_their_tilts() {
+        let ktbw = available_products("KTBW".into()).unwrap();
+        let hd = |f| ktbw.iter().find(|c| c.family == f).unwrap().tilts.iter().map(|t| t.hd_available).collect::<Vec<_>>();
+        assert_eq!(hd(Family::Reflectivity), [true; 6]);
+        assert_eq!(hd(Family::Velocity), [true, true, true, false, false, false]);
+        assert_eq!(hd(Family::StormRelativeVelocity), [false; 4]);
+        assert_eq!(hd(Family::CompositeReflectivity), [false; 2]);
+        let kmax = available_products("KMAX".into()).unwrap();
+        assert!(!kmax[0].tilts[0].hd_available, "no HD below 0.5°");
+        let ttpa = available_products("TTPA".into()).unwrap();
+        assert!(ttpa.iter().flat_map(|c| &c.tilts).all(|t| !t.hd_available), "none on TDWR");
+
+        let uri = |icao: &str, f, t: &str| live_uri_for(icao.into(), f, t.into(), true);
+        assert_eq!(uri("KTBW", Family::Reflectivity, "0").unwrap(), "live://KTBW/N0B");
+        assert_eq!(uri("KTBW", Family::Reflectivity, "b").unwrap(), "live://KTBW/NBB");
+        assert_eq!(uri("KTBW", Family::Velocity, "a").unwrap(), "live://KTBW/NAG");
+        assert_eq!(uri("KTBW", Family::Velocity, "2").unwrap_err(), "Velocity 2 has no HD from WSR-88D sites");
+        assert!(uri("TTPA", Family::Reflectivity, "lr").is_err());
+        assert!(uri("KTBW", Family::Reflectivity, "x").unwrap_err().contains("not available"));
+        let r = product_of_uri("live://KTBW/N1G".into()).unwrap();
+        assert_eq!((r.family, r.tilt_id.as_str(), r.hd), (Family::Velocity, "1", true));
+        assert!(!product_of_uri("live://KTBW/N1U".into()).unwrap().hd);
     }
 }

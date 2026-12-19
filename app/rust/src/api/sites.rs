@@ -211,6 +211,9 @@ mod tests {
         assert_eq!(uri("TTPA", "n0u"), "live://TTPA/TV0");
         assert_eq!(uri("KJAX", "P94R0"), "live://KJAX/P94R0", "same network: kept as given");
         assert_eq!(uri("TTPA", "DHR"), "live://TTPA/TZL", "no TDWR equivalent: reflectivity");
+        assert_eq!(uri("KJAX", "N0B"), "live://KJAX/N0B", "HD stays HD");
+        assert_eq!(uri("TTPA", "N0B"), "live://TTPA/TZL", "no HD on a TDWR");
+        assert_eq!(uri("TTPA", "N1G"), "live://TTPA/TV1");
         assert!(live_uri_for_site("XXXX".into(), "N0Q".into()).is_err());
         assert_eq!(uri("KTBW", "NXQ"), "live://KTBW/N0Q", "no tilt below 0.5° at KTBW");
         assert_eq!(uri("KMAX", "NXQ"), "live://KMAX/NXQ");

@@ -8,7 +8,7 @@ import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `core_families`, `products_at`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `hash`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `hash`
 // These functions are ignored (category: IgnoreBecauseExplicitAttribute): `long_range`, `whole_volume`
 
 /// Every family, in [`Family`] order: the digit-key families, then the
@@ -23,18 +23,22 @@ List<ProductChoiceInfo> availableProducts({required String icao}) =>
     RustLib.instance.api.crateApiProductsAvailableProducts(icao: icao);
 
 /// The `live://` URI for `family` at tilt `tilt_id` on site `icao`, named
-/// by the product's alias: `live://KTBW/N1U`.
+/// by the product's alias: `live://KTBW/N1U`. With `hd`, its
+/// super-resolution twin (`live://KTBW/N1G`); an error where it has none.
 String liveUriFor({
   required String icao,
   required Family family,
   required String tiltId,
+  required bool hd,
 }) => RustLib.instance.api.crateApiProductsLiveUriFor(
   icao: icao,
   family: family,
   tiltId: tiltId,
+  hd: hd,
 );
 
-/// The site, family and tilt `uri` shows, if it is a catalogue product.
+/// The site, family, tilt and resolution `uri` shows, if it is a catalogue
+/// product.
 ProductRef? productOfUri({required String uri}) =>
     RustLib.instance.api.crateApiProductsProductOfUri(uri: uri);
 
@@ -111,16 +115,24 @@ class ProductRef {
   final String tiltId;
   final bool tdwr;
 
+  /// Super resolution (HD): `N0B`, `N1G`…
+  final bool hd;
+
   const ProductRef({
     required this.site,
     required this.family,
     required this.tiltId,
     required this.tdwr,
+    required this.hd,
   });
 
   @override
   int get hashCode =>
-      site.hashCode ^ family.hashCode ^ tiltId.hashCode ^ tdwr.hashCode;
+      site.hashCode ^
+      family.hashCode ^
+      tiltId.hashCode ^
+      tdwr.hashCode ^
+      hd.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -130,7 +142,8 @@ class ProductRef {
           site == other.site &&
           family == other.family &&
           tiltId == other.tiltId &&
-          tdwr == other.tdwr;
+          tdwr == other.tdwr &&
+          hd == other.hd;
 }
 
 /// One tilt a site offers for a family: an elevation, or a pseudo-tilt
@@ -149,10 +162,21 @@ class TiltInfo {
   /// `124 nmi`, `Low 0–24 kft`… `None` for elevations and `v`.
   final String? label;
 
-  const TiltInfo({required this.id, this.nominalDeg, this.label});
+  /// Whether this tilt has a super-resolution (HD) twin: WSR-88D
+  /// reflectivity at every tilt from 0.5°, velocity at 0.5°–1.3°
+  /// (`catalog::hd_variant`).
+  final bool hdAvailable;
+
+  const TiltInfo({
+    required this.id,
+    this.nominalDeg,
+    this.label,
+    required this.hdAvailable,
+  });
 
   @override
-  int get hashCode => id.hashCode ^ nominalDeg.hashCode ^ label.hashCode;
+  int get hashCode =>
+      id.hashCode ^ nominalDeg.hashCode ^ label.hashCode ^ hdAvailable.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -161,5 +185,6 @@ class TiltInfo {
           runtimeType == other.runtimeType &&
           id == other.id &&
           nominalDeg == other.nominalDeg &&
-          label == other.label;
+          label == other.label &&
+          hdAvailable == other.hdAvailable;
 }

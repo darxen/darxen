@@ -61,6 +61,33 @@ int nextPollDelaySecs({
   resumed: resumed,
 );
 
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<HdRing>>
+abstract class HdRing implements RustOpaqueInterface {
+  /// Adds the listings' keys (the bodies of [`list_urls`](Self::list_urls))
+  /// and returns the ring, newest first. Fails on a body that is not an
+  /// S3 listing, keeping the keys it had.
+  List<RingSlotDto> ingest({
+    required List<String> listings,
+    required PlatformInt64 nowEpoch,
+  });
+
+  /// The listings a poll at `now_epoch` needs.
+  List<String> listUrls({required PlatformInt64 nowEpoch});
+
+  /// The ring of HD source `source_uri` (`live://KTBW/N0B`) in the bucket
+  /// at `base` (`https://unidata-nexrad-level3.s3.amazonaws.com`).
+  factory HdRing({required String sourceUri, required String base}) => RustLib
+      .instance
+      .api
+      .crateApiWebLiveHdRingNew(sourceUri: sourceUri, base: base);
+
+  /// Where slot `seq`'s object is; `None` for a slot not listed.
+  String? objectUrl({required int seq});
+
+  /// The ring as it stands, newest first.
+  List<RingSlotDto> slots();
+}
+
 /// Where a `live://` source lives on the server and in the web cache.
 class LiveSourceSpec {
   /// ICAO id, upper case: `KTBW`.
@@ -81,12 +108,17 @@ class LiveSourceSpec {
   /// The product code its files must carry, when known.
   final int? productCode;
 
+  /// Super resolution (HD): listed and fetched from the AWS bucket
+  /// ([`HdRing`]), not tgftp.
+  final bool hd;
+
   const LiveSourceSpec({
     required this.site,
     required this.productLabel,
     required this.remoteDir,
     required this.cachePrefix,
     this.productCode,
+    required this.hd,
   });
 
   @override
@@ -95,7 +127,8 @@ class LiveSourceSpec {
       productLabel.hashCode ^
       remoteDir.hashCode ^
       cachePrefix.hashCode ^
-      productCode.hashCode;
+      productCode.hashCode ^
+      hd.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -106,7 +139,8 @@ class LiveSourceSpec {
           productLabel == other.productLabel &&
           remoteDir == other.remoteDir &&
           cachePrefix == other.cachePrefix &&
-          productCode == other.productCode;
+          productCode == other.productCode &&
+          hd == other.hd;
 }
 
 /// One ring slot in a server listing.

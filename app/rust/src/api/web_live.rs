@@ -12,8 +12,8 @@ use std::{path::PathBuf, time::Duration};
 
 use darxen_core::radar::{parse_summary, CutKey};
 use darxen_fetch::{
-    chrono::DateTime, CacheFileName, listing::RingListing, validate_frame_bytes, CachedFrame, PollSchedule,
-    PollState, SourceId,
+    chrono::DateTime, CacheFileName, listing::RingListing, s3::{AwsRing, S3Page}, validate_frame_bytes, CachedFrame,
+    PollSchedule, PollState, SourceId,
 };
 use flutter_rust_bridge::frb;
 
@@ -36,6 +36,9 @@ pub struct LiveSourceSpec {
     pub cache_prefix: String,
     /// The product code its files must carry, when known.
     pub product_code: Option<i16>,
+    /// Super resolution (HD): listed and fetched from the AWS bucket
+    /// ([`HdRing`]), not tgftp.
+    pub hd: bool,
 }
 
 /// One ring slot in a server listing.
@@ -75,6 +78,7 @@ pub fn parse_live_source(uri: String) -> Result<LiveSourceSpec, String> {
         remote_dir: source.remote_dir(),
         cache_prefix: cache_prefix(&source),
         product_code: source.product().product_code(),
+        hd: source.product().is_high_res(),
     })
 }
 
@@ -93,6 +97,79 @@ pub fn parse_ring_index_html(html: String) -> Result<Vec<RingSlotDto>, String> {
         .iter()
         .map(|e| RingSlotDto { seq: e.seq, mtime_epoch: e.mtime.timestamp() })
         .collect())
+}
+
+/// An HD source's keys in the AWS bucket, remembered across polls, as the
+/// native `AwsLevel3Remote` keeps them: the same listings, and the same
+/// slot for each key (`darxen_fetch::s3::ring_seq`).
+///
+/// A poll lists [`list_urls`](Self::list_urls) (the last two hours cold,
+/// then only the keys after the newest), hands the bodies to
+/// [`ingest`](Self::ingest), and downloads slots from
+/// [`object_url`](Self::object_url).
+#[frb(opaque)]
+pub struct HdRing {
+    ring: AwsRing,
+    site: String,
+    product: String,
+    base: String,
+}
+
+impl HdRing {
+    /// The ring of HD source `source_uri` (`live://KTBW/N0B`) in the bucket
+    /// at `base` (`https://unidata-nexrad-level3.s3.amazonaws.com`).
+    #[frb(sync)]
+    pub fn new(source_uri: String, base: String) -> Result<HdRing, String> {
+        let source = SourceId::parse_live_uri(&source_uri).map_err(|e| e.to_string())?;
+        if !source.product().is_high_res() {
+            return Err(format!("{source} is not an HD product"));
+        }
+        let product = source.product().alias().ok_or_else(|| format!("{source} has no bucket name"))?;
+        Ok(HdRing {
+            ring: AwsRing::default(),
+            site: source.site().to_owned(),
+            product: product.to_owned(),
+            base: base.trim_end_matches('/').to_owned(),
+        })
+    }
+
+    /// The listings a poll at `now_epoch` needs.
+    #[frb(sync)]
+    pub fn list_urls(&self, now_epoch: i64) -> Vec<String> {
+        let Some(now) = DateTime::from_timestamp(now_epoch, 0) else { return Vec::new() };
+        self.ring.queries(&self.site, &self.product, now).iter().map(|q| q.query().url(&self.base, None)).collect()
+    }
+
+    /// Adds the listings' keys (the bodies of [`list_urls`](Self::list_urls))
+    /// and returns the ring, newest first. Fails on a body that is not an
+    /// S3 listing, keeping the keys it had.
+    #[frb(sync)]
+    pub fn ingest(&mut self, listings: Vec<String>, now_epoch: i64) -> Result<Vec<RingSlotDto>, String> {
+        let now = DateTime::from_timestamp(now_epoch, 0).ok_or_else(|| format!("bad time {now_epoch}"))?;
+        let mut objects = Vec::new();
+        for xml in &listings {
+            objects.extend(S3Page::parse(xml).map_err(|e| e.to_string())?.keys);
+        }
+        self.ring.merge(&self.site, &self.product, objects, now);
+        Ok(self.slots())
+    }
+
+    /// The ring as it stands, newest first.
+    #[frb(sync)]
+    pub fn slots(&self) -> Vec<RingSlotDto> {
+        self.ring
+            .listing()
+            .newest_first
+            .iter()
+            .map(|e| RingSlotDto { seq: e.seq, mtime_epoch: e.mtime.timestamp() })
+            .collect()
+    }
+
+    /// Where slot `seq`'s object is; `None` for a slot not listed.
+    #[frb(sync)]
+    pub fn object_url(&self, seq: u16) -> Option<String> {
+        self.ring.key_at(seq).map(|o| format!("{}/{}", self.base, o.key))
+    }
 }
 
 /// Checks `bytes`, downloaded from ring slot `seq` (listed at
@@ -203,8 +280,11 @@ mod tests {
                 remote_dir: "/SL.us008001/DF.of/DC.radar/DS.p94r0/SI.ktbw/".into(),
                 cache_prefix: "webcache://ktbw/DS.p94r0/".into(),
                 product_code: Some(94),
+                hd: false,
             }
         );
+        let hd = parse_live_source("live://ktbw/n0b".into()).unwrap();
+        assert_eq!((hd.cache_prefix.as_str(), hd.product_code, hd.hd), ("webcache://ktbw/DS.00n0b/", Some(153), true));
         assert_eq!(parse_live_source("live://KTBW".into()).unwrap().product_label, "P94R0");
         assert!(parse_live_source("live://".into()).is_err());
     }
@@ -321,5 +401,33 @@ mod tests {
         }
         let empty = schedule.next_delay(DateTime::from_timestamp(t0, 0).unwrap(), &[], &PollState::default());
         assert_eq!(next_poll_delay_secs(t0, vec![], 0, false, false), secs(empty));
+    }
+
+    #[test]
+    fn hd_rings_list_and_slot_like_the_native_remote() {
+        let read_text = |name: &str| String::from_utf8(read(&format!("crates/darxen_fetch/tests/data/aws/{name}"))).unwrap();
+        let base = "https://bucket.example";
+        assert!(HdRing::new("live://KTBW/N0Q".into(), base.into()).is_err(), "not HD");
+        let mut ring = HdRing::new("live://KTBW/N0B".into(), format!("{base}/")).unwrap();
+        let now = DateTime::parse_from_rfc3339("2026-12-19T03:01:00Z").unwrap().timestamp();
+        let cold = ring.list_urls(now);
+        assert_eq!(cold.len(), 3);
+        assert_eq!(cold[1], format!("{base}/?list-type=2&prefix=TBW_N0B_2026_12_19_02"));
+        let slots = ring.ingest(vec![read_text("tbw_n0b_hour.xml")], now).unwrap();
+        assert_eq!(slots.len(), 21);
+        let newest = DateTime::parse_from_rfc3339("2026-12-19T02:58:56Z").unwrap().with_timezone(&darxen_fetch::chrono::Utc);
+        assert_eq!(slots[0].seq, darxen_fetch::s3::ring_seq(newest));
+        assert_eq!(ring.object_url(slots[0].seq).unwrap(), format!("{base}/TBW_N0B_2026_12_19_02_58_56"));
+        assert_eq!(ring.object_url((slots[0].seq + 1) % 251), None);
+        let polls = ring.list_urls(now + 60);
+        assert!(polls.iter().all(|u| u.ends_with("&start-after=TBW_N0B_2026_12_19_02_58_56")), "{polls:?}");
+        assert!(ring.ingest(vec!["<html/>".into()], now).is_err());
+        assert_eq!(ring.slots().len(), 21, "a bad body keeps the ring");
+
+        // The bucket's file is the product its URI names.
+        let bytes = read("crates/darxen_fetch/tests/data/aws/TBW_N0B_2026_12_19_02_58_56");
+        let meta = inspect_frame_bytes("live://KTBW/N0B".into(), slots[0].seq, slots[0].mtime_epoch, bytes).unwrap();
+        assert!(meta.path.starts_with("webcache://ktbw/DS.00n0b/"));
+        assert_eq!(meta.elevation_deg.map(|d| (d * 10.0).round()), Some(5.0));
     }
 }

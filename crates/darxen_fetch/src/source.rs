@@ -156,6 +156,12 @@ impl ProductSpec {
         }
     }
 
+    /// Whether this is a super-resolution product (`00n0b`, `00n1g`…): from
+    /// the AWS bucket, not tgftp.
+    pub fn is_high_res(&self) -> bool {
+        self.choice().is_some_and(|c| c.high_res)
+    }
+
     /// The network this directory's product comes from.
     pub fn network(&self) -> Network {
         directory_network(&self.name)

@@ -47,7 +47,8 @@ use ureq::{config::Config, Agent};
 /// What the archive requests identify themselves as: the tool, no person.
 pub const USER_AGENT: &str = concat!("darxen-archive/", env!("CARGO_PKG_VERSION"));
 
-pub const AWS_BASE: &str = "https://unidata-nexrad-level3.s3.amazonaws.com";
+pub use crate::s3::AWS_BASE;
+use crate::s3::{query_encode, AwsKey, ListQuery, NotAListing, S3Object, S3Page};
 pub const GCP_BUCKET_URL: &str = "https://storage.googleapis.com/gcp-public-data-nexrad-l3";
 pub const GCP_LIST_URL: &str = "https://storage.googleapis.com/storage/v1/b/gcp-public-data-nexrad-l3/o";
 
@@ -80,6 +81,12 @@ pub enum ArchiveError {
     Io { path: PathBuf, source: io::Error },
     #[error("{0}")]
     Tool(String),
+}
+
+impl From<NotAListing> for ArchiveError {
+    fn from(e: NotAListing) -> Self {
+        ArchiveError::Config(e.to_string())
+    }
 }
 
 fn io_err(path: &Path) -> impl FnOnce(io::Error) -> ArchiveError + '_ {
@@ -390,21 +397,11 @@ impl ArchiveFile {
     /// `TBW_N0B_2022_09_28_19_01_42`, a key of `site` (`KTBW`, whose last three
     /// letters are the key's site).
     pub fn from_aws_key(key: &str, site: &str, size: Option<u64>) -> Option<ArchiveFile> {
-        let parts: Vec<&str> = key.split('_').collect();
-        let [site3, product, y, mo, d, h, mi, s] = parts[..] else { return None };
-        if !site.get(1..).is_some_and(|tail| tail.eq_ignore_ascii_case(site3)) || product.len() != 3 {
+        let parsed = AwsKey::parse(key)?;
+        if !parsed.is_site(site) {
             return None;
         }
-        let num = |t: &str| t.parse::<u32>().ok();
-        let date = NaiveDate::from_ymd_opt(y.parse().ok()?, num(mo)?, num(d)?)?;
-        let time = Utc.from_utc_datetime(&date.and_hms_opt(num(h)?, num(mi)?, num(s)?)?);
-        Some(ArchiveFile {
-            site: site.to_ascii_uppercase(),
-            product: product.to_owned(),
-            time,
-            size,
-            key: key.to_owned(),
-        })
+        Some(ArchiveFile { site: site.to_ascii_uppercase(), product: parsed.product, time: parsed.time, size, key: key.to_owned() })
     }
 
     /// `KOUN_SDUS54_N0QTLX_201305202010`, a member of `site`'s GCP archive.
@@ -445,77 +442,6 @@ impl ArchiveName {
         let t = NaiveDateTime::parse_from_str(&format!("{date}{time}"), "%Y%m%d%H%M%S").ok()?;
         Some(ArchiveName { site: site.to_owned(), product: product.to_owned(), time: Utc.from_utc_datetime(&t) })
     }
-}
-
-// -- S3 listings -----------------------------------------------------------------
-
-/// One page of an S3 `ListObjectsV2` response.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct S3Page {
-    /// The listed objects.
-    pub keys: Vec<S3Object>,
-    /// `CommonPrefixes` (with a delimiter).
-    pub prefixes: Vec<String>,
-    /// The continuation token for the next page, when truncated.
-    pub next: Option<String>,
-}
-
-/// One object of an S3 listing.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct S3Object {
-    pub key: String,
-    pub size_bytes: u64,
-}
-
-/// The text of each `<tag>…</tag>` in `xml`, entities decoded.
-fn tag_texts<'a>(xml: &'a str, tag: &str) -> impl Iterator<Item = String> + 'a {
-    let open = format!("<{tag}>");
-    let close = format!("</{tag}>");
-    let mut rest = xml;
-    std::iter::from_fn(move || {
-        let start = rest.find(&open)? + open.len();
-        let end = rest[start..].find(&close)? + start;
-        let text = &rest[start..end];
-        rest = &rest[end + close.len()..];
-        Some(decode_entities(text))
-    })
-}
-
-fn decode_entities(text: &str) -> String {
-    text.replace("&quot;", "\"").replace("&apos;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
-}
-
-impl S3Page {
-    pub fn parse(xml: &str) -> Result<S3Page, ArchiveError> {
-        if !xml.contains("<ListBucketResult") {
-            let head: String = xml.chars().take(120).collect();
-            return Err(ArchiveError::Config(format!("not an S3 listing: {head}")));
-        }
-        let keys = tag_texts(xml, "Contents")
-            .filter_map(|c| {
-                let key = tag_texts(&c, "Key").next()?;
-                let size = tag_texts(&c, "Size").next().and_then(|s| s.parse().ok()).unwrap_or(0);
-                Some(S3Object { key, size_bytes: size })
-            })
-            .collect();
-        let prefixes = tag_texts(xml, "CommonPrefixes").filter_map(|c| tag_texts(&c, "Prefix").next()).collect();
-        let truncated = tag_texts(xml, "IsTruncated").next().is_some_and(|t| t == "true");
-        let next = if truncated { tag_texts(xml, "NextContinuationToken").next() } else { None };
-        Ok(S3Page { keys, prefixes, next })
-    }
-}
-
-/// `text` percent-encoded for a query value.
-fn query_encode(text: &str) -> String {
-    let mut out = String::new();
-    for b in text.bytes() {
-        if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) {
-            out.push(b as char);
-        } else {
-            out.push_str(&format!("%{b:02X}"));
-        }
-    }
-    out
 }
 
 // -- Products --------------------------------------------------------------------
@@ -765,33 +691,18 @@ impl AwsLevel3 {
 
     /// Every key under `prefix`, following continuation tokens.
     fn list_prefix(&self, prefix: &str, delimiter: Option<&str>) -> Result<S3Page, ArchiveError> {
-        let mut all = S3Page::default();
-        let mut token: Option<String> = None;
-        loop {
-            let mut url = format!("{}/?list-type=2&prefix={}", self.base, query_encode(prefix));
-            if let Some(d) = delimiter {
-                url.push_str(&format!("&delimiter={}", query_encode(d)));
-            }
-            if let Some(t) = &token {
-                url.push_str(&format!("&continuation-token={}", query_encode(t)));
-            }
-            let xml = self.http.get_text(&url)?.ok_or_else(|| ArchiveError::Http {
-                url: url.clone(),
+        let query = ListQuery { prefix, delimiter, start_after: None };
+        query.list_all(&self.base, usize::MAX, |url| {
+            self.http.get_text(url)?.ok_or_else(|| ArchiveError::Http {
+                url: url.to_owned(),
                 message: "the bucket listing is missing".into(),
-            })?;
-            let page = S3Page::parse(&xml)?;
-            all.keys.extend(page.keys);
-            all.prefixes.extend(page.prefixes);
-            match page.next {
-                Some(next) => token = Some(next),
-                None => return Ok(all),
-            }
-        }
+            })
+        })
     }
 
     /// Every product name `site` has in the bucket (any year).
     fn site_products(&self, site: &str) -> Result<Vec<String>, ArchiveError> {
-        let site3 = &site[1..];
+        let site3 = &crate::s3::site3(site);
         let page = self.list_prefix(&format!("{site3}_"), Some("_2"))?;
         Ok(page
             .prefixes
@@ -809,7 +720,7 @@ impl AwsLevel3 {
         start: DateTime<Utc>,
         end: DateTime<Utc>,
     ) -> Result<Vec<ArchiveFile>, ArchiveError> {
-        let site3 = &site[1..];
+        let site3 = &crate::s3::site3(site);
         let jobs: Vec<String> = products
             .iter()
             .flat_map(|p| hours(start, end).into_iter().map(move |h| format!("{site3}_{p}_{}", h.format("%Y_%m_%d_%H"))))
@@ -817,7 +728,7 @@ impl AwsLevel3 {
         let pages = parallel(&jobs, |prefix| self.list_prefix(prefix, None));
         let mut files = Vec::new();
         for page in pages {
-            for S3Object { key, size_bytes: size } in page?.keys {
+            for S3Object { key, size_bytes: size, .. } in page?.keys {
                 if let Some(f) = ArchiveFile::from_aws_key(&key, site, Some(size))
                     && f.time >= start
                     && f.time <= end
@@ -1288,10 +1199,6 @@ mod tests {
         parse_time(s).unwrap()
     }
 
-    const PAGE1: &str = include_str!("../tests/data/archive/aws_page1.xml");
-    const PAGE2: &str = include_str!("../tests/data/archive/aws_page2.xml");
-    const HOUR: &str = include_str!("../tests/data/archive/aws_tbw_n0b_2022092819.xml");
-    const PRODUCTS: &str = include_str!("../tests/data/archive/aws_tbw_products.xml");
     const TINY_TAR_Z: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/archive/ktlx_tiny.tar.Z");
 
     #[test]
@@ -1399,33 +1306,6 @@ mod tests {
         assert_eq!(m.file_name(), "KTLX_N0Q_20130520_201000.l3");
         assert!(ArchiveFile::from_gcp_member("KOUN_SDUS54_N0QINX_201305202010", "KTLX").is_none());
         assert!(ArchiveFile::from_gcp_member("README", "KTLX").is_none());
-    }
-
-    #[test]
-    fn s3_listings_and_pages() {
-        let hour = S3Page::parse(HOUR).unwrap();
-        assert_eq!(hour.keys.len(), 18);
-        assert_eq!(hour.keys[0], S3Object { key: "TBW_N0B_2022_09_28_19_01_42".to_owned(), size_bytes: 385624 });
-        assert_eq!(hour.next, None);
-
-        let page1 = S3Page::parse(PAGE1).unwrap();
-        assert_eq!(page1.keys.len(), 3);
-        assert_eq!(
-            page1.next.as_deref(),
-            Some("11y/hfjWGkcpfdz05NX5oFa/dZnnz6No2X1lHuLQlJlDlXS5NlA06PmcypeI80zUaUAcibwtoJ/fsqXqCsHClvA==")
-        );
-        assert_eq!(query_encode(page1.next.as_deref().unwrap()).matches('%').count(), 5, "/ and = encoded");
-        let page2 = S3Page::parse(PAGE2).unwrap();
-        assert_eq!(page2.keys[0].key, "TBW_N0B_2022_09_28_19_11_36");
-        assert_eq!(
-            page1.keys.iter().chain(&page2.keys).map(|k| &k.key).collect::<Vec<_>>(),
-            hour.keys[..6].iter().map(|k| &k.key).collect::<Vec<_>>()
-        );
-
-        let products = S3Page::parse(PRODUCTS).unwrap();
-        assert_eq!(products.prefixes.len(), 100);
-        assert!(products.prefixes.contains(&"TBW_N0B_2".to_owned()));
-        assert!(S3Page::parse("<html>error</html>").is_err());
     }
 
     #[test]

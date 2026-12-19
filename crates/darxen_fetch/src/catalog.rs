@@ -2,10 +2,15 @@
 //! at each tilt, on each radar network.
 //!
 //! Directories were checked against a listing of
-//! `tgftp.nws.noaa.gov/SL.us008001/DF.of/DC.radar/` (November 2026). The
-//! super-resolution directories (`00n0b`…, `00n0g`…) exist but have not been
-//! updated since 2024–25 except for a stray file, so [`available_choices`]
-//! leaves them out; they stay addressable by name and alias.
+//! `tgftp.nws.noaa.gov/SL.us008001/DF.of/DC.radar/` (November 2026).
+//!
+//! Super resolution (0.25 km bins, 0.5° beams): reflectivity at the six
+//! WSR-88D tilts (`00n0b`…, code 153) and velocity at the lowest three
+//! (`00n0g`…, 154). tgftp's directories of these are stale, so they come
+//! from the AWS bucket ([`crate::remote::AwsLevel3Remote`]); the names stay
+//! tgftp's, which are also the cache's folders. [`available_choices`] lists
+//! the standard products; [`hd_variant`] gives a choice's super-resolution
+//! twin.
 //!
 //! Four mountaintop radars also publish tilts below 0.5° in `x`/`y`/`z`
 //! directories (`p94rx`…); only those sites offer them
@@ -337,6 +342,20 @@ pub fn available_choices(network: Network, icao: &str) -> Vec<ProductChoice> {
     out
 }
 
+/// The super-resolution twin of `choice` on `network`: the same family
+/// and tilt with [`ProductChoice::high_res`]. Only WSR-88D reflectivity
+/// (tilts 0, a, 1, b, 2, 3) and velocity (0, a, 1) have one; `None` for
+/// everything else, TDWR included. A choice already high-res is its own.
+pub fn hd_variant(network: Network, choice: ProductChoice) -> Option<ProductChoice> {
+    let hd = ProductChoice { high_res: true, ..choice };
+    CatalogEntry::for_choice(network, hd).map(|e| e.choice)
+}
+
+/// The standard twin of `choice`: itself without [`ProductChoice::high_res`].
+pub fn standard_variant(choice: ProductChoice) -> ProductChoice {
+    ProductChoice { high_res: false, ..choice }
+}
+
 /// The default product at site `icao` on `network`: base reflectivity at
 /// the lowest tilt (below 0.5° where the site has one), or TDWR's
 /// long-range scan, which reaches about as far as a WSR-88D.
@@ -555,5 +574,32 @@ mod tests {
         assert_eq!(closest_choice(w, c(F::StormRelativeVelocity, T::T0), t), c(F::Velocity, T::T0));
         assert_eq!(closest_choice(w, c(F::CorrelationCoefficient, T::T0), t), default_choice(t));
         assert_eq!(closest_choice(w, c(F::CorrelationCoefficient, T::B), w), c(F::CorrelationCoefficient, T::B));
+    }
+
+    #[test]
+    fn hd_variants_cover_reflectivity_and_low_velocity() {
+        let (w, t) = (Network::Wsr88d, Network::Tdwr);
+        let hd = |n, f, tilt| hd_variant(n, ProductChoice::new(f, tilt)).map(|c| CatalogEntry::for_choice(n, c).unwrap().dir);
+        let r: Vec<_> = [T::T0, T::A, T::T1, T::B, T::T2, T::T3].iter().map(|&tilt| hd(w, F::Reflectivity, tilt)).collect();
+        assert_eq!(r, [Some("00n0b"), Some("00nab"), Some("00n1b"), Some("00nbb"), Some("00n2b"), Some("00n3b")]);
+        let v: Vec<_> = [T::T0, T::A, T::T1, T::B, T::T2, T::T3].iter().map(|&tilt| hd(w, F::Velocity, tilt)).collect();
+        assert_eq!(v, [Some("00n0g"), Some("00nag"), Some("00n1g"), None, None, None]);
+        for family in [F::StormRelativeVelocity, F::SpectrumWidth, F::DifferentialReflectivity, F::HydrometeorClass] {
+            assert_eq!(hd(w, family, T::T0), None, "{family:?}");
+        }
+        assert_eq!(hd(w, F::Reflectivity, T::X), None, "below 0.5°");
+        assert_eq!(hd(w, F::CompositeReflectivity, T::Range124), None);
+        assert_eq!(hd(w, F::EchoTops, T::Volume), None);
+        for tilt in [T::T0, T::T1, T::T2, T::LongRange] {
+            assert_eq!(hd(t, F::Reflectivity, tilt), None, "TDWR");
+            assert_eq!(hd(t, F::Velocity, tilt), None, "TDWR");
+        }
+        let n0b = hd_variant(w, ProductChoice::new(F::Reflectivity, T::T0)).unwrap();
+        assert!(n0b.high_res);
+        assert_eq!(hd_variant(w, n0b), Some(n0b));
+        assert_eq!(standard_variant(n0b), ProductChoice::new(F::Reflectivity, T::T0));
+        assert_eq!(CatalogEntry::for_dir("00n1g").unwrap().code, 154);
+        assert!(crate::ProductSpec::parse("N0B").unwrap().is_high_res());
+        assert!(!crate::ProductSpec::parse("N0Q").unwrap().is_high_res());
     }
 }

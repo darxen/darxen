@@ -1,6 +1,6 @@
 <!--
 Draft text for https://darxen.org/privacy (web/site/public/privacy.html).
-Check the five outside links, then copy the text into the HTML page. Keep
+Check the six outside links, then copy the text into the HTML page. Keep
 this file and the page in step: update both, with a new "Last updated" date,
 before any release that changes what the app sends or stores (for example
 in-app crash reporting), or the analytics on darxen.org and app.darxen.org.
@@ -8,7 +8,7 @@ in-app crash reporting), or the analytics on darxen.org and app.darxen.org.
 
 # Darxen privacy policy
 
-Last updated: Dec 15, 2026
+Last updated: Dec 19, 2026
 
 Darxen is a free, open-source weather radar viewer, made by Katie Wells.
 This policy covers:
@@ -51,12 +51,10 @@ turn location off at any time:
 
 ## What Darxen keeps on your device
 
-Darxen saves a few settings so it opens the way you left it:
-- the radar and product you last viewed;
-- your recent radars;
-- your location choice;
-- which tips you've dismissed;
-- on the desktop, whether to check for updates automatically.
+Darxen saves your settings and recent choices, such as the radar you last
+viewed, so it opens the way you left it. That includes whether you allowed
+location (never the location itself) and, on the desktop, whether to check
+for updates automatically.
 
 It also keeps a cache of downloaded radar data, so it doesn't download the
 same scans twice. The desktop apps also keep a downloaded update until it's
@@ -82,6 +80,9 @@ version. The servers Darxen uses are:
 - **The National Weather Service's data server** (tgftp.nws.noaa.gov): the
   radar data. If HTTPS fails, Darxen falls back to FTP. It logs in to FTP
   anonymously, with Darxen's own address as the password, not yours.
+- **Amazon Web Services** (unidata-nexrad-level3.s3.amazonaws.com): HD
+  radar data, from a public archive of National Weather Service radar that
+  Unidata keeps on Amazon's servers.
 - **The National Weather Service API** (api.weather.gov): active and recent
   warnings.
 - **The Iowa Environmental Mesonet** at Iowa State University
@@ -120,11 +121,12 @@ These organisations run their own servers under their own privacy policies:
 - National Weather Service: https://www.weather.gov/privacy
 - NOAA: https://www.noaa.gov/protecting-your-privacy
 - Cloudflare: https://www.cloudflare.com/privacypolicy/
+- Amazon Web Services: https://aws.amazon.com/privacy/
 - Google (Play and Android diagnostics): https://policies.google.com/privacy
 - GitHub: https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement
 
 Darxen is not affiliated with or endorsed by NOAA, the National Weather
-Service, Iowa State University, Cloudflare or GitHub.
+Service, Iowa State University, Unidata, Amazon, Cloudflare or GitHub.
 
 ## Android permissions
 

@@ -98,12 +98,17 @@ class ProductToolbar extends StatelessWidget {
     super.key,
     required this.controller,
     this.onChooseRadar,
+    this.hdControl = false,
   });
 
   final RadarSourceController controller;
 
   /// Opens the radar chooser (`/`).
   final VoidCallback? onChooseRadar;
+
+  /// Shows the HD switch ([HdChip], or an item in the compact
+  /// [ProductMenu], where a chip would crowd the product's name).
+  final bool hdControl;
 
   /// Docked at the top: its colour runs up under the status bar
   /// ([SystemBarBackdrop]), even with nothing in it.
@@ -180,7 +185,10 @@ class ProductToolbar extends StatelessWidget {
                         child: Row(
                           children: [
                             Flexible(
-                              child: ProductMenu(controller: controller),
+                              child: ProductMenu(
+                                controller: controller,
+                                hdControl: hdControl,
+                              ),
                             ),
                             TiltMenu(controller: controller),
                           ],
@@ -223,6 +231,7 @@ class ProductToolbar extends StatelessWidget {
                       ),
                     ),
                     TiltMenu(controller: controller),
+                    if (hdControl) HdChip(controller: controller),
                     const StormLayersMenu(),
                     const AppMenu(),
                     const SizedBox(width: 6),
@@ -338,6 +347,7 @@ class RadarChip extends StatelessWidget {
 }
 
 /// A segmented chip: filled when [selected], dimmed when not [enabled].
+/// A [toggles] chip can be tapped while selected (to turn it off).
 class ProductChip extends StatelessWidget {
   const ProductChip({
     super.key,
@@ -346,6 +356,7 @@ class ProductChip extends StatelessWidget {
     required this.enabled,
     required this.tooltip,
     required this.onTap,
+    this.toggles = false,
   });
 
   final String label;
@@ -353,6 +364,7 @@ class ProductChip extends StatelessWidget {
   final bool enabled;
   final String tooltip;
   final VoidCallback onTap;
+  final bool toggles;
 
   @override
   Widget build(BuildContext context) {
@@ -361,7 +373,7 @@ class ProductChip extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 8),
         child: InkWell(
-          onTap: enabled && !selected ? onTap : null,
+          onTap: enabled && (toggles || !selected) ? onTap : null,
           borderRadius: BorderRadius.circular(14),
           child: DecoratedBox(
             decoration: BoxDecoration(
@@ -389,6 +401,31 @@ class ProductChip extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The tooltip of HD where the product has it.
+const hdTooltip = 'Super-resolution: ¼ km detail, about 6× the data (H)';
+
+/// The HD switch: selected when on, disabled (saying why) where the
+/// product has no HD.
+class HdChip extends StatelessWidget {
+  const HdChip({super.key, required this.controller});
+
+  final RadarSourceController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final reason = controller.hdUnavailableReason;
+    return ProductChip(
+      key: const Key('hdChip'),
+      label: 'HD',
+      selected: controller.hd && reason == null,
+      enabled: reason == null,
+      tooltip: reason ?? hdTooltip,
+      toggles: true,
+      onTap: controller.toggleHd,
     );
   }
 }
@@ -527,12 +564,21 @@ class TiltMenu extends StatelessWidget {
   }
 }
 
+/// The HD item of the compact [ProductMenu].
+const _hdMenuItem = 'hd';
+
 /// The compact layout's product dropdown: every family, quick products
-/// first, the unavailable ones disabled.
+/// first, the unavailable ones disabled, and with [hdControl] an HD switch
+/// last.
 class ProductMenu extends StatelessWidget {
-  const ProductMenu({super.key, required this.controller});
+  const ProductMenu({
+    super.key,
+    required this.controller,
+    this.hdControl = false,
+  });
 
   final RadarSourceController controller;
+  final bool hdControl;
 
   @override
   Widget build(BuildContext context) {
@@ -541,18 +587,40 @@ class ProductMenu extends StatelessWidget {
       ...quickFamilies,
       for (final (_, families) in moreProductGroups) ...families,
     ];
-    return PopupMenuButton<Family>(
+    final hdReason = controller.hdUnavailableReason;
+    return PopupMenuButton<Object>(
       key: const Key('productMenu'),
       tooltip: 'Product (1–8)',
-      onSelected: (family) => controller.selectProduct(family),
+      onSelected: (item) => switch (item) {
+        Family family => controller.selectProduct(family),
+        _hdMenuItem => controller.toggleHd(),
+        _ => null,
+      },
       itemBuilder: (context) => [
         for (final family in order)
-          CheckedPopupMenuItem(
+          CheckedPopupMenuItem<Object>(
             value: family,
             checked: family == selected,
             enabled: controller.offers(family),
             child: Text(controller.familyName(family)),
           ),
+        if (hdControl) ...[
+          const PopupMenuDivider(),
+          CheckedPopupMenuItem<Object>(
+            key: const Key('hdMenuItem'),
+            value: _hdMenuItem,
+            checked: controller.hd && hdReason == null,
+            enabled: hdReason == null,
+            child: ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              title: const Text('HD'),
+              subtitle: Text(
+                hdReason ?? 'Super-resolution: ¼ km detail, about 6× the data',
+              ),
+            ),
+          ),
+        ],
       ],
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
@@ -571,16 +639,19 @@ class ProductMenu extends StatelessWidget {
 /// Product keys for everything below it (events bubble up from the focused
 /// widget): `1`–`8` the families in [Family] order (Reflectivity, Velocity,
 /// Storm-relative, Spectrum width, ZDR, CC, KDP, HCA), PageUp / PageDown the
-/// next tilt up / down, and `` ` `` the previous product.
+/// next tilt up / down, `` ` `` the previous product, and with [hdControl]
+/// `H` the HD switch.
 class ProductShortcuts extends StatelessWidget {
   const ProductShortcuts({
     super.key,
     required this.controller,
     required this.child,
+    this.hdControl = false,
   });
 
   final RadarSourceController controller;
   final Widget child;
+  final bool hdControl;
 
   static const _digits = [
     LogicalKeyboardKey.digit1,
@@ -613,6 +684,8 @@ class ProductShortcuts extends StatelessWidget {
           controller.stepTilt(-1);
         } else if (key == LogicalKeyboardKey.backquote) {
           controller.previousProduct();
+        } else if (hdControl && key == LogicalKeyboardKey.keyH) {
+          if (controller.hdUnavailableReason == null) controller.toggleHd();
         } else {
           return KeyEventResult.ignored;
         }

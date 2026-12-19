@@ -40,7 +40,8 @@ class FakeCatalog implements ProductCatalog {
 
   static List<TiltInfo> _gridTilts(Family family, {required bool tdwr}) => [
     for (final (f, id, label, _, atTdwr) in _grids)
-      if (f == family && (atTdwr || !tdwr)) TiltInfo(id: id, label: label),
+      if (f == family && (atTdwr || !tdwr))
+        TiltInfo(id: id, label: label, hdAvailable: false),
   ];
 
   static List<ProductChoiceInfo> _gridChoices({required bool tdwr}) => [
@@ -67,8 +68,19 @@ class FakeCatalog implements ProductCatalog {
   ];
   static const _tdwrTilts = [('0', 0.3), ('1', 1.0), ('2', 2.7)];
 
-  static TiltInfo _tilt((String, double) t) =>
-      TiltInfo(id: t.$1, nominalDeg: t.$2);
+  static TiltInfo _tilt((String, double) t, {bool hd = false}) =>
+      TiltInfo(id: t.$1, nominalDeg: t.$2, hdAvailable: hd);
+
+  /// The tilts with a super-resolution twin (`catalog::hd_variant`):
+  /// WSR-88D reflectivity at all six, velocity at the lowest three.
+  static bool _hdAt(Family family, String tiltId) => switch (family) {
+    Family.reflectivity => true,
+    Family.velocity => const ['0', 'a', '1'].contains(tiltId),
+    _ => false,
+  };
+
+  /// HD aliases' last letter: `N0B`, `N1G`.
+  static const _hdLetters = {Family.reflectivity: 'B', Family.velocity: 'G'};
 
   @override
   List<FamilyInfo> families() => [
@@ -84,7 +96,12 @@ class FakeCatalog implements ProductCatalog {
           family: Family.reflectivity,
           tilts: [
             ..._tdwrTilts.map(_tilt),
-            const TiltInfo(id: 'lr', nominalDeg: 0.3, label: '225 nmi'),
+            const TiltInfo(
+              id: 'lr',
+              nominalDeg: 0.3,
+              label: '225 nmi',
+              hdAvailable: false,
+            ),
           ],
         ),
         ProductChoiceInfo(
@@ -108,8 +125,9 @@ class FakeCatalog implements ProductCatalog {
             Family.spectrumWidth => [_tilt(_wsrTilts.first)],
             _ => [
               if (subHalf)
-                for (final id in ['x', 'y', 'z']) TiltInfo(id: id),
-              ..._wsrTilts.map(_tilt),
+                for (final id in ['x', 'y', 'z'])
+                  TiltInfo(id: id, hdAvailable: false),
+              for (final t in _wsrTilts) _tilt(t, hd: _hdAt(f, t.$1)),
             ],
           },
         ),
@@ -118,7 +136,12 @@ class FakeCatalog implements ProductCatalog {
   }
 
   @override
-  String uriFor(String icao, Family family, String tiltId) {
+  String uriFor(String icao, Family family, String tiltId, {bool hd = false}) {
+    if (hd) {
+      if (icao.startsWith('T') || !_hdAt(family, tiltId))
+        throw StateError('no HD');
+      return 'live://$icao/N${tiltId.toUpperCase()}${_hdLetters[family]}';
+    }
     final grid = _grids
         .where((g) => g.$1 == family && g.$2 == tiltId)
         .firstOrNull;
@@ -149,6 +172,7 @@ class FakeCatalog implements ProductCatalog {
         family: grid.$1,
         tiltId: grid.$2,
         tdwr: site.startsWith('T'),
+        hd: false,
       );
     if (site.startsWith('T')) {
       return switch (product) {
@@ -157,18 +181,21 @@ class FakeCatalog implements ProductCatalog {
           family: Family.reflectivity,
           tiltId: 'lr',
           tdwr: true,
+          hd: false,
         ),
         _ when product.startsWith('TR') => ProductRef(
           site: site,
           family: Family.reflectivity,
           tiltId: product.substring(2),
           tdwr: true,
+          hd: false,
         ),
         _ when product.startsWith('TV') => ProductRef(
           site: site,
           family: Family.velocity,
           tiltId: product.substring(2),
           tdwr: true,
+          hd: false,
         ),
         _ => null,
       };
@@ -179,8 +206,21 @@ class FakeCatalog implements ProductCatalog {
         family: Family.spectrumWidth,
         tiltId: '0',
         tdwr: false,
+        hd: false,
       );
     if (product.length != 3 || !product.startsWith('N')) return null;
+    final hdFamily = _hdLetters.entries
+        .where((e) => e.value == product[2])
+        .firstOrNull
+        ?.key;
+    if (hdFamily != null)
+      return ProductRef(
+        site: site,
+        family: hdFamily,
+        tiltId: product[1].toLowerCase(),
+        tdwr: false,
+        hd: true,
+      );
     final family = _names.entries
         .where((e) => e.value.$3.isNotEmpty && e.value.$3 == product[2])
         .firstOrNull
@@ -191,6 +231,7 @@ class FakeCatalog implements ProductCatalog {
       family: family,
       tiltId: product[1].toLowerCase(),
       tdwr: false,
+      hd: false,
     );
   }
 }

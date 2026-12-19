@@ -80,6 +80,7 @@ class AppPrefs {
   static const _dismissedSuggestion = 'v1.dismissedSuggestion';
   static const _desktopUpdates = 'v1.desktopUpdates';
   static const _updateNoticeShown = 'v1.updateNoticeShown';
+  static const _hd = 'v1.hd';
 
   String? _siteValue;
   String? _productValue;
@@ -90,6 +91,7 @@ class AppPrefs {
   DismissedSuggestion? _dismissed;
   bool _updates = true;
   String? _noticeShown;
+  bool? _hdValue;
 
   /// The last site shown (ICAO, upper case).
   String? get site => _siteValue;
@@ -111,6 +113,10 @@ class AppPrefs {
 
   /// The last version whose "update ready" notice was shown.
   String? get updateNoticeShown => _noticeShown;
+
+  /// The HD switch as last set: `null` until the user sets it (then the
+  /// platform's default holds, `HdPolicy.defaultOn`).
+  bool? get hd => _hdValue;
 
   /// Reads every key.
   Future<void> load() async {
@@ -149,6 +155,11 @@ class AppPrefs {
         : null;
     _updates = await read(_desktopUpdates) != 'false';
     _noticeShown = await read(_updateNoticeShown);
+    _hdValue = switch (await read(_hd)) {
+      'true' => true,
+      'false' => false,
+      _ => null,
+    };
   }
 
   static bool _isIcao(String s) => RegExp(r'^[A-Z]{4}$').hasMatch(s);
@@ -245,5 +256,26 @@ class AppPrefs {
   Future<void> setUpdateNoticeShown(String version) async {
     _noticeShown = version;
     await _write(_updateNoticeShown, version);
+  }
+
+  /// Reads the HD switch again: another engine sharing the preferences
+  /// (the phone app, for the car display) may have set it.
+  Future<bool?> reloadHd() async {
+    String? value;
+    try {
+      value = await store.getString(_hd);
+    } catch (_) {
+      return _hdValue;
+    }
+    return _hdValue = switch (value) {
+      'true' => true,
+      'false' => false,
+      _ => null,
+    };
+  }
+
+  Future<void> setHd(bool on) async {
+    _hdValue = on;
+    await _write(_hd, on ? 'true' : 'false');
   }
 }

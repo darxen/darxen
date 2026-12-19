@@ -528,7 +528,7 @@ fn resolve(input: &Input) -> Result<Resolved, String> {
             source,
             cache_dir,
             frames: wanted,
-        } => sync_frames(&RadarCache::nws(CacheConfig::new(cache_dir)), source, *wanted),
+        } => sync_frames(&RadarCache::live(CacheConfig::new(cache_dir)), source, *wanted),
         Input::Archive {
             event,
             source,

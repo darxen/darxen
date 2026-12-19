@@ -62,6 +62,10 @@ const carZoomStep = 1.4;
 /// got since (the two engines share preferences, not listeners).
 const carRecheckEvery = Duration(seconds: 2);
 
+/// How often the car display reads the phone app's HD switch again (the
+/// car has none of its own: `HdPolicy.car`).
+const carHdCheckEvery = Duration(seconds: 30);
+
 /// How far the car moves from where the driver picked a radar by hand
 /// before following the nearest radar again.
 const carManualPickHoldKm = 75.0;
@@ -151,6 +155,9 @@ class CarController extends ChangeNotifier {
   /// screen): look again at once.
   AppLifecycleListener? _lifecycle;
 
+  /// Follows the phone app's HD switch ([carHdCheckEvery]).
+  Timer? _hdTimer;
+
   void _setMessage(String? message) {
     _message = message;
     if (message == null) {
@@ -168,7 +175,16 @@ class CarController extends ChangeNotifier {
   Future<void> start() async {
     channel.setMethodCallHandler(_handle);
     startup.addListener(_onStartup);
-    _lifecycle = AppLifecycleListener(onResume: () => unawaited(recheck()));
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        unawaited(recheck());
+        unawaited(startup.followSavedHd());
+      },
+    );
+    _hdTimer = Timer.periodic(
+      carHdCheckEvery,
+      (_) => unawaited(startup.followSavedHd()),
+    );
     await startup.start();
     if (_disposed) return;
     _watchSources();
@@ -454,6 +470,7 @@ class CarController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _recheckTimer?.cancel();
+    _hdTimer?.cancel();
     _lifecycle?.dispose();
     channel.setMethodCallHandler(null);
     startup.removeListener(_onStartup);

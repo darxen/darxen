@@ -13,7 +13,7 @@
   <header><a href="/">Darxen</a></header>
   <main>
     <h1>Darxen privacy policy</h1>
-    <p class="updated">Last updated: Dec 15, 2026</p>
+    <p class="updated">Last updated: Dec 19, 2026</p>
     <p>Darxen is a free, open-source weather radar viewer, made by Katie Wells. This policy covers:</p>
     <ul>
       <li>the Darxen Android app, including Android Auto;</li>
@@ -46,14 +46,7 @@
     </ul>
 
     <h2>What Darxen keeps on your device</h2>
-    <p>Darxen saves a few settings so it opens the way you left it:</p>
-    <ul>
-      <li>the radar and product you last viewed;</li>
-      <li>your recent radars;</li>
-      <li>your location choice;</li>
-      <li>which tips you've dismissed;</li>
-      <li>on the desktop, whether to check for updates automatically.</li>
-    </ul>
+    <p>Darxen saves your settings and recent choices, such as the radar you last viewed, so it opens the way you left it. That includes whether you allowed location (never the location itself) and, on the desktop, whether to check for updates automatically.</p>
     <p>It also keeps a cache of downloaded radar data, so it doesn't download the same scans twice. The desktop apps also keep a downloaded update until it's installed.</p>
     <p>This stays on your device, or in your browser's storage for the web version, and is never sent anywhere. To remove it:</p>
     <ul>
@@ -67,6 +60,7 @@
     <p>Like any internet request, it reveals your device's IP address and the time to the server that answers it. It also sends a "user agent" naming Darxen and its version. The servers Darxen uses are:</p>
     <ul>
       <li><strong>The National Weather Service's data server</strong> (tgftp.nws.noaa.gov): the radar data. If HTTPS fails, Darxen falls back to FTP. It logs in to FTP anonymously, with Darxen's own address as the password, not yours.</li>
+      <li><strong>Amazon Web Services</strong> (unidata-nexrad-level3.s3.amazonaws.com): HD radar data, from a public archive of National Weather Service radar that Unidata keeps on Amazon's servers.</li>
       <li><strong>The National Weather Service API</strong> (api.weather.gov): active and recent warnings.</li>
       <li><strong>The Iowa Environmental Mesonet</strong> at Iowa State University (mesonet.agron.iastate.edu): some past warnings.</li>
       <li><strong>Cloudflare</strong> (web version, and the desktop apps' update checks): serves the web app at app.darxen.org and this site. It also relays the web app's radar requests to the National Weather Service, since browsers can't fetch that data directly, and sends the desktop apps' update checks on to GitHub. Cloudflare processes IP addresses to deliver and protect these sites. We don't keep request logs.</li>
@@ -84,10 +78,11 @@
       <li>National Weather Service: <a href="https://www.weather.gov/privacy">https://www.weather.gov/privacy</a></li>
       <li>NOAA: <a href="https://www.noaa.gov/protecting-your-privacy">https://www.noaa.gov/protecting-your-privacy</a></li>
       <li>Cloudflare: <a href="https://www.cloudflare.com/privacypolicy/">https://www.cloudflare.com/privacypolicy/</a></li>
+      <li>Amazon Web Services: <a href="https://aws.amazon.com/privacy/">https://aws.amazon.com/privacy/</a></li>
       <li>Google (Play and Android diagnostics): <a href="https://policies.google.com/privacy">https://policies.google.com/privacy</a></li>
       <li>GitHub: <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement</a></li>
     </ul>
-    <p>Darxen is not affiliated with or endorsed by NOAA, the National Weather Service, Iowa State University, Cloudflare or GitHub.</p>
+    <p>Darxen is not affiliated with or endorsed by NOAA, the National Weather Service, Iowa State University, Unidata, Amazon, Cloudflare or GitHub.</p>
 
     <h2>Android permissions</h2>
     <ul>

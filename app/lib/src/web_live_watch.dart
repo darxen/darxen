@@ -23,6 +23,46 @@ String defaultHttpsBase() => httpsBaseOverride.isNotEmpty
     ? '/tgftp'
     : 'https://tgftp.nws.noaa.gov';
 
+/// The AWS bucket HD sources are read from: `--dart-define=DARXEN_AWS_L3_BASE=…`
+/// (a test server), else the bucket itself, which sends CORS headers, so
+/// the browser reads it directly.
+const awsBaseOverride = String.fromEnvironment('DARXEN_AWS_L3_BASE');
+
+String defaultAwsBase() => awsBaseOverride.isNotEmpty
+    ? awsBaseOverride
+    : 'https://unidata-nexrad-level3.s3.amazonaws.com';
+
+/// An HD source's keys in the bucket, as a ring (`api::web_live::HdRing`).
+abstract interface class HdKeys {
+  /// The listings a poll at [now] (Unix seconds) needs.
+  List<String> listUrls(int now);
+
+  /// Adds the listings' keys; the ring, newest first. Throws on a body that
+  /// is not a listing.
+  List<rust.RingSlotDto> ingest(List<String> listings, int now);
+
+  /// Where slot [seq]'s object is; `null` if not listed.
+  String? objectUrl(int seq);
+}
+
+class _RustHdKeys implements HdKeys {
+  _RustHdKeys(String uri, String base)
+    : _ring = rust.HdRing(sourceUri: uri, base: base);
+
+  final rust.HdRing _ring;
+
+  @override
+  List<String> listUrls(int now) =>
+      _ring.listUrls(nowEpoch: PlatformInt64Util.from(now));
+
+  @override
+  List<rust.RingSlotDto> ingest(List<String> listings, int now) =>
+      _ring.ingest(listings: listings, nowEpoch: PlatformInt64Util.from(now));
+
+  @override
+  String? objectUrl(int seq) => _ring.objectUrl(seq: seq);
+}
+
 /// The Rust side of [WebLiveWatch] (`api::web_live`, plus the in-memory
 /// frame store in `api::radar`). Tests pass fakes instead of loading Rust.
 class WebLiveApi {
@@ -34,7 +74,11 @@ class WebLiveApi {
     this.nextDelaySecs = _nextDelaySecs,
     this.putFrame = _putFrame,
     this.retainFrames = _retainFrames,
+    this.openHdKeys = _openHdKeys,
   });
+
+  /// The bucket keys of HD source `uri` in the bucket at `base`.
+  final HdKeys Function(String uri, String base) openHdKeys;
 
   final rust.LiveSourceSpec Function(String uri) parseSource;
 
@@ -95,6 +139,7 @@ class WebLiveApi {
       radar.putCachedFrameBytes(path: path, bytes: bytes);
   static void _retainFrames(String prefix, List<String> keep) =>
       radar.retainCachedFrames(prefix: prefix, keepPaths: keep);
+  static HdKeys _openHdKeys(String uri, String base) => _RustHdKeys(uri, base);
 }
 
 /// Limits, as the native `CacheConfig::new` sets them.
@@ -189,6 +234,9 @@ class _Sync {
 /// * Each poll lists `<base><remote dir>` and downloads the window's new
 ///   ring slots as `sn.NNNN?m=<mtime>`, so each generation of a slot is its
 ///   own URL: browser and edge caches can keep it forever.
+/// * An HD source ([rust.LiveSourceSpec.hd]) lists and downloads from the
+///   AWS bucket instead ([HdKeys]): one listing per poll after the first,
+///   only of the keys after the newest.
 /// * A cold start shows the newest scan before the rest of the window
 ///   arrives; a short window backfills, up to 15 downloads per poll.
 /// * When the server cannot be reached, the update carries the stored
@@ -203,6 +251,7 @@ class WebLiveWatch {
     BrowserFrameStore? store,
     this.api = const WebLiveApi(),
     String? baseUrl,
+    String? awsBaseUrl,
   }) : _frameCount = frameCount.clamp(1, _maxFramesPerProduct),
        _syncedCount = frameCount.clamp(1, _maxFramesPerProduct),
        _client = client ?? http.Client(),
@@ -210,6 +259,7 @@ class WebLiveWatch {
        _store = store ?? BrowserFrameStore.platform(),
        _base = baseUrl ?? defaultHttpsBase() {
     spec = api.parseSource(uri);
+    if (spec.hd) _hd = api.openHdKeys(uri, awsBaseUrl ?? defaultAwsBase());
   }
 
   final String uri;
@@ -220,6 +270,9 @@ class WebLiveWatch {
   final BrowserFrameStore _store;
   final String _base;
   int _frameCount;
+
+  /// The bucket's keys, for an HD source.
+  HdKeys? _hd;
 
   StreamController<LiveUpdate>? _updates;
   bool _stopped = false;
@@ -464,7 +517,7 @@ class WebLiveWatch {
 
     final List<rust.RingSlotDto> ring;
     try {
-      ring = await _list();
+      ring = await _list(now);
     } on _Failure catch (e) {
       if (cached.isEmpty) rethrow;
       return _Sync()
@@ -557,7 +610,9 @@ class WebLiveWatch {
     return url.startsWith('/') ? Uri.base.resolve(url) : Uri.parse(url);
   }
 
-  Future<List<rust.RingSlotDto>> _list() async {
+  Future<List<rust.RingSlotDto>> _list(int now) async {
+    final hd = _hd;
+    if (hd != null) return _listBucket(hd, now);
     final dir = spec.remoteDir;
     final response = await _get(_url(dir), dir);
     switch (response.statusCode) {
@@ -577,7 +632,33 @@ class WebLiveWatch {
     }
   }
 
+  Future<List<rust.RingSlotDto>> _listBucket(HdKeys hd, int now) async {
+    final bodies = <String>[];
+    for (final url in hd.listUrls(now)) {
+      final response = await _get(Uri.parse(url), url);
+      if (response.statusCode != 200)
+        throw _Failure.remote('GET: $url: HTTP ${response.statusCode}');
+      bodies.add(response.body);
+    }
+    try {
+      return hd.ingest(bodies, now);
+    } catch (_) {
+      throw _Failure.remote('GET: the bucket did not answer with a listing');
+    }
+  }
+
   Future<Uint8List> _retrieve(int seq, int mtime) async {
+    final hd = _hd;
+    if (hd != null) {
+      final url = hd.objectUrl(seq);
+      if (url == null) throw _Failure.missing('GET slot $seq: no such key');
+      final response = await _get(Uri.parse(url), url);
+      return switch (response.statusCode) {
+        200 => response.bodyBytes,
+        403 || 404 => throw _Failure.missing('GET $url: no such key'),
+        final status => throw _Failure.remote('GET: $url: HTTP $status'),
+      };
+    }
     final file = '${spec.remoteDir}sn.${seq.toString().padLeft(4, '0')}';
     final response = await _get(_url('$file?m=$mtime'), file);
     return switch (response.statusCode) {
@@ -628,7 +709,7 @@ class WebLiveWatch {
         offline: offline,
         error: error,
         errorKind: errorKind,
-        transport: 'HTTPS',
+        transport: _hd == null ? 'HTTPS' : 'AWS',
         transportFallback: false,
         noFrames: noFrames,
       ),

@@ -8,6 +8,9 @@
 //!   over HTTPS ([`remote::HttpsRemote`], one kept-alive connection) and
 //!   falls back to FTP ([`remote::FtpRemote`], one paced session) when HTTPS
 //!   fails or its listing lags; `DARXEN_TRANSPORT=https|ftp` picks one.
+//!   Super resolution comes from the AWS bucket instead
+//!   ([`remote::AwsLevel3Remote`], routed by [`remote::RoutedRemote`]).
+//! * [`s3`]: that bucket's listings and key names.
 //!   [`remote::FakeRemote`] is an in-memory server for tests.
 //! * [`DiskCache`]: validated, atomically written frames under
 //!   `<root>/level3/<site>/<product>/`.
@@ -44,6 +47,7 @@ mod monitor;
 #[cfg(not(target_arch = "wasm32"))]
 mod radar_cache;
 pub mod remote;
+pub mod s3;
 pub mod catalog;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod replay;
@@ -67,7 +71,7 @@ pub use cache::{default_cache_dir, DiskCache};
 pub use monitor::RadarMonitor;
 pub use monitor::{MonitorConfig, MonitorUpdate, PollSchedule, PollState};
 #[cfg(not(target_arch = "wasm32"))]
-pub use radar_cache::{AnyRemote, CacheConfig, Clock, RadarCache, SyncReport};
+pub use radar_cache::{AnyRemote, CacheConfig, Clock, LiveRemote, RadarCache, SyncReport};
 pub use catalog::{ProductChoice, Tilt};
 pub use source::{ProductSpec, SourceId, LIVE_URI_SCHEME, RADAR_ROOT, STORM_DIRS};
 

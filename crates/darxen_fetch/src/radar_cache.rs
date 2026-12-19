@@ -10,7 +10,7 @@ use chrono::{DateTime, Utc};
 
 use crate::{
     cache::{default_cache_dir, CachedFrame, DiskCache},
-    remote::{ArchiveRemote, NwsRemote, RadarRemote, Via},
+    remote::{ArchiveRemote, AwsLevel3Remote, NwsRemote, RadarRemote, RoutedRemote, Via},
     replay,
     FetchError, SourceId,
 };
@@ -86,16 +86,33 @@ pub type AnyRemote = Box<dyn RadarRemote>;
 
 impl RadarCache<AnyRemote> {
     /// The replayed archive event when there is one ([`replay::event`]),
-    /// with its own cache under `<root>/archive/<slug>`; otherwise the NWS
-    /// server, as [`RadarCache::nws`].
+    /// with its own cache under `<root>/archive/<slug>`; otherwise live, as
+    /// [`RadarCache::live`].
     pub fn auto(config: CacheConfig) -> Self {
         match replay::event() {
             Some(event) => {
                 let root = config.root.join("archive").join(&event.slug);
                 Self::new(CacheConfig { root, ..config }, Box::new(ArchiveRemote::new(event.clone()))).forgetting_future()
             }
-            None => Self::new(config, Box::new(NwsRemote::shared())),
+            None => Self::new(config, Box::new(live_remote())),
         }
+    }
+}
+
+/// The live remote: super resolution from the AWS bucket
+/// ([`AwsLevel3Remote`], or `DARXEN_AWS_L3_BASE`), everything else from
+/// tgftp ([`NwsRemote::shared`]).
+pub type LiveRemote = RoutedRemote<NwsRemote, AwsLevel3Remote>;
+
+fn live_remote() -> LiveRemote {
+    RoutedRemote { nws: NwsRemote::shared(), aws: AwsLevel3Remote::from_env() }
+}
+
+impl RadarCache<LiveRemote> {
+    /// A cache in front of the live servers: tgftp, and the AWS bucket for
+    /// super resolution (see [`LiveRemote`]).
+    pub fn live(config: CacheConfig) -> Self {
+        Self::new(config, live_remote())
     }
 }
 

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../widgets/radar_source_controller.dart';
 import 'app_prefs.dart';
 import 'clock.dart';
+import 'hd_policy.dart';
 import 'location_service.dart';
 import 'site_directory.dart';
 
@@ -87,6 +88,7 @@ class StartupController extends ChangeNotifier {
     this.movedKm = 50,
     this.dismissMovedKm = 100,
     this.askEachLoad = kIsWeb,
+    this.hdPolicy = HdPolicy.none,
   });
 
   final AppPrefs prefs;
@@ -112,6 +114,10 @@ class StartupController extends ChangeNotifier {
   /// it, and their permission query then answers "prompt" ([LocationStatus.denied])
   /// although the user said yes before.
   final bool askEachLoad;
+
+  /// Where HD is offered and whether it starts on; the saved choice
+  /// (`v1.hd`) overrides the default.
+  final HdPolicy hdPolicy;
 
   /// The default product for a remembered site without one.
   static const defaultProduct = 'N0Q';
@@ -175,6 +181,7 @@ class StartupController extends ChangeNotifier {
       open: open,
       uriForSite: uriForSite,
       catalog: catalog,
+      hd: hdPolicy.isOn(prefs.hd),
     );
     sources.addListener(_onSources);
     return sources;
@@ -242,9 +249,26 @@ class StartupController extends ChangeNotifier {
     return true;
   }
 
+  /// For an app without an HD switch of its own (the car display): reads
+  /// the saved choice again, which the phone app may have changed, and
+  /// follows it.
+  Future<void> followSavedHd() async {
+    if (!hdPolicy.available || hdPolicy.hasControl) return;
+    final saved = await prefs.reloadHd();
+    if (_disposed) return;
+    _sources?.setHd(hdPolicy.isOn(saved));
+  }
+
   /// Remembers what is shown whenever the active source changes.
   void _onSources() {
     final sources = _sources;
+    // The HD switch, once the user has turned it (the default isn't
+    // saved, so a later default can change it).
+    if (sources != null &&
+        hdPolicy.available &&
+        hdPolicy.hasControl &&
+        sources.hd != hdPolicy.isOn(prefs.hd))
+      unawaited(prefs.setHd(sources.hd));
     final uri = sources?.activeUri;
     final site = sources?.activeSite;
     if (sources == null ||

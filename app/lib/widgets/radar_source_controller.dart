@@ -38,11 +38,12 @@ abstract interface class ProductCatalog {
   /// What site [icao] offers, lowest tilt first; empty for an unknown site.
   List<ProductChoiceInfo> availableProducts(String icao);
 
-  /// The `live://` URI for [family] at [tiltId] on [icao]. Throws when the
-  /// site does not offer it.
-  String uriFor(String icao, Family family, String tiltId);
+  /// The `live://` URI for [family] at [tiltId] on [icao], or with [hd] its
+  /// super-resolution twin. Throws when the site does not offer it.
+  String uriFor(String icao, Family family, String tiltId, {bool hd = false});
 
-  /// The site, family and tilt [uri] shows, if it is a catalogue product.
+  /// The site, family, tilt and resolution [uri] shows, if it is a
+  /// catalogue product.
   ProductRef? productOf(String uri);
 }
 
@@ -63,8 +64,8 @@ class FfiProductCatalog implements ProductCatalog {
   }
 
   @override
-  String uriFor(String icao, Family family, String tiltId) =>
-      liveUriFor(icao: icao, family: family, tiltId: tiltId);
+  String uriFor(String icao, Family family, String tiltId, {bool hd = false}) =>
+      liveUriFor(icao: icao, family: family, tiltId: tiltId, hd: hd);
 
   @override
   ProductRef? productOf(String uri) => productOfUri(uri: uri);
@@ -187,6 +188,15 @@ class _FreshGate {
 /// Selecting what is already shown cancels a switch in flight; selecting
 /// what is already being switched to does nothing.
 ///
+/// **HD** ([hd], [setHd]): one switch for every family. Each product opened
+/// is the chosen family and tilt, in super resolution when the switch is on
+/// and the tilt has it ([TiltInfo.hdAvailable]), else the standard product
+/// ([hdUnavailableReason] says why). If an HD source can't be reached on
+/// two polls in a row, or has no files after its first listing, the
+/// standard product is shown instead ([hdFellBack]), with the switch left
+/// on; HD is tried again on the next product or site switch, or after
+/// [hdRetryAfter].
+///
 /// A new source's first update comes from the disk cache, before any
 /// listing, and may be days old. Its frames are shown only when fresh:
 /// within [freshScans] scans of the active product's newest (of now, with
@@ -202,7 +212,10 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
     ProductCatalog? catalog,
     this.defaultFrameCount = 12,
     this.warmFor = const Duration(minutes: 5),
-  }) : _open =
+    bool hd = false,
+    this.hdRetryAfter = const Duration(minutes: 15),
+  }) : _hd = hd,
+       _open =
            open ?? ((uri, n) => LiveRadarController.live(uri, frameCount: n)),
        _uriForSite =
            uriForSite ??
@@ -210,9 +223,10 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
        catalog = catalog ?? const FfiProductCatalog(),
        filePath = isLiveUri(initial) || initial.isEmpty ? null : initial {
     if (isLiveUri(initial)) {
-      _activeUri = initial;
+      final uri = _withHd(initial);
+      _activeUri = uri;
       try {
-        _setActive(_openWatch(initial, defaultFrameCount));
+        _setActive(_openWatch(uri, defaultFrameCount));
         _activeGate = _startGate(() {
           if (_checkActiveGate()) notifyListeners();
         });
@@ -250,6 +264,19 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
 
   /// How long the previous product keeps watching after a product switch.
   final Duration warmFor;
+
+  /// How long after falling back from HD it is tried again.
+  final Duration hdRetryAfter;
+
+  bool _hd;
+
+  /// HD failed and the standard product is shown (see the class note).
+  bool _hdFellBack = false;
+  Timer? _hdRetry;
+
+  /// HD polls failed in a row, and the last update counted.
+  int _hdFailures = 0;
+  Object? _hdSeen;
 
   /// A product whose newest scan is this much older than the site's newest
   /// (from any product watched) is marked stale: some tilts only update in
@@ -406,7 +433,7 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
   List<ProductChoiceInfo> get availableProducts {
     final site = selectedSite;
     if (site == null) return const [];
-    return _available[site] ??= catalog.availableProducts(site);
+    return _productsAt(site);
   }
 
   /// The tilts [family] has at [selectedSite], lowest first. A tilt below
@@ -443,6 +470,125 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
       _empty.add(key);
     }
     return _isEmpty(key) != before;
+  }
+
+  List<ProductChoiceInfo> _productsAt(String site) =>
+      _available[site] ??= catalog.availableProducts(site);
+
+  /// Whether [p]'s tilt has a super-resolution twin.
+  bool _hdAvailable(ProductRef p) =>
+      _productsAt(p.site)
+          .where((c) => c.family == p.family)
+          .firstOrNull
+          ?.tilts
+          .where((t) => t.id == p.tiltId)
+          .firstOrNull
+          ?.hdAvailable ??
+      false;
+
+  // -- HD -------------------------------------------------------------------
+
+  /// The HD switch: super resolution wherever the product has it.
+  bool get hd => _hd;
+
+  /// Whether the product shown or being switched to has HD.
+  bool get selectedHasHd {
+    final p = selectedProduct;
+    return p != null && _hdAvailable(p);
+  }
+
+  /// Whether the product shown or being switched to is in HD.
+  bool get selectedIsHd => selectedProduct?.hd ?? false;
+
+  /// Why the HD switch can't apply here: `HD isn't available for Velocity
+  /// 2.4°`, `HD isn't available for TDWR sites`; `null` where it can.
+  String? get hdUnavailableReason {
+    final p = selectedProduct;
+    if (p == null || _hdAvailable(p)) return null;
+    if (p.tdwr) return "HD isn't available for TDWR sites";
+    return "HD isn't available for ${productLabel(p)}";
+  }
+
+  /// HD is on, but failed, so the standard product is shown.
+  bool get hdFellBack => _hd && _hdFellBack;
+
+  /// Turns HD on or off, switching the product shown to match. Back within
+  /// [warmFor] is instant (the other resolution stays warm).
+  void setHd(bool on) {
+    if (on == _hd) return;
+    _hd = on;
+    _resetHdFallback();
+    _reresolve();
+    notifyListeners();
+  }
+
+  void toggleHd() => setHd(!_hd);
+
+  void _resetHdFallback() {
+    _hdFellBack = false;
+    _hdRetry?.cancel();
+    _hdRetry = null;
+    _hdFailures = 0;
+  }
+
+  /// [uri] at the resolution the switch asks for: HD when on, available
+  /// and not fallen back; standard otherwise.
+  String _withHd(String uri) {
+    final p = catalog.productOf(uri);
+    if (p == null) return uri;
+    final want = _hd && !_hdFellBack && _hdAvailable(p);
+    if (p.hd == want) return uri;
+    try {
+      return catalog.uriFor(p.site, p.family, p.tiltId, hd: want);
+    } catch (_) {
+      return uri;
+    }
+  }
+
+  /// Switches what is shown (or being switched to) to the resolution
+  /// [_withHd] asks for.
+  void _reresolve() {
+    final uri = _pendingUri ?? _activeUri;
+    final site = selectedSite;
+    if (uri == null || site == null) return;
+    final next = _withHd(uri);
+    if (next != uri) _switchTo(next, site);
+  }
+
+  /// Counts [source]'s failed polls while it shows an HD [uri], and falls
+  /// back after the second in a row (or an empty bucket after the first
+  /// listing).
+  void _checkHd(LiveRadarController? source, String? uri) {
+    if (source == null || uri == null || !_hd || _hdFellBack) return;
+    if (!(catalog.productOf(uri)?.hd ?? false)) return;
+    final update = source.lastUpdate;
+    final seen = source.streamError ?? update;
+    if (seen == null || identical(seen, _hdSeen)) return;
+    _hdSeen = seen;
+    final empty = update?.noFrames ?? false;
+    final failed =
+        source.streamError != null ||
+        update!.offline ||
+        update.errorKind == LiveErrorKind.unreachable;
+    _hdFailures = failed ? _hdFailures + 1 : 0;
+    if (!empty && _hdFailures < 2) return;
+    // Not from inside the source's own notification: the switch disposes
+    // it.
+    scheduleMicrotask(_fallBackFromHd);
+  }
+
+  void _fallBackFromHd() {
+    if (_disposed || _hdFellBack || !_hd) return;
+    _hdFellBack = true;
+    _hdFailures = 0;
+    _hdRetry = Timer(hdRetryAfter, () {
+      if (_disposed) return;
+      _resetHdFallback();
+      _reresolve();
+      notifyListeners();
+    });
+    _reresolve();
+    notifyListeners();
   }
 
   /// Whether [selectedSite] offers [family].
@@ -531,7 +677,8 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
     } catch (error) {
       return;
     }
-    _switchTo(uri, site);
+    _resetHdFallback();
+    _switchTo(_withHd(uri), site);
   }
 
   /// Shows the current family at [tiltId].
@@ -559,7 +706,9 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
   void previousProduct() {
     final uri = _previousUri;
     final site = activeSite;
-    if (uri != null && site != null) _switchTo(uri, site);
+    if (uri == null || site == null) return;
+    _resetHdFallback();
+    _switchTo(_withHd(uri), site);
   }
 
   /// Records what the frame on screen shows (from the view's `onFrame`):
@@ -624,6 +773,8 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
       final vcp = _vcp == null ? '' : ' (VCP $_vcp)';
       return (text: 'No recent scans at this tilt$vcp', error: false);
     }
+    if (hdFellBack && selectedHasHd)
+      return (text: 'HD unavailable, showing standard', error: false);
     return null;
   }
 
@@ -665,7 +816,8 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
     }
     final String uri;
     try {
-      uri = _uriForSite(site, activeProduct);
+      _resetHdFallback();
+      uri = _withHd(_uriForSite(site, activeProduct));
     } catch (error) {
       _cancelPending();
       _pendingSite = site;
@@ -714,6 +866,7 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
   void _onPending() {
     final pending = _pending;
     if (pending == null) return;
+    _checkHd(pending, _pendingUri);
     final emptyChanged = _noteYield(_pendingUri, pending);
     if (pending.frames.isNotEmpty) {
       final gate = _pendingGate!;
@@ -765,7 +918,9 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
     _activeGate = null;
     _activeHeld = false;
     if (old != null && oldUri != null && sameSite) {
-      _previousUri = oldUri;
+      // Only the resolution changed (HD on or off): the previous product
+      // stays what it was.
+      if (!_sameChoice(oldUri, uri)) _previousUri = oldUri;
       _keepWarm(old, oldUri);
     } else {
       _previousUri = null;
@@ -774,6 +929,18 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
     }
     _checkStale();
     notifyListeners();
+  }
+
+  /// Whether [a] and [b] are the same family and tilt at one site, at any
+  /// resolution.
+  bool _sameChoice(String a, String b) {
+    final pa = catalog.productOf(a);
+    final pb = catalog.productOf(b);
+    return pa != null &&
+        pb != null &&
+        pa.site == pb.site &&
+        pa.family == pb.family &&
+        pa.tiltId == pb.tiltId;
   }
 
   void _setActive(LiveRadarController next) {
@@ -808,6 +975,7 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
   }
 
   void _checkStaleAndNotify() {
+    _checkHd(_active, _activeUri);
     final gate = _checkActiveGate();
     if (_checkStale() | gate) notifyListeners();
   }
@@ -903,6 +1071,7 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
   @override
   void dispose() {
     _disposed = true;
+    _hdRetry?.cancel();
     _cancelPending();
     _activeGate?.cancel();
     _dropWarm();

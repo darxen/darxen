@@ -1,9 +1,13 @@
 //! Where frames come from: the [`RadarRemote`] transport trait, the
 //! [`HttpsRemote`] and [`FtpRemote`] for the NWS server, [`NwsRemote`] (HTTPS
-//! falling back to FTP), and an in-memory [`FakeRemote`] for tests.
+//! falling back to FTP), [`AwsLevel3Remote`] for super resolution from the
+//! AWS bucket, [`RoutedRemote`] choosing between them, and an in-memory
+//! [`FakeRemote`] for tests.
 
 #[cfg(not(target_arch = "wasm32"))]
 mod archive;
+#[cfg(not(target_arch = "wasm32"))]
+mod aws;
 #[cfg(not(target_arch = "wasm32"))]
 mod fallback;
 #[cfg(not(target_arch = "wasm32"))]
@@ -21,6 +25,8 @@ use chrono::{DateTime, Utc};
 #[cfg(not(target_arch = "wasm32"))]
 pub use archive::{equivalent_alias, ArchiveRemote};
 #[cfg(not(target_arch = "wasm32"))]
+pub use aws::{AwsLevel3Remote, Got, Getter, RoutedRemote};
+#[cfg(not(target_arch = "wasm32"))]
 pub use fallback::{Backend, FallbackConfig, FallbackRemote, NwsRemote, TransportMode};
 #[cfg(not(target_arch = "wasm32"))]
 pub use ftp::{FtpConfig, FtpRemote};
@@ -36,6 +42,9 @@ pub enum Transport {
     Fake,
     /// [`ArchiveRemote`]: an archived event on disk.
     Archive,
+    /// [`AwsLevel3Remote`]: the super-resolution products, from the AWS
+    /// bucket.
+    Aws,
 }
 
 impl std::fmt::Display for Transport {
@@ -45,6 +54,7 @@ impl std::fmt::Display for Transport {
             Transport::Ftp => "FTP",
             Transport::Fake => "fake",
             Transport::Archive => "archive",
+            Transport::Aws => "AWS",
         })
     }
 }

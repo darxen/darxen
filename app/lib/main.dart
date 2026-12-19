@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'src/app_prefs.dart';
 import 'src/car_app.dart';
 import 'src/error_handling.dart';
+import 'src/hd_policy.dart';
 import 'src/licenses.dart';
 import 'src/location_service.dart';
 import 'src/site_directory.dart';
@@ -114,6 +115,7 @@ Future<void> main() async {
         prefs: AppPrefs(MemoryStore({'v1.site': event.sites.first})),
         siteLookup: SubsetSiteLookup(const FfiSiteLookup(), event.sites),
         updates: updates,
+        hdPolicy: HdPolicy.forPlatform(),
       ),
     );
     return;
@@ -129,6 +131,7 @@ Future<void> main() async {
       storms: storms,
       siteStatus: siteStatus,
       updates: updates,
+      hdPolicy: HdPolicy.forPlatform(),
     ),
   );
 }
@@ -149,6 +152,7 @@ Future<void> carMain() async {
       prefs: AppPrefs(SharedPreferencesStore()),
       location: const GeolocatorLocationService(),
       directory: const FfiSiteDirectory(),
+      hdPolicy: HdPolicy.car,
       // Highway speeds: the nearest radar changes faster than at home.
       refreshEvery: const Duration(minutes: 5),
     ),
@@ -167,6 +171,7 @@ class DarxenApp extends StatelessWidget {
     this.prefs,
     this.siteLookup,
     this.updates,
+    this.hdPolicy = HdPolicy.none,
   });
 
   final ValueNotifier<AnnotationConfig> config;
@@ -183,6 +188,9 @@ class DarxenApp extends StatelessWidget {
   /// The desktop app's updates, for About and the "ready" notice; `null`
   /// for none.
   final UpdateController? updates;
+
+  /// Where HD radar is offered ([HdPolicy.forPlatform] in the app).
+  final HdPolicy hdPolicy;
 
   @override
   Widget build(BuildContext context) {
@@ -203,6 +211,7 @@ class DarxenApp extends StatelessWidget {
           siteStatus: siteStatus,
           prefs: prefs,
           siteLookup: siteLookup,
+          hdPolicy: hdPolicy,
         ),
       ),
     );
@@ -267,6 +276,7 @@ class RadarHome extends StatefulWidget {
     this.location,
     this.directory,
     this.siteLookup,
+    this.hdPolicy = HdPolicy.none,
     this.warnings,
     this.storms,
     this.siteStatus,
@@ -301,6 +311,9 @@ class RadarHome extends StatefulWidget {
   /// For the national map (the bridge by default).
   final SiteLookup? siteLookup;
 
+  /// Where HD radar is offered; none by default (tests).
+  final HdPolicy hdPolicy;
+
   @override
   State<RadarHome> createState() => RadarHomeState();
 }
@@ -314,6 +327,7 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
     open: widget.open,
     uriForSite: widget.uriForSite,
     catalog: widget.catalog,
+    hdPolicy: widget.hdPolicy,
   );
 
   /// The national map's view, carried into the first radar's viewport.
@@ -332,6 +346,10 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
 
   /// The sources, once [StartupController.start] has created them.
   RadarSourceController? get sources => startup.sources;
+
+  /// Whether the toolbar has the HD chip and `H` toggles it.
+  bool get _hdControl =>
+      widget.hdPolicy.available && widget.hdPolicy.hasControl;
 
   @override
   void initState() {
@@ -541,10 +559,12 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
                   return _keys(
                     ProductShortcuts(
                       controller: sources,
+                      hdControl: _hdControl,
                       child: ToolbarLayout(
                         toolbar: ProductToolbar(
                           controller: sources,
                           onChooseRadar: chooser,
+                          hdControl: _hdControl,
                         ),
                         banner: suggestion == null
                             ? null
@@ -605,12 +625,14 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
                   return _keys(
                     ProductShortcuts(
                       controller: sources,
+                      hdControl: _hdControl,
                       child: Focus(
                         autofocus: true,
                         child: ToolbarLayout(
                           toolbar: ProductToolbar(
                             controller: sources,
                             onChooseRadar: chooser,
+                            hdControl: _hdControl,
                           ),
                           body: NationalMapView(
                             key: _nationalKey,

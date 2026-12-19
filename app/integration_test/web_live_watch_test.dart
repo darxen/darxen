@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:darxen/src/browser_frame_store.dart';
+import 'package:darxen/src/clock.dart';
 import 'package:darxen/src/rust/api/annotation.dart';
 import 'package:darxen/src/rust/api/live.dart';
 import 'package:darxen/src/rust/api/radar.dart';
@@ -114,4 +115,72 @@ void main() {
       );
     },
   );
+
+  testWidgets('an HD watch lists and downloads from the AWS bucket', (
+    tester,
+  ) async {
+    final aws = '../crates/darxen_fetch/tests/data/aws';
+    final hour = File('$aws/tbw_n0b_hour.xml').readAsStringSync();
+    final n0b = File('$aws/TBW_N0B_2026_12_19_02_58_56').readAsBytesSync();
+    const empty =
+        '<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">'
+        '<IsTruncated>false</IsTruncated></ListBucketResult>';
+    final bucket = <Uri>[];
+    final client = MockClient((request) async {
+      bucket.add(request.url);
+      if (request.url.host != 'bucket.test') return http.Response('', 404);
+      final prefix = request.url.queryParameters['prefix'];
+      if (prefix == 'TBW_N0B_2026_12_19_02') return http.Response(hour, 200);
+      if (prefix != null) return http.Response(empty, 200);
+      if (request.url.path == '/TBW_N0B_2026_12_19_02_58_56')
+        return http.Response.bytes(n0b, 200);
+      return http.Response('', 404);
+    });
+    // Just after the fixture's hour.
+    setAppClock(Clock.fixed(DateTime.utc(2026, 12, 19, 3, 1)));
+    addTearDown(() => setAppClock(const Clock()));
+    final watch = WebLiveWatch(
+      'live://KTBW/N0B',
+      frameCount: 1,
+      client: client,
+      store: MemoryFrameStore(),
+      baseUrl: '/tgftp',
+      awsBaseUrl: 'https://bucket.test',
+    );
+    final updates = <LiveUpdate>[];
+    final subscription = watch.subscribe().listen(updates.add);
+    for (
+      var i = 0;
+      i < 200 && (updates.isEmpty || updates.last.frames.isEmpty);
+      i++
+    ) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+    }
+    final last = updates.last;
+    expect(last.product, 'N0B');
+    expect(last.transport, 'AWS');
+    expect(last.frames.single.path, startsWith('webcache://ktbw/DS.00n0b/'));
+    expect(
+      bucket.every((u) => u.host == 'bucket.test'),
+      isTrue,
+      reason: 'no tgftp',
+    );
+    expect(
+      [for (final u in bucket) u.queryParameters['prefix'] ?? u.path],
+      [
+        'TBW_N0B_2026_12_19_01',
+        'TBW_N0B_2026_12_19_02',
+        'TBW_N0B_2026_12_19_03',
+        '/TBW_N0B_2026_12_19_02_58_56',
+      ],
+    );
+    final frame = await tester.runAsync(
+      () => parseRadarFile(path: last.frames.single.path),
+    );
+    expect(frame!.siteId, 'TBW');
+    expect(frame.info.productCode, 153);
+    await subscription.cancel();
+  });
 }

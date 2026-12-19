@@ -1,6 +1,31 @@
 
 # Completed
 
+## HD radar: super-resolution reflectivity and velocity from AWS
+
+**Goal.** Bring back the super-resolution base products (0.25 km bins, 0.5° beams, against 1 km and 1°). tgftp stopped carrying them, so they come from Unidata's public bucket `unidata-nexrad-level3`, which gets them from NOAAPort within a minute of the scan, one per 0.5° scan, SAILS cuts included. One "HD" switch covers every family: on by default on the desktop and the web, opt-in on the phone; the car follows the phone. tgftp stays the source of everything else, and the fallback.
+
+**Rust** (`darxen_fetch`).
+- `s3.rs` (new): the S3 listing code moved out of `archive.rs` (`ListQuery` with `start-after` and continuation tokens, `NotAListing`), `site3`, `AwsKey` parsing, and `AwsRing`. A key becomes a ring slot with `seq = (epoch / 30) % 251`, the same across polls and restarts; two hours are kept, inside the ring's 2 h 5 min. A cold listing reads up to three hour prefixes; later polls list only after the newest key.
+- `remote/aws.rs` (new): `AwsLevel3Remote` (`impl RadarRemote`, base overridable with `DARXEN_AWS_L3_BASE`), with 403/404 as `Missing` and a new `Transport::Aws` shown as "AWS". `RoutedRemote` sends `ProductSpec::is_high_res()` sources to it and the rest to `NwsRemote`; `RadarCache::live` and `auto` use it (`LiveRemote`), and so does `darxen-render --live`.
+- `catalog.rs`: `hd_variant` / `standard_variant`. Reflectivity tilts 0/a/1/b/2/3 (code 153) and velocity tilts 0/a/1 (code 154) at WSR-88Ds; none for TDWRs, velocity 2/3, SRV, dual-pol or volume products.
+- Bridge: `TiltInfo.hdAvailable`, `ProductRef.hd`, `live_uri_for(…, hd)`, `LiveSourceSpec.hd`, and an opaque `HdRing` for the web (`listUrls`, `ingest`, `objectUrl`).
+
+**Dart.**
+- `HdPolicy` (`lib/src/hd_policy.dart`): desktop and web on, phone off, car with no control; `v1.hd` in `AppPrefs` (unset means the policy's default; written only when the user turns the switch).
+- `RadarSourceController`: the effective product is the chosen family and tilt, in HD when the switch is on and the tilt has it, else standard, silently. Product, tilt and site changes keep the switch. HD and standard are two warm products, so `H` is instant.
+- Falling back: two Unreachable polls in a row, or `noFrames`, show the standard product with "HD unavailable, showing standard", keep `v1.hd`, and try HD again on the next product or site switch or after 15 minutes.
+- Toolbar: an "HD" chip after the tilt menu, disabled with the reason ("HD isn't available for Velocity 1.8°", "…for TDWR sites"), else the cost in its tooltip. Under 640 px (a phone in portrait) it's the last item of the product dropdown instead: a chip there squeezed a long product name ("Storm-relat…" at 375 px). `H` toggles. The car's toolbar doesn't change; it rereads `v1.hd` every 30 s and on resume.
+- Web: `WebLiveWatch` lists and downloads HD sources straight from the bucket, which sends CORS headers (`--dart-define=DARXEN_AWS_L3_BASE` for tests), and reports "AWS".
+
+**Privacy.** `docs/store/privacy-policy.md` and `privacy.html` (Dec 19, 2026) name Amazon Web Services and what it serves. The list of saved settings became one general sentence (naming only the location choice and automatic update checks), so a new setting doesn't need a policy change.
+
+**Tests.** Rust: keys to slots across hour boundaries, the two-hour window, `start-after` polls, `SITE3`, `retrieve` by listed key, routing, HD variants, and real N0B/N0G objects decoding (fixtures in `crates/darxen_fetch/tests/data/aws/`); the archive fetcher on the shared `s3.rs`. Dart (`test/hd_test.dart`): the policy, `v1.hd`, every effective-product case, the fallback and its retry, the chip, `H` and the compact menu item, and the car following the phone. The web integration test watches KTBW N0B from a fake bucket through the real Rust side.
+
+**Verified** on Linux (live, KEAX, 2026-12-19 04:05Z): HD came up by default ("HR BR 0.5°", 12 frames from the bucket); `H` switched to "BR 0.5°" and back at once; Velocity 0.9° was HD, and 1.8° showed standard with the chip disabled and its reason. `darxen-render --live` drew KTBW N0B, N0Q and N0G at the same scan. On the web build (local dev server), KTBW drew in HD and standard with no console errors, once the radar shader bound its textures by index: the web engine throws on named samplers (`getImageSampler`), which had broken every product on the web since the move to Flutter stable.
+
+**Not yet seen:** the fallback with the bucket blocked, the phone (default off, data use), the car in the DHU, and an archive replay in HD. The web watch's integration test ran natively (Linux), not in a browser.
+
 ## Desktop updates: download in the background, apply on the next start
 
 **Goal.** An installed Linux or Windows Darxen finds a new release by itself, downloads it quietly, says once that it's ready, and starts it next time. Nothing blocks or restarts unasked; "Restart now" is there for anyone who wants it.

@@ -289,11 +289,11 @@ void main() {
     expect(tiltText(tester), 'Tilt long range ▾');
     await tester.tap(find.byKey(const Key('moreProducts')));
     await tester.pumpAndSettle();
-    final cc = tester.widget<CheckedPopupMenuItem<Family>>(
+    final cc = tester.widget<CheckedPopupMenuItem<Object>>(
       find.ancestor(
         of: find.text('Correlation coefficient'),
         matching: find.byWidgetPredicate(
-          (w) => w is CheckedPopupMenuItem<Family>,
+          (w) => w is CheckedPopupMenuItem<Object>,
         ),
       ),
     );
@@ -344,8 +344,8 @@ void main() {
     await tester.tap(find.byKey(const Key('productMenu')));
     await tester.pumpAndSettle();
     final labels = tester
-        .widgetList<CheckedPopupMenuItem<Family>>(
-          find.byType(CheckedPopupMenuItem<Family>),
+        .widgetList<CheckedPopupMenuItem<Object>>(
+          find.byType(CheckedPopupMenuItem<Object>),
         )
         .map((i) => i.value)
         .toList();

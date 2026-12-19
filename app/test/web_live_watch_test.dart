@@ -71,6 +71,7 @@ class FakeRust {
       remoteDir: _dir,
       cachePrefix: _prefix,
       productCode: 94,
+      hd: false,
     ),
     parseIndex: (body) => [
       for (final line in const LineSplitter().convert(body))
