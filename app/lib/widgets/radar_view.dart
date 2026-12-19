@@ -622,9 +622,7 @@ class RadarSweepResource {
       _grid = shader.getUniformFloat('u_grid'),
       _cols = shader.getUniformFloat('u_cols'),
       _rows = shader.getUniformFloat('u_rows'),
-      _cellKm = shader.getUniformFloat('u_cell_km'),
-      _radialTexture = shader.getImageSampler('u_radial_texture'),
-      _paletteTexture = shader.getImageSampler('u_palette_texture') {
+      _cellKm = shader.getUniformFloat('u_cell_km') {
     // Only the view uniforms change between paints.
     _maxRangeKm.set(frame.maxRangeKm);
     _numRadials.set(frame.numRadials.toDouble());
@@ -633,8 +631,11 @@ class RadarSweepResource {
     _cols.set(frame.cols.toDouble());
     _rows.set(frame.rows.toDouble());
     _cellKm.set(frame.cellKm);
-    _radialTexture.set(radialImage);
-    _paletteTexture.set(paletteImage);
+    // By index, in `radar.frag`'s order: the web has no named samplers
+    // (`getImageSampler` throws there).
+    shader
+      ..setImageSampler(0, radialImage) // u_radial_texture
+      ..setImageSampler(1, paletteImage); // u_palette_texture
     liveCount++;
   }
 
@@ -655,8 +656,6 @@ class RadarSweepResource {
   final ui.UniformFloatSlot _cols;
   final ui.UniformFloatSlot _rows;
   final ui.UniformFloatSlot _cellKm;
-  final ui.ImageSamplerSlot _radialTexture;
-  final ui.ImageSamplerSlot _paletteTexture;
 
   /// Sets the view uniforms from the shared km ↔ screen mapping.
   void bindGeometry(RadarGeometry geometry) {
