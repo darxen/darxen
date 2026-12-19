@@ -231,6 +231,8 @@ void main() {
       scaleKind: ScaleKind.linear,
       scaleA: -32,
       scaleB: 0.5,
+      scaleC: 0,
+      scaleD: 0,
       scaleFlag: false,
       scaleFirstLevel: 0,
       scaleLastLevel: 0,

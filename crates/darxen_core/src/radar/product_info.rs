@@ -27,9 +27,9 @@ pub enum ProductFamily {
     CompositeReflectivity,
     /// The highest dBZ in a layer: low, mid or high (66, 67, 90).
     LayerReflectivity,
-    /// Echo tops, kft (41).
+    /// Echo tops, kft (41, and the digital 135).
     EchoTops,
-    /// Vertically integrated liquid, kg/m² (57).
+    /// Vertically integrated liquid, kg/m² (57, and the digital 134).
     Vil,
 }
 
@@ -47,12 +47,13 @@ impl ProductFamily {
     ];
 
     /// The whole-volume families, in "More" menu order. They have no digit
-    /// keys, and their products are grids, not tilts.
+    /// keys, and their products cover the volume, not a tilt: grids, plus
+    /// the digital echo tops and VIL (polar, but with no elevation).
     pub const WHOLE_VOLUME: [ProductFamily; 4] =
         [Self::CompositeReflectivity, Self::LayerReflectivity, Self::EchoTops, Self::Vil];
 
-    /// Whether the family's products cover the whole volume on a grid
-    /// (see [`Self::WHOLE_VOLUME`]).
+    /// Whether the family's products cover the whole volume (see
+    /// [`Self::WHOLE_VOLUME`]).
     pub fn is_whole_volume(self) -> bool {
         Self::WHOLE_VOLUME.contains(&self)
     }
@@ -148,6 +149,9 @@ pub enum MaxField {
     EchoTops,
     /// HW47: max VIL, kg/m².
     Vil,
+    /// HW47: max VIL as a digital level (134), converted through the
+    /// frame's scale.
+    VilLevel,
 }
 
 /// How a product lays out its data.
@@ -197,6 +201,8 @@ pub const PRODUCTS: &[ProductInfo] = &[
     row(161, "CC", "Digital Correlation Coefficient", F::CorrelationCoefficient, 0.25, Network::Wsr88d, M::None),
     row(163, "KDP", "Digital Specific Differential Phase", F::SpecificDifferentialPhase, 0.25, Network::Wsr88d, M::None),
     row(165, "HCA", "Digital Hydrometeor Classification", F::HydrometeorClass, 0.25, Network::Wsr88d, M::None),
+    row(134, "HR VIL", "Digital High Resolution VIL", F::Vil, 1.0, Network::Wsr88d, M::VilLevel),
+    row(135, "HR ET", "Digital High Resolution Enhanced Echo Tops", F::EchoTops, 1.0, Network::Wsr88d, M::EchoTops),
     row(180, "TBR", "TDWR Digital Base Reflectivity", F::Reflectivity, 0.15, Network::Tdwr, M::None),
     row(182, "TBV", "TDWR Digital Base Velocity", F::Velocity, 0.15, Network::Tdwr, M::None),
     row(186, "TBR LR", "TDWR Long Range Digital Base Reflectivity", F::Reflectivity, 0.3, Network::Tdwr, M::None),
@@ -303,7 +309,7 @@ mod tests {
             (67, F::LayerReflectivity, 4.0),
             (90, F::LayerReflectivity, 4.0),
         ];
-        assert_eq!(PRODUCTS.len(), expected.len() + grids.len());
+        assert_eq!(PRODUCTS.len(), expected.len() + grids.len() + 2);
         for (code, family, bin_size_km) in expected {
             let p = product_info(code).unwrap();
             assert_eq!((p.family, p.shape), (family, Shape::Radial { bin_size_km }), "product {code}");
@@ -312,6 +318,11 @@ mod tests {
             let p = product_info(code).unwrap();
             assert_eq!((p.family, p.shape), (family, Shape::Grid { cell_km }), "product {code}");
             assert!(p.family.is_whole_volume() && p.is_grid());
+        }
+        for (code, family) in [(134, F::Vil), (135, F::EchoTops)] {
+            let p = product_info(code).unwrap();
+            assert_eq!((p.family, p.shape, p.network), (family, Shape::Radial { bin_size_km: 1.0 }, Network::Wsr88d));
+            assert!(p.family.is_whole_volume() && !p.is_grid(), "polar, but no tilt");
         }
         assert_eq!(product_info(41).unwrap().units, Units::Kft);
         assert_eq!(product_info(57).unwrap().units, Units::KgPerM2);

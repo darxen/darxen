@@ -26,21 +26,22 @@ class FakeCatalog implements ProductCatalog {
     Family.vil: ('Vertically integrated liquid', 'VIL', ''),
   };
 
-  /// The whole-volume grids: family, tilt id, label, alias, and whether
-  /// TDWRs publish it.
+  /// The whole-volume products: family, tilt id, label, WSR-88D alias,
+  /// and TDWR alias (`null` where TDWRs don't publish it). WSR-88Ds have
+  /// the digital echo tops and VIL; TDWRs the legacy grids.
   static const _grids = [
-    (Family.compositeReflectivity, '124', '124 nmi', 'NCR', true),
-    (Family.compositeReflectivity, '248', '248 nmi', 'NCZ', false),
-    (Family.layerReflectivity, 'll', 'Low 0–24 kft', 'NLA', false),
-    (Family.layerReflectivity, 'lm', 'Mid 24–33 kft', 'NML', false),
-    (Family.layerReflectivity, 'lh', 'High 33–60 kft', 'NHL', false),
-    (Family.echoTops, 'v', null, 'NET', true),
-    (Family.vil, 'v', null, 'NVL', true),
+    (Family.compositeReflectivity, '124', '124 nmi', 'NCR', 'NCR'),
+    (Family.compositeReflectivity, '248', '248 nmi', 'NCZ', null),
+    (Family.layerReflectivity, 'll', 'Low 0–24 kft', 'NLA', null),
+    (Family.layerReflectivity, 'lm', 'Mid 24–33 kft', 'NML', null),
+    (Family.layerReflectivity, 'lh', 'High 33–60 kft', 'NHL', null),
+    (Family.echoTops, 'v', null, 'EET', 'NET'),
+    (Family.vil, 'v', null, 'DVL', 'NVL'),
   ];
 
   static List<TiltInfo> _gridTilts(Family family, {required bool tdwr}) => [
     for (final (f, id, label, _, atTdwr) in _grids)
-      if (f == family && (atTdwr || !tdwr))
+      if (f == family && (atTdwr != null || !tdwr))
         TiltInfo(id: id, label: label, hdAvailable: false),
   ];
 
@@ -146,9 +147,10 @@ class FakeCatalog implements ProductCatalog {
         .where((g) => g.$1 == family && g.$2 == tiltId)
         .firstOrNull;
     if (grid != null) {
-      if (icao.startsWith('T') && !grid.$5)
-        throw StateError('not available from TDWR sites');
-      return 'live://$icao/${grid.$4}';
+      if (!icao.startsWith('T')) return 'live://$icao/${grid.$4}';
+      final alias = grid.$5;
+      if (alias == null) throw StateError('not available from TDWR sites');
+      return 'live://$icao/$alias';
     }
     if (icao.startsWith('T')) {
       if (family == Family.reflectivity)
@@ -165,7 +167,9 @@ class FakeCatalog implements ProductCatalog {
     final parts = uri.replaceFirst('live://', '').toUpperCase().split('/');
     if (parts.length < 2) return null;
     final (site, product) = (parts[0], parts[1]);
-    final grid = _grids.where((g) => g.$4 == product).firstOrNull;
+    final grid = _grids
+        .where((g) => g.$4 == product || g.$5 == product)
+        .firstOrNull;
     if (grid != null)
       return ProductRef(
         site: site,

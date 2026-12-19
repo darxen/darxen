@@ -2996,8 +2996,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   FrameInfo dco_decode_frame_info(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 27)
-      throw Exception('unexpected arr length: expect 27 but see ${arr.length}');
+    if (arr.length != 29)
+      throw Exception('unexpected arr length: expect 29 but see ${arr.length}');
     return FrameInfo(
       siteIcao: dco_decode_String(arr[0]),
       productCode: dco_decode_i_16(arr[1]),
@@ -3022,10 +3022,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       scaleKind: dco_decode_scale_kind(arr[20]),
       scaleA: dco_decode_f_32(arr[21]),
       scaleB: dco_decode_f_32(arr[22]),
-      scaleFlag: dco_decode_bool(arr[23]),
-      scaleFirstLevel: dco_decode_u_8(arr[24]),
-      scaleLastLevel: dco_decode_u_8(arr[25]),
-      scaleCodes: dco_decode_list_prim_u_16_strict(arr[26]),
+      scaleC: dco_decode_f_32(arr[23]),
+      scaleD: dco_decode_f_32(arr[24]),
+      scaleFlag: dco_decode_bool(arr[25]),
+      scaleFirstLevel: dco_decode_u_8(arr[26]),
+      scaleLastLevel: dco_decode_u_8(arr[27]),
+      scaleCodes: dco_decode_list_prim_u_16_strict(arr[28]),
     );
   }
 
@@ -4411,6 +4413,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_scaleKind = sse_decode_scale_kind(deserializer);
     var var_scaleA = sse_decode_f_32(deserializer);
     var var_scaleB = sse_decode_f_32(deserializer);
+    var var_scaleC = sse_decode_f_32(deserializer);
+    var var_scaleD = sse_decode_f_32(deserializer);
     var var_scaleFlag = sse_decode_bool(deserializer);
     var var_scaleFirstLevel = sse_decode_u_8(deserializer);
     var var_scaleLastLevel = sse_decode_u_8(deserializer);
@@ -4439,6 +4443,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       scaleKind: var_scaleKind,
       scaleA: var_scaleA,
       scaleB: var_scaleB,
+      scaleC: var_scaleC,
+      scaleD: var_scaleD,
       scaleFlag: var_scaleFlag,
       scaleFirstLevel: var_scaleFirstLevel,
       scaleLastLevel: var_scaleLastLevel,
@@ -6203,6 +6209,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_scale_kind(self.scaleKind, serializer);
     sse_encode_f_32(self.scaleA, serializer);
     sse_encode_f_32(self.scaleB, serializer);
+    sse_encode_f_32(self.scaleC, serializer);
+    sse_encode_f_32(self.scaleD, serializer);
     sse_encode_bool(self.scaleFlag, serializer);
     sse_encode_u_8(self.scaleFirstLevel, serializer);
     sse_encode_u_8(self.scaleLastLevel, serializer);

@@ -115,7 +115,7 @@ pub struct RadarMetadata {
     pub vcp: i16,
     /// Operational mode (HW17).
     pub mode: OperationalMode,
-    /// Elevation angle (HW30 ÷ 10); `None` for the whole-volume grids.
+    /// Elevation angle (HW30 ÷ 10); `None` for the whole-volume products.
     pub elevation_deg: Option<f32>,
     /// The layer of a layer reflectivity product (HW48 / HW49).
     pub layer: Option<LayerKft>,
@@ -186,6 +186,19 @@ pub enum ValueScale {
     /// by the PDB's data level threshold halfword `codes[n]` (HW31 + n),
     /// whose value is multiplied by `factor` (knots → m/s for velocities).
     Thresholds { codes: [u16; 16], factor: f32 },
+    /// Digital echo tops (135): level `n ≥ 2` is
+    /// `(n & mask) / scale − offset` kft, from HW31–33, and "topped" (the
+    /// echo reached the highest scan, so the real top may be higher) when
+    /// `n & topped_mask` (HW34) is set: levels 2–71 and 130–199 hold 0–69
+    /// kft. Level 0 is below threshold; level 1 is bad data, which includes
+    /// tops of 70 kft or more. Every other level is unused.
+    EchoTops { mask: u8, scale: f32, offset: f32, topped_mask: u8 },
+    /// Digital VIL (134): level `n` below `log_start` is
+    /// `(n − lin_offset) / lin_scale`; from `log_start` up it is
+    /// `exp((n − log_offset) / log_scale)` kg/m². HW31–35, with the
+    /// coefficients as 16-bit floats ([`half_float`]). Levels 0 (below
+    /// threshold), 1 (flagged) and 255 (reserved) are empty.
+    LogLinear { lin_scale: f32, lin_offset: f32, log_start: u8, log_scale: f32, log_offset: f32 },
     /// HCA: levels are class codes.
     Categorical,
 }
@@ -215,11 +228,32 @@ impl ValueScale {
                 },
                 None => Level::Empty,
             },
+            Self::EchoTops { mask, scale, offset, .. } => match level {
+                0 | 1 => Level::Empty,
+                n => {
+                    let kft = f32::from(n & mask) / scale - offset;
+                    if (0.0..70.0).contains(&kft) { Level::Value(kft) } else { Level::Empty }
+                }
+            },
+            Self::LogLinear { lin_scale, lin_offset, log_start, log_scale, log_offset } => match level {
+                0 | 1 | 255 => Level::Empty,
+                n if n < log_start => Level::Value((f32::from(n) - lin_offset) / lin_scale),
+                n => Level::Value(((f32::from(n) - log_offset) / log_scale).exp()),
+            },
             Self::Categorical => match level {
                 0 => Level::Empty,
                 150 => Level::RangeFolded,
                 code => Level::Category(code),
             },
+        }
+    }
+
+    /// Whether `level` is an echo top flagged "topped" (see
+    /// [`Self::EchoTops`]); `false` on every other scale.
+    pub fn is_topped(&self, level: u8) -> bool {
+        match *self {
+            Self::EchoTops { topped_mask, .. } => level > 1 && level & topped_mask != 0,
+            _ => false,
         }
     }
 
@@ -231,15 +265,38 @@ impl ValueScale {
         }
     }
 
-    /// The (fractional) level of `value` on a linear scale; `None` for
-    /// threshold and categorical scales, whose levels are not evenly spaced.
+    /// The (fractional) level of `value`: the inverse of [`Self::value`],
+    /// an untopped level for echo tops. `None` for threshold and
+    /// categorical scales, whose levels are not evenly spaced.
     pub fn level_of(&self, value: f32) -> Option<f32> {
         match *self {
             Self::Linear { min, step, .. } => Some(2.0 + (value - min) / step),
             Self::ScaleOffset { scale, offset, .. } => Some(value * scale + offset),
+            Self::EchoTops { scale, offset, .. } => Some((value + offset) * scale),
+            Self::LogLinear { lin_scale, lin_offset, log_start, log_scale, log_offset } => {
+                // The log part starts at the log start's own value: the two
+                // parts overlap there.
+                let log_floor = ((f32::from(log_start) - log_offset) / log_scale).exp();
+                if value < log_floor {
+                    Some(value * lin_scale + lin_offset)
+                } else {
+                    Some(value.ln() * log_scale + log_offset)
+                }
+            }
             Self::Thresholds { .. } | Self::Categorical => None,
         }
     }
+}
+
+/// A 16-bit float as the digital VIL product codes its coefficients (ICD
+/// 2620001 §3.3.1.4): sign bit, 5-bit exponent `E`, 10-bit fraction `F`.
+/// The value is `2^(E − 16) × (1 + F/1024)`, or `2 × F/1024` when `E` is 0.
+pub fn half_float(bits: u16) -> f32 {
+    let sign = if bits & 0x8000 != 0 { -1.0 } else { 1.0 };
+    let exponent = i32::from((bits >> 10) & 0x1F);
+    let fraction = f32::from(bits & 0x3FF) / 1024.0;
+    let magnitude = if exponent == 0 { 2.0 * fraction } else { 2f32.powi(exponent - 16) * (1.0 + fraction) };
+    sign * magnitude
 }
 
 /// One data level threshold halfword (ICD 2620001 Figure 3-6, Note 1).
@@ -436,6 +493,28 @@ const KT_IN_MPS: f32 = 1852.0 / 3600.0;
 /// products' scale and offset floats.
 fn value_scale(encoding: RadialEncoding, info: &ProductInfo, pdb: &ProductDescription) -> ValueScale {
     let t = &pdb.thresholds;
+    // The digital echo tops and VIL have scales of their own; the legacy
+    // 41 / 57 are threshold grids.
+    match info.code {
+        135 => {
+            return ValueScale::EchoTops {
+                mask: t[0].min(255) as u8,
+                scale: f32::from(t[1].max(1)),
+                offset: f32::from(t[2]),
+                topped_mask: t[3].min(255) as u8,
+            };
+        }
+        134 => {
+            return ValueScale::LogLinear {
+                lin_scale: half_float(t[0]),
+                lin_offset: half_float(t[1]),
+                log_start: t[2].min(255) as u8,
+                log_scale: half_float(t[3]),
+                log_offset: half_float(t[4]),
+            };
+        }
+        _ => {}
+    }
     match (encoding, info.family) {
         (RadialEncoding::Rle16Level, family) => ValueScale::Thresholds {
             codes: *t,
@@ -496,6 +575,10 @@ fn metadata(pdb: &ProductDescription, info: &ProductInfo, awips_site: &str, valu
         }
         MaxField::EchoTops => Some(MaxValue::EchoTops { kft: hw47 }),
         MaxField::Vil => Some(MaxValue::Vil { kg_per_m2: hw47 }),
+        // A digital level: its value on the frame's scale.
+        MaxField::VilLevel => {
+            value_scale.value(pdb.p4.min(255) as u8).map(|kg_per_m2| MaxValue::Vil { kg_per_m2 })
+        }
     };
     // Layer reflectivity: HW48 / HW49 are the layer's bottom and top, kft.
     let layer = (info.family == ProductFamily::LayerReflectivity)
@@ -506,9 +589,9 @@ fn metadata(pdb: &ProductDescription, info: &ProductInfo, awips_site: &str, valu
         vcp: pdb.vcp,
         mode: pdb.operational_mode(),
         // HW30 is the elevation angle × 10 for every elevation-based product
-        // (Figure 3-6), which every radial product in the table is. The
-        // grids cover the whole volume.
-        elevation_deg: (!info.is_grid()).then(|| f32::from(pdb.p3 as i16) / 10.0),
+        // (Figure 3-6). The grids, and the digital echo tops and VIL, cover
+        // the whole volume.
+        elevation_deg: (!info.family.is_whole_volume()).then(|| f32::from(pdb.p3 as i16) / 10.0),
         layer,
         volume_scan_epoch: pdb.volume_scan_timestamp().map_or(0, |t| t.timestamp()),
         generation_epoch: pdb.generation_timestamp().map(|t| t.timestamp()),

@@ -87,10 +87,17 @@ pub struct FrameInfo {
     ///   `scale_first_level..=scale_last_level`;
     /// * `Thresholds`: `scale_codes` the 16 threshold halfwords, `scale_a`
     ///   the factor;
+    /// * `EchoTops`: `scale_a` scale, `scale_b` offset, `scale_first_level`
+    ///   the data mask, `scale_last_level` the topped mask;
+    /// * `LogLinear`: `scale_a` / `scale_b` the log scale and offset,
+    ///   `scale_c` / `scale_d` the linear scale and offset,
+    ///   `scale_first_level` the log start;
     /// * `Categorical`: nothing else.
     pub scale_kind: ScaleKind,
     pub scale_a: f32,
     pub scale_b: f32,
+    pub scale_c: f32,
+    pub scale_d: f32,
     pub scale_flag: bool,
     pub scale_first_level: u8,
     pub scale_last_level: u8,
@@ -103,6 +110,8 @@ pub enum ScaleKind {
     Linear,
     ScaleOffset,
     Thresholds,
+    EchoTops,
+    LogLinear,
     Categorical,
 }
 
@@ -264,6 +273,8 @@ impl From<&RadarMetadata> for FrameInfo {
             scale_kind: ScaleKind::Categorical,
             scale_a: 0.0,
             scale_b: 0.0,
+            scale_c: 0.0,
+            scale_d: 0.0,
             scale_flag: false,
             scale_first_level: 0,
             scale_last_level: 0,
@@ -293,6 +304,14 @@ impl From<&RadarMetadata> for FrameInfo {
             }
             ValueScale::Thresholds { codes, factor } => {
                 (info.scale_kind, info.scale_a, info.scale_codes) = (ScaleKind::Thresholds, factor, codes.to_vec());
+            }
+            ValueScale::EchoTops { mask, scale, offset, topped_mask } => {
+                (info.scale_kind, info.scale_a, info.scale_b) = (ScaleKind::EchoTops, scale, offset);
+                (info.scale_first_level, info.scale_last_level) = (mask, topped_mask);
+            }
+            ValueScale::LogLinear { lin_scale, lin_offset, log_start, log_scale, log_offset } => {
+                (info.scale_kind, info.scale_a, info.scale_b) = (ScaleKind::LogLinear, log_scale, log_offset);
+                (info.scale_c, info.scale_d, info.scale_first_level) = (lin_scale, lin_offset, log_start);
             }
             ValueScale::Categorical => {}
         }
@@ -328,6 +347,19 @@ impl From<FrameInfo> for RadarMetadata {
                 }
                 ValueScale::Thresholds { codes, factor: i.scale_a }
             }
+            ScaleKind::EchoTops => ValueScale::EchoTops {
+                mask: i.scale_first_level,
+                scale: i.scale_a,
+                offset: i.scale_b,
+                topped_mask: i.scale_last_level,
+            },
+            ScaleKind::LogLinear => ValueScale::LogLinear {
+                lin_scale: i.scale_c,
+                lin_offset: i.scale_d,
+                log_start: i.scale_first_level,
+                log_scale: i.scale_a,
+                log_offset: i.scale_b,
+            },
             ScaleKind::Categorical => ValueScale::Categorical,
         };
         RadarMetadata {
@@ -468,6 +500,16 @@ mod tests {
         sw.max_value = Some(MaxValue::SpectrumWidth { kt: 19.0 });
         sw.value_scale = ValueScale::Thresholds { codes: [0x8002, 0, 4, 8, 12, 16, 20, 0x8003, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000, 0x8000], factor: 0.5 };
         assert_eq!(RadarMetadata::from(FrameInfo::from(&sw)), sw);
+        let mut et = velocity.clone();
+        et.max_value = Some(MaxValue::EchoTops { kft: 22.0 });
+        et.elevation_deg = None;
+        et.value_scale = ValueScale::EchoTops { mask: 0x7F, scale: 1.0, offset: 2.0, topped_mask: 0x80 };
+        assert_eq!(RadarMetadata::from(FrameInfo::from(&et)), et);
+        let mut vil = et.clone();
+        vil.max_value = Some(MaxValue::Vil { kg_per_m2: 3.3 });
+        vil.value_scale =
+            ValueScale::LogLinear { lin_scale: 90.6875, lin_offset: 2.0, log_start: 20, log_scale: 38.875, log_offset: 83.875 };
+        assert_eq!(RadarMetadata::from(FrameInfo::from(&vil)), vil);
         let mut hca = velocity;
         hca.max_value = None;
         hca.value_scale = ValueScale::Categorical;

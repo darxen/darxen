@@ -16,10 +16,13 @@
 //! directories (`p94rx`…); only those sites offer them
 //! ([`SUB_HALF_DEGREE_SITES`]).
 //!
-//! The whole-volume grids (composite and layer reflectivity, echo tops,
+//! The whole-volume products (composite and layer reflectivity, echo tops,
 //! VIL) have no tilt: their variants are pseudo-tilts (the composite's
-//! range, the layer, or [`Tilt::Volume`]). TDWRs share the WSR-88D
-//! directories for the ones they publish.
+//! range, the layer, or [`Tilt::Volume`]). WSR-88Ds offer the digital echo
+//! tops and VIL (`135et`, `134il`: 1 km polar, 1 kft steps / 256 levels);
+//! TDWRs don't publish those, and keep the legacy 4 km grids (`p41et`,
+//! `57vil`). TDWRs share the WSR-88D directories for the other grids they
+//! publish.
 
 use std::sync::LazyLock;
 
@@ -259,21 +262,27 @@ fn build() -> Vec<CatalogEntry> {
     for &(tilt, c, deg) in &TDWR_TILTS {
         add(Network::Tdwr, F::Velocity, tilt, false, format!("182v{c}"), 182, Some(deg), format!("TV{c}"));
     }
-    // The whole-volume grids. TDWRs publish CR 124, ET and VIL in the same
-    // directories (2026-11-30: 49 of them; the layers and CR 248 at 1–5).
-    let grids: [(ProductFamily, Tilt, &str, i16, &str, bool); 7] = [
-        (F::CompositeReflectivity, T::Range124, "p37cr", 37, "NCR", true),
-        (F::CompositeReflectivity, T::Range248, "p38cr", 38, "NCZ", false),
-        (F::LayerReflectivity, T::LayerLow, "67apr", 67, "NLA", false),
-        (F::LayerReflectivity, T::LayerMid, "66lrm", 66, "NML", false),
-        (F::LayerReflectivity, T::LayerHigh, "90lrm", 90, "NHL", false),
-        (F::EchoTops, T::Volume, "p41et", 41, "NET", true),
-        (F::Vil, T::Volume, "57vil", 57, "NVL", true),
+    // The whole-volume products. TDWRs publish CR 124, ET and VIL in the
+    // same directories (2026-11-30: 49 of them; the layers and CR 248 at
+    // 1–5). WSR-88Ds take the digital echo tops and VIL (135, 134), which
+    // TDWRs lack: the legacy grids are TDWR-only.
+    type Networks = &'static [Network];
+    let (wsr, tdwr, both): (Networks, Networks, Networks) =
+        (&[Network::Wsr88d], &[Network::Tdwr], &[Network::Wsr88d, Network::Tdwr]);
+    let volume: [(ProductFamily, Tilt, &str, i16, &str, Networks); 9] = [
+        (F::CompositeReflectivity, T::Range124, "p37cr", 37, "NCR", both),
+        (F::CompositeReflectivity, T::Range248, "p38cr", 38, "NCZ", wsr),
+        (F::LayerReflectivity, T::LayerLow, "67apr", 67, "NLA", wsr),
+        (F::LayerReflectivity, T::LayerMid, "66lrm", 66, "NML", wsr),
+        (F::LayerReflectivity, T::LayerHigh, "90lrm", 90, "NHL", wsr),
+        (F::EchoTops, T::Volume, "135et", 135, "EET", wsr),
+        (F::EchoTops, T::Volume, "p41et", 41, "NET", tdwr),
+        (F::Vil, T::Volume, "134il", 134, "DVL", wsr),
+        (F::Vil, T::Volume, "57vil", 57, "NVL", tdwr),
     ];
-    for (family, tilt, dir, code, alias, tdwr) in grids {
-        add(Network::Wsr88d, family, tilt, false, dir.to_owned(), code, None, alias.to_owned());
-        if tdwr {
-            add(Network::Tdwr, family, tilt, false, dir.to_owned(), code, None, alias.to_owned());
+    for (family, tilt, dir, code, alias, networks) in volume {
+        for &network in networks {
+            add(network, family, tilt, false, dir.to_owned(), code, None, alias.to_owned());
         }
     }
     out
@@ -488,6 +497,12 @@ mod tests {
         let cr = ProductChoice::new(F::CompositeReflectivity, T::Range124);
         assert_eq!(CatalogEntry::for_choice(Network::Tdwr, cr).unwrap().dir, "p37cr");
         assert_eq!(CatalogEntry::for_dir("57vil").unwrap().alias, "NVL");
+        // The digital echo tops and VIL at a WSR-88D; the legacy grids at a TDWR.
+        let dir = |network, family| CatalogEntry::for_choice(network, ProductChoice::new(family, T::Volume)).unwrap();
+        let (et, vil) = (dir(Network::Wsr88d, F::EchoTops), dir(Network::Wsr88d, F::Vil));
+        assert_eq!((et.dir, et.code, et.alias), ("135et", 135, "EET"));
+        assert_eq!((vil.dir, vil.code, vil.alias), ("134il", 134, "DVL"));
+        assert_eq!((dir(Network::Tdwr, F::EchoTops).dir, dir(Network::Tdwr, F::Vil).dir), ("p41et", "57vil"));
         assert_eq!(T::Volume.nominal_deg(Network::Wsr88d), None);
         assert_eq!(T::LayerMid.label(Network::Wsr88d), Some("Mid 24–33 kft"));
         assert_eq!(T::LongRange.label(Network::Tdwr), Some("225 nmi"));

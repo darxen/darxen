@@ -56,7 +56,7 @@ pub fn parse_summary(bytes: &[u8]) -> Result<FrameSummary, ParseError> {
         volume_scan_number: pdb.volume_scan_number,
         elevation_number: pdb.elevation_number,
         elevation_deg: product_info(pdb.product_code)
-            .filter(|p| !p.is_grid())
+            .filter(|p| !p.family.is_whole_volume())
             .map(|_| f32::from(pdb.p3 as i16) / 10.0),
     })
 }

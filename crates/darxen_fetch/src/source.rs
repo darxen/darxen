@@ -424,6 +424,13 @@ mod tests {
         let tdwr = |p: &str| ProductSpec::parse(p).unwrap().for_site(Network::Tdwr, "TTPA").name().to_owned();
         assert_eq!(tdwr("NCR"), "p37cr");
         assert_eq!(tdwr("NET"), "p41et");
+        assert_eq!(tdwr("EET"), "p41et", "no digital echo tops at TDWRs");
+        assert_eq!(tdwr("DVL"), "57vil");
+        let wsr = |p: &str| ProductSpec::parse(p).unwrap().for_site(Network::Wsr88d, "KTBW").name().to_owned();
+        assert_eq!((wsr("EET"), wsr("DVL")), ("135et".to_owned(), "134il".to_owned()));
+        // The legacy grids still parse (CLI, saved products), and stay put.
+        assert_eq!((wsr("NET"), wsr("NVL")), ("p41et".to_owned(), "57vil".to_owned()));
+        assert_eq!(ProductSpec::parse("NET").unwrap().product_code(), Some(41));
         assert_eq!(tdwr("NCZ"), "p37cr", "CR 248 → CR 124");
         assert_eq!(tdwr("NML"), "186zl", "no layers at TDWRs");
     }

@@ -1,79 +1,5 @@
 # Ready to implement
 
-## High-resolution echo tops and VIL (EET 135, DVL 134)
-
-**Goal.** At WSR-88D sites, show the digital echo tops (135, "HREET") and VIL (134, "HRVIL") in place of the legacy raster ET (41) and VIL (57). The toolbar keeps one "Echo tops" and one "VIL" entry, as the raster spec planned. The legacy products are 16-level 4 km grids; these are 1 km × 1° polar products with 1 kft steps for echo tops and 256 levels for VIL. TDWRs don't publish 134/135, so they keep 41/57.
-
-**Measurements** (2026-12-19, KRTX volume 06:31:53Z, light rain; decoded with a throwaway script):
-
-| Dir | Code | AWIPS | Packet | Radials × bins | Bin | Range | Size (bzip2) | Legacy size |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `135et` | 135 | EET | 16 | 360 × 346 | 1 km | 346 km | 12 KB | 2.1 KB (`p41et`) |
-| `134il` | 134 | DVL | 16 | 360 × 460 | 1 km | 460 km | 30 KB | 1.4 KB (`57vil`) |
-
-- Both publish at 162 sites (every WSR-88D, including TJUA), once per volume. Both are bzip2-compressed (HW51 = 1).
-- The same files are in the AWS bucket as `RTX_EET_2026_12_19_06_31_53` and `RTX_DVL_2026_12_19_06_31_53`, so the fixture volume can still be fetched after tgftp's ring has moved on.
-- **HW30 is 0.** They have no elevation, but `metadata()` (`raster.rs:511`) gives every non-grid product `elevation_deg = Some(p3 / 10)`, so they would be labelled `0.0°`.
-
-**Decoding (ICD 2620001Y §3.3.1.4, pp. 3-35–3-36; 2620003AA §39, §41).**
-- **EET 135.** HW31 is `DATA_MASK` (0x7F), HW32 `DATA_SCALE` (1), HW33 `DATA_OFFSET` (2) and HW34 `TOPPED_MASK` (0x80).
-  - Level 0 is below threshold. Level 1 is bad data, and also anything at 70 kft or above.
-  - Otherwise, kft = `(n & mask) / scale − offset`, and the bin is "topped" when `n & topped_mask ≠ 0`. Topped means the echo reached the highest scan, so the real top may be higher.
-  - HW47 is the maximum in kft (the sample: 22, matching its highest untopped level, 24). HW49 is the echo top threshold, in dBZ (18).
-- **DVL 134.** HW31–35 are the linear scale, linear offset, log start (a plain integer, 20), log scale and log offset. The four coefficients are 16-bit floats: sign bit, 5-bit exponent, 10-bit fraction. A value is `2^(E−16) × (1 + F/1024)`, or `2 × F/1024` when E = 0. The sample's coefficients decode to 90.6875, 2.0, 38.875 and 83.875.
-  - Level 0 is below threshold, level 1 is flagged, and level 255 is reserved. Treat all three as empty.
-  - Below the log start, VIL = `(n − lin_offset) / lin_scale`. From the log start up, VIL = `exp((n − log_offset) / log_scale)`.
-  - **HW47 is the maximum as a digital level, not kg/m².** The sample has 130, which is its highest level and about 3.3 kg/m². Convert it through the scale.
-
-**Files.**
-- `crates/darxen_core/src/radar/raster.rs`
-  - Two new `ValueScale` variants:
-    - `EchoTops { mask: u8, scale: f32, offset: f32, topped_mask: u8 }`, read from HW31–34;
-    - `LogLinear { lin_scale, lin_offset, log_start: u8, log_scale, log_offset }`, read from HW31–35 with a `half_float(u16) -> f32` helper.
-  - Choose the variant in `value_scale()` by product code, not by family: 41/57 stay `Thresholds`.
-  - `level_of()` returns the inverse for both, or `None` if nothing reads it for these products.
-  - Add `ValueScale::is_topped(level)` for the cursor readout item. Topped bins are drawn in the same colour.
-  - In `metadata()`, `elevation_deg` is `None` for every whole-volume family (`info.family.is_whole_volume()`), not just for grids.
-- `crates/darxen_core/src/radar/product_info.rs`
-  - Add `row(134, "HR VIL", "Digital High Resolution VIL", F::Vil, 1.0, Network::Wsr88d, M::VilLevel)`.
-  - Add `row(135, "HR ET", "Digital High Resolution Enhanced Echo Tops", F::EchoTops, 1.0, Network::Wsr88d, M::EchoTops)`.
-  - `MaxField::VilLevel` converts HW47 through the frame's `ValueScale` into `MaxValue::Vil`.
-- `crates/darxen_core/src/radar/palette.rs`: reuse the `ECHO_TOPS` and `VIL` steps.
-  - VIL below 1 kg/m² is already transparent. That hides the light-rain haze HRVIL reports, about 0.01–0.5 kg/m², the same as the legacy product.
-  - Echo tops at 0 kft are drawn, as today.
-- `crates/darxen_core/src/annotation.rs`
-  - The product lines are `HR ET · max 22 kft` and `HR VIL · max 3.3 kg/m²`, with no elevation. Show VIL to one decimal place below 10.
-  - The legends don't change.
-- `crates/darxen_fetch/src/catalog.rs`: the WSR-88D `EchoTops`/`Volume` entry becomes `135et` (code 135, alias `EET`), and `Vil`/`Volume` becomes `134il` (134, `DVL`).
-  - TDWR keeps `p41et`/`NET` and `57vil`/`NVL`.
-  - Update the module doc and the raster spec's note.
-- `crates/darxen_fetch/src/source.rs`: `NET` and `NVL` still parse (CLI, saved products) as legacy extras, the way `N0R` does. At a WSR-88D, the toolbar's ET and VIL are 135 and 134.
-- `crates/darxen_core/src/radar/compression.rs`: make sure 134 and 135 are accepted as compressible, if detection is gated by code.
-- Fixtures: `crates/darxen_core/tests/samples/eet-135-sample.sn` and `dvl-134-sample.sn`, from the KRTX volume above, plus that volume's `p94r0` (or the bucket's `RTX_N0B_…` nearest 06:31:53) for an orientation check. If KRTX has dried out by then, any site with storms will do. Prefer tall convection, so some bins are topped and VIL goes past 20.
-
-**Out of scope:** a toggle to show the legacy products; drawing topped bins differently (the cursor readout item can say "topped" later).
-
-**Tests.**
-- **Decode.** Both fixtures are 360 radials of 1° width, with 346 and 460 bins of 1 km and no skipped packets.
-- **EET.** Level 24 is 22 kft and not topped. Level 142 is 12 kft and topped. Levels 0 and 1 are empty. The max is 22 kft from HW47. `elevation_deg` is `None`.
-- **DVL.**
-  - `half_float(0x59AB)` = 90.6875, `0x4400` = 2.0, `0x54DC` = 38.875 and `0x593E` = 83.875;
-  - level 19 is about 0.188 kg/m², through the linear part;
-  - level 20 is about 0.192, through the log part;
-  - level 130 is about 3.28;
-  - level 254 is about 80;
-  - levels 0, 1 and 255 are empty;
-  - the max comes from HW47 = 130, as about 3.3 kg/m².
-- **Orientation.** For DVL bins of 5 kg/m² or more, the same volume's 0.5° reflectivity has echo of at least 30 dBZ within 2 km, in most cases. If the fixture has too few such bins, use VIL above 1 and 20 dBZ.
-- **Catalogue.** KTBW's ET and VIL are `135et` and `134il`. TTPA's are `p41et` and `57vil`. `NET` still parses.
-- **Annotations.** `HR ET · max 22 kft`, `HR VIL · max 3.3 kg/m²`.
-- **Flutter.** No toolbar change: ET and VIL are still single entries with no tilt menu. An existing toolbar test that names `p41et` for a WSR-88D is updated.
-
-**Verification.**
-- `cargo test --workspace`, clippy, `flutter analyze` and `flutter test`.
-- `darxen-render --live KTBW --product EET` and `--product DVL` (or any site with storms) line up with a BR render of the same volume. The echo tops show 1 kft steps where the legacy product had 5 kft bands.
-- In the GUI, More → Echo tops and VIL at a WSR-88D show the HR products, loop and carry legends. At a TDWR they show the legacy grids.
-
 ## Precipitation: rate, 1-hour, 3-hour, 24-hour and storm total
 
 **Goal.** Add the dual-pol precipitation estimates as a "Precipitation" group under More. There are two families:
@@ -136,7 +62,7 @@ Walking this consumes exactly the 1,346,648 decompressed bytes. The maximum valu
      - `Hours { hours, end }` for 170 (1 hour, ending at HW48/49) and 173 (HW28 ÷ 60, ending at HW48 date + HW27);
      - `StormTotal { start, end }` for 172 (HW27/28 to HW48/49).
 
-     These are whole-volume families, so `elevation_deg` is `None` (the EET/DVL spec's fix covers it).
+     These are whole-volume families, so `elevation_deg` is already `None`: `metadata()` gives every whole-volume family `None` since the HR echo tops and VIL.
 4. **Catalogue** (`catalog.rs`): add pseudo-tilts after `Volume`, with their ids and labels:
    - `Hour1` (`1h`, "1 hour");
    - `Hour3` (`3h`, "3 hours");

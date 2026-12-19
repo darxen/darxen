@@ -205,10 +205,17 @@ class FrameInfo {
   ///   `scale_first_level..=scale_last_level`;
   /// * `Thresholds`: `scale_codes` the 16 threshold halfwords, `scale_a`
   ///   the factor;
+  /// * `EchoTops`: `scale_a` scale, `scale_b` offset, `scale_first_level`
+  ///   the data mask, `scale_last_level` the topped mask;
+  /// * `LogLinear`: `scale_a` / `scale_b` the log scale and offset,
+  ///   `scale_c` / `scale_d` the linear scale and offset,
+  ///   `scale_first_level` the log start;
   /// * `Categorical`: nothing else.
   final ScaleKind scaleKind;
   final double scaleA;
   final double scaleB;
+  final double scaleC;
+  final double scaleD;
   final bool scaleFlag;
   final int scaleFirstLevel;
   final int scaleLastLevel;
@@ -238,6 +245,8 @@ class FrameInfo {
     required this.scaleKind,
     required this.scaleA,
     required this.scaleB,
+    required this.scaleC,
+    required this.scaleD,
     required this.scaleFlag,
     required this.scaleFirstLevel,
     required this.scaleLastLevel,
@@ -269,6 +278,8 @@ class FrameInfo {
       scaleKind.hashCode ^
       scaleA.hashCode ^
       scaleB.hashCode ^
+      scaleC.hashCode ^
+      scaleD.hashCode ^
       scaleFlag.hashCode ^
       scaleFirstLevel.hashCode ^
       scaleLastLevel.hashCode ^
@@ -302,6 +313,8 @@ class FrameInfo {
           scaleKind == other.scaleKind &&
           scaleA == other.scaleA &&
           scaleB == other.scaleB &&
+          scaleC == other.scaleC &&
+          scaleD == other.scaleD &&
           scaleFlag == other.scaleFlag &&
           scaleFirstLevel == other.scaleFirstLevel &&
           scaleLastLevel == other.scaleLastLevel &&
@@ -394,7 +407,14 @@ class LegendTick {
 }
 
 /// Which kind of `ValueScale` a [`FrameInfo`] carries.
-enum ScaleKind { linear, scaleOffset, thresholds, categorical }
+enum ScaleKind {
+  linear,
+  scaleOffset,
+  thresholds,
+  echoTops,
+  logLinear,
+  categorical,
+}
 
 enum TimeDisplay { utc, local, both }
 

@@ -261,7 +261,9 @@ fn time_lines(meta: &RadarMetadata, time: TimeDisplay, local: Option<&LocalZone>
 /// (see [`crate::radar::product_info::MaxField`]). The whole-volume grids
 /// have no elevation, and name their range or layer instead:
 /// `CR 124 nmi · max 54 dBZ`, `LRM low 0–24 kft (AP removed) · max 54 dBZ`,
-/// `ET · max 33 kft`, `VIL · max 26 kg/m²`.
+/// `ET · max 33 kft`, `VIL · max 26 kg/m²`. The digital echo tops and VIL
+/// cover the whole volume too: `HR ET · max 22 kft`,
+/// `HR VIL · max 3.3 kg/m²` (one decimal below 10).
 fn product_line(meta: &RadarMetadata, config: &AnnotationConfig, cut: Option<CutKind>) -> String {
     let mut line = product_info(meta.product_code)
         .map_or_else(|| format!("P{}", meta.product_code), |p| p.label.to_owned());
@@ -294,7 +296,11 @@ fn product_line(meta: &RadarMetadata, config: &AnnotationConfig, cut: Option<Cut
             line += &format!(" · {}/{} dB", decimal(min_db, 1, true), decimal(max_db, 1, true));
         }
         Some(MaxValue::EchoTops { kft }) => line += &format!(" · max {} kft", plain(kft)),
-        Some(MaxValue::Vil { kg_per_m2 }) => line += &format!(" · max {} kg/m²", plain(kg_per_m2)),
+        Some(MaxValue::Vil { kg_per_m2 }) => {
+            // The digital product reports light rain's fractions of 1 kg/m².
+            let value = if kg_per_m2 < 9.95 { decimal(kg_per_m2, 1, false) } else { plain(kg_per_m2) };
+            line += &format!(" · max {value} kg/m²");
+        }
         None => {}
     }
     if let Some(label) = cut.filter(|_| config.show_sails).and_then(sails_label) {
@@ -444,7 +450,9 @@ fn tick_style(family: ProductFamily, config: &AnnotationConfig) -> TickStyle {
 /// * HCA: a swatch for every class the palette draws;
 /// * linear scales: a bar over the data levels the palette draws, with
 ///   ticks on round values (every 10 dBZ, 10 kt / 5 m/s / 10 mph, 2 dB,
-///   0.1 CC, 2 °/km);
+///   0.1 CC, 2 °/km, 10 kft). Topped echo tops repeat the untopped
+///   levels' colours, so the bar leaves them out;
+/// * digital VIL's log scale: ticks at 1, 2, 5, 10, 20, 50 kg/m²;
 /// * 16-level products: a bar with every data level labelled with its
 ///   threshold value.
 ///
@@ -481,7 +489,7 @@ pub fn legend(
         });
     }
 
-    let data = |level: &u8| visible(*level) && scale.value(*level).is_some();
+    let data = |level: &u8| visible(*level) && scale.value(*level).is_some() && !scale.is_topped(*level);
     let first_level = (0..=u8::MAX).find(data)?;
     let last_level = (0..=u8::MAX).rev().find(data)?;
     let family = product_info(meta.product_code).map_or(ProductFamily::Reflectivity, |p| p.family);
@@ -499,8 +507,16 @@ pub fn legend(
         let (lo, hi) = (display(first_level)?, display(last_level)?);
         let (lo, hi) = (lo.min(hi), lo.max(hi));
         let spacing = style.spacing;
-        for k in (lo / spacing - 1e-4).ceil() as i32..=(hi / spacing + 1e-4).floor() as i32 {
-            let value = k as f32 * spacing;
+        let values: Vec<f32> = if let ValueScale::LogLinear { .. } = scale {
+            // Evenly spaced on the bar, which is logarithmic. The level
+            // check below drops those off the bar.
+            (-1..=2).flat_map(|decade| [1.0, 2.0, 5.0].map(|m| m * 10f32.powi(decade))).collect()
+        } else {
+            ((lo / spacing - 1e-4).ceil() as i32..=(hi / spacing + 1e-4).floor() as i32)
+                .map(|k| k as f32 * spacing)
+                .collect()
+        };
+        for value in values {
             let Some(level) = scale.level_of(value / style.per_native) else { continue };
             let level = level.round();
             if level < f32::from(first_level) || level > f32::from(last_level) {

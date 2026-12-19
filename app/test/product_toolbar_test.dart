@@ -243,7 +243,7 @@ void main() {
       await tester.pumpAndSettle();
 
       sources.selectProduct(Family.echoTops);
-      await fakes.send(tester, 'live://KTBW/NET', window(0, 3));
+      await fakes.send(tester, 'live://KTBW/EET', window(0, 3));
       expect(
         find.byKey(const Key('tiltMenu')),
         findsNothing,

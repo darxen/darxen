@@ -49,6 +49,8 @@ FrameInfo scanHeader(int epoch, {double? maxDbz, double elevationDeg = 0.5}) =>
       scaleKind: ScaleKind.linear,
       scaleA: -32,
       scaleB: 0.5,
+      scaleC: 0,
+      scaleD: 0,
       scaleFlag: false,
       scaleFirstLevel: 0,
       scaleLastLevel: 0,

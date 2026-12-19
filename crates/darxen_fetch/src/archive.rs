@@ -450,7 +450,7 @@ impl ArchiveName {
 /// window has. N0B/N0G (153/154, super resolution) replaced N0Q/N0U (94/99)
 /// in the archive in mid-2022, so the pairs pick the era's own. Echo tops
 /// and VIL take both the enhanced (EET, DVL) and the legacy (NET, NVL)
-/// products: the app draws the legacy ones.
+/// products: the app draws both.
 pub const SHOWCASE: &[&[&str]] = &[
     &["N0B", "N0Q"],
     &["N0G", "N0U"],

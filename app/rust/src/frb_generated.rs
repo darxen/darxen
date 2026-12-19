@@ -3043,6 +3043,8 @@ impl SseDecode for crate::api::annotation::FrameInfo {
         let mut var_scaleKind = <crate::api::annotation::ScaleKind>::sse_decode(deserializer);
         let mut var_scaleA = <f32>::sse_decode(deserializer);
         let mut var_scaleB = <f32>::sse_decode(deserializer);
+        let mut var_scaleC = <f32>::sse_decode(deserializer);
+        let mut var_scaleD = <f32>::sse_decode(deserializer);
         let mut var_scaleFlag = <bool>::sse_decode(deserializer);
         let mut var_scaleFirstLevel = <u8>::sse_decode(deserializer);
         let mut var_scaleLastLevel = <u8>::sse_decode(deserializer);
@@ -3071,6 +3073,8 @@ impl SseDecode for crate::api::annotation::FrameInfo {
             scale_kind: var_scaleKind,
             scale_a: var_scaleA,
             scale_b: var_scaleB,
+            scale_c: var_scaleC,
+            scale_d: var_scaleD,
             scale_flag: var_scaleFlag,
             scale_first_level: var_scaleFirstLevel,
             scale_last_level: var_scaleLastLevel,
@@ -4024,7 +4028,9 @@ impl SseDecode for crate::api::annotation::ScaleKind {
             0 => crate::api::annotation::ScaleKind::Linear,
             1 => crate::api::annotation::ScaleKind::ScaleOffset,
             2 => crate::api::annotation::ScaleKind::Thresholds,
-            3 => crate::api::annotation::ScaleKind::Categorical,
+            3 => crate::api::annotation::ScaleKind::EchoTops,
+            4 => crate::api::annotation::ScaleKind::LogLinear,
+            5 => crate::api::annotation::ScaleKind::Categorical,
             _ => unreachable!("Invalid variant for ScaleKind: {}", inner),
         };
     }
@@ -4879,6 +4885,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::annotation::FrameInfo {
             self.scale_kind.into_into_dart().into_dart(),
             self.scale_a.into_into_dart().into_dart(),
             self.scale_b.into_into_dart().into_dart(),
+            self.scale_c.into_into_dart().into_dart(),
+            self.scale_d.into_into_dart().into_dart(),
             self.scale_flag.into_into_dart().into_dart(),
             self.scale_first_level.into_into_dart().into_dart(),
             self.scale_last_level.into_into_dart().into_dart(),
@@ -5350,7 +5358,9 @@ impl flutter_rust_bridge::IntoDart for crate::api::annotation::ScaleKind {
             Self::Linear => 0.into_dart(),
             Self::ScaleOffset => 1.into_dart(),
             Self::Thresholds => 2.into_dart(),
-            Self::Categorical => 3.into_dart(),
+            Self::EchoTops => 3.into_dart(),
+            Self::LogLinear => 4.into_dart(),
+            Self::Categorical => 5.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -6116,6 +6126,8 @@ impl SseEncode for crate::api::annotation::FrameInfo {
         <crate::api::annotation::ScaleKind>::sse_encode(self.scale_kind, serializer);
         <f32>::sse_encode(self.scale_a, serializer);
         <f32>::sse_encode(self.scale_b, serializer);
+        <f32>::sse_encode(self.scale_c, serializer);
+        <f32>::sse_encode(self.scale_d, serializer);
         <bool>::sse_encode(self.scale_flag, serializer);
         <u8>::sse_encode(self.scale_first_level, serializer);
         <u8>::sse_encode(self.scale_last_level, serializer);
@@ -6848,7 +6860,9 @@ impl SseEncode for crate::api::annotation::ScaleKind {
                 crate::api::annotation::ScaleKind::Linear => 0,
                 crate::api::annotation::ScaleKind::ScaleOffset => 1,
                 crate::api::annotation::ScaleKind::Thresholds => 2,
-                crate::api::annotation::ScaleKind::Categorical => 3,
+                crate::api::annotation::ScaleKind::EchoTops => 3,
+                crate::api::annotation::ScaleKind::LogLinear => 4,
+                crate::api::annotation::ScaleKind::Categorical => 5,
                 _ => {
                     unimplemented!("");
                 }
