@@ -1,5 +1,228 @@
 # Ready to implement
 
+## High-resolution echo tops and VIL (EET 135, DVL 134)
+
+**Goal.** At WSR-88D sites, show the digital echo tops (135, "HREET") and VIL (134, "HRVIL") in place of the legacy raster ET (41) and VIL (57). The toolbar keeps one "Echo tops" and one "VIL" entry, as the raster spec planned. The legacy products are 16-level 4 km grids; these are 1 km × 1° polar products with 1 kft steps for echo tops and 256 levels for VIL. TDWRs don't publish 134/135, so they keep 41/57.
+
+**Measurements** (2026-12-19, KRTX volume 06:31:53Z, light rain; decoded with a throwaway script):
+
+| Dir | Code | AWIPS | Packet | Radials × bins | Bin | Range | Size (bzip2) | Legacy size |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `135et` | 135 | EET | 16 | 360 × 346 | 1 km | 346 km | 12 KB | 2.1 KB (`p41et`) |
+| `134il` | 134 | DVL | 16 | 360 × 460 | 1 km | 460 km | 30 KB | 1.4 KB (`57vil`) |
+
+- Both publish at 162 sites (every WSR-88D, including TJUA), once per volume. Both are bzip2-compressed (HW51 = 1).
+- The same files are in the AWS bucket as `RTX_EET_2026_12_19_06_31_53` and `RTX_DVL_2026_12_19_06_31_53`, so the fixture volume can still be fetched after tgftp's ring has moved on.
+- **HW30 is 0.** They have no elevation, but `metadata()` (`raster.rs:511`) gives every non-grid product `elevation_deg = Some(p3 / 10)`, so they would be labelled `0.0°`.
+
+**Decoding (ICD 2620001Y §3.3.1.4, pp. 3-35–3-36; 2620003AA §39, §41).**
+- **EET 135.** HW31 is `DATA_MASK` (0x7F), HW32 `DATA_SCALE` (1), HW33 `DATA_OFFSET` (2) and HW34 `TOPPED_MASK` (0x80).
+  - Level 0 is below threshold. Level 1 is bad data, and also anything at 70 kft or above.
+  - Otherwise, kft = `(n & mask) / scale − offset`, and the bin is "topped" when `n & topped_mask ≠ 0`. Topped means the echo reached the highest scan, so the real top may be higher.
+  - HW47 is the maximum in kft (the sample: 22, matching its highest untopped level, 24). HW49 is the echo top threshold, in dBZ (18).
+- **DVL 134.** HW31–35 are the linear scale, linear offset, log start (a plain integer, 20), log scale and log offset. The four coefficients are 16-bit floats: sign bit, 5-bit exponent, 10-bit fraction. A value is `2^(E−16) × (1 + F/1024)`, or `2 × F/1024` when E = 0. The sample's coefficients decode to 90.6875, 2.0, 38.875 and 83.875.
+  - Level 0 is below threshold, level 1 is flagged, and level 255 is reserved. Treat all three as empty.
+  - Below the log start, VIL = `(n − lin_offset) / lin_scale`. From the log start up, VIL = `exp((n − log_offset) / log_scale)`.
+  - **HW47 is the maximum as a digital level, not kg/m².** The sample has 130, which is its highest level and about 3.3 kg/m². Convert it through the scale.
+
+**Files.**
+- `crates/darxen_core/src/radar/raster.rs`
+  - Two new `ValueScale` variants:
+    - `EchoTops { mask: u8, scale: f32, offset: f32, topped_mask: u8 }`, read from HW31–34;
+    - `LogLinear { lin_scale, lin_offset, log_start: u8, log_scale, log_offset }`, read from HW31–35 with a `half_float(u16) -> f32` helper.
+  - Choose the variant in `value_scale()` by product code, not by family: 41/57 stay `Thresholds`.
+  - `level_of()` returns the inverse for both, or `None` if nothing reads it for these products.
+  - Add `ValueScale::is_topped(level)` for the cursor readout item. Topped bins are drawn in the same colour.
+  - In `metadata()`, `elevation_deg` is `None` for every whole-volume family (`info.family.is_whole_volume()`), not just for grids.
+- `crates/darxen_core/src/radar/product_info.rs`
+  - Add `row(134, "HR VIL", "Digital High Resolution VIL", F::Vil, 1.0, Network::Wsr88d, M::VilLevel)`.
+  - Add `row(135, "HR ET", "Digital High Resolution Enhanced Echo Tops", F::EchoTops, 1.0, Network::Wsr88d, M::EchoTops)`.
+  - `MaxField::VilLevel` converts HW47 through the frame's `ValueScale` into `MaxValue::Vil`.
+- `crates/darxen_core/src/radar/palette.rs`: reuse the `ECHO_TOPS` and `VIL` steps.
+  - VIL below 1 kg/m² is already transparent. That hides the light-rain haze HRVIL reports, about 0.01–0.5 kg/m², the same as the legacy product.
+  - Echo tops at 0 kft are drawn, as today.
+- `crates/darxen_core/src/annotation.rs`
+  - The product lines are `HR ET · max 22 kft` and `HR VIL · max 3.3 kg/m²`, with no elevation. Show VIL to one decimal place below 10.
+  - The legends don't change.
+- `crates/darxen_fetch/src/catalog.rs`: the WSR-88D `EchoTops`/`Volume` entry becomes `135et` (code 135, alias `EET`), and `Vil`/`Volume` becomes `134il` (134, `DVL`).
+  - TDWR keeps `p41et`/`NET` and `57vil`/`NVL`.
+  - Update the module doc and the raster spec's note.
+- `crates/darxen_fetch/src/source.rs`: `NET` and `NVL` still parse (CLI, saved products) as legacy extras, the way `N0R` does. At a WSR-88D, the toolbar's ET and VIL are 135 and 134.
+- `crates/darxen_core/src/radar/compression.rs`: make sure 134 and 135 are accepted as compressible, if detection is gated by code.
+- Fixtures: `crates/darxen_core/tests/samples/eet-135-sample.sn` and `dvl-134-sample.sn`, from the KRTX volume above, plus that volume's `p94r0` (or the bucket's `RTX_N0B_…` nearest 06:31:53) for an orientation check. If KRTX has dried out by then, any site with storms will do. Prefer tall convection, so some bins are topped and VIL goes past 20.
+
+**Out of scope:** a toggle to show the legacy products; drawing topped bins differently (the cursor readout item can say "topped" later).
+
+**Tests.**
+- **Decode.** Both fixtures are 360 radials of 1° width, with 346 and 460 bins of 1 km and no skipped packets.
+- **EET.** Level 24 is 22 kft and not topped. Level 142 is 12 kft and topped. Levels 0 and 1 are empty. The max is 22 kft from HW47. `elevation_deg` is `None`.
+- **DVL.**
+  - `half_float(0x59AB)` = 90.6875, `0x4400` = 2.0, `0x54DC` = 38.875 and `0x593E` = 83.875;
+  - level 19 is about 0.188 kg/m², through the linear part;
+  - level 20 is about 0.192, through the log part;
+  - level 130 is about 3.28;
+  - level 254 is about 80;
+  - levels 0, 1 and 255 are empty;
+  - the max comes from HW47 = 130, as about 3.3 kg/m².
+- **Orientation.** For DVL bins of 5 kg/m² or more, the same volume's 0.5° reflectivity has echo of at least 30 dBZ within 2 km, in most cases. If the fixture has too few such bins, use VIL above 1 and 20 dBZ.
+- **Catalogue.** KTBW's ET and VIL are `135et` and `134il`. TTPA's are `p41et` and `57vil`. `NET` still parses.
+- **Annotations.** `HR ET · max 22 kft`, `HR VIL · max 3.3 kg/m²`.
+- **Flutter.** No toolbar change: ET and VIL are still single entries with no tilt menu. An existing toolbar test that names `p41et` for a WSR-88D is updated.
+
+**Verification.**
+- `cargo test --workspace`, clippy, `flutter analyze` and `flutter test`.
+- `darxen-render --live KTBW --product EET` and `--product DVL` (or any site with storms) line up with a BR render of the same volume. The echo tops show 1 kft steps where the legacy product had 5 kft bands.
+- In the GUI, More → Echo tops and VIL at a WSR-88D show the HR products, loop and carry legends. At a TDWR they show the legacy grids.
+
+## Precipitation: rate, 1-hour, 3-hour, 24-hour and storm total
+
+**Goal.** Add the dual-pol precipitation estimates as a "Precipitation" group under More. There are two families:
+- **Precipitation rate** (DPR 176): how hard it's raining or snowing now, in liquid inches per hour.
+- **Precipitation** (accumulation): what fell over a period. Its periods sit in the tilt menu, the way composite reflectivity's ranges do: 1 hour (DAA 170), 3 hours (DU3, `173u1`), 24 hours ending 12Z (DU6, `173u3`) and storm total (DTA 172).
+
+Values are in inches. Millimetres come with the settings screen.
+
+**Measurements** (2026-12-19, KRTX volume 06:31:53Z, rain over western Washington and Oregon):
+
+| Dir | Code | AWIPS | Packet | Radials × bins | Bin | Updates | Size (bzip2) | HW31–34 (scale, offset) | HW47 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `176pr` | 176 | DPR | 28 (generic) | 360 × 920 | 0.25 km | each volume | 112 KB (1.35 MB unpacked) | 1000, 0 | max rate, 0.001 in/h (2042) |
+| `170aa` | 170 | DAA | 16 | 360 × 920 | 0.25 km | each volume | 85 KB | 3.938, 0.606 | max, 0.1 in (6) |
+| `173u1` | 173 | DU3 | 16 | 360 × 920 | 0.25 km | hourly, about :10 | 93 KB | 2.003, 0.800 | max, 0.1 in (13) |
+| `173u3` | 173 | DU6 | 16 | 360 × 920 | 0.25 km | daily, about 12:10Z | 103 KB | 0.615, 0.939 | max, 0.1 in (41) |
+| `172dt` | 172 | DTA | 16 | 360 × 920 | 0.25 km | each volume | 92 KB | 0.25, 0 | max, 0.1 in (82) |
+
+- **Values.** For 170, 172 and 173, a level is `(n − offset) / scale` in **hundredths of an inch**. HW36 is 255, and HW37 (leading flags) is 1, with level 0 meaning no data. The scale and offset change from product to product, with the maximum reported (ICD 2620001Y p. 3-37, Note A), so always read them from the header. Level 1 is a trace: 0.001 in for DAA, 0.04 in for DTA.
+- **Periods come from the header, not the directory.** DUA is "user-selectable", so use its header for the period.
+  - 173: HW27 is the end time in minutes after 00Z, and HW28 the duration in minutes. All five sites checked had 360/180 for `173u1` (3 hours to 06Z, rolling hourly) and 720/1440 for `173u3` (24 hours to 12Z).
+  - 172: HW27/28 are the storm's start date and time (Julian date, minutes), Dec 16 13:19Z in the sample.
+  - 170/172/173: HW48/49 are the end date and time.
+- **DU6's newest frame is up to 24 hours old by design.** Its volume date is the day before (20806, against 20807 for the others).
+- **Coverage.** All five are at 162 sites (every WSR-88D, including TJUA) and no TDWR.
+- **Bucket keys** for the fixture volume: `RTX_DPR_2026_12_19_06_31_53`, `RTX_DAA_…_06_31_53`, `RTX_DTA_…_06_31_53`, `RTX_DU3_2026_12_19_06_10_21` and `RTX_DU6_2026_12_18_12_09_32`.
+
+**Packet 28 (DPR), checked byte for byte against the sample.** Packet 28's halfwords are: the code, a reserved halfword, then a u32 byte length. That is followed by XDR data: 4-byte big-endian items, with strings as a u32 length plus bytes padded to 4. The ICD's Appendix E, Figures E-1 to E-4, describes the layout. In the sample it runs:
+- name (`Digital Precipitation Rate (DPR)`), description;
+- product code (176), type (1), generation time (Unix);
+- radar name (`KRTX`), latitude, longitude and height (floats);
+- volume time (Unix), elevation time, elevation angle (float);
+- volume number, operating mode, VCP, elevation number, compression, size;
+- the parameter count (0), with each parameter as two strings;
+- the component count (1), then an XDR pointer array: length 1, a present flag of 1, then component type 1 (radial);
+- the radial component:
+  - description (`Rate Data array product output`), bin size in metres (250.0), range to the first bin centre in metres (125.0);
+  - parameter count (0), radial count (360), then the array length again (360);
+  - per radial: azimuth, elevation and width (floats), bin count (920), an attribute string (`type = ushort; Unit = inches/hour`), the array length (920), then 920 values. Each value is a 4-byte int.
+
+Walking this consumes exactly the 1,346,648 decompressed bytes. The maximum value, 2042, matches HW47.
+
+**Design.**
+1. **Decode packet 28's radial component into ordinary radials** in `symbology.rs`. Add a `PACKET_GENERIC = 0x001C` arm with a small XDR reader that bounds-checks every length against the packet's own. Map the radial component to the same radial structure packet 16 produces, with `first_bin_km` taken from the range to the first bin minus half a bin. Anything else in packet 28 (other component types, events) goes in `skipped_packets`. The textures stay 8-bit, so quantise DPR's values when decoding:
+   - level 0 = 0;
+   - otherwise level = `min(255, 1 + round(v / 10))`, which is 0.01 in/h steps up to 2.54 in/h.
+
+   Give the frame `ValueScale::ScaleOffset { scale: 100, offset: 1, first_data_level: 1, last_data_level: 255, factor: 1.0 }`. Rates past 2.54 in/h saturate in the texture, but the product line's maximum comes from HW47, so it stays exact.
+2. **Value scale.** Give `ValueScale::ScaleOffset` a `factor` (1.0 for dual-pol). Read 170, 172 and 173 through the same HW31–38 path as dual-pol, with `factor: 0.01`, so values come out in inches.
+3. **Products** (`product_info.rs`): add two families after `Vil`, `Precipitation` (accumulation) and `PrecipitationRate`, and a `PRECIPITATION` list for the More menu, like `WHOLE_VOLUME`.
+   - Display names: "Precipitation", "Precipitation rate". Short names: `PRECIP`, `RATE`.
+   - New units: `Inches` and `InchesPerHour`.
+   - Rows, all `Shape::Radial { bin_size_km: 0.25 }`:
+     - 170 `PRECIP` "Digital Accumulation Array";
+     - 172 `PRECIP` "Digital Storm Total Accumulation";
+     - 173 `PRECIP` "Digital User-Selectable Accumulation";
+     - 176 `RATE` "Digital Instantaneous Precipitation Rate".
+   - `MaxField::PrecipTenths` reads HW47 ÷ 10 in inches, and `MaxField::RateThousandths` reads HW47 ÷ 1000 in in/h.
+   - `RadarMetadata` gains `period: Option<PrecipPeriod>`, with:
+     - `Hours { hours, end }` for 170 (1 hour, ending at HW48/49) and 173 (HW28 ÷ 60, ending at HW48 date + HW27);
+     - `StormTotal { start, end }` for 172 (HW27/28 to HW48/49).
+
+     These are whole-volume families, so `elevation_deg` is `None` (the EET/DVL spec's fix covers it).
+4. **Catalogue** (`catalog.rs`): add pseudo-tilts after `Volume`, with their ids and labels:
+   - `Hour1` (`1h`, "1 hour");
+   - `Hour3` (`3h`, "3 hours");
+   - `Day` (`24h`, "24 hours");
+   - `StormTotal` (`st`, "Storm total").
+
+   The WSR-88D entries are:
+   - `Precipitation`/`Hour1` → `170aa`, `DAA`;
+   - `Hour3` → `173u1`, `DU3`;
+   - `Day` → `173u3`, `DU6`;
+   - `StormTotal` → `172dt`, `DTA`;
+   - `PrecipitationRate`/`Volume` → `176pr`, `DPR`.
+
+   Two directories share code 173, so anything that maps a code to an entry (`source.rs`'s code table, `for_code`-style lookups) must go by directory. Grep for these before relying on the code.
+5. **Update periods.** Give `CatalogEntry` an `update: Update::{Volume, Hourly, Daily}`: `Hourly` for DU3, `Daily` for DU6, `Volume` for the rest. Carry it to the app (`TiltInfo`). `RadarSourceController` scales its two age rules by it:
+   - the stale marker (`staleAfterSeconds`, 20 min) becomes 75 min for `Hourly` and 25 h for `Daily`;
+   - the fresh gate accepts a cached newest frame within one period (plus that slack) for those products.
+
+   Without this, DU6 always shows as stale and its cached frames are held back. The monitor's polling cadence clamp of [1, 12 min] doesn't change: a listing is cheap.
+6. **Palettes** (`palette.rs`): use hard steps, like ET/VIL, with nothing drawn below the first stop. That hides the trace levels, which would otherwise colour the whole disc.
+   - Accumulation, inches:
+
+     | in | colour |
+     | --- | --- |
+     | 0.01 | `#AAEEAA` |
+     | 0.10 | `#55CC55` |
+     | 0.25 | `#22A022` |
+     | 0.50 | `#0F6E0F` |
+     | 0.75 | `#F0F000` |
+     | 1.00 | `#F0B400` |
+     | 1.50 | `#F07800` |
+     | 2.00 | `#E00000` |
+     | 2.50 | `#A00000` |
+     | 3.00 | `#E000E0` |
+     | 4.00 | `#9000C0` |
+     | 6.00 | `#FFFFFF` |
+
+   - Rate, in/h: the same colours at 0.01, 0.05, 0.10, 0.25, 0.50, 0.75, 1.0, 1.5, 2.0, 2.5, 3.0 and 4.0.
+
+   The palettes aren't tied to reflectivity colours, so heavy rain reads as heavy at a glance whatever the reflectivity was.
+7. **Annotations** (`annotation.rs`): format end and start times in the same zone and clock style as the scan time.
+   - Product lines:
+     - `PRECIP 1 h · max 0.6 in`;
+     - `PRECIP 3 h to 22:00 PST · max 1.3 in`;
+     - `PRECIP 24 h to 04:00 PST Dec 18 · max 4.1 in` (the date only when it isn't the scan's own);
+     - `PRECIP storm total since 05:19 PST Dec 16 · max 8.2 in`;
+     - `RATE · max 2.04 in/h`.
+   - Legends: `IN` and `IN/H`, with a tick at each step.
+   - No SAILS label: these are per volume.
+8. **App.**
+   - Add a "Precipitation" group to `moreProductGroups`, after "Whole volume", with `productDescriptions`:
+     - Precipitation rate: "how hard it's raining or snowing now, as melted inches per hour";
+     - Precipitation: "rain and melted snow over the period, estimated by the radar".
+   - The tilt menu shows the period labels, and hides itself for the rate.
+   - Switching into Precipitation starts at 1 hour. Switching back restores the last tilt (`_lastRadialTiltId`, as for the grids).
+   - The bridge's `Family` gains both. `FrameInfo` carries the max and period, for the car card's detail (`max 0.6 in`).
+   - Not in the car's product list.
+9. **CLI.** `darxen-render --product DAA|DU3|DU6|DTA|DPR` works from files and `--live`.
+
+**Fixtures.** `crates/darxen_core/tests/samples/dpr-176-sample.sn`, `daa-170-sample.sn`, `du3-173-sample.sn`, `du6-173-sample.sn` and `dta-172-sample.sn`, from the bucket keys above. That's about 500 KB in all; if that's too much for the repo, keep DPR, DAA and DU6.
+
+**Data use.** These are about 3× the size of N0Q per frame. DPR and DAA are close to HD's size. Polled only while shown, like every product; no policy change.
+
+**Out of scope:**
+- millimetres (the settings screen);
+- DHR 32;
+- the legacy and retired precipitation products (see Planning);
+- a "total rain over my location" readout (the cursor readout item covers values under the cursor).
+
+**Tests.**
+- **Packet 28.** The DPR fixture decodes to 360 radials of 920 bins of 0.25 km, with the first bin centred at 0.125 km, and with 185,501 non-zero bins. The highest quantised level is 205 (2.04 in/h), and the max is 2.042 in/h from HW47. A truncated packet, and a string length past the packet's end, are decode errors, not panics.
+- **Scales.** DAA level 1 is 0.001 in, and level 255 is about 0.646 in. DTA level 205 is 8.2 in. Level 0 is empty everywhere, and values under 0.01 in are transparent.
+- **Periods.**
+  - DU3 is `Hours { 3, Dec 19 06:00Z }`;
+  - DU6 is `Hours { 24, Dec 18 12:00Z }`;
+  - DTA is `StormTotal { Dec 16 13:19Z, Dec 19 06:31Z }`.
+- **Annotations.** The five product lines above, in UTC and in a local zone. The legends.
+- **Catalogue.** KTBW offers both families and the four periods. TTPA offers neither. Each directory maps back to its own entry, despite the shared code 173.
+- **Controller.** A DU6 frame 20 hours older than the site's newest reflectivity is neither stale nor held back by the fresh gate. A DAA frame 30 minutes behind is stale.
+- **Flutter.** The More menu shows the group. The tilt menu lists the periods for Precipitation and hides for the rate. BR 1.3° → Precipitation → BR returns to 1.3°.
+
+**Verification.**
+- `cargo test --workspace`, clippy, the bridge's wasm32 typecheck, `flutter analyze` and `flutter test`.
+- CLI, at a site with rain: renders of all five line up with BR. DTA's loop grows frame by frame. DU6's 12-frame loop steps a day at a time.
+- In the GUI: More → Precipitation rate and Precipitation, each period, with legends, and with no "stale" badge on the 24-hour product.
+
 # Planning
 
 ## Known issues
@@ -31,20 +254,17 @@ TODO:
  * in-app animation export: write the trimmed loop range to GIF from the GUI (save dialog, or the share sheet on mobile), reusing `darxen_render::animation` through the bridge
  * radar smoothing with marching squares (+ gui toggle)
  * (maybe) volume-only loop toggle: hide SAILS supplemental cuts for an evenly spaced loop (key, toolbar control, CLI `--no-sails`), with the frame count meaning visible frames. Decide after trying the SAILS labels.
- * precipitation and derived radial products: DSP 138, DAA 170, DTA 172, DPR 176 (generic packet 28), DVL 134, EET 135, DHR 32, plus the 16-level OHP/THP/STP (78/79/80). Each needs a palette and legend, and accumulations need an "inches" unit setting. Add them as a third group under "More".
-   - The 2026-11-30 tgftp check found more of these, all radial (packet 16 unless noted):
-     - OHA 169 (`169oh`, `0xAF1F`), the one-hour accumulation;
-     - DUA 173 (`173u1`/`173u3`), user-selectable accumulation;
-     - DOD 174 and DSD 175, the one-hour and storm-total difference accumulations;
-     - HHC 177, hybrid hydrometeor classification;
-     - 197 (`197rr`, AWIPS id `NRR`), a Build 19 rain-rate product: confirm its name and units in the ICD.
-   - Several (138, 174, 175, 78–80) were weeks or months old at KTBW. They only update when it rains, so the freshness gate must not hide them as "stale".
-   - EET 135 and DVL 134 replace the raster ET 41 and VIL 57 from the raster spec; show one entry each, preferring the digital product.
+ * precipitation and derived radial products, what's left after the "High-resolution echo tops and VIL" and "Precipitation" specs:
+   - DHR 32 (`32dhr`), digital hybrid scan reflectivity: the reflectivity the precipitation estimates are computed from. A candidate for the reflectivity family or the Precipitation group.
+   - HHC 177 (`177hh`), hybrid hydrometeor classification: the classes the precipitation estimates use, on the same hybrid scan.
+   - Skip:
+     - OHA 169 (`169oh`): a 16-level copy of DAA's one-hour total.
+     - 197 (`197rr`, AWIPS `NRR`): "Hybrid Scan Rain Rate Class" (SCN 24-11), which rain-rate relationship each bin used. It's a diagnostic of the estimates, not weather. Our ICD copies (Build 19/20) list 197 as reserved, so its class codes aren't documented. The KRTX sample of 2026-12-19 06:31Z had only 0, 30, 40, 70 and 90, with 30/40 near the radar, 70 out to about 200 km and 90 in a ring.
+     - The legacy precipitation products, which stopped on 2026-10-06: DSP 138 (`138dp`) and OHP/THP/STP 78–80 (KRTX's newest files are 2026-10-06 20:19), and DPA 81 (volume date 2026-10-06). DOD 174 and DSD 175, which compare dual-pol against those, were last updated 2026-10-14 to 10-29 at the six sites checked.
  * melting layer overlay (166 ML, `166m0`…`166mb`, sub-0.5° `166mx`–`z` at four sites): contour packets `0x0802` (colour) and `0x0E03` (linked contour vectors), four contours per tilt (the melting layer's bottom and top, at the beam centre and edges). Draw them as rings over the matching tilt of any product: they show where the beam crosses the bright band, which explains odd CC/ZDR/HCA rings.
  * VAD wind profile (48 VWP, `48vwp`): packets 10 (axes), 8 (labels) and 4 (wind barbs) form a time-height chart of wind barbs, not a map. Show it as a side panel or popup per site, drawn from decoded barbs (height, direction, speed, RMS) rather than the packet's own layout.
  * the remaining products on tgftp, for completeness; low priority:
    - 113 CFC clutter filter control (`113f*`, 16-level radial, a technical product);
-   - 81 DPA digital precipitation array (packet 17, a 131×131 HRAP grid; would need a third shader geometry);
    - 82 SPD supplemental precipitation data, 62 SS storm structure and 74 RCM radar coded message (stand-alone tabular/alphanumeric, which our block parser doesn't read yet);
    - 152 RSL Archive III status (generic packet 28).
    - Skip: `00hml` (hydrologic XML, not radar), `00nnn`, `00rr2` (no radar sites), `00nll` (product 65, stale since 2023) and super-res `00n*b/g` (stale on tgftp; HD reads them from the AWS bucket).
