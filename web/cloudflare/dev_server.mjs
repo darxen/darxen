@@ -51,11 +51,24 @@ function parseHeaders(text) {
 const rules = parseHeaders(await readFile(join(root, '_headers'), 'utf8').catch(() => ''));
 if (rules.length === 0) console.warn(`no ${root}/_headers: run tools/build-web.sh`);
 
-/** An in-memory `caches.default` (no expiry: a dev server's lifetime). */
+/**
+ * An in-memory `caches.default`. Like the edge, it keeps a response for its
+ * `s-maxage` (else `max-age`) seconds, so listings stay as fresh as in
+ * production; without one, for the dev server's lifetime.
+ */
 const cache = new Map();
 const edgeCache = {
-  match: async (key) => cache.get(String(key))?.clone(),
-  put: async (key, response) => void cache.set(String(key), response),
+  match: async (key) => {
+    const entry = cache.get(String(key));
+    if (entry && entry.expires < Date.now()) cache.delete(String(key));
+    else return entry?.response.clone();
+  },
+  put: async (key, response) => {
+    const control = response.headers.get('Cache-Control') ?? '';
+    const age = /s-maxage=(\d+)/.exec(control) ?? /max-age=(\d+)/.exec(control);
+    const expires = age ? Date.now() + Number(age[1]) * 1000 : Infinity;
+    cache.set(String(key), { response, expires });
+  },
 };
 
 createServer(async (req, res) => {
