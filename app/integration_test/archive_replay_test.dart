@@ -11,6 +11,8 @@ import 'package:darxen/src/warning_feed.dart';
 import 'package:darxen/widgets/site_layer.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -44,8 +46,21 @@ void main() {
         reason: 'the simulated now',
       );
 
+      // The radar comes from the archive; IEM, which has the warnings,
+      // answers with none, so the test needs no network.
+      final iem = <Uri>[];
       final warnings = WarningLayer(
-        WarningFeed(store: RustWarningStore(), iemOnly: true),
+        WarningFeed(
+          store: RustWarningStore(),
+          iemOnly: true,
+          client: MockClient((request) async {
+            iem.add(request.url);
+            return http.Response(
+              '{"type":"FeatureCollection","features":[]}',
+              200,
+            );
+          }),
+        ),
       );
       final shot = GlobalKey();
       await tester.pumpWidget(
@@ -136,10 +151,13 @@ void main() {
 
       home.startup.chooseSite('KTLX');
       await waitFor(
-        () => find.textContaining('not in archive event').evaluate().isNotEmpty,
+        () => '${home.sources?.switchError}'.contains('not in archive event'),
         'KTLX refused',
       );
       expect(home.sources?.activeSite, 'KTBW', reason: 'the picture stays');
+      expect(iem.map((url) => url.host).toSet(), {
+        'mesonet.agron.iastate.edu',
+      }, reason: 'warnings asked of IEM, not NWS');
       await _save(tester, shot, 'build/archive_replay_ktlx.png');
 
       // Stop the live watches before the binding goes.

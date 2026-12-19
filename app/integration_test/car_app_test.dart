@@ -136,8 +136,8 @@ void main() {
       );
 
       // The car's profile, the compact HUD: a card in the top-left corner
-      // (left 816 px) leaves the legend at the left edge, and the status
-      // pill sits left of the map buttons (right 1440 px).
+      // (left 816 px) leaves the legend at the left edge. On the newest scan
+      // there is no status pill (the card has its time).
       config.value = carAnnotationConfig(config.value);
       await host('onVisibleAreaChanged', {
         'left': 816,
@@ -146,14 +146,15 @@ void main() {
         'bottom': 800,
       });
       await tester.pump();
-      expect(
-        find.byType(InfoBlock),
-        findsOneWidget,
-        reason: 'only the status pill',
-      );
+      expect(find.byType(InfoBlock), findsNothing, reason: 'no blocks');
       final legend = tester.getRect(find.byType(RadarLegend));
       expect(legend.left, kInfoMargin);
       expect(legend.bottom, 400 - kInfoMargin);
+      // An older scan: the pill, with the loop position, sits left of the
+      // map buttons (right 1440 px).
+      car.player!.step(-1);
+      await tester.pump();
+      expect(find.byType(InfoBlock), findsOneWidget, reason: 'the pill');
       final pill = tester.getRect(find.byKey(const Key('compactStatus')));
       expect(pill.right, 720 - kInfoMargin);
       expect(pill.bottom, 400 - kInfoMargin);
@@ -166,8 +167,14 @@ void main() {
               ),
             )
             .data,
-        isNot(contains('Next update')),
+        allOf(
+          startsWith('${_frames.length - 1}/${_frames.length} · '),
+          isNot(contains('Next update')),
+        ),
       );
+      car.player!.last();
+      await tester.pump();
+      expect(find.byType(InfoBlock), findsNothing, reason: 'newest again');
       await host('onVisibleAreaChanged', {
         'left': 200,
         'top': 60,
