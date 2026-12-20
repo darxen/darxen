@@ -116,7 +116,12 @@
 - **CLI:** Ian at KTBW, 2022-09-28 19:21:40Z, N0Q and N0U, with and without `--smooth`. As in the prototype: the eyewall bands are smooth, the zero-velocity line is a grey contour, and range folding is crisp.
 - **The web app**, live KTBW: the chip and `M` toggle at once, with no console errors.
 
-**Not yet seen.** Android (frame rate while panning, smoothed), Windows, macOS and the car display.
+**Seen on a phone.** Smoothing runs well and looks right on the dev phone.
+
+**Fixed after first use.**
+- **The 3D ground is smoothed too.** It is a picture of the 2D view, which was sampled without filtering, so zoomed in it showed the picture's pixels, and it wasn't retaken when the switch changed. With Smooth on, the ground (`Storm3DGround.smooth`) is sampled bilinearly, and toggling retakes it. It is still only as sharp as the picture: the whole radar at the view's size, up to 2× DPR.
+
+**Not yet seen.** Windows, macOS and the car display.
 
 ## 3D storm view, step 3: isosurfaces
 
@@ -172,6 +177,8 @@ Builds on step 2 (done: see ROADMAPPED.md): `VolumeGrid` in `crates/darxen_core/
 - **The ground is no longer dimmed under the surfaces.** It read as a shade over a pop-up that never opened. The surfaces are lit brighter instead (shaded side at 75%, mixed a fifth of the way to white), so they stand out from the ground's same colours.
 - **The camera tilts down to 2° above the horizon** (from 10°), to get low over storms at true scale.
 - **A black seam across the background** when zoomed out (up to 2,300 pixels a frame from 1,200 km at headings of 25°–65°, and the same each quarter turn). A ray that missed the grid's box left its exit far behind the eye, so the haze's `exp` overflowed and infinity times zero opacity gave NaN. The haze's distance is now clamped. A sweep of 72 headings, both modes and two distances found no black pixels after the fix; a test keeps five of them.
+- **Portrait phones.** The 2D view's info blocks are drawn over the 3D view, and a portrait screen has no room between the top ones: they covered the controls, and the bottom ones the scan note. Under the blocks (`underInfo`), a view narrower than 600 px and taller than wide puts the controls below the times block and right of the legend, and the note above the bottom blocks. The cross-section panel always sits above the bottom blocks. The room is sized from the blocks' own metrics and the text scale (`Storm3DInfoRoom`).
+- **The volume's frame rate on phones.** Every pixel marches up to 224 steps, so at a phone's 2–3× DPR the cloud and surfaces were slow. Above 1× the march runs once per logical pixel, offscreen (`toImageSync`), and is scaled up bilinearly: about a seventh of the work at 2.6×. Desktop at 1× is unchanged. The ground under the volume is drawn at the same resolution, so its map lines are softer on a phone.
 - **The grid's edge** is a faint ring on the ground at 230 km. The 2D reflectivity reaches 460 km, and the volume shows nothing past the ring. In Greenfield's volume, 99% of the 0.5° echo at 50 dBZ or more within 230 km has geometry; beyond it, none does.
 - **The web.** The browser's menu no longer opens on a right drag in 3D: the view turns it off while shown. The 3D button drew as nothing because Flutter cuts its icon fonts down to the icons used, under the same name every build, and `_headers` cached them for a week. A font cached before the button existed lacked its glyph. `/assets/fonts/*` now revalidates. Live KTBW's volume decoded and drew in the browser.
 - During loop playback each new frame started a ground capture and discarded any still running, so frames faster than captures left the ground behind. Captures now run one at a time, with one more after if frames came meanwhile, and every finished capture is shown. Not yet watched in a replay.

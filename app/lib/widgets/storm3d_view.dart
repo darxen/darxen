@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 
 import '../src/rust/api/volume.dart' show CrossSectionDto;
 import '../src/storm3d_feed.dart';
+import 'radar_info_overlay.dart';
 import 'radar_view.dart';
 
 /// Drawn height over true height, to start with (the slider picks 1–10):
@@ -195,6 +196,7 @@ class Storm3DGround {
     required this.image,
     required this.originPx,
     required this.pxPerKm,
+    this.smooth = false,
   });
 
   /// Owned by whoever captured it.
@@ -203,6 +205,13 @@ class Storm3DGround {
   /// The radar in [image], px.
   final Offset originPx;
   final double pxPerKm;
+
+  /// Captured from a smoothed 2D view: sampled bilinearly, so zoomed in
+  /// it stays smooth rather than showing the capture's pixels.
+  final bool smooth;
+
+  FilterQuality get filterQuality =>
+      smooth ? FilterQuality.low : FilterQuality.none;
 }
 
 /// The storms in 3D, over [ground], from a camera the user orbits, tilts and
@@ -233,6 +242,7 @@ class Storm3DView extends StatefulWidget {
     this.onSurface,
     this.exaggeration = storm3dExaggeration,
     this.onExaggeration,
+    this.underInfo = false,
     this.background = const Color(0xFF101318),
     this.onCamera,
   });
@@ -265,6 +275,10 @@ class Storm3DView extends StatefulWidget {
 
   /// Called with the height the slider picks; no slider without it.
   final ValueChanged<double>? onExaggeration;
+
+  /// The 2D view's info blocks are drawn over this view: its controls make
+  /// room for them ([Storm3DInfoRoom]).
+  final bool underInfo;
   final Storm3DGround? ground;
 
   /// The map's background, past the ground image.
@@ -602,6 +616,7 @@ class Storm3DViewState extends State<Storm3DView> {
                       exaggeration: widget.exaggeration,
                       ground: widget.ground,
                       background: widget.background,
+                      devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
                     )
                   : Storm3DPainter(
                       shader: shader,
@@ -615,6 +630,9 @@ class Storm3DViewState extends State<Storm3DView> {
             ),
           ),
         );
+        final room = widget.underInfo
+            ? Storm3DInfoRoom.of(context, size)
+            : Storm3DInfoRoom.none;
         final note = _note;
         final onMode = widget.onMode;
         final onSurface = widget.onSurface;
@@ -637,7 +655,7 @@ class Storm3DViewState extends State<Storm3DView> {
             Align(
               alignment: Alignment.topCenter,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                padding: room.controls,
                 // Smaller on a view too narrow for the switch.
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
@@ -687,36 +705,41 @@ class Storm3DViewState extends State<Storm3DView> {
             if (note != null || cut != null)
               Align(
                 alignment: Alignment.bottomCenter,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (note != null)
-                      IgnorePointer(
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: Text(
-                            note,
-                            key: Key(
-                              widget.heights == null && !reflectivity
-                                  ? 'storm3dNoHeights'
-                                  : 'storm3dNote',
-                            ),
-                            style: const TextStyle(
-                              color: Color(0xB3FFFFFF),
-                              fontSize: 13,
-                              decoration: TextDecoration.none,
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    bottom: cut != null || room.narrow ? room.bottom : 0,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (note != null)
+                        IgnorePointer(
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Text(
+                              note,
+                              key: Key(
+                                widget.heights == null && !reflectivity
+                                    ? 'storm3dNoHeights'
+                                    : 'storm3dNote',
+                              ),
+                              style: const TextStyle(
+                                color: Color(0xB3FFFFFF),
+                                fontSize: 13,
+                                decoration: TextDecoration.none,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    if (cut != null)
-                      _CrossSectionPanel(
-                        key: const Key('storm3dSectionPanel'),
-                        section: cut,
-                        image: _sectionImage,
-                        onClose: () => setState(_clearSection),
-                      ),
-                  ],
+                      if (cut != null)
+                        _CrossSectionPanel(
+                          key: const Key('storm3dSectionPanel'),
+                          section: cut,
+                          image: _sectionImage,
+                          onClose: () => setState(_clearSection),
+                        ),
+                    ],
+                  ),
                 ),
               ),
           ],
@@ -724,6 +747,72 @@ class Storm3DViewState extends State<Storm3DView> {
       },
     );
   }
+}
+
+/// Where the 3D view's own controls go around the 2D view's info blocks,
+/// which are drawn over it: the site and legend top left, the times top
+/// right, the product and status along the bottom. Sized from the blocks'
+/// own metrics, so it follows the text size.
+///
+/// A wide view has room between the top blocks for the controls. A narrow
+/// portrait one (a phone) doesn't: the controls go below the times and
+/// right of the legend, and the scan note above the bottom blocks. The
+/// cross-section panel always sits above the bottom blocks.
+@immutable
+class Storm3DInfoRoom {
+  const Storm3DInfoRoom({
+    required this.narrow,
+    required this.controls,
+    required this.bottom,
+  });
+
+  /// No blocks to make room for.
+  static const none = Storm3DInfoRoom(
+    narrow: false,
+    controls: EdgeInsets.fromLTRB(8, 8, 8, 0),
+    bottom: 0,
+  );
+
+  /// Narrower than this (and taller than wide), the controls don't fit
+  /// between the top blocks.
+  static const narrowBelow = 600.0;
+
+  /// The widest legend: a bar, a tick and four characters (`+200`).
+  static const legendWidth =
+      2 * kInfoPadding + kLegendBarWidth + kLegendLabelGap + 4 * 8.0;
+
+  factory Storm3DInfoRoom.of(BuildContext context, Size size) {
+    final insets = InfoInsets.of(context);
+    final scaler =
+        MediaQuery.maybeTextScalerOf(context) ?? TextScaler.noScaling;
+    double block(int lines) =>
+        2 * kInfoPadding +
+        lines * scaler.scale(kInfoFontSize) * kInfoLineHeight;
+    final narrow = size.width < narrowBelow && size.height > size.width;
+    // The status block: the frame position over the next update.
+    final bottom = insets.bottom + 2 * kInfoMargin + block(2);
+    return Storm3DInfoRoom(
+      narrow: narrow,
+      controls: narrow
+          ? EdgeInsets.fromLTRB(
+              insets.left + 2 * kInfoMargin + legendWidth,
+              // Below the times (scan, product, date).
+              insets.top + 2 * kInfoMargin + block(3),
+              insets.right + kInfoMargin,
+              0,
+            )
+          : EdgeInsets.fromLTRB(8, insets.top + 8, 8, 0),
+      bottom: bottom,
+    );
+  }
+
+  final bool narrow;
+
+  /// Padding for the top controls.
+  final EdgeInsets controls;
+
+  /// Room the bottom blocks take, from the view's bottom edge.
+  final double bottom;
 }
 
 /// The two modes, side by side: the shown one lit.
@@ -1147,12 +1236,17 @@ class Storm3DVolumePainter extends CustomPainter {
     this.exaggeration = storm3dExaggeration,
     required this.ground,
     required this.background,
+    this.devicePixelRatio = 1,
   }) : super(repaint: camera);
 
   final ui.FragmentShader shader;
   final ui.Image blank;
   final ValueListenable<Storm3DCamera> camera;
   final Storm3DVolume? volume;
+
+  /// The screen's: above 1, the march runs once per logical pixel, not per
+  /// device pixel, and is scaled up (see [paint]).
+  final double devicePixelRatio;
 
   /// The surface levels, dBZ, lowest first; `null` draws the cloud.
   final List<int>? surfaces;
@@ -1209,8 +1303,34 @@ class Storm3DVolumePainter extends CustomPainter {
     shader
       ..setImageSampler(0, v?.atlas ?? blank, filterQuality: FilterQuality.low)
       ..setImageSampler(1, v?.palette ?? blank)
-      ..setImageSampler(2, ground?.image ?? blank);
-    canvas.drawRect(Offset.zero & size, Paint()..shader = shader);
+      ..setImageSampler(
+        2,
+        ground?.image ?? blank,
+        filterQuality: ground?.filterQuality ?? FilterQuality.none,
+      );
+    final paint = Paint()..shader = shader;
+    if (devicePixelRatio <= 1 || size.isEmpty) {
+      canvas.drawRect(Offset.zero & size, paint);
+      return;
+    }
+    // Each pixel marches up to 224 steps, two texture reads each: at a
+    // phone's 2.6× that's about 7× the pixels of one per logical pixel,
+    // and the frame rate shows it. The cloud and surfaces are soft, so
+    // drawn at logical resolution offscreen and scaled up they look all
+    // but the same.
+    final recorder = ui.PictureRecorder();
+    Canvas(recorder).drawRect(Offset.zero & size, paint);
+    final picture = recorder.endRecording();
+    final image = picture.toImageSync(size.width.ceil(), size.height.ceil());
+    picture.dispose();
+    canvas.drawImageRect(
+      image,
+      Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+      Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+      Paint()..filterQuality = FilterQuality.low,
+    );
+    // The canvas holds its own reference until it's drawn.
+    image.dispose();
   }
 
   @override
@@ -1222,6 +1342,7 @@ class Storm3DVolumePainter extends CustomPainter {
       !identical(old.ground, ground) ||
       old.camera != camera ||
       old.background != background ||
+      old.devicePixelRatio != devicePixelRatio ||
       !identical(old.shader, shader);
 }
 
@@ -1293,7 +1414,11 @@ class Storm3DPainter extends CustomPainter {
     shader
       ..setImageSampler(0, h?.radialImage ?? blank)
       ..setImageSampler(1, h?.paletteImage ?? blank)
-      ..setImageSampler(2, g?.image ?? blank);
+      ..setImageSampler(
+        2,
+        g?.image ?? blank,
+        filterQuality: g?.filterQuality ?? FilterQuality.none,
+      );
     canvas.drawRect(Offset.zero & size, Paint()..shader = shader);
   }
 

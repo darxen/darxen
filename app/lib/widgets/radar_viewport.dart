@@ -514,6 +514,7 @@ class RadarViewportState extends State<RadarViewport>
         image: image,
         originPx: geometry.origin * ratio,
         pxPerKm: geometry.pxPerKm * ratio,
+        smooth: widget.smooth,
       );
     });
     if (old != null) {
@@ -960,6 +961,9 @@ class RadarViewportState extends State<RadarViewport>
       _controller.addListener(_updateWarningSummary);
     }
     _sync3D();
+    // The ground is a picture of the 2D view: take it again smoothed, or
+    // not.
+    if (_in3D && widget.smooth != oldWidget.smooth) _scheduleCapture();
   }
 
   @override
@@ -1272,6 +1276,7 @@ class RadarViewportState extends State<RadarViewport>
                   onSurface: _storm3d?.toggleSurface,
                   exaggeration: _storm3d?.exaggeration ?? storm3dExaggeration,
                   onExaggeration: _storm3d?.setExaggeration,
+                  underInfo: true,
                 ),
               ),
             if (!_in3D && tooltip != null && hoverPoint != null)

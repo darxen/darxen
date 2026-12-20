@@ -811,4 +811,40 @@ void main() {
     await tester.pumpWidget(view(Storm3DMode.echoTops));
     expect(find.byKey(const Key('storm3dSection')), findsNothing);
   });
+
+  testWidgets('the 3D controls make room for the info blocks over them', (
+    tester,
+  ) async {
+    late Storm3DInfoRoom portrait, landscape, large;
+    await tester.pumpWidget(
+      Builder(
+        builder: (context) {
+          portrait = Storm3DInfoRoom.of(context, const Size(412, 915));
+          landscape = Storm3DInfoRoom.of(context, const Size(915, 412));
+          return MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(1.5)),
+            child: Builder(
+              builder: (context) {
+                large = Storm3DInfoRoom.of(context, const Size(412, 915));
+                return const SizedBox();
+              },
+            ),
+          );
+        },
+      ),
+    );
+    // Portrait: below the three-line times block, right of the legend.
+    const times = 2 * kInfoPadding + 3 * kInfoFontSize * kInfoLineHeight;
+    expect(portrait.narrow, isTrue);
+    expect(portrait.controls.top, closeTo(2 * kInfoMargin + times, 0.01));
+    expect(portrait.controls.left, greaterThan(Storm3DInfoRoom.legendWidth));
+    expect(large.controls.top, greaterThan(portrait.controls.top));
+    // Landscape: between the top blocks, as before.
+    expect(landscape.narrow, isFalse);
+    expect(landscape.controls.top, 8);
+    // Either way the panel sits above the two-line status block.
+    const status = 2 * kInfoPadding + 2 * kInfoFontSize * kInfoLineHeight;
+    expect(landscape.bottom, closeTo(2 * kInfoMargin + status, 0.01));
+    expect(Storm3DInfoRoom.none.bottom, 0);
+  });
 }
