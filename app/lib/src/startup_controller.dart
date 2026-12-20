@@ -182,6 +182,7 @@ class StartupController extends ChangeNotifier {
       uriForSite: uriForSite,
       catalog: catalog,
       hd: hdPolicy.isOn(prefs.hd),
+      smooth: prefs.smooth,
     );
     sources.addListener(_onSources);
     return sources;
@@ -259,6 +260,14 @@ class StartupController extends ChangeNotifier {
     _sources?.setHd(hdPolicy.isOn(saved));
   }
 
+  /// For the car display, which has no Smooth switch: follows the phone
+  /// app's saved choice.
+  Future<void> followSavedSmooth() async {
+    final saved = await prefs.reloadSmooth();
+    if (_disposed) return;
+    _sources?.setSmooth(saved);
+  }
+
   /// Remembers what is shown whenever the active source changes.
   void _onSources() {
     final sources = _sources;
@@ -269,6 +278,11 @@ class StartupController extends ChangeNotifier {
         hdPolicy.hasControl &&
         sources.hd != hdPolicy.isOn(prefs.hd))
       unawaited(prefs.setHd(sources.hd));
+    // The car only follows the phone's choice; it never saves one.
+    if (sources != null &&
+        hdPolicy.hasControl &&
+        sources.smooth != prefs.smooth)
+      unawaited(prefs.setSmooth(sources.smooth));
     final uri = sources?.activeUri;
     final site = sources?.activeSite;
     if (sources == null ||

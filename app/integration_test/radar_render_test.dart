@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -92,6 +93,88 @@ void main() {
       lessThanOrEqualTo(checked),
       reason: '$mismatched of $checked pixels differ',
     );
+  });
+
+  // The wgpu renderer's smoothing tests (`crates/darxen_render/tests/
+  // smooth_test.rs`), through `radar.frag`: a 2 × 2 grid of 100 km cells on
+  // a 400 px canvas (2 px per km, the cells' centres at 100 and 300 px).
+  testWidgets('smoothing blends a grid by value, halfway to 30 dBZ', (
+    tester,
+  ) async {
+    final mock = await tester.runAsync(mockRadarFrame);
+    final (ten, fifty) = (_dbz(10), _dbz(50));
+    final frame = _synthetic(
+      mock!,
+      grid: (2, 2, 100),
+      levels: [ten, fifty, ten, fifty],
+    );
+    final smooth = await _paintFrame(tester, frame, 400, smooth: true);
+    List<int> code(int c) => frame.codePaletteRgba.sublist(c * 4, c * 4 + 4);
+    List<int> level(int l) => frame.paletteRgba.sublist(l * 4, l * 4 + 4);
+    _expectNear(_rgba(smooth, 400, 100, 100), level(ten), 'a 10 dBZ centre');
+    _expectNear(_rgba(smooth, 400, 300, 300), level(fifty), 'a 50 dBZ centre');
+    _expectNear(_rgba(smooth, 400, 200, 100), [
+      0x00,
+      0x8E,
+      0x00,
+      0xFF,
+    ], '30 dBZ');
+    // Every colour on the way is a code's, none a level's in between.
+    final codes = [for (var c = 1; c < 256; c++) code(c)];
+    for (var x = 100; x < 300; x += 4) {
+      final got = _rgba(smooth, 400, x, 200);
+      expect(
+        codes.any(
+          (c) => List.generate(
+            4,
+            (i) => (c[i] - got[i]).abs(),
+          ).every((d) => d <= 2),
+        ),
+        isTrue,
+        reason: 'x $x: $got',
+      );
+    }
+    // Off, the halfway line is a hard edge.
+    final crisp = await _paintFrame(tester, frame, 400, smooth: false);
+    _expectNear(_rgba(crisp, 400, 198, 100), level(ten), 'crisp, west');
+    _expectNear(_rgba(crisp, 400, 202, 100), level(fifty), 'crisp, east');
+  });
+
+  // 8 radials of 45°, 4 bins of 25 km: 10 dBZ from north round to south,
+  // 50 dBZ the rest. North (between the last row and row 0) blends as south
+  // does: no seam where the rows wrap.
+  testWidgets('smoothing wraps around north without a seam', (tester) async {
+    final mock = await tester.runAsync(mockRadarFrame);
+    final (ten, fifty) = (_dbz(10), _dbz(50));
+    final frame = _synthetic(
+      mock!,
+      polar: (8, 4, 25),
+      levels: [
+        for (var row = 0; row < 8; row++)
+          for (var bin = 0; bin < 4; bin++) row < 4 ? ten : fifty,
+      ],
+    );
+    final px = await _paintFrame(tester, frame, 400, smooth: true);
+    // 60 km out at 2 px per km.
+    List<int> at(double deg) {
+      final r = deg * math.pi / 180;
+      return _rgba(
+        px,
+        400,
+        (200 + 120 * math.sin(r)).floor(),
+        (200 - 120 * math.cos(r)).floor(),
+      );
+    }
+
+    for (final d in [2.0, 8.0, 15.0, 20.0]) {
+      _expectNear(at(d), at(180 - d), '$d° east of north');
+      _expectNear(at(-d), at(180 + d), '$d° west of north');
+    }
+    final level = frame.paletteRgba;
+    final blends = [for (var i = -40; i <= 40; i++) at(i * 0.5)]
+        .where((c) => c[0] != level[ten * 4] || c[1] != level[ten * 4 + 1])
+        .where((c) => c[0] != level[fifty * 4] || c[1] != level[fifty * 4 + 1]);
+    expect(blends.length, greaterThan(20), reason: 'north blends');
   });
 
   testWidgets('renders the real KTBW P94 product', (tester) async {
@@ -322,6 +405,86 @@ void main() {
       });
     }
   });
+}
+
+/// N0B's level for [dbz]: `2 + 2 × (dBZ + 32)`.
+int _dbz(double dbz) => (2 + 2 * (dbz + 32)).toInt();
+
+/// [mock]'s scale and palettes over a synthetic [grid] (cols, rows,
+/// cell km) or [polar] sweep (radials, bins, bin km) of [levels], with the
+/// smoothing codes `darxen_core` would give (N0B: `1 + round(254 ×
+/// (dBZ + 32) / 126.5)`).
+RadarFrame _synthetic(
+  RadarFrame mock, {
+  (int, int, double)? grid,
+  (int, int, double)? polar,
+  required List<int> levels,
+}) {
+  final texels = Uint8List(levels.length * 4);
+  for (final (i, l) in levels.indexed) {
+    final value = l >= 2;
+    final dbz = (l - 2) / 2 - 32;
+    texels
+      ..[i * 4] = l
+      ..[i * 4 + 1] = value ? 1 + (254 * (dbz + 32) / 126.5).round() : 0
+      ..[i * 4 + 2] = value ? 255 : 0
+      ..[i * 4 + 3] = 255;
+  }
+  final (cols, rows, cellKm) = grid ?? (0, 0, 0.0);
+  final (radials, bins, binKm) = polar ?? (0, 0, 0.0);
+  return RadarFrame(
+    siteId: mock.siteId,
+    siteLat: mock.siteLat,
+    siteLon: mock.siteLon,
+    info: mock.info,
+    grid: grid != null,
+    textureWidth: grid != null ? cols : bins,
+    textureHeight: grid != null ? rows : radials,
+    numRadials: radials,
+    numBins: bins,
+    firstBinKm: 0,
+    binSizeKm: binKm,
+    cols: cols,
+    rows: rows,
+    cellKm: cellKm,
+    maxRangeKm: grid != null ? cols * cellKm / 2 : bins * binKm,
+    radialBytes: texels,
+    paletteRgba: mock.paletteRgba,
+    smoothable: true,
+    codePaletteRgba: mock.codePaletteRgba,
+  );
+}
+
+/// [frame] drawn on a [side] px square, straight RGBA.
+Future<ByteData> _paintFrame(
+  WidgetTester tester,
+  RadarFrame frame,
+  double side, {
+  required bool smooth,
+}) async {
+  final sweep = await tester.runAsync(() => RadarSweepResource.create(frame));
+  addTearDown(sweep!.dispose);
+  final key = GlobalKey();
+  await tester.pumpWidget(
+    Center(
+      child: RepaintBoundary(
+        key: key,
+        child: SizedBox.square(
+          dimension: side,
+          child: CustomPaint(painter: RadarPainter(sweep, smooth: smooth)),
+        ),
+      ),
+    ),
+  );
+  return _capture(tester, key, ui.ImageByteFormat.rawStraightRgba);
+}
+
+void _expectNear(List<int> got, List<int> want, String why) {
+  expect(
+    List.generate(4, (c) => (got[c] - want[c]).abs()).every((d) => d <= 2),
+    isTrue,
+    reason: '$why: got $got, want $want',
+  );
 }
 
 List<int> _rgba(ByteData data, int width, int x, int y) =>

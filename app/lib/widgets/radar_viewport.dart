@@ -107,6 +107,7 @@ class RadarViewport extends StatefulWidget {
     this.onFrame,
     this.sweeps,
     this.showSweep = true,
+    this.smooth = false,
     this.mapCenter,
     this.initialKmAcross,
     this.onWarningSummary,
@@ -129,6 +130,9 @@ class RadarViewport extends StatefulWidget {
 
   /// `false` draws the map without the radar (see [RadarView.showSweep]).
   final bool showSweep;
+
+  /// Draws the radar smoothed (see [RadarView.smooth]).
+  final bool smooth;
 
   /// Preloaded sweeps to draw from (see [RadarView.sweeps]).
   final SweepCache<RadarSweepResource>? sweeps;
@@ -1231,6 +1235,7 @@ class RadarViewportState extends State<RadarViewport>
               onCities: (cities) => _cities = cities,
               sweeps: widget.sweeps,
               showSweep: widget.showSweep,
+              smooth: widget.smooth,
               mapCenter: widget.mapCenter,
               location: _locationMarker(),
             ),

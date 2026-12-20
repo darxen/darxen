@@ -10,7 +10,7 @@
 //!
 //! options: [--size WxH] [--zoom Z] [--center-km EAST,NORTH] [--overlays-dir DIR]
 //!          [--warnings FILE.json | --live-warnings] [--storms] [--no-annotations] [--no-legend] [--sails]
-//!          [--time utc|local|both]
+//!          [--time utc|local|both] [--smooth]
 //!          [--velocity-units kt|mps|mph]
 //!          [--frame-index I] [--delay MS] [--last-delay MS] [--speed X]
 //! ```
@@ -49,6 +49,11 @@
 //! `--overlays-dir` takes a directory laid out like `app/assets/shapefiles`
 //! (rivers, highways, counties, states); whichever layers exist are drawn in
 //! the app's styles.
+//!
+//! **Smoothing.** `--smooth` colours each pixel from the value interpolated
+//! between the four nearest bins, as the app's Smooth switch does: echo
+//! edges and colour bands become curves, and range folding stays crisp.
+//! HCA's classes are drawn as measured.
 //!
 //! **Warnings.** `--warnings FILE.json` draws the storm-based warnings in
 //! effect at each frame's scan time from a saved NWS API alerts response
@@ -146,6 +151,8 @@ struct Args {
     frame_index: Option<usize>,
     timing: UniformTiming,
     speed: f32,
+    /// Draw smoothed (`--smooth`).
+    smooth: bool,
 }
 
 /// The command line as typed; [`Args::from_cli`] checks how the options
@@ -235,6 +242,9 @@ struct Cli {
     /// Divides the delays.
     #[arg(long, value_name = "X", default_value_t = 1.0, value_parser = parse_speed)]
     speed: f32,
+    /// Blends between bins, so edges and colour bands are smooth curves.
+    #[arg(long)]
+    smooth: bool,
     /// Prints the licenses of Darxen, its font and the crates built in, then exits.
     #[arg(long)]
     licenses: bool,
@@ -328,6 +338,7 @@ impl Args {
             delay,
             last_delay,
             speed,
+            smooth,
             // Handled in main.
             licenses: _,
         } = cli;
@@ -445,6 +456,7 @@ impl Args {
             frame_index,
             timing,
             speed,
+            smooth,
         })
     }
 }
@@ -761,7 +773,7 @@ fn run(args: Args) -> Result<(), String> {
     };
     let mut drawn_warnings = 0;
     let renderer = Renderer::new().map_err(|e| e.to_string())?;
-    let options = FrameOptions::new(args.width, args.height).with_view(args.view);
+    let options = FrameOptions::new(args.width, args.height).with_view(args.view).with_smooth(args.smooth);
 
     let count = frames.len();
     // A loop can label its SAILS repeats; a single PNG has nothing to compare.

@@ -43,7 +43,8 @@ pub use cuts::{classify_cuts, CutKey, CutKind};
 pub use error::ParseError;
 pub use product_info::{ProductFamily, Units};
 pub use raster::{
-    LayerKft, Level, MaxValue, RadarMetadata, RadarRaster, RasterError, SweepGeometry, Threshold, ValueScale, half_float,
+    LayerKft, Level, MaxValue, RadarMetadata, RadarRaster, RasterError, SweepGeometry, TexelKind, Threshold, ValueRange,
+    ValueScale, half_float,
 };
 pub use summary::{
     list_frames, parse_summary, read_summary, FrameListing, FrameSummary, ListedFrame, SUMMARY_READ_BYTES,

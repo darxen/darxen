@@ -31,6 +31,42 @@ pub fn palette(family: ProductFamily, scale: &ValueScale) -> Vec<u8> {
     out
 }
 
+/// The 256-entry straight-alpha palette for `family` drawn on `scale`,
+/// indexed by smoothing code (see [`ValueScale::smoothing_codes`]): code 0
+/// is transparent, and code `c` is the colour of
+/// [`super::raster::ValueRange::value_of_code`]. All transparent when the scale can't be
+/// smoothed.
+///
+/// A code that a level maps to takes that level's own colour, so a texel
+/// keeps its colour at its centre. A code is up to half a step off its
+/// level's value: N0B's 5 dBZ level is code 75, whose centre is 4.85 dBZ,
+/// below the 5 dBZ colour step.
+pub fn code_palette(family: ProductFamily, scale: &ValueScale) -> Vec<u8> {
+    let mut out = vec![0u8; 256 * 4];
+    let (Some(range), Some(codes)) = (scale.value_range(), scale.smoothing_codes()) else {
+        return out;
+    };
+    for code in 1..=u8::MAX {
+        let i = usize::from(code) * 4;
+        out[i..i + 4].copy_from_slice(&value_color(family, range.value_of_code(code)));
+    }
+    // Where several levels share a code (VIL's low levels are finer than
+    // a code), the level nearest the code's centre.
+    let mut nearest = [f32::INFINITY; 256];
+    for level in 0..=u8::MAX {
+        if let Level::Value(v) = scale.classify(level) {
+            let code = codes[usize::from(level)];
+            let off = (v - range.value_of_code(code)).abs();
+            if off < nearest[usize::from(code)] {
+                nearest[usize::from(code)] = off;
+                let i = usize::from(code) * 4;
+                out[i..i + 4].copy_from_slice(&value_color(family, v));
+            }
+        }
+    }
+    out
+}
+
 /// The colour of value `v` (in the family's units, see
 /// [`super::product_info::Units`]).
 pub fn value_color(family: ProductFamily, v: f32) -> [u8; 4] {

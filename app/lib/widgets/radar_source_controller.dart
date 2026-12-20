@@ -197,6 +197,12 @@ class _FreshGate {
 /// on; HD is tried again on the next product or site switch, or after
 /// [hdRetryAfter].
 ///
+/// **Smooth** ([smooth], [setSmooth]): draw each pixel from the value
+/// interpolated between the four nearest bins. One switch for every
+/// family; HCA's classes can't be blended, so they draw as measured
+/// ([smoothUnavailableReason]). It changes only how frames are drawn, never
+/// which product is open.
+///
 /// A new source's first update comes from the disk cache, before any
 /// listing, and may be days old. Its frames are shown only when fresh:
 /// within [freshScans] scans of the active product's newest (of now, with
@@ -213,8 +219,10 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
     this.defaultFrameCount = 12,
     this.warmFor = const Duration(minutes: 5),
     bool hd = false,
+    bool smooth = false,
     this.hdRetryAfter = const Duration(minutes: 15),
   }) : _hd = hd,
+       _smooth = smooth,
        _open =
            open ?? ((uri, n) => LiveRadarController.live(uri, frameCount: n)),
        _uriForSite =
@@ -269,6 +277,7 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
   final Duration hdRetryAfter;
 
   bool _hd;
+  bool _smooth;
 
   /// HD failed and the standard product is shown (see the class note).
   bool _hdFellBack = false;
@@ -523,6 +532,26 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
   }
 
   void toggleHd() => setHd(!_hd);
+
+  // -- Smooth ---------------------------------------------------------------
+
+  /// The Smooth switch (see the class note).
+  bool get smooth => _smooth;
+
+  /// Why smoothing can't apply to the product shown or being switched to;
+  /// `null` where it can.
+  String? get smoothUnavailableReason =>
+      selectedProduct?.family == Family.hydrometeorClass
+      ? "Classes can't be blended"
+      : null;
+
+  void setSmooth(bool on) {
+    if (on == _smooth) return;
+    _smooth = on;
+    notifyListeners();
+  }
+
+  void toggleSmooth() => setSmooth(!_smooth);
 
   void _resetHdFallback() {
     _hdFellBack = false;

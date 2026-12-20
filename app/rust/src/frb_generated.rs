@@ -4244,6 +4244,8 @@ impl SseDecode for crate::api::radar::RadarFrame {
         let mut var_maxRangeKm = <f32>::sse_decode(deserializer);
         let mut var_radialBytes = <Vec<u8>>::sse_decode(deserializer);
         let mut var_paletteRgba = <Vec<u8>>::sse_decode(deserializer);
+        let mut var_smoothable = <bool>::sse_decode(deserializer);
+        let mut var_codePaletteRgba = <Vec<u8>>::sse_decode(deserializer);
         return crate::api::radar::RadarFrame {
             site_id: var_siteId,
             site_lat: var_siteLat,
@@ -4262,6 +4264,8 @@ impl SseDecode for crate::api::radar::RadarFrame {
             max_range_km: var_maxRangeKm,
             radial_bytes: var_radialBytes,
             palette_rgba: var_paletteRgba,
+            smoothable: var_smoothable,
+            code_palette_rgba: var_codePaletteRgba,
         };
     }
 }
@@ -5708,6 +5712,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::radar::RadarFrame {
             self.max_range_km.into_into_dart().into_dart(),
             self.radial_bytes.into_into_dart().into_dart(),
             self.palette_rgba.into_into_dart().into_dart(),
+            self.smoothable.into_into_dart().into_dart(),
+            self.code_palette_rgba.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -7357,6 +7363,8 @@ impl SseEncode for crate::api::radar::RadarFrame {
         <f32>::sse_encode(self.max_range_km, serializer);
         <Vec<u8>>::sse_encode(self.radial_bytes, serializer);
         <Vec<u8>>::sse_encode(self.palette_rgba, serializer);
+        <bool>::sse_encode(self.smoothable, serializer);
+        <Vec<u8>>::sse_encode(self.code_palette_rgba, serializer);
     }
 }
 

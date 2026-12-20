@@ -10,7 +10,7 @@ use crate::geo::LatLon;
 
 use super::{
     pdb::{OperationalMode, ProductDescription},
-    palette::palette,
+    palette::{code_palette, palette},
     product_info::{product_info, MaxField, Network, ProductFamily, ProductInfo, Shape},
     symbology::{RadialData, RadialEncoding, RasterGrid},
     Level3Product,
@@ -96,6 +96,12 @@ pub struct RadarRaster {
     pub levels: Vec<u8>,
     /// 256 straight-alpha RGBA entries, indexed by level.
     pub palette_rgba: Vec<u8>,
+    /// Whether the frame can be drawn smoothed (see
+    /// [`ValueScale::smoothing_codes`]): every scale but HCA's.
+    pub smoothable: bool,
+    /// 256 straight-alpha RGBA entries, indexed by smoothing code (see
+    /// [`code_palette`]); all transparent when not `smoothable`.
+    pub code_palette_rgba: Vec<u8>,
 }
 
 /// What a sweep shows and when it was scanned: everything a display needs to
@@ -166,6 +172,59 @@ pub enum Level {
     Category(u8),
     /// Below threshold, no data, blank or unused.
     Empty,
+}
+
+impl Level {
+    /// How the smoothing shaders treat a texel of this level.
+    pub fn texel_kind(self) -> TexelKind {
+        match self {
+            Level::Value(_) => TexelKind::Value,
+            Level::RangeFolded => TexelKind::Flag,
+            Level::Category(_) | Level::Empty => TexelKind::Empty,
+        }
+    }
+}
+
+/// A texel's kind, as the smoothing shaders read it from the level
+/// texture's B channel (see [`RadarRaster::level_texels`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum TexelKind {
+    /// Nothing to draw: interpolation counts it as uncovered.
+    Empty = 0,
+    /// A flag drawn whole from the level palette (range folded).
+    Flag = 128,
+    /// A value, blended with its neighbours by smoothing code.
+    Value = 255,
+}
+
+/// The lowest and highest values a scale's levels stand for, in the
+/// product's units. Smoothing codes divide it into 254 equal steps.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ValueRange {
+    pub lo: f32,
+    pub hi: f32,
+}
+
+impl ValueRange {
+    /// Steps between the lowest code (1) and the highest (255).
+    const STEPS: f32 = 254.0;
+
+    /// The smoothing code of `value`: `1 + round(254 × (value − lo) /
+    /// (hi − lo))`, clamped to 1–255; 1 when the range is a single value.
+    pub fn code_of(&self, value: f32) -> u8 {
+        let span = self.hi - self.lo;
+        if span <= 0.0 {
+            return 1;
+        }
+        (1.0 + (Self::STEPS * (value - self.lo) / span).round()).clamp(1.0, 255.0) as u8
+    }
+
+    /// The value at the centre of `code` (1–255): the inverse of
+    /// [`Self::code_of`].
+    pub fn value_of_code(&self, code: u8) -> f32 {
+        self.lo + f32::from(code.max(1) - 1) / Self::STEPS * (self.hi - self.lo)
+    }
 }
 
 /// How a frame's levels map to values.
@@ -263,6 +322,35 @@ impl ValueScale {
             Level::Value(v) => Some(v),
             _ => None,
         }
+    }
+
+    /// The lowest and highest values over the levels that are values;
+    /// `None` for a categorical scale, or one with no value levels.
+    pub fn value_range(&self) -> Option<ValueRange> {
+        if matches!(self, Self::Categorical) {
+            return None;
+        }
+        (0..=u8::MAX).filter_map(|level| self.value(level)).fold(None, |range, v| match range {
+            None => Some(ValueRange { lo: v, hi: v }),
+            Some(ValueRange { lo, hi }) => Some(ValueRange { lo: lo.min(v), hi: hi.max(v) }),
+        })
+    }
+
+    /// Each level's smoothing code, linear in value over
+    /// [`Self::value_range`]: 1 for the lowest value, 255 for the highest,
+    /// 0 for flags and empty levels. Linear in value, not level, so it
+    /// interpolates right on every scale: threshold steps, VIL's log part,
+    /// and echo tops, whose topped levels share their untopped twins'
+    /// codes. `None` when the frame can't be smoothed (HCA's classes).
+    pub fn smoothing_codes(&self) -> Option<[u8; 256]> {
+        let range = self.value_range()?;
+        let mut codes = [0u8; 256];
+        for (level, code) in codes.iter_mut().enumerate() {
+            if let Some(v) = self.value(level as u8) {
+                *code = range.code_of(v);
+            }
+        }
+        Some(codes)
     }
 
     /// The (fractional) level of `value`: the inverse of [`Self::value`],
@@ -369,6 +457,23 @@ impl RadarRaster {
         self.metadata.value_scale.value(level)
     }
 
+    /// The level texture both renderers upload: RGBA8 per texel, in
+    /// `levels` order.
+    /// * **R**, the level;
+    /// * **G**, its smoothing code (0 when not smoothable);
+    /// * **B**, its [`TexelKind`];
+    /// * **A**, 255.
+    pub fn level_texels(&self) -> Vec<u8> {
+        let scale = &self.metadata.value_scale;
+        let codes = scale.smoothing_codes().unwrap_or([0; 256]);
+        let kinds: [u8; 256] = std::array::from_fn(|level| scale.classify(level as u8).texel_kind() as u8);
+        let mut rgba = vec![0u8; self.levels.len() * 4];
+        for (px, &level) in rgba.as_chunks_mut::<4>().0.iter_mut().zip(&self.levels) {
+            *px = [level, codes[usize::from(level)], kinds[usize::from(level)], 0xFF];
+        }
+        rgba
+    }
+
     /// Palette entry for `level`, straight-alpha RGBA.
     pub fn color(&self, level: u8) -> [u8; 4] {
         let i = usize::from(level) * 4;
@@ -429,6 +534,8 @@ impl RadarRaster {
             max_range_km: BINS as f32,
             levels,
             palette_rgba: palette(ProductFamily::Reflectivity, &MOCK_SCALE),
+            smoothable: true,
+            code_palette_rgba: code_palette(ProductFamily::Reflectivity, &MOCK_SCALE),
         }
     }
 }
@@ -469,6 +576,8 @@ fn frame_from_product(product: &Level3Product) -> Result<RadarRaster, RasterErro
         }
     };
     let palette_rgba = palette(info.family, &value_scale);
+    let smoothable = value_scale.smoothing_codes().is_some();
+    let code_palette_rgba = code_palette(info.family, &value_scale);
 
     let site_id = super::summary::awips_site_id(product.wmo.as_ref().and_then(|w| w.awips_id.as_deref()));
     let metadata = metadata(pdb, info, &site_id, value_scale);
@@ -482,6 +591,8 @@ fn frame_from_product(product: &Level3Product) -> Result<RadarRaster, RasterErro
         max_range_km,
         levels,
         palette_rgba,
+        smoothable,
+        code_palette_rgba,
     })
 }
 

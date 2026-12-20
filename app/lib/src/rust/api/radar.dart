@@ -8,7 +8,7 @@ import 'annotation.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `levels_to_rgba`, `live_cache`, `load_live`, `read_frame_bytes`, `web_frames`
+// These functions are ignored because they are not marked as `pub`: `live_cache`, `load_live`, `read_frame_bytes`, `web_frames`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`
 
 /// Holds `bytes` in memory as `path` (a [`WEB_CACHE_PREFIX`] path), for
@@ -73,9 +73,10 @@ Future<RadarFrame> mockRadarFrame() =>
 /// For a grid (`grid` true) it is `cols` × `rows` square cells of `cell_km`,
 /// centred on the radar, row 0 the northernmost and column 0 the westernmost.
 ///
-/// The level (0–255) is stored in **R**; G = B = 0 and A = 255. `dart:ui`
-/// has no single-channel pixel format, and keeping A opaque means
-/// premultiplication can never alter the level.
+/// Each texel is [`RadarRaster::level_texels`]: the level (0–255) in **R**,
+/// its smoothing code in **G**, its kind in **B** (0 empty, 128 flag, 255
+/// value), and A = 255. Keeping A opaque means premultiplication can never
+/// alter the other channels.
 class RadarFrame {
   /// Radar identifier from the AWIPS ID (e.g. `TBW`), or `"UNKNOWN"`.
   final String siteId;
@@ -129,6 +130,12 @@ class RadarFrame {
   /// 256 straight-alpha RGBA entries, indexed by level.
   final Uint8List paletteRgba;
 
+  /// Whether the frame can be drawn smoothed (every product but HCA).
+  final bool smoothable;
+
+  /// 256 straight-alpha RGBA entries, indexed by smoothing code.
+  final Uint8List codePaletteRgba;
+
   const RadarFrame({
     required this.siteId,
     required this.siteLat,
@@ -147,6 +154,8 @@ class RadarFrame {
     required this.maxRangeKm,
     required this.radialBytes,
     required this.paletteRgba,
+    required this.smoothable,
+    required this.codePaletteRgba,
   });
 
   @override
@@ -167,7 +176,9 @@ class RadarFrame {
       cellKm.hashCode ^
       maxRangeKm.hashCode ^
       radialBytes.hashCode ^
-      paletteRgba.hashCode;
+      paletteRgba.hashCode ^
+      smoothable.hashCode ^
+      codePaletteRgba.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -190,5 +201,7 @@ class RadarFrame {
           cellKm == other.cellKm &&
           maxRangeKm == other.maxRangeKm &&
           radialBytes == other.radialBytes &&
-          paletteRgba == other.paletteRgba;
+          paletteRgba == other.paletteRgba &&
+          smoothable == other.smoothable &&
+          codePaletteRgba == other.codePaletteRgba;
 }

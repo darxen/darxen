@@ -235,6 +235,7 @@ class ProductToolbar extends StatelessWidget {
                     ),
                     TiltMenu(controller: controller),
                     if (hdControl) HdChip(controller: controller),
+                    SmoothChip(controller: controller),
                     const Storm3DButton(),
                     const StormLayersMenu(),
                     const AppMenu(),
@@ -448,6 +449,30 @@ class HdChip extends StatelessWidget {
   }
 }
 
+/// The tooltip of Smooth where the product can be smoothed.
+const smoothTooltip = 'Smooth: blend between bins for curved edges (M)';
+
+/// The Smooth switch: selected when on, disabled (saying why) for HCA.
+class SmoothChip extends StatelessWidget {
+  const SmoothChip({super.key, required this.controller});
+
+  final RadarSourceController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final reason = controller.smoothUnavailableReason;
+    return ProductChip(
+      key: const Key('smoothChip'),
+      label: 'Smooth',
+      selected: controller.smooth && reason == null,
+      enabled: reason == null,
+      tooltip: reason ?? smoothTooltip,
+      toggles: true,
+      onTap: controller.toggleSmooth,
+    );
+  }
+}
+
 /// `More ▾`: the dual-pol products, spectrum width and the whole-volume
 /// grids, grouped, each with a one-line description.
 class MoreProductsMenu extends StatelessWidget {
@@ -582,12 +607,13 @@ class TiltMenu extends StatelessWidget {
   }
 }
 
-/// The HD item of the compact [ProductMenu].
+/// The HD and Smooth items of the compact [ProductMenu].
 const _hdMenuItem = 'hd';
+const _smoothMenuItem = 'smooth';
 
 /// The compact layout's product dropdown: every family, quick products
-/// first, the unavailable ones disabled, and with [hdControl] an HD switch
-/// last.
+/// first, the unavailable ones disabled, then with [hdControl] an HD switch
+/// and the Smooth switch.
 class ProductMenu extends StatelessWidget {
   const ProductMenu({
     super.key,
@@ -606,12 +632,14 @@ class ProductMenu extends StatelessWidget {
       for (final (_, families) in moreProductGroups) ...families,
     ];
     final hdReason = controller.hdUnavailableReason;
+    final smoothReason = controller.smoothUnavailableReason;
     return PopupMenuButton<Object>(
       key: const Key('productMenu'),
       tooltip: 'Product (1–8)',
       onSelected: (item) => switch (item) {
         Family family => controller.selectProduct(family),
         _hdMenuItem => controller.toggleHd(),
+        _smoothMenuItem => controller.toggleSmooth(),
         _ => null,
       },
       itemBuilder: (context) => [
@@ -639,6 +667,21 @@ class ProductMenu extends StatelessWidget {
             ),
           ),
         ],
+        const PopupMenuDivider(),
+        CheckedPopupMenuItem<Object>(
+          key: const Key('smoothMenuItem'),
+          value: _smoothMenuItem,
+          checked: controller.smooth && smoothReason == null,
+          enabled: smoothReason == null,
+          child: ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Smooth'),
+            subtitle: Text(
+              smoothReason ?? 'Blend between bins for curved edges',
+            ),
+          ),
+        ),
       ],
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
@@ -657,8 +700,8 @@ class ProductMenu extends StatelessWidget {
 /// Product keys for everything below it (events bubble up from the focused
 /// widget): `1`–`8` the families in [Family] order (Reflectivity, Velocity,
 /// Storm-relative, Spectrum width, ZDR, CC, KDP, HCA), PageUp / PageDown the
-/// next tilt up / down, `` ` `` the previous product, and with [hdControl]
-/// `H` the HD switch.
+/// next tilt up / down, `` ` `` the previous product, `M` the Smooth switch
+/// (`S` is sites), and with [hdControl] `H` the HD switch.
 class ProductShortcuts extends StatelessWidget {
   const ProductShortcuts({
     super.key,
@@ -704,6 +747,10 @@ class ProductShortcuts extends StatelessWidget {
           controller.previousProduct();
         } else if (hdControl && key == LogicalKeyboardKey.keyH) {
           if (controller.hdUnavailableReason == null) controller.toggleHd();
+        } else if (key == LogicalKeyboardKey.keyM) {
+          if (controller.smoothUnavailableReason == null) {
+            controller.toggleSmooth();
+          }
         } else {
           return KeyEventResult.ignored;
         }

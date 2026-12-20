@@ -670,6 +670,7 @@ class RadarLoopView extends StatefulWidget {
     this.warm,
     this.onFrame,
     this.showSweep = true,
+    this.smooth = false,
     this.showControls = true,
   });
 
@@ -690,6 +691,9 @@ class RadarLoopView extends StatefulWidget {
   /// `false` clears the radar layer (the map stays), hides the product line
   /// and legend, and empties the loop bar's timeline.
   final bool showSweep;
+
+  /// Draws the radar smoothed (see [RadarView.smooth]).
+  final bool smooth;
 
   /// Replaces the files' site id (live sources know theirs).
   final String? Function()? siteIcao;
@@ -787,6 +791,7 @@ class RadarLoopViewState extends State<RadarLoopView> {
                       sweeps: sweeps,
                       onFrame: widget.onFrame,
                       showSweep: widget.showSweep,
+                      smooth: widget.smooth,
                       siteIcao: widget.siteIcao?.call(),
                       bottomRight:
                           widget.bottomRight?.call(player) ??

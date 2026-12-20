@@ -70,16 +70,20 @@ struct ViewUniform {
     cols: f32,
     rows: f32,
     cell_km: f32,
+    /// 1 to draw smoothed (the frame can be and the options ask).
+    smooth: f32,
+    _pad: [f32; 3],
 }
 
 impl ViewUniform {
     /// The uniform for `sweep` drawn with `geometry`.
-    fn new(geometry: &Geometry, width: u32, height: u32, sweep: &PreparedSweep) -> Self {
+    fn new(geometry: &Geometry, width: u32, height: u32, sweep: &PreparedSweep, smooth: bool) -> Self {
         let mut view = ViewUniform {
             origin: [geometry.origin.x_px, geometry.origin.y_px],
             viewport: [width as f32, height as f32],
             px_per_km: geometry.px_per_km,
             max_range_km: sweep.max_range_km,
+            smooth: if smooth && sweep.smoothable { 1.0 } else { 0.0 },
             ..Zeroable::zeroed()
         };
         match sweep.geometry {
@@ -329,10 +333,12 @@ impl Renderer {
     pub fn prepare_sweep(&self, raster: &RadarRaster) -> PreparedSweep {
         let (width, height) = raster.geometry.texture_size();
         let radials = self
-            .texture("radials", width, height, wgpu::TextureFormat::R8Unorm, &raster.levels)
+            .texture("radials", width, height, wgpu::TextureFormat::Rgba8Unorm, &raster.level_texels())
             .create_view(&Default::default());
+        // Row 0 by level, row 1 by smoothing code.
+        let palettes = [raster.palette_rgba.as_slice(), &raster.code_palette_rgba].concat();
         let palette = self
-            .texture("palette", 256, 1, wgpu::TextureFormat::Rgba8Unorm, &raster.palette_rgba)
+            .texture("palette", 256, 2, wgpu::TextureFormat::Rgba8Unorm, &palettes)
             .create_view(&Default::default());
         let bind_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("radar"),
@@ -349,6 +355,7 @@ impl Renderer {
             site_lon: raster.site_lon,
             max_range_km: raster.max_range_km,
             geometry: raster.geometry,
+            smoothable: raster.smoothable,
             radials,
             palette,
             bind_group,
@@ -470,7 +477,7 @@ impl Renderer {
         self.queue.write_buffer(
             &self.view_buffer,
             0,
-            bytemuck::bytes_of(&ViewUniform::new(&geometry, width, height, sweep)),
+            bytemuck::bytes_of(&ViewUniform::new(&geometry, width, height, sweep, options.smooth)),
         );
         // Held for the frame: the pass draws from the cached dashed buffers.
         let mut dash_cache = site.filter(|s| s.has_dashed()).map(|s| s.lock_dashed());
@@ -760,15 +767,17 @@ impl Renderer {
     }
 }
 
-/// A frame's level (`R8Unorm`, [`SweepGeometry::texture_size`]) and
-/// palette (`256 × 1` `Rgba8Unorm`) textures, uploaded by
-/// [`Renderer::prepare_sweep`]. Only usable with that renderer.
+/// A frame's level texture ([`RadarRaster::level_texels`] as `Rgba8Unorm`,
+/// [`SweepGeometry::texture_size`]) and palette (`256 × 2` `Rgba8Unorm`: by
+/// level, then by smoothing code), uploaded by [`Renderer::prepare_sweep`].
+/// Only usable with that renderer.
 pub struct PreparedSweep {
     renderer_id: u64,
     site_lat: f64,
     site_lon: f64,
     max_range_km: f32,
     geometry: SweepGeometry,
+    smoothable: bool,
     radials: wgpu::TextureView,
     palette: wgpu::TextureView,
     /// View uniform + both textures, for the radar pipeline.
@@ -796,12 +805,12 @@ impl PreparedSweep {
         self.geometry
     }
 
-    /// The `R8Unorm` level texture.
+    /// The `Rgba8Unorm` level texture: level, smoothing code, kind.
     pub fn radial_texture(&self) -> &wgpu::TextureView {
         &self.radials
     }
 
-    /// The `256 × 1` palette texture.
+    /// The `256 × 2` palette texture: by level, then by smoothing code.
     pub fn palette_texture(&self) -> &wgpu::TextureView {
         &self.palette
     }

@@ -3870,8 +3870,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   RadarFrame dco_decode_radar_frame(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 17)
-      throw Exception('unexpected arr length: expect 17 but see ${arr.length}');
+    if (arr.length != 19)
+      throw Exception('unexpected arr length: expect 19 but see ${arr.length}');
     return RadarFrame(
       siteId: dco_decode_String(arr[0]),
       siteLat: dco_decode_f_64(arr[1]),
@@ -3890,6 +3890,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       maxRangeKm: dco_decode_f_32(arr[14]),
       radialBytes: dco_decode_list_prim_u_8_strict(arr[15]),
       paletteRgba: dco_decode_list_prim_u_8_strict(arr[16]),
+      smoothable: dco_decode_bool(arr[17]),
+      codePaletteRgba: dco_decode_list_prim_u_8_strict(arr[18]),
     );
   }
 
@@ -5726,6 +5728,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_maxRangeKm = sse_decode_f_32(deserializer);
     var var_radialBytes = sse_decode_list_prim_u_8_strict(deserializer);
     var var_paletteRgba = sse_decode_list_prim_u_8_strict(deserializer);
+    var var_smoothable = sse_decode_bool(deserializer);
+    var var_codePaletteRgba = sse_decode_list_prim_u_8_strict(deserializer);
     return RadarFrame(
       siteId: var_siteId,
       siteLat: var_siteLat,
@@ -5744,6 +5748,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       maxRangeKm: var_maxRangeKm,
       radialBytes: var_radialBytes,
       paletteRgba: var_paletteRgba,
+      smoothable: var_smoothable,
+      codePaletteRgba: var_codePaletteRgba,
     );
   }
 
@@ -7583,6 +7589,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_f_32(self.maxRangeKm, serializer);
     sse_encode_list_prim_u_8_strict(self.radialBytes, serializer);
     sse_encode_list_prim_u_8_strict(self.paletteRgba, serializer);
+    sse_encode_bool(self.smoothable, serializer);
+    sse_encode_list_prim_u_8_strict(self.codePaletteRgba, serializer);
   }
 
   @protected

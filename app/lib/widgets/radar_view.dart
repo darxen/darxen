@@ -46,6 +46,7 @@ class RadarView extends StatefulWidget {
     this.onCities,
     this.sweeps,
     this.showSweep = true,
+    this.smooth = false,
     this.mapCenter,
     this.location,
   });
@@ -64,6 +65,12 @@ class RadarView extends StatefulWidget {
   /// `false` skips the radar layer: the map, sites and view stay as they
   /// are (the sweep is still loaded, for its site and range).
   final bool showSweep;
+
+  /// Colours each pixel from the value interpolated between the four
+  /// nearest bins, so echo edges and colour bands are smooth curves; frames
+  /// that can't be smoothed (HCA's classes) draw as measured. Toggling only
+  /// changes a uniform.
+  final bool smooth;
   final List<OverlayStyle> overlays;
   final CityStyle? cities;
 
@@ -389,7 +396,12 @@ class _RadarViewState extends State<RadarView> {
         // cleared, so the map layers' elements above it are kept.
         CustomPaint(
           painter: widget.showSweep && sweep != null
-              ? RadarPainter(sweep, view: widget.view, viewRangeKm: maxRangeKm)
+              ? RadarPainter(
+                  sweep,
+                  view: widget.view,
+                  viewRangeKm: maxRangeKm,
+                  smooth: widget.smooth,
+                )
               : null,
           size: Size.infinite,
         ),
@@ -614,6 +626,7 @@ class RadarSweepResource {
     this.shader,
     this.radialImage,
     this.paletteImage,
+    this.codePaletteImage,
   ) : _origin = shader.getUniformVec2('u_origin'),
       _pxPerKm = shader.getUniformFloat('u_px_per_km'),
       _maxRangeKm = shader.getUniformFloat('u_max_range_km'),
@@ -622,7 +635,8 @@ class RadarSweepResource {
       _grid = shader.getUniformFloat('u_grid'),
       _cols = shader.getUniformFloat('u_cols'),
       _rows = shader.getUniformFloat('u_rows'),
-      _cellKm = shader.getUniformFloat('u_cell_km') {
+      _cellKm = shader.getUniformFloat('u_cell_km'),
+      _smooth = shader.getUniformFloat('u_smooth') {
     // Only the view uniforms change between paints.
     _maxRangeKm.set(frame.maxRangeKm);
     _numRadials.set(frame.numRadials.toDouble());
@@ -631,11 +645,13 @@ class RadarSweepResource {
     _cols.set(frame.cols.toDouble());
     _rows.set(frame.rows.toDouble());
     _cellKm.set(frame.cellKm);
+    _smooth.set(0);
     // By index, in `radar.frag`'s order: the web has no named samplers
     // (`getImageSampler` throws there).
     shader
       ..setImageSampler(0, radialImage) // u_radial_texture
-      ..setImageSampler(1, paletteImage); // u_palette_texture
+      ..setImageSampler(1, paletteImage) // u_palette_texture
+      ..setImageSampler(2, codePaletteImage); // u_code_palette_texture
     liveCount++;
   }
 
@@ -647,6 +663,9 @@ class RadarSweepResource {
   final ui.Image radialImage;
   final ui.Image paletteImage;
 
+  /// The palette by smoothing code, split like [paletteImage].
+  final ui.Image codePaletteImage;
+
   final ui.UniformVec2Slot _origin;
   final ui.UniformFloatSlot _pxPerKm;
   final ui.UniformFloatSlot _maxRangeKm;
@@ -656,11 +675,14 @@ class RadarSweepResource {
   final ui.UniformFloatSlot _cols;
   final ui.UniformFloatSlot _rows;
   final ui.UniformFloatSlot _cellKm;
+  final ui.UniformFloatSlot _smooth;
 
-  /// Sets the view uniforms from the shared km ↔ screen mapping.
-  void bindGeometry(RadarGeometry geometry) {
+  /// Sets the view uniforms from the shared km ↔ screen mapping, and
+  /// whether to draw smoothed (only where [frame] can be).
+  void bindGeometry(RadarGeometry geometry, {bool smooth = false}) {
     _origin.set(geometry.origin.dx, geometry.origin.dy);
     _pxPerKm.set(geometry.pxPerKm);
+    _smooth.set(smooth && frame.smoothable ? 1 : 0);
   }
 
   /// Uploads [frame]'s textures and binds a new shader instance. On failure,
@@ -670,25 +692,38 @@ class RadarSweepResource {
     final (
       radialImage,
       paletteImage,
+      codePaletteImage,
     ) = await (
       imageFromRgba(frame.radialBytes, frame.textureWidth, frame.textureHeight),
       imageFromRgba(_splitPalette(frame.paletteRgba), 256, 2),
+      imageFromRgba(_splitPalette(frame.codePaletteRgba), 256, 2),
     ).wait.onError<
-      ParallelWaitError<(ui.Image?, ui.Image?), (AsyncError?, AsyncError?)>
+      ParallelWaitError<
+        (ui.Image?, ui.Image?, ui.Image?),
+        (AsyncError?, AsyncError?, AsyncError?)
+      >
     >((e, _) {
       e.values.$1?.dispose();
       e.values.$2?.dispose();
-      final first = e.errors.$1 ?? e.errors.$2!;
+      e.values.$3?.dispose();
+      final first = e.errors.$1 ?? e.errors.$2 ?? e.errors.$3!;
       Error.throwWithStackTrace(first.error, first.stackTrace);
     });
     ui.FragmentShader? shader;
     try {
       shader = program.fragmentShader();
-      return RadarSweepResource._(frame, shader, radialImage, paletteImage);
+      return RadarSweepResource._(
+        frame,
+        shader,
+        radialImage,
+        paletteImage,
+        codePaletteImage,
+      );
     } catch (_) {
       shader?.dispose();
       radialImage.dispose();
       paletteImage.dispose();
+      codePaletteImage.dispose();
       rethrow;
     }
   }
@@ -697,6 +732,7 @@ class RadarSweepResource {
     shader.dispose();
     radialImage.dispose();
     paletteImage.dispose();
+    codePaletteImage.dispose();
     liveCount--;
   }
 
@@ -752,9 +788,13 @@ class RadarSweepResource {
 /// of the range circle; all polar math is in the shader, so radials stay
 /// sharp at any zoom.
 class RadarPainter extends CustomPainter {
-  RadarPainter(this.sweep, {this.view, double? viewRangeKm})
-    : viewRangeKm = viewRangeKm ?? sweep.frame.maxRangeKm,
-      super(repaint: view);
+  RadarPainter(
+    this.sweep, {
+    this.view,
+    double? viewRangeKm,
+    this.smooth = false,
+  }) : viewRangeKm = viewRangeKm ?? sweep.frame.maxRangeKm,
+       super(repaint: view);
 
   final RadarSweepResource sweep;
   final ValueListenable<Matrix4>? view;
@@ -762,6 +802,9 @@ class RadarPainter extends CustomPainter {
   /// The range the view's scale is measured against (see
   /// [RadarView.viewRangeKm]); the sweep still ends at its own range.
   final double viewRangeKm;
+
+  /// Draws smoothed where the frame can be (see [RadarView.smooth]).
+  final bool smooth;
 
   /// Paint calls so far, for tests that check which layers repaint.
   @visibleForTesting
@@ -780,7 +823,7 @@ class RadarPainter extends CustomPainter {
       ),
     );
     if (area.width <= 0 || area.height <= 0) return;
-    sweep.bindGeometry(geometry);
+    sweep.bindGeometry(geometry, smooth: smooth);
     canvas.drawRect(area, Paint()..shader = sweep.shader);
   }
 
@@ -788,5 +831,6 @@ class RadarPainter extends CustomPainter {
   bool shouldRepaint(RadarPainter oldDelegate) =>
       !identical(oldDelegate.sweep, sweep) ||
       oldDelegate.view != view ||
-      oldDelegate.viewRangeKm != viewRangeKm;
+      oldDelegate.viewRangeKm != viewRangeKm ||
+      oldDelegate.smooth != smooth;
 }

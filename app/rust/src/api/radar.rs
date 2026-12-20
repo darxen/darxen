@@ -87,9 +87,10 @@ pub(crate) fn live_cache() -> Arc<RadarCache<AnyRemote>> {
 /// For a grid (`grid` true) it is `cols` × `rows` square cells of `cell_km`,
 /// centred on the radar, row 0 the northernmost and column 0 the westernmost.
 ///
-/// The level (0–255) is stored in **R**; G = B = 0 and A = 255. `dart:ui`
-/// has no single-channel pixel format, and keeping A opaque means
-/// premultiplication can never alter the level.
+/// Each texel is [`RadarRaster::level_texels`]: the level (0–255) in **R**,
+/// its smoothing code in **G**, its kind in **B** (0 empty, 128 flag, 255
+/// value), and A = 255. Keeping A opaque means premultiplication can never
+/// alter the other channels.
 pub struct RadarFrame {
     /// Radar identifier from the AWIPS ID (e.g. `TBW`), or `"UNKNOWN"`.
     pub site_id: String,
@@ -127,6 +128,10 @@ pub struct RadarFrame {
     pub radial_bytes: Vec<u8>,
     /// 256 straight-alpha RGBA entries, indexed by level.
     pub palette_rgba: Vec<u8>,
+    /// Whether the frame can be drawn smoothed (every product but HCA).
+    pub smoothable: bool,
+    /// 256 straight-alpha RGBA entries, indexed by smoothing code.
+    pub code_palette_rgba: Vec<u8>,
 }
 
 /// Called once by `RustLib.init()`: installs FRB's default panic/backtrace
@@ -226,7 +231,7 @@ impl From<RadarRaster> for RadarFrame {
     fn from(r: RadarRaster) -> Self {
         let (texture_width, texture_height) = r.geometry.texture_size();
         let mut frame = RadarFrame {
-            radial_bytes: levels_to_rgba(&r.levels),
+            radial_bytes: r.level_texels(),
             info: FrameInfo::from(&r.metadata),
             site_id: r.site_id,
             site_lat: r.site_lat,
@@ -243,6 +248,8 @@ impl From<RadarRaster> for RadarFrame {
             cell_km: 0.0,
             max_range_km: r.max_range_km,
             palette_rgba: r.palette_rgba,
+            smoothable: r.smoothable,
+            code_palette_rgba: r.code_palette_rgba,
         };
         match r.geometry {
             SweepGeometry::Polar { num_radials, num_bins, first_bin_km, bin_size_km } => {
@@ -255,16 +262,6 @@ impl From<RadarRaster> for RadarFrame {
         }
         frame
     }
-}
-
-/// Level in R, A opaque: `dart:ui` has no single-channel pixel format.
-fn levels_to_rgba(levels: &[u8]) -> Vec<u8> {
-    let mut rgba = vec![0u8; levels.len() * 4];
-    for (px, &level) in rgba.as_chunks_mut::<4>().0.iter_mut().zip(levels) {
-        px[0] = level;
-        px[3] = 0xFF;
-    }
-    rgba
 }
 
 #[cfg(test)]
@@ -293,8 +290,14 @@ mod tests {
         assert_eq!(frame.max_range_km, 460.0);
         assert_eq!(frame.info.volume_scan_epoch, 1_663_526_912); // 2022-09-18T18:48:32Z
         assert_eq!(frame.radial_bytes.len(), 360 * 460 * 4);
-        assert!(frame.radial_bytes.as_chunks::<4>().0.iter().all(|p| p[1] == 0 && p[2] == 0 && p[3] == 255));
+        // G and B carry the smoothing code and kind: 0 for an empty level,
+        // a code for a value.
+        assert!(frame.radial_bytes.as_chunks::<4>().0.iter().all(|p| p[3] == 255));
+        assert!(frame.radial_bytes.as_chunks::<4>().0.iter().all(|p| p[0] > 1 || p[1] == 0 && p[2] == 0));
+        assert!(frame.radial_bytes.as_chunks::<4>().0.iter().any(|p| p[1] > 0 && p[2] == 255));
         assert_eq!(frame.palette_rgba.len(), 1024);
+        assert!(frame.smoothable);
+        assert_eq!(frame.code_palette_rgba.len(), 1024);
 
         // Every grid row must equal the source radial that covers its centre azimuth.
         let product = radar::parse(&std::fs::read(fixture("p94r0-sample.sn")).unwrap()).unwrap();

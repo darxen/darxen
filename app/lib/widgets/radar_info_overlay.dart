@@ -289,6 +289,7 @@ class AnnotatedRadarViewport extends StatefulWidget {
     this.localZone = systemZoneAt,
     this.onFrame,
     this.showSweep = true,
+    this.smooth = false,
     this.loop = const [],
   });
 
@@ -303,6 +304,9 @@ class AnnotatedRadarViewport extends StatefulWidget {
   /// `false` draws the map only, with the overlay cleared
   /// ([RadarInfoOverlay.cleared]).
   final bool showSweep;
+
+  /// Draws the radar smoothed (see [RadarView.smooth]).
+  final bool smooth;
   final ValueListenable<AnnotationConfig> config;
 
   /// Each frame as it is drawn (see `RadarView.onFrame`).
@@ -366,6 +370,7 @@ class _AnnotatedRadarViewportState extends State<AnnotatedRadarViewport> {
           filePath: widget.filePath,
           sweeps: widget.sweeps,
           showSweep: widget.showSweep,
+          smooth: widget.smooth,
           onWarningSummary: (summary) {
             if (mounted && summary != _warnings)
               setState(() => _warnings = summary);

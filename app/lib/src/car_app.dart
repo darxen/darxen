@@ -62,8 +62,8 @@ const carZoomStep = 1.4;
 /// got since (the two engines share preferences, not listeners).
 const carRecheckEvery = Duration(seconds: 2);
 
-/// How often the car display reads the phone app's HD switch again (the
-/// car has none of its own: `HdPolicy.car`).
+/// How often the car display reads the phone app's HD and Smooth switches
+/// again (the car has neither of its own: `HdPolicy.car`).
 const carHdCheckEvery = Duration(seconds: 30);
 
 /// How far the car moves from where the driver picked a radar by hand
@@ -155,7 +155,7 @@ class CarController extends ChangeNotifier {
   /// screen): look again at once.
   AppLifecycleListener? _lifecycle;
 
-  /// Follows the phone app's HD switch ([carHdCheckEvery]).
+  /// Follows the phone app's HD and Smooth switches ([carHdCheckEvery]).
   Timer? _hdTimer;
 
   void _setMessage(String? message) {
@@ -179,12 +179,13 @@ class CarController extends ChangeNotifier {
       onResume: () {
         unawaited(recheck());
         unawaited(startup.followSavedHd());
+        unawaited(startup.followSavedSmooth());
       },
     );
-    _hdTimer = Timer.periodic(
-      carHdCheckEvery,
-      (_) => unawaited(startup.followSavedHd()),
-    );
+    _hdTimer = Timer.periodic(carHdCheckEvery, (_) {
+      unawaited(startup.followSavedHd());
+      unawaited(startup.followSavedSmooth());
+    });
     await startup.start();
     if (_disposed) return;
     _watchSources();

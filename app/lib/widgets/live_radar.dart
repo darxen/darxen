@@ -250,6 +250,7 @@ class LiveRadarViewport extends StatelessWidget {
       config: config,
       warm: sourceController?.warm,
       showSweep: !(sourceController?.radarCleared ?? false),
+      smooth: sourceController?.smooth ?? false,
       onFrame: sourceController == null && onFrame == null
           ? null
           : (frame) {

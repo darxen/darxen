@@ -53,6 +53,10 @@ RadarFrame mockFrame({int scanEpoch = 0}) => RadarFrame(
   paletteRgba: Uint8List.fromList([
     for (var l = 0; l < 256; l++) ...[l, 0, 0, l < 2 ? 0 : 255],
   ]),
+  smoothable: true,
+  codePaletteRgba: Uint8List.fromList([
+    for (var c = 0; c < 256; c++) ...[c, 0, 0, c < 1 ? 0 : 255],
+  ]),
 );
 
 const baseConfig = AnnotationConfig(

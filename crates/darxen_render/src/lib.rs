@@ -215,7 +215,7 @@ impl Geometry {
     }
 }
 
-/// Frame size, view and background.
+/// Frame size, view, background and smoothing.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FrameOptions {
     pub width: u32,
@@ -223,6 +223,11 @@ pub struct FrameOptions {
     pub view: View,
     /// Straight-alpha RGBA cleared behind everything.
     pub background: [u8; 4],
+    /// Colours each pixel from the value interpolated between the four
+    /// nearest bins (see `radar.wgsl`). Frames that can't be smoothed
+    /// ([`RadarRaster::smoothable`](darxen_core::radar::RadarRaster)) draw
+    /// as measured.
+    pub smooth: bool,
 }
 
 /// The app's background colour, `#101418`.
@@ -231,7 +236,12 @@ pub const DEFAULT_BACKGROUND: [u8; 4] = [0x10, 0x14, 0x18, 0xFF];
 impl FrameOptions {
     /// A `width × height` frame of the whole sweep on the app's background.
     pub fn new(width: u32, height: u32) -> Self {
-        FrameOptions { width, height, view: View::default(), background: DEFAULT_BACKGROUND }
+        FrameOptions { width, height, view: View::default(), background: DEFAULT_BACKGROUND, smooth: false }
+    }
+
+    /// Smoothed, or not.
+    pub fn with_smooth(self, smooth: bool) -> Self {
+        FrameOptions { smooth, ..self }
     }
 
     /// With `view` instead of the full-range view.

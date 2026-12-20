@@ -81,6 +81,7 @@ class AppPrefs {
   static const _desktopUpdates = 'v1.desktopUpdates';
   static const _updateNoticeShown = 'v1.updateNoticeShown';
   static const _hd = 'v1.hd';
+  static const _smooth = 'v1.smooth';
   static const _storm3dMode = 'v1.storm3dMode';
   static const _storm3dHeight = 'v1.storm3dHeight';
 
@@ -94,6 +95,7 @@ class AppPrefs {
   bool _updates = true;
   String? _noticeShown;
   bool? _hdValue;
+  bool _smoothValue = false;
   String? _storm3dModeValue;
   double? _storm3dHeightValue;
 
@@ -121,6 +123,10 @@ class AppPrefs {
   /// The HD switch as last set: `null` until the user sets it (then the
   /// platform's default holds, `HdPolicy.defaultOn`).
   bool? get hd => _hdValue;
+
+  /// The Smooth switch: off until turned on, on every platform, so the
+  /// bins show as the radar measured them.
+  bool get smooth => _smoothValue;
 
   /// Reads every key.
   Future<void> load() async {
@@ -164,6 +170,7 @@ class AppPrefs {
       'false' => false,
       _ => null,
     };
+    _smoothValue = await read(_smooth) == 'true';
     _storm3dModeValue = await read(_storm3dMode);
     _storm3dHeightValue = double.tryParse(await read(_storm3dHeight) ?? '');
   }
@@ -278,6 +285,20 @@ class AppPrefs {
       'false' => false,
       _ => null,
     };
+  }
+
+  /// Reads [smooth] again (another engine sharing the preferences, the
+  /// phone app, may have changed it).
+  Future<bool> reloadSmooth() async {
+    try {
+      _smoothValue = await store.getString(_smooth) == 'true';
+    } catch (_) {}
+    return _smoothValue;
+  }
+
+  Future<void> setSmooth(bool on) async {
+    _smoothValue = on;
+    await _write(_smooth, on ? 'true' : 'false');
   }
 
   Future<void> setHd(bool on) async {
