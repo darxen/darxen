@@ -42,6 +42,7 @@
 #[cfg(not(target_arch = "wasm32"))]
 pub mod archive;
 mod cache;
+pub mod level2;
 pub mod listing;
 mod monitor;
 #[cfg(not(target_arch = "wasm32"))]

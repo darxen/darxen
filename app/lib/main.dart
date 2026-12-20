@@ -96,8 +96,8 @@ Future<void> main() async {
   // The RPG's storm cells, tracks, hail, mesocyclones and TVSs: off until
   // `K` or the toolbar's storm menu shows them (four more watches).
   final storms = StormLayer();
-  // The 3D view of the echo tops: off until `D` or the toolbar's button
-  // (one more watch).
+  // The 3D view of the echo tops or the Level II reflectivity: off until
+  // `D` or the toolbar's button (one more watch, or the newest volume).
   final storm3d = Storm3DLayer();
   // The desktop app's own updates (Linux and Windows installs only): the
   // first check a minute in, then every 12 hours.
@@ -381,6 +381,13 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
   void _followSources() {
     final sources = startup.sources;
     if (identical(sources, _followed)) return;
+    // The preferences are read by the time the sources exist.
+    final storm3d = widget.storm3d;
+    if (sources != null && _followed == null && storm3d != null) {
+      storm3d
+        ..restoreMode(startup.prefs.storm3dMode)
+        ..onMode = (mode) => unawaited(startup.prefs.setStorm3dMode(mode.name));
+    }
     _followed?.removeListener(_onSelectedSite);
     _followed = sources?..addListener(_onSelectedSite);
     sources?.setForeground(_foreground);

@@ -1,0 +1,208 @@
+//! The 3D view's reflectivity volume: finding a site's newest Level II
+//! volume in the AWS bucket, and resampling one into a grid the shader can
+//! sample ([`VolumeGridDto`]).
+//!
+//! The app makes the requests itself (its HTTP client, on every platform):
+//! these build the URLs, read the listings and decode the bytes.
+
+use darxen_core::{
+    level2,
+    radar::{palette::value_color, ProductFamily},
+    volume::{self, VolumeGrid},
+};
+use darxen_fetch::{
+    chrono::{TimeZone, Utc},
+    level2::{newest, newest_list_urls, object_url, LEVEL2_BASE},
+};
+
+/// One volume in the bucket.
+pub struct Level2VolumeKey {
+    /// The object key, which [`level2_list_urls`] takes back as `after`.
+    pub key: String,
+    pub url: String,
+    /// The volume's start, Unix seconds.
+    pub scan_epoch: i64,
+    pub size_bytes: u64,
+}
+
+fn base_or_default(base: Option<String>) -> String {
+    base.filter(|b| !b.trim().is_empty()).unwrap_or_else(|| LEVEL2_BASE.to_owned())
+}
+
+/// The listings that find `site`'s newest volume at `now_epoch`, in order:
+/// today's after `after` (the newest key known), then yesterday's, which
+/// the app reads only when today's has no volume. `base` overrides the
+/// bucket (a local test server).
+#[flutter_rust_bridge::frb(sync)]
+pub fn level2_list_urls(site: String, now_epoch: i64, after: Option<String>, base: Option<String>) -> Vec<String> {
+    let now = Utc.timestamp_opt(now_epoch, 0).single().unwrap_or_else(Utc::now);
+    newest_list_urls(&base_or_default(base), &site, now, after.as_deref())
+}
+
+/// The newest of `site`'s volumes in a listing that started by
+/// `now_epoch`, or `None` when it has none.
+#[flutter_rust_bridge::frb(sync)]
+pub fn level2_newest(
+    xml: String,
+    site: String,
+    now_epoch: i64,
+    base: Option<String>,
+) -> Result<Option<Level2VolumeKey>, String> {
+    let now = Utc.timestamp_opt(now_epoch, 0).single().unwrap_or_else(Utc::now);
+    let key = newest(&xml, &site, now).map_err(|e| e.to_string())?;
+    Ok(key.map(|k| Level2VolumeKey {
+        url: object_url(&base_or_default(base), &k.key),
+        scan_epoch: k.time.timestamp(),
+        size_bytes: k.size_bytes,
+        key: k.key,
+    }))
+}
+
+/// Heights per atlas pixel: R, G and B (alpha stays 255, so
+/// premultiplication can't alter the codes).
+pub const LEVELS_PER_TEXEL: u32 = 3;
+
+/// A volume's reflectivity grid as one texture.
+///
+/// The grid is `side × side` columns of `cell_km`, centred on the radar,
+/// `levels` cells of `level_km` up. Level `k` is slice `k / 3`, channel
+/// `k % 3` (R, G, B); slice `s` is the atlas tile at column `s % atlas_cols`,
+/// row `s / atlas_cols`, each tile `side × side` pixels with row 0 the
+/// northernmost and column 0 the westernmost. Cells hold Level II codes
+/// (`dBZ = (code − 66) / 2`, 0 empty).
+pub struct VolumeGridDto {
+    pub site: String,
+    /// The volume's start, Unix seconds.
+    pub scan_epoch: i64,
+    pub vcp: Option<u16>,
+    pub side: u32,
+    pub levels: u32,
+    pub cell_km: f32,
+    pub level_km: f32,
+    pub atlas_cols: u32,
+    pub atlas_rows: u32,
+    pub atlas_width: u32,
+    pub atlas_height: u32,
+    /// `atlas_width × atlas_height × 4` bytes.
+    pub atlas_rgba: Vec<u8>,
+    /// 256 × 2 RGBA, by code: row 0 the colour, row 1 its alpha in R (both
+    /// rows opaque, as the radar's palette textures).
+    pub palette_rgba: Vec<u8>,
+    /// The tilts used, degrees, lowest first.
+    pub tilts_deg: Vec<f32>,
+    /// One above the highest level holding echo.
+    pub echo_levels: u32,
+    pub max_dbz: Option<f32>,
+}
+
+/// Decodes a Level II volume and resamples its reflectivity.
+pub fn build_volume_grid(bytes: Vec<u8>) -> Result<VolumeGridDto, String> {
+    let volume = level2::decode(&bytes).map_err(|e| e.to_string())?;
+    drop(bytes);
+    let grid = VolumeGrid::from_volume(&volume);
+    Ok(grid_dto(&volume, &grid))
+}
+
+fn grid_dto(volume: &level2::Level2Volume, grid: &VolumeGrid) -> VolumeGridDto {
+    let side = grid.side as u32;
+    let slices = (grid.levels as u32).div_ceil(LEVELS_PER_TEXEL);
+    let atlas_cols = slices.min(5);
+    let atlas_rows = slices.div_ceil(atlas_cols);
+    let (width, height) = (atlas_cols * side, atlas_rows * side);
+    let mut rgba = vec![0u8; (width * height * 4) as usize];
+    for px in rgba.as_chunks_mut::<4>().0 {
+        px[3] = 0xFF;
+    }
+    let plane = grid.side * grid.side;
+    for level in 0..grid.levels {
+        let slice = level as u32 / LEVELS_PER_TEXEL;
+        let channel = (level as u32 % LEVELS_PER_TEXEL) as usize;
+        let (x0, y0) = ((slice % atlas_cols) * side, (slice / atlas_cols) * side);
+        let codes = &grid.codes[level * plane..(level + 1) * plane];
+        for row in 0..side {
+            let src = &codes[(row * side) as usize..((row + 1) * side) as usize];
+            let dst = (((y0 + row) * width + x0) * 4) as usize;
+            for (col, &code) in src.iter().enumerate() {
+                rgba[dst + col * 4 + channel] = code;
+            }
+        }
+    }
+    VolumeGridDto {
+        site: volume.site.clone(),
+        scan_epoch: volume.start_ms.div_euclid(1000),
+        vcp: volume.vcp,
+        side,
+        levels: grid.levels as u32,
+        cell_km: volume::CELL_KM,
+        level_km: volume::LEVEL_KM,
+        atlas_cols,
+        atlas_rows,
+        atlas_width: width,
+        atlas_height: height,
+        atlas_rgba: rgba,
+        palette_rgba: palette(),
+        tilts_deg: grid.tilts_deg.clone(),
+        echo_levels: grid.echo_levels as u32,
+        max_dbz: grid.max_dbz,
+    }
+}
+
+/// The reflectivity colours by code, split as [`VolumeGridDto::palette_rgba`].
+fn palette() -> Vec<u8> {
+    let mut out = vec![0u8; 256 * 2 * 4];
+    for code in 0..=255u8 {
+        let [r, g, b, a] = volume::dbz_of(code).map_or([0; 4], |dbz| value_color(ProductFamily::Reflectivity, dbz));
+        let i = usize::from(code) * 4;
+        out[i..i + 4].copy_from_slice(&[r, g, b, 0xFF]);
+        let j = (256 + usize::from(code)) * 4;
+        out[j..j + 4].copy_from_slice(&[a, 0, 0, 0xFF]);
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn listing_round_trip() {
+        let urls = level2_list_urls("KTBW".into(), 1_664_395_080, None, None);
+        assert_eq!(urls.len(), 2);
+        assert!(urls[0].contains("prefix=2022%2F09%2F28%2FKTBW%2F"), "{}", urls[0]);
+        let xml = "<ListBucketResult><Contents><Key>2022/09/28/KTBW/KTBW20220928_190142_V06</Key>\
+                   <Size>18626346</Size></Contents></ListBucketResult>";
+        let key = level2_newest(xml.into(), "KTBW".into(), 1_664_395_080, None).unwrap().unwrap();
+        assert_eq!(key.scan_epoch, 1_664_391_702);
+        assert_eq!(key.url, "https://unidata-nexrad-level2.s3.amazonaws.com/2022/09/28/KTBW/KTBW20220928_190142_V06");
+        assert!(level2_newest("<Error/>".into(), "KTBW".into(), 1_664_395_080, None).is_err());
+    }
+
+    #[test]
+    fn atlas_layout() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../crates/darxen_core/tests/samples/ian-ktbw-2022-09-28/KTBW20220928_190142_V06"
+        );
+        let g = build_volume_grid(std::fs::read(path).unwrap()).unwrap();
+        assert_eq!((g.side, g.levels), (460, 40));
+        // 40 levels in 14 slices of 3: 5 tiles across, 3 down.
+        assert_eq!((g.atlas_cols, g.atlas_rows, g.atlas_width, g.atlas_height), (5, 3, 2300, 1380));
+        assert_eq!(g.atlas_rgba.len(), 2300 * 1380 * 4);
+        assert!(g.atlas_rgba.as_chunks::<4>().0.iter().all(|px| px[3] == 0xFF));
+        assert_eq!(g.scan_epoch, 1_664_391_702);
+        assert_eq!(g.vcp, Some(112));
+
+        // The grid's cell and its atlas texel agree.
+        let volume = level2::decode(&std::fs::read(path).unwrap()).unwrap();
+        let grid = VolumeGrid::from_volume(&volume);
+        for (level, row, col) in [(0usize, 300usize, 200usize), (4, 330, 180), (11, 250, 250), (20, 260, 170)] {
+            let want = grid.codes[(level * 460 + row) * 460 + col];
+            let slice = level / 3;
+            let (x, y) = ((slice % 5) * 460 + col, (slice / 5) * 460 + row);
+            assert_eq!(g.atlas_rgba[(y * 2300 + x) * 4 + level % 3], want, "level {level} row {row} col {col}");
+        }
+        // Palette: 50 dBZ (code 166) is coloured and opaque; empty is clear.
+        assert_eq!(g.palette_rgba[(256 + 166) * 4], 0xFF);
+        assert_eq!(g.palette_rgba[256 * 4], 0);
+    }
+}

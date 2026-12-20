@@ -9,5 +9,6 @@ pub mod sites;
 pub mod status;
 pub mod storms;
 pub mod update;
+pub mod volume;
 pub mod web_live;
 pub mod warnings;

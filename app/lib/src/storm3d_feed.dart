@@ -5,8 +5,13 @@ import 'package:flutter/widgets.dart';
 
 import '../widgets/live_radar.dart';
 import '../widgets/radar_view.dart';
+import 'clock.dart';
 import 'rust/api/radar.dart';
+import 'storm3d_volume.dart';
 import 'storm_feed.dart';
+
+export 'storm3d_volume.dart'
+    show Storm3DMode, Storm3DVolume, defaultStorm3DMode;
 
 /// The product the 3D view stands the storms on: the high-resolution echo
 /// tops (135), one per volume, at WSR-88Ds only.
@@ -24,21 +29,81 @@ typedef Storm3DLoader = Future<RadarSweepResource> Function(String path);
 Future<RadarSweepResource> _load(String path) async =>
     RadarSweepResource.create(await parseRadarFile(path: path));
 
-/// The heights behind the 3D view (`D`): watches the shown radar's echo
-/// tops like a radar loop while the view is on, and gives each radar frame
-/// its volume's ([heightsFor]).
+/// Where the reflectivity volume stands ([Storm3DLayer.volumeStatus]).
+enum Storm3DVolumeStatus {
+  /// Not in reflectivity mode, or hidden.
+  off,
+
+  /// Finding or downloading the newest volume, with none to show yet.
+  loading,
+
+  /// A volume is shown (a newer one may be loading).
+  ready,
+
+  /// The bucket has no volume for the radar today or yesterday.
+  none,
+
+  /// The first volume failed to load; the next poll tries again.
+  failed,
+}
+
+/// What the 3D view shows (`D`), in one of two [mode]s:
 ///
-/// Off by default ([visible]). TDWRs publish no echo tops: there
-/// [available] is false and nothing is watched. Hidden, nothing is watched
-/// and the uploaded heights are released.
+/// * [Storm3DMode.echoTops]: watches the shown radar's echo tops like a
+///   radar loop, and gives each radar frame its volume's ([heightsFor]).
+/// * [Storm3DMode.reflectivity]: polls the Level II bucket for the radar's
+///   newest volume ([volumePoll] apart, while in sight) and keeps it
+///   resampled and uploaded ([volume]); one volume, whatever frame is shown.
+///
+/// Off by default ([visible]). TDWRs have neither: there [available] is
+/// false and nothing is watched. Hidden, nothing is watched and everything
+/// uploaded is released.
 class Storm3DLayer extends ChangeNotifier {
-  Storm3DLayer({Storm3DWatchFactory? open, Storm3DLoader? load})
-    : _open =
-          open ?? ((uri, n) => LiveRadarController.live(uri, frameCount: n)),
-      _loadFile = load ?? _load;
+  Storm3DLayer({
+    Storm3DWatchFactory? open,
+    Storm3DLoader? load,
+    Level2Api? level2,
+    Storm3DMode? mode,
+    this.volumePoll = const Duration(minutes: 2),
+  }) : _open =
+           open ?? ((uri, n) => LiveRadarController.live(uri, frameCount: n)),
+       _loadFile = load ?? _load,
+       _level2 = level2,
+       _mode = mode ?? defaultStorm3DMode();
 
   final Storm3DWatchFactory _open;
   final Storm3DLoader _loadFile;
+  Level2Api? _level2;
+  Level2Api get _api => _level2 ??= BucketLevel2Api();
+
+  /// How often the newest volume is looked for.
+  final Duration volumePoll;
+
+  Storm3DMode _mode;
+
+  /// What the view shows.
+  Storm3DMode get mode => _mode;
+
+  /// Called when [setMode] changes the mode (the app saves it).
+  ValueChanged<Storm3DMode>? onMode;
+
+  void setMode(Storm3DMode mode) {
+    if (mode == _mode) return;
+    _mode = mode;
+    _sync();
+    notifyListeners();
+    onMode?.call(mode);
+  }
+
+  /// The saved mode ([Storm3DMode.name]), when there is one; unknown names
+  /// keep the default.
+  void restoreMode(String? name) {
+    final mode = Storm3DMode.values.asNameMap()[name];
+    if (mode == null || mode == _mode) return;
+    _mode = mode;
+    _sync();
+    notifyListeners();
+  }
 
   bool _visible = false;
 
@@ -58,7 +123,7 @@ class Storm3DLayer extends ChangeNotifier {
   /// The followed site, upper case.
   String? get site => _site;
 
-  /// Whether the followed site has echo tops (a WSR-88D).
+  /// Whether the followed site has echo tops and Level II (a WSR-88D).
   bool get available => _site != null && !_tdwr;
 
   /// Why the switch is disabled, or `null` when it isn't.
@@ -91,15 +156,17 @@ class Storm3DLayer extends ChangeNotifier {
     if (foreground == _foreground) return;
     _foreground = foreground;
     _watch?.setPaused(!foreground);
+    _syncVolume();
   }
 
   void _sync() {
-    final want = shown ? _site : null;
+    _syncVolume();
+    final want = shown && _mode == Storm3DMode.echoTops ? _site : null;
     if (want != _watchedSite) {
       _stopWatch();
       _watchedSite = want;
       if (want == null) {
-        _release();
+        _releaseHeights();
         return;
       }
       try {
@@ -171,11 +238,116 @@ class Storm3DLayer extends ChangeNotifier {
   }
 
   void _release() {
+    _releaseHeights();
+    _releaseVolume();
+  }
+
+  void _releaseHeights() {
     for (final h in _heights.values) {
       h.dispose();
     }
     _heights.clear();
     _paths.clear();
+  }
+
+  // The reflectivity volume.
+
+  String? _volumeSite;
+  Timer? _volumeTimer;
+  Storm3DVolume? _volume;
+  Level2Key? _volumeKey;
+  bool _polling = false;
+  Storm3DVolumeStatus _volumeStatus = Storm3DVolumeStatus.off;
+
+  /// Where the reflectivity volume stands.
+  Storm3DVolumeStatus get volumeStatus =>
+      shown && _mode == Storm3DMode.reflectivity
+      ? _volumeStatus
+      : Storm3DVolumeStatus.off;
+
+  /// The newest volume, uploaded, in reflectivity mode.
+  Storm3DVolume? get volume =>
+      shown && _mode == Storm3DMode.reflectivity ? _volume : null;
+
+  void _syncVolume() {
+    final want = shown && _mode == Storm3DMode.reflectivity ? _site : null;
+    if (want != _volumeSite) {
+      _volumeTimer?.cancel();
+      _volumeTimer = null;
+      _releaseVolume();
+      _volumeSite = want;
+      if (want == null) {
+        _volumeStatus = Storm3DVolumeStatus.off;
+        return;
+      }
+      _volumeStatus = Storm3DVolumeStatus.loading;
+    }
+    if (want == null || !_foreground) {
+      _volumeTimer?.cancel();
+      _volumeTimer = null;
+      return;
+    }
+    if (_volumeTimer == null) {
+      _volumeTimer = Timer.periodic(volumePoll, (_) => _pollVolume());
+      unawaited(_pollVolume());
+    }
+  }
+
+  void _releaseVolume() {
+    _volume?.dispose();
+    _volume = null;
+    _volumeKey = null;
+  }
+
+  void _setVolumeStatus(Storm3DVolumeStatus status) {
+    if (status == _volumeStatus) return;
+    _volumeStatus = status;
+    notifyListeners();
+  }
+
+  /// Looks for a newer volume, and loads it.
+  Future<void> _pollVolume() async {
+    final site = _volumeSite;
+    if (site == null || _polling) return;
+    _polling = true;
+    bool stale() => _volumeSite != site;
+    try {
+      final now = clock.now();
+      final api = _api;
+      Level2Key? newest;
+      for (final url in api.listUrls(site, now, _volumeKey?.key)) {
+        newest = api.newest(await getText(api, url), site, now);
+        if (stale()) return;
+        // Yesterday's only while nothing is known from today.
+        if (newest != null || _volumeKey != null) break;
+      }
+      if (newest == null || newest.key == _volumeKey?.key) {
+        if (_volume == null) _setVolumeStatus(Storm3DVolumeStatus.none);
+        return;
+      }
+      if (_volume == null) _setVolumeStatus(Storm3DVolumeStatus.loading);
+      final bytes = await api.get(newest.url);
+      if (stale()) return;
+      final grid = await api.build(bytes);
+      if (stale()) return;
+      final volume = await Storm3DVolume.create(grid);
+      if (stale()) {
+        volume.dispose();
+        return;
+      }
+      _volume?.dispose();
+      _volume = volume;
+      _volumeKey = newest;
+      _volumeStatus = Storm3DVolumeStatus.ready;
+      notifyListeners();
+    } catch (error) {
+      debugPrint('3D volume: $site: $error');
+      if (!stale() && _volume == null) {
+        _setVolumeStatus(Storm3DVolumeStatus.failed);
+      }
+    } finally {
+      _polling = false;
+    }
   }
 
   /// The echo tops for a radar frame of the volume starting at
@@ -191,6 +363,8 @@ class Storm3DLayer extends ChangeNotifier {
   void dispose() {
     _stopWatch();
     _watchedSite = null;
+    _volumeTimer?.cancel();
+    _volumeSite = null;
     _release();
     super.dispose();
   }

@@ -7,6 +7,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../src/storm3d_feed.dart';
 import 'radar_view.dart';
 
 /// Drawn height of the echo tops over their true height: storms are about
@@ -167,8 +168,11 @@ class Storm3DGround {
   final double pxPerKm;
 }
 
-/// The storms in 3D: [heights] (an echo tops frame) as columns standing on
-/// [ground], from a camera the user orbits, tilts and zooms.
+/// The storms in 3D, over [ground], from a camera the user orbits, tilts and
+/// zooms: in [Storm3DMode.echoTops], [heights] (an echo tops frame) as
+/// columns; in [Storm3DMode.reflectivity], [volume] (a Level II volume) as a
+/// see-through cloud of reflectivity. A switch at the top picks the mode
+/// ([onMode]).
 ///
 /// * one finger, or the mouse: drag pans;
 /// * two fingers: pinch zooms, twist turns, moving both up or down tilts;
@@ -180,6 +184,10 @@ class Storm3DView extends StatefulWidget {
     required this.initialCamera,
     required this.heights,
     required this.ground,
+    this.mode = Storm3DMode.echoTops,
+    this.volume,
+    this.volumeStatus = Storm3DVolumeStatus.off,
+    this.onMode,
     this.background = const Color(0xFF101318),
     this.onCamera,
   });
@@ -188,6 +196,18 @@ class Storm3DView extends StatefulWidget {
 
   /// The echo tops; `null` draws the ground alone.
   final RadarSweepResource? heights;
+
+  /// What is drawn: [heights] or [volume].
+  final Storm3DMode mode;
+
+  /// The reflectivity volume; `null` draws the ground alone.
+  final Storm3DVolume? volume;
+
+  /// Where [volume] stands, for the note under the view.
+  final Storm3DVolumeStatus volumeStatus;
+
+  /// Called with the mode the switch picks; no switch without it.
+  final ValueChanged<Storm3DMode>? onMode;
   final Storm3DGround? ground;
 
   /// The map's background, past the ground image.
@@ -203,11 +223,14 @@ class Storm3DView extends StatefulWidget {
 class Storm3DViewState extends State<Storm3DView> {
   static final Future<ui.FragmentProgram> _program =
       ui.FragmentProgram.fromAsset('shaders/storm3d.frag');
+  static final Future<ui.FragmentProgram> _volumeProgram =
+      ui.FragmentProgram.fromAsset('shaders/storm3d_volume.frag');
 
   late final ValueNotifier<Storm3DCamera> _camera = ValueNotifier(
     widget.initialCamera,
   );
   ui.FragmentShader? _shader;
+  ui.FragmentShader? _volumeShader;
   ui.Image? _blank;
 
   /// The camera now.
@@ -221,7 +244,7 @@ class Storm3DViewState extends State<Storm3DView> {
   }
 
   Future<void> _init() async {
-    final program = await _program;
+    final (program, volumeProgram) = await (_program, _volumeProgram).wait;
     final blank = await _blankImage();
     if (!mounted) {
       blank.dispose();
@@ -229,6 +252,7 @@ class Storm3DViewState extends State<Storm3DView> {
     }
     setState(() {
       _shader = program.fragmentShader();
+      _volumeShader = volumeProgram.fragmentShader();
       _blank = blank;
     });
   }
@@ -249,6 +273,7 @@ class Storm3DViewState extends State<Storm3DView> {
   void dispose() {
     _camera.dispose();
     _shader?.dispose();
+    _volumeShader?.dispose();
     _blank?.dispose();
     super.dispose();
   }
@@ -299,10 +324,33 @@ class Storm3DViewState extends State<Storm3DView> {
     }
   }
 
+  /// The note under the view, when there's something to say.
+  String? get _note {
+    if (widget.mode == Storm3DMode.echoTops) {
+      return widget.heights == null ? 'No echo tops yet' : null;
+    }
+    final volume = widget.volume;
+    if (volume != null) {
+      final t = DateTime.fromMillisecondsSinceEpoch(
+        volume.scanEpoch * 1000,
+        isUtc: true,
+      );
+      String two(int v) => v.toString().padLeft(2, '0');
+      return 'Volume scan ${two(t.hour)}:${two(t.minute)}Z';
+    }
+    return switch (widget.volumeStatus) {
+      Storm3DVolumeStatus.none => 'No volume scan in the last day',
+      Storm3DVolumeStatus.failed => "The volume scan didn't load",
+      _ => 'Loading the newest volume scan',
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final shader = _shader;
+    final volumeShader = _volumeShader;
     final blank = _blank;
+    final reflectivity = widget.mode == Storm3DMode.reflectivity;
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = constraints.biggest;
@@ -320,8 +368,17 @@ class Storm3DViewState extends State<Storm3DView> {
             child: CustomPaint(
               key: const Key('storm3dCanvas'),
               size: Size.infinite,
-              painter: shader == null || blank == null
+              painter: shader == null || volumeShader == null || blank == null
                   ? null
+                  : reflectivity
+                  ? Storm3DVolumePainter(
+                      shader: volumeShader,
+                      blank: blank,
+                      camera: _camera,
+                      volume: widget.volume,
+                      ground: widget.ground,
+                      background: widget.background,
+                    )
                   : Storm3DPainter(
                       shader: shader,
                       blank: blank,
@@ -333,29 +390,185 @@ class Storm3DViewState extends State<Storm3DView> {
             ),
           ),
         );
-        if (widget.heights != null) return canvas;
+        final note = _note;
+        final onMode = widget.onMode;
         return Stack(
           fit: StackFit.expand,
           children: [
             canvas,
-            const Align(
-              alignment: Alignment.bottomCenter,
-              child: IgnorePointer(
+            if (onMode != null)
+              Align(
+                alignment: Alignment.topCenter,
                 child: Padding(
-                  padding: EdgeInsets.only(bottom: 12),
-                  child: Text(
-                    'No echo tops yet',
-                    key: Key('storm3dNoHeights'),
-                    style: TextStyle(color: Color(0xB3FFFFFF), fontSize: 13),
+                  padding: const EdgeInsets.only(top: 8),
+                  child: _ModeSwitch(mode: widget.mode, onMode: onMode),
+                ),
+              ),
+            if (note != null)
+              Align(
+                alignment: Alignment.bottomCenter,
+                child: IgnorePointer(
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(
+                      note,
+                      key: Key(
+                        widget.heights == null && !reflectivity
+                            ? 'storm3dNoHeights'
+                            : 'storm3dNote',
+                      ),
+                      style: const TextStyle(
+                        color: Color(0xB3FFFFFF),
+                        fontSize: 13,
+                        decoration: TextDecoration.none,
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
           ],
         );
       },
     );
   }
+}
+
+/// The two modes, side by side: the shown one lit.
+class _ModeSwitch extends StatelessWidget {
+  const _ModeSwitch({required this.mode, required this.onMode});
+
+  final Storm3DMode mode;
+  final ValueChanged<Storm3DMode> onMode;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget option(Storm3DMode m, String label) {
+      final on = m == mode;
+      return GestureDetector(
+        key: Key('storm3dMode.${m.name}'),
+        behavior: HitTestBehavior.opaque,
+        onTap: on ? null : () => onMode(m),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: on ? const Color(0xFF3B7DD8) : null,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: on ? const Color(0xFFFFFFFF) : const Color(0xCCFFFFFF),
+              fontSize: 13,
+              decoration: TextDecoration.none,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: const Color(0xB3101318),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          option(Storm3DMode.echoTops, 'Echo tops'),
+          option(Storm3DMode.reflectivity, 'Reflectivity'),
+        ],
+      ),
+    );
+  }
+}
+
+/// Sets the camera uniforms every 3D shader starts with, in their order;
+/// returns the next index.
+int _setCamera(ui.FragmentShader shader, Storm3DCamera c, Size size) {
+  var i = 0;
+  void set(double v) => shader.setFloat(i++, v);
+  set(size.width);
+  set(size.height);
+  for (final v in [c.eye, c.forward, c.right, c.up]) {
+    set(v.$1);
+    set(v.$2);
+    set(v.$3);
+  }
+  set(Storm3DCamera.focal(size));
+  return i;
+}
+
+/// Sets the ground and background uniforms from [i]; returns the next.
+int _setGround(
+  ui.FragmentShader shader,
+  int i,
+  Storm3DGround? g,
+  Color background,
+) {
+  void set(double v) => shader.setFloat(i++, v);
+  set(g == null ? 0 : 1);
+  set(g?.originPx.dx ?? 0);
+  set(g?.originPx.dy ?? 0);
+  set(g?.pxPerKm ?? 1);
+  set((g?.image.width ?? 1).toDouble());
+  set((g?.image.height ?? 1).toDouble());
+  set(background.r);
+  set(background.g);
+  set(background.b);
+  return i;
+}
+
+/// Paints `storm3d_volume.frag` over the whole canvas.
+class Storm3DVolumePainter extends CustomPainter {
+  Storm3DVolumePainter({
+    required this.shader,
+    required this.blank,
+    required this.camera,
+    required this.volume,
+    required this.ground,
+    required this.background,
+  }) : super(repaint: camera);
+
+  final ui.FragmentShader shader;
+  final ui.Image blank;
+  final ValueListenable<Storm3DCamera> camera;
+  final Storm3DVolume? volume;
+  final Storm3DGround? ground;
+  final Color background;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final v = volume;
+    final grid = v?.grid;
+    var i = _setCamera(shader, camera.value, size);
+    void set(double x) => shader.setFloat(i++, x);
+    // In `storm3d_volume.frag`'s order.
+    set(v == null ? 0 : 1);
+    set((grid?.side ?? 1).toDouble());
+    set((grid?.levels ?? 1).toDouble());
+    set(grid?.cellKm ?? 1);
+    set(grid?.levelKm ?? 1);
+    set((grid?.atlasCols ?? 1).toDouble());
+    set((grid?.atlasWidth ?? 1).toDouble());
+    set((grid?.atlasHeight ?? 1).toDouble());
+    set(storm3dExaggeration);
+    set(v == null ? 0 : (v.echoTopKm + 1) * storm3dExaggeration);
+    _setGround(shader, i, ground, background);
+    shader
+      ..setImageSampler(0, v?.atlas ?? blank)
+      ..setImageSampler(1, v?.palette ?? blank)
+      ..setImageSampler(2, ground?.image ?? blank);
+    canvas.drawRect(Offset.zero & size, Paint()..shader = shader);
+  }
+
+  @override
+  bool shouldRepaint(Storm3DVolumePainter old) =>
+      !identical(old.volume, volume) ||
+      !identical(old.ground, ground) ||
+      old.camera != camera ||
+      old.background != background ||
+      !identical(old.shader, shader);
 }
 
 /// Paints `storm3d.frag` over the whole canvas.

@@ -81,6 +81,7 @@ class AppPrefs {
   static const _desktopUpdates = 'v1.desktopUpdates';
   static const _updateNoticeShown = 'v1.updateNoticeShown';
   static const _hd = 'v1.hd';
+  static const _storm3dMode = 'v1.storm3dMode';
 
   String? _siteValue;
   String? _productValue;
@@ -92,6 +93,7 @@ class AppPrefs {
   bool _updates = true;
   String? _noticeShown;
   bool? _hdValue;
+  String? _storm3dModeValue;
 
   /// The last site shown (ICAO, upper case).
   String? get site => _siteValue;
@@ -160,6 +162,7 @@ class AppPrefs {
       'false' => false,
       _ => null,
     };
+    _storm3dModeValue = await read(_storm3dMode);
   }
 
   static bool _isIcao(String s) => RegExp(r'^[A-Z]{4}$').hasMatch(s);
@@ -277,5 +280,13 @@ class AppPrefs {
   Future<void> setHd(bool on) async {
     _hdValue = on;
     await _write(_hd, on ? 'true' : 'false');
+  }
+
+  /// What the 3D view shows (a `Storm3DMode` name), once chosen.
+  String? get storm3dMode => _storm3dModeValue;
+
+  Future<void> setStorm3dMode(String mode) async {
+    _storm3dModeValue = mode;
+    await _write(_storm3dMode, mode);
   }
 }

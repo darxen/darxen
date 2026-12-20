@@ -12,6 +12,8 @@
 //! * [`warnings`]: NWS storm-based warning polygons, replayed by time.
 //! * [`status`]: a radar's own outage notices (FTM) and operating state (GSM).
 //! * [`storms`]: the RPG's storm cells, tracks, hail, mesocyclones and TVSs.
+//! * [`level2`]: NEXRAD Level II volumes' reflectivity sweeps.
+//! * [`volume`]: a Level II volume resampled into a 3D grid.
 //!
 //! ```no_run
 //! use darxen_core::{overlay, radar};
@@ -30,10 +32,12 @@
 pub mod animation;
 pub mod annotation;
 pub mod geo;
+pub mod level2;
 pub mod overlay;
 pub mod radar;
 pub mod sites;
 pub mod status;
 pub mod storms;
+pub mod volume;
 pub mod warnings;
 pub mod zip;

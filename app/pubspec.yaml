@@ -39,6 +39,7 @@ flutter:
   shaders:
     - shaders/radar.frag
     - shaders/storm3d.frag
+    - shaders/storm3d_volume.frag
   assets:
     - assets/shapefiles/
     - assets/icon/darxen-192.png

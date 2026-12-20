@@ -667,22 +667,20 @@ class RadarSweepResource {
   /// everything created so far is released before the error propagates.
   static Future<RadarSweepResource> create(RadarFrame frame) async {
     final program = await _program;
-    final (radialImage, paletteImage) =
-        await (
-          _imageFromRgba(
-            frame.radialBytes,
-            frame.textureWidth,
-            frame.textureHeight,
-          ),
-          _imageFromRgba(_splitPalette(frame.paletteRgba), 256, 2),
-        ).wait.onError<
-          ParallelWaitError<(ui.Image?, ui.Image?), (AsyncError?, AsyncError?)>
-        >((e, _) {
-          e.values.$1?.dispose();
-          e.values.$2?.dispose();
-          final first = e.errors.$1 ?? e.errors.$2!;
-          Error.throwWithStackTrace(first.error, first.stackTrace);
-        });
+    final (
+      radialImage,
+      paletteImage,
+    ) = await (
+      imageFromRgba(frame.radialBytes, frame.textureWidth, frame.textureHeight),
+      imageFromRgba(_splitPalette(frame.paletteRgba), 256, 2),
+    ).wait.onError<
+      ParallelWaitError<(ui.Image?, ui.Image?), (AsyncError?, AsyncError?)>
+    >((e, _) {
+      e.values.$1?.dispose();
+      e.values.$2?.dispose();
+      final first = e.errors.$1 ?? e.errors.$2!;
+      Error.throwWithStackTrace(first.error, first.stackTrace);
+    });
     ui.FragmentShader? shader;
     try {
       shader = program.fragmentShader();
@@ -724,7 +722,8 @@ class RadarSweepResource {
     return out;
   }
 
-  static Future<ui.Image> _imageFromRgba(
+  /// An image of straight RGBA [pixels], [width] × [height].
+  static Future<ui.Image> imageFromRgba(
     Uint8List pixels,
     int width,
     int height,

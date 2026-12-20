@@ -1,6 +1,56 @@
 
 # Completed
 
+## 3D storm view, step 2: stacked reflectivity tilts from Level II
+
+Builds on step 1 (done: see ROADMAPPED.md), whose camera, gestures, switch and ground capture it keeps.
+
+**Goal.** Show each storm's real shape below its top: the reflectivity tilts drawn at their true beam heights, filled in between, so a leaning core, an overhang or a weak echo region shows. tgftp's Level III stops at 3.1°, which reaches only about 9 kft at 50 km, so the tilts come from Level II.
+
+**Data.** NOAA's Level II volumes in the AWS Open Data bucket `unidata-nexrad-level2` (keys `YYYY/MM/DD/SITE/SITEYYYYMMDD_HHMMSS_V06`, about 10–20 MB, every 4–6 minutes), plus the `unidata-nexrad-level2-chunks` real-time bucket for the volume in progress. Desktop and web first; the phone keeps step 1 unless the download is acceptable on Wi-Fi.
+
+**Files.**
+- `crates/darxen_core/src/level2/` (new): an Archive II decoder: the volume header, bzip2'd LDM records, Message 31 radials (`REF` moment, elevation, azimuth, gate spacing and first gate), and Message 5 for the VCP. Fixture: one volume of a storm, with the newest volume's first chunk.
+- `crates/darxen_fetch`: an `AwsLevel2Remote` and a watch of the newest volume per site; Level II isn't in the product catalogue.
+- `crates/darxen_core/src/volume.rs` (new): resample a volume into a 3D grid centred on the radar (1 km horizontal, 0.5 km vertical, out to 230 km and 20 km up), each cell's dBZ from the two tilts that bracket its beam height (4/3-earth formula), empty above the highest tilt and below the lowest.
+- The app: the grid as a 2D texture atlas (one slice per height), and the step 1 shader marching it instead of the height field, colouring by reflectivity. A setting picks what the 3D view shows: echo tops (step 1) or reflectivity volume.
+
+**Tests.** Level II decoding against the fixture (tilt count and angles, gate counts, a known dBZ); the grid's beam heights; the same storm's 0.5° slice lines up with Level III 94 of the same volume.
+
+**Implemented.**
+- `crates/darxen_core/src/level2.rs`: the Archive II decoder. It reads the volume header, the bzip2 LDM records and Message 31's `REF` block, one `ReflectivitySweep` per elevation number. A volume cut short decodes up to its last whole record, as the volume still arriving would. Message 5 isn't read: the site's position and the VCP come from each radial's `RVOL` block, which carries them too.
+- `crates/darxen_core/src/volume.rs`: `VolumeGrid` as specified (460 × 460 × 40, Level II codes, 0 empty), with two choices the spec left open:
+  - One sweep per angle. Split cuts and SAILS repeat the low angles; the cut with the most gates (the surveillance scan) stands for its angle, the first on a tie. The SAILS rescan is minutes newer than the Level III base products of the same volume (4.4 dB apart from N0B on average in Ian's volume); the first scan matches N0B to 0.04 dB.
+  - The lowest beam reaches half a beam width (0.475°) below its centre and the highest half a beam width above, so storms don't float above a gap under the 0.5° beam. With only one of the two bracketing beams echoing, a cell takes it if it lies in that beam's half of the gap.
+- `crates/darxen_fetch/src/level2.rs`: **no `AwsLevel2Remote`.** It is pure URL building and listing parsing, like `s3.rs`: each poll lists today's prefix after the newest key known, plus yesterday's while nothing is known yet. The newest volume is the newest that started by the app's clock, so a replay gets its own time's volume. The app's `http` client makes the requests on every platform, as the web already does for HD. The `unidata-nexrad-level2-chunks` bucket isn't used, so the volume shown is the newest complete one, about 6 to 10 minutes after it starts.
+- Bridge (`app/rust/src/api/volume.rs`): `level2ListUrls`, `level2Newest`, and `buildVolumeGrid(bytes)`. The last returns the grid as an atlas: 3 levels per pixel in R, G and B, alpha 255 so premultiplication can't alter them, 14 slices in 5 × 3 tiles (2300 × 1380), with a 256 × 2 reflectivity palette by code.
+- App:
+  - `lib/src/storm3d_volume.dart`: `Storm3DMode`, the `Level2Api` the layer fetches through (the bucket and the bridge in the app, a fake in unit tests), and `Storm3DVolume` (the uploaded atlas and palette).
+  - `Storm3DLayer` has a `mode`. In reflectivity mode it polls the bucket every 2 minutes while in sight, and keeps the newest volume (`volume`, `volumeStatus`). It shows that volume whatever loop frame is on the ground, with "Volume scan HH:MMZ" under the view.
+  - `shaders/storm3d_volume.frag` is a separate shader, so step 1's stays as it was. It ray-marches the grid's box front to back in 224 jittered steps, blending between levels. Extinction is none below 20 dBZ, faint at 30 (a deep layer of rain stays see-through) and dense from 40; colours come from the reflectivity palette, slightly brighter with height.
+- **The setting** is an Echo tops / Reflectivity switch at the top of the 3D view, saved as `v1.storm3dMode`. Until one is chosen: reflectivity on the desktop and the web, echo tops on the phone, which can switch.
+- Fixture: Hurricane Ian making landfall, KTBW 2022-09-28 19:01:42Z (VCP 112). The whole Level II volume (18.6 MB), with the same volume's N0B–N3B, EET and DVL, is in `crates/darxen_core/tests/samples/ian-ktbw-2022-09-28/`. `crates/darxen_fetch/tests/data/level2/` has an hour's listing.
+
+**Verified.**
+- `crates/darxen_core/tests/level2_volume_test.rs`:
+  - all 23 cuts, with their angles, gate counts and a known gate;
+  - a volume cut short mid-record;
+  - each cut against Level III of the same scan: N0B, N1B, N2B and N3B against cuts 1, 7, 14 and 15, at least 92% of points within 1 dB (94–98% measured);
+  - the grid's 14 tilts;
+  - the grid at the 0.5° beam height against N0B (79% within 3 dB; its 1 km cells average 0.25 km gates);
+  - the grid's 18 dBZ tops against EET (92% within 6 kft, mean −1.2 kft).
+- Unit tests in `volume.rs` and `level2.rs` in both crates, and the bridge's atlas layout against the grid.
+- `flutter test` (341; 16 in `test/storm3d_test.dart`): polling, newer volumes, yesterday's, none and failure, a radar switch, the mode and its saving.
+- `integration_test/storm3d_test.dart` on Linux: Ian's volume through the real decoder and shader over its N0B, writing `ian-2d.png`, `ian-3d.png` and `ian-3d-low.png` with `STORM3D_SHOTS`. In a debug build, D to drawn took 7.7 s; decoding and resampling take 2.1 s in release. The full app at live KTBW loaded the newest volume (VCP 35) from the bucket in 4.2 s.
+- `cargo clippy` is clean; the bridge builds for wasm32, and the shader compiles for SkSL.
+
+**Not yet seen.**
+- The web build in a browser. The decode there may hold up the page for several seconds, if the bridge doesn't run it off the main thread.
+- A phone.
+- Frame rate on a slow GPU (224 steps of 2 texture reads per pixel).
+- With no shading, the volume's vertical shape is hard to read from low angles; step 3's surfaces are lit.
+
+
 ## 3D storm view, step 1: echo tops in 3D
 
 **Goal.** A 3D switch, separate from the product choice and off by default, that shows the current weather in 3D. The map tilts into a perspective camera you can orbit, tilt and zoom. The shown product lies on the ground, with the map, warnings and labels as in 2D, and the storms stand on it as columns as tall as their echo tops. Turning it off returns to the flat map with the same site, product, loop and zoom. The loop keeps playing in 3D.

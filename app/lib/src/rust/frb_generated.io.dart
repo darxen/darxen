@@ -14,6 +14,7 @@ import 'api/sites.dart';
 import 'api/status.dart';
 import 'api/storms.dart';
 import 'api/update.dart';
+import 'api/volume.dart';
 import 'api/warnings.dart';
 import 'api/web_live.dart';
 
@@ -193,6 +194,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Legend dco_decode_box_autoadd_legend(dynamic raw);
 
   @protected
+  Level2VolumeKey dco_decode_box_autoadd_level_2_volume_key(dynamic raw);
+
+  @protected
   LiveErrorKind dco_decode_box_autoadd_live_error_kind(dynamic raw);
 
   @protected
@@ -272,6 +276,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   LegendTick dco_decode_legend_tick(dynamic raw);
+
+  @protected
+  Level2VolumeKey dco_decode_level_2_volume_key(dynamic raw);
 
   @protected
   List<String> dco_decode_list_String(dynamic raw);
@@ -403,6 +410,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Legend? dco_decode_opt_box_autoadd_legend(dynamic raw);
 
   @protected
+  Level2VolumeKey? dco_decode_opt_box_autoadd_level_2_volume_key(dynamic raw);
+
+  @protected
   LiveErrorKind? dco_decode_opt_box_autoadd_live_error_kind(dynamic raw);
 
   @protected
@@ -511,6 +521,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int dco_decode_u_32(dynamic raw);
 
   @protected
+  BigInt dco_decode_u_64(dynamic raw);
+
+  @protected
   int dco_decode_u_8(dynamic raw);
 
   @protected
@@ -527,6 +540,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   VelocityUnits dco_decode_velocity_units(dynamic raw);
+
+  @protected
+  VolumeGridDto dco_decode_volume_grid_dto(dynamic raw);
 
   @protected
   WarningDetail dco_decode_warning_detail(dynamic raw);
@@ -689,6 +705,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Legend sse_decode_box_autoadd_legend(SseDeserializer deserializer);
 
   @protected
+  Level2VolumeKey sse_decode_box_autoadd_level_2_volume_key(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   LiveErrorKind sse_decode_box_autoadd_live_error_kind(
     SseDeserializer deserializer,
   );
@@ -776,6 +797,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   LegendTick sse_decode_legend_tick(SseDeserializer deserializer);
+
+  @protected
+  Level2VolumeKey sse_decode_level_2_volume_key(SseDeserializer deserializer);
 
   @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer);
@@ -935,6 +959,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Legend? sse_decode_opt_box_autoadd_legend(SseDeserializer deserializer);
 
   @protected
+  Level2VolumeKey? sse_decode_opt_box_autoadd_level_2_volume_key(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   LiveErrorKind? sse_decode_opt_box_autoadd_live_error_kind(
     SseDeserializer deserializer,
   );
@@ -1057,6 +1086,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int sse_decode_u_32(SseDeserializer deserializer);
 
   @protected
+  BigInt sse_decode_u_64(SseDeserializer deserializer);
+
+  @protected
   int sse_decode_u_8(SseDeserializer deserializer);
 
   @protected
@@ -1073,6 +1105,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   VelocityUnits sse_decode_velocity_units(SseDeserializer deserializer);
+
+  @protected
+  VolumeGridDto sse_decode_volume_grid_dto(SseDeserializer deserializer);
 
   @protected
   WarningDetail sse_decode_warning_detail(SseDeserializer deserializer);
@@ -1272,6 +1307,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_legend(Legend self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_level_2_volume_key(
+    Level2VolumeKey self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_live_error_kind(
     LiveErrorKind self,
     SseSerializer serializer,
@@ -1375,6 +1416,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_legend_tick(LegendTick self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_level_2_volume_key(
+    Level2VolumeKey self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
@@ -1602,6 +1649,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_level_2_volume_key(
+    Level2VolumeKey? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_live_error_kind(
     LiveErrorKind? self,
     SseSerializer serializer,
@@ -1743,6 +1796,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_u_32(int self, SseSerializer serializer);
 
   @protected
+  void sse_encode_u_64(BigInt self, SseSerializer serializer);
+
+  @protected
   void sse_encode_u_8(int self, SseSerializer serializer);
 
   @protected
@@ -1759,6 +1815,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_velocity_units(VelocityUnits self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_volume_grid_dto(VolumeGridDto self, SseSerializer serializer);
 
   @protected
   void sse_encode_warning_detail(WarningDetail self, SseSerializer serializer);

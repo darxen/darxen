@@ -43,7 +43,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1070774216;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1872787627;
 
 // Section: executor
 
@@ -1213,6 +1213,39 @@ fn wire__crate__api__products__available_products_impl(
         },
     )
 }
+fn wire__crate__api__volume__build_volume_grid_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "build_volume_grid",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_bytes = <Vec<u8>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::volume::build_volume_grid(api_bytes)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__update__check_for_updates_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -1561,6 +1594,78 @@ fn wire__crate__api__web_live__inspect_frame_bytes_impl(
                     api_mtime_epoch,
                     api_bytes,
                 )?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__volume__level2_list_urls_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "level2_list_urls",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_site = <String>::sse_decode(&mut deserializer);
+            let api_now_epoch = <i64>::sse_decode(&mut deserializer);
+            let api_after = <Option<String>>::sse_decode(&mut deserializer);
+            let api_base = <Option<String>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::volume::level2_list_urls(
+                    api_site,
+                    api_now_epoch,
+                    api_after,
+                    api_base,
+                ))?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__volume__level2_newest_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "level2_newest",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_xml = <String>::sse_decode(&mut deserializer);
+            let api_site = <String>::sse_decode(&mut deserializer);
+            let api_now_epoch = <i64>::sse_decode(&mut deserializer);
+            let api_base = <Option<String>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, String>((move || {
+                let output_ok =
+                    crate::api::volume::level2_newest(api_xml, api_site, api_now_epoch, api_base)?;
                 std::result::Result::Ok(output_ok)
             })())
         },
@@ -3201,6 +3306,22 @@ impl SseDecode for crate::api::annotation::LegendTick {
     }
 }
 
+impl SseDecode for crate::api::volume::Level2VolumeKey {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_key = <String>::sse_decode(deserializer);
+        let mut var_url = <String>::sse_decode(deserializer);
+        let mut var_scanEpoch = <i64>::sse_decode(deserializer);
+        let mut var_sizeBytes = <u64>::sse_decode(deserializer);
+        return crate::api::volume::Level2VolumeKey {
+            key: var_key,
+            url: var_url,
+            scan_epoch: var_scanEpoch,
+            size_bytes: var_sizeBytes,
+        };
+    }
+}
+
 impl SseDecode for Vec<String> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -3733,6 +3854,19 @@ impl SseDecode for Option<crate::api::annotation::Legend> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<crate::api::annotation::Legend>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::volume::Level2VolumeKey> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::volume::Level2VolumeKey>::sse_decode(
+                deserializer,
+            ));
         } else {
             return None;
         }
@@ -4279,6 +4413,13 @@ impl SseDecode for u32 {
     }
 }
 
+impl SseDecode for u64 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        deserializer.cursor.read_u64::<NativeEndian>().unwrap()
+    }
+}
+
 impl SseDecode for u8 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -4348,6 +4489,46 @@ impl SseDecode for crate::api::annotation::VelocityUnits {
             1 => crate::api::annotation::VelocityUnits::MetersPerSecond,
             2 => crate::api::annotation::VelocityUnits::Mph,
             _ => unreachable!("Invalid variant for VelocityUnits: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::volume::VolumeGridDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_site = <String>::sse_decode(deserializer);
+        let mut var_scanEpoch = <i64>::sse_decode(deserializer);
+        let mut var_vcp = <Option<u16>>::sse_decode(deserializer);
+        let mut var_side = <u32>::sse_decode(deserializer);
+        let mut var_levels = <u32>::sse_decode(deserializer);
+        let mut var_cellKm = <f32>::sse_decode(deserializer);
+        let mut var_levelKm = <f32>::sse_decode(deserializer);
+        let mut var_atlasCols = <u32>::sse_decode(deserializer);
+        let mut var_atlasRows = <u32>::sse_decode(deserializer);
+        let mut var_atlasWidth = <u32>::sse_decode(deserializer);
+        let mut var_atlasHeight = <u32>::sse_decode(deserializer);
+        let mut var_atlasRgba = <Vec<u8>>::sse_decode(deserializer);
+        let mut var_paletteRgba = <Vec<u8>>::sse_decode(deserializer);
+        let mut var_tiltsDeg = <Vec<f32>>::sse_decode(deserializer);
+        let mut var_echoLevels = <u32>::sse_decode(deserializer);
+        let mut var_maxDbz = <Option<f32>>::sse_decode(deserializer);
+        return crate::api::volume::VolumeGridDto {
+            site: var_site,
+            scan_epoch: var_scanEpoch,
+            vcp: var_vcp,
+            side: var_side,
+            levels: var_levels,
+            cell_km: var_cellKm,
+            level_km: var_levelKm,
+            atlas_cols: var_atlasCols,
+            atlas_rows: var_atlasRows,
+            atlas_width: var_atlasWidth,
+            atlas_height: var_atlasHeight,
+            atlas_rgba: var_atlasRgba,
+            palette_rgba: var_paletteRgba,
+            tilts_deg: var_tiltsDeg,
+            echo_levels: var_echoLevels,
+            max_dbz: var_maxDbz,
         };
     }
 }
@@ -4490,18 +4671,19 @@ fn pde_ffi_dispatcher_primary_impl(
             rust_vec_len,
             data_len,
         ),
-        32 => wire__crate__api__status__fetch_outage_index_impl(port, ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__status__fetch_site_status_impl(port, ptr, rust_vec_len, data_len),
-        35 => wire__crate__api__radar__init_app_impl(port, ptr, rust_vec_len, data_len),
-        37 => {
+        26 => wire__crate__api__volume__build_volume_grid_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__status__fetch_outage_index_impl(port, ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__status__fetch_site_status_impl(port, ptr, rust_vec_len, data_len),
+        36 => wire__crate__api__radar__init_app_impl(port, ptr, rust_vec_len, data_len),
+        40 => {
             wire__crate__api__animation__list_radar_frames_impl(port, ptr, rust_vec_len, data_len)
         }
-        40 => wire__crate__api__radar__mock_radar_frame_impl(port, ptr, rust_vec_len, data_len),
-        53 => wire__crate__api__radar__parse_radar_bytes_impl(port, ptr, rust_vec_len, data_len),
-        54 => wire__crate__api__radar__parse_radar_file_impl(port, ptr, rust_vec_len, data_len),
-        56 => wire__crate__api__storms__parse_storm_scene_impl(port, ptr, rust_vec_len, data_len),
-        63 => wire__crate__api__update__restart_to_update_impl(port, ptr, rust_vec_len, data_len),
-        71 => wire__crate__api__update__watch_updates_impl(port, ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__radar__mock_radar_frame_impl(port, ptr, rust_vec_len, data_len),
+        56 => wire__crate__api__radar__parse_radar_bytes_impl(port, ptr, rust_vec_len, data_len),
+        57 => wire__crate__api__radar__parse_radar_file_impl(port, ptr, rust_vec_len, data_len),
+        59 => wire__crate__api__storms__parse_storm_scene_impl(port, ptr, rust_vec_len, data_len),
+        66 => wire__crate__api__update__restart_to_update_impl(port, ptr, rust_vec_len, data_len),
+        74 => wire__crate__api__update__watch_updates_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -4536,53 +4718,55 @@ fn pde_ffi_dispatcher_sync_impl(
         23 => wire__crate__api__warnings__WarningSet_prune_before_impl(ptr, rust_vec_len, data_len),
         24 => wire__crate__api__annotation__annotate_frame_impl(ptr, rust_vec_len, data_len),
         25 => wire__crate__api__products__available_products_impl(ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__update__check_for_updates_impl(ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__web_live__classify_web_window_impl(ptr, rust_vec_len, data_len),
-        28 => wire__crate__api__status__combine_site_status_impl(ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__replay__configure_replay_impl(ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__annotation__default_annotation_config_impl(
+        27 => wire__crate__api__update__check_for_updates_impl(ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__web_live__classify_web_window_impl(ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__status__combine_site_status_impl(ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__replay__configure_replay_impl(ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__annotation__default_annotation_config_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        31 => {
+        32 => {
             wire__crate__api__overlay__default_lod_tolerances_km_impl(ptr, rust_vec_len, data_len)
         }
-        34 => wire__crate__api__warnings__iem_warnings_url_impl(ptr, rust_vec_len, data_len),
-        36 => wire__crate__api__web_live__inspect_frame_bytes_impl(ptr, rust_vec_len, data_len),
-        38 => wire__crate__api__products__live_uri_for_impl(ptr, rust_vec_len, data_len),
-        39 => wire__crate__api__sites__live_uri_for_site_impl(ptr, rust_vec_len, data_len),
-        41 => wire__crate__api__sites__nearest_site_impl(ptr, rust_vec_len, data_len),
-        42 => wire__crate__api__sites__nearest_site_preferring_impl(ptr, rust_vec_len, data_len),
-        43 => wire__crate__api__status__newest_ftm_slot_impl(ptr, rust_vec_len, data_len),
-        44 => wire__crate__api__web_live__next_poll_delay_secs_impl(ptr, rust_vec_len, data_len),
-        45 => wire__crate__api__replay__now_epoch_ms_impl(ptr, rust_vec_len, data_len),
-        46 => wire__crate__api__warnings__nws_active_warnings_url_impl(ptr, rust_vec_len, data_len),
-        47 => wire__crate__api__warnings__nws_warning_history_url_impl(ptr, rust_vec_len, data_len),
-        48 => wire__crate__api__status__outage_index_dir_impl(ptr, rust_vec_len, data_len),
-        49 => wire__crate__api__status__parse_ftm_dto_impl(ptr, rust_vec_len, data_len),
-        50 => wire__crate__api__status__parse_gsm_dto_impl(ptr, rust_vec_len, data_len),
-        51 => wire__crate__api__web_live__parse_live_source_impl(ptr, rust_vec_len, data_len),
-        52 => wire__crate__api__status__parse_outage_index_impl(ptr, rust_vec_len, data_len),
-        55 => wire__crate__api__web_live__parse_ring_index_html_impl(ptr, rust_vec_len, data_len),
-        57 => wire__crate__api__products__product_families_impl(ptr, rust_vec_len, data_len),
-        58 => wire__crate__api__products__product_of_uri_impl(ptr, rust_vec_len, data_len),
-        59 => wire__crate__api__sites__project_point_impl(ptr, rust_vec_len, data_len),
-        60 => wire__crate__api__sites__project_sites_impl(ptr, rust_vec_len, data_len),
-        61 => wire__crate__api__radar__put_cached_frame_bytes_impl(ptr, rust_vec_len, data_len),
-        62 => wire__crate__api__sites__radar_sites_impl(ptr, rust_vec_len, data_len),
-        64 => wire__crate__api__radar__retain_cached_frames_impl(ptr, rust_vec_len, data_len),
-        65 => wire__crate__api__sites__search_sites_impl(ptr, rust_vec_len, data_len),
-        66 => wire__crate__api__radar__set_radar_cache_dir_impl(ptr, rust_vec_len, data_len),
-        67 => wire__crate__api__status__site_status_dirs_impl(ptr, rust_vec_len, data_len),
-        68 => wire__crate__api__animation__uniform_frame_durations_ms_impl(
+        35 => wire__crate__api__warnings__iem_warnings_url_impl(ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__web_live__inspect_frame_bytes_impl(ptr, rust_vec_len, data_len),
+        38 => wire__crate__api__volume__level2_list_urls_impl(ptr, rust_vec_len, data_len),
+        39 => wire__crate__api__volume__level2_newest_impl(ptr, rust_vec_len, data_len),
+        41 => wire__crate__api__products__live_uri_for_impl(ptr, rust_vec_len, data_len),
+        42 => wire__crate__api__sites__live_uri_for_site_impl(ptr, rust_vec_len, data_len),
+        44 => wire__crate__api__sites__nearest_site_impl(ptr, rust_vec_len, data_len),
+        45 => wire__crate__api__sites__nearest_site_preferring_impl(ptr, rust_vec_len, data_len),
+        46 => wire__crate__api__status__newest_ftm_slot_impl(ptr, rust_vec_len, data_len),
+        47 => wire__crate__api__web_live__next_poll_delay_secs_impl(ptr, rust_vec_len, data_len),
+        48 => wire__crate__api__replay__now_epoch_ms_impl(ptr, rust_vec_len, data_len),
+        49 => wire__crate__api__warnings__nws_active_warnings_url_impl(ptr, rust_vec_len, data_len),
+        50 => wire__crate__api__warnings__nws_warning_history_url_impl(ptr, rust_vec_len, data_len),
+        51 => wire__crate__api__status__outage_index_dir_impl(ptr, rust_vec_len, data_len),
+        52 => wire__crate__api__status__parse_ftm_dto_impl(ptr, rust_vec_len, data_len),
+        53 => wire__crate__api__status__parse_gsm_dto_impl(ptr, rust_vec_len, data_len),
+        54 => wire__crate__api__web_live__parse_live_source_impl(ptr, rust_vec_len, data_len),
+        55 => wire__crate__api__status__parse_outage_index_impl(ptr, rust_vec_len, data_len),
+        58 => wire__crate__api__web_live__parse_ring_index_html_impl(ptr, rust_vec_len, data_len),
+        60 => wire__crate__api__products__product_families_impl(ptr, rust_vec_len, data_len),
+        61 => wire__crate__api__products__product_of_uri_impl(ptr, rust_vec_len, data_len),
+        62 => wire__crate__api__sites__project_point_impl(ptr, rust_vec_len, data_len),
+        63 => wire__crate__api__sites__project_sites_impl(ptr, rust_vec_len, data_len),
+        64 => wire__crate__api__radar__put_cached_frame_bytes_impl(ptr, rust_vec_len, data_len),
+        65 => wire__crate__api__sites__radar_sites_impl(ptr, rust_vec_len, data_len),
+        67 => wire__crate__api__radar__retain_cached_frames_impl(ptr, rust_vec_len, data_len),
+        68 => wire__crate__api__sites__search_sites_impl(ptr, rust_vec_len, data_len),
+        69 => wire__crate__api__radar__set_radar_cache_dir_impl(ptr, rust_vec_len, data_len),
+        70 => wire__crate__api__status__site_status_dirs_impl(ptr, rust_vec_len, data_len),
+        71 => wire__crate__api__animation__uniform_frame_durations_ms_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        69 => wire__crate__api__sites__unproject_impl(ptr, rust_vec_len, data_len),
-        70 => wire__crate__api__update__update_status_impl(ptr, rust_vec_len, data_len),
-        72 => wire__crate__api__sites__zip_centroid_impl(ptr, rust_vec_len, data_len),
+        72 => wire__crate__api__sites__unproject_impl(ptr, rust_vec_len, data_len),
+        73 => wire__crate__api__update__update_status_impl(ptr, rust_vec_len, data_len),
+        75 => wire__crate__api__sites__zip_centroid_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -5038,6 +5222,29 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::annotation::LegendTick>
     for crate::api::annotation::LegendTick
 {
     fn into_into_dart(self) -> crate::api::annotation::LegendTick {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::volume::Level2VolumeKey {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.key.into_into_dart().into_dart(),
+            self.url.into_into_dart().into_dart(),
+            self.scan_epoch.into_into_dart().into_dart(),
+            self.size_bytes.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::volume::Level2VolumeKey
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::volume::Level2VolumeKey>
+    for crate::api::volume::Level2VolumeKey
+{
+    fn into_into_dart(self) -> crate::api::volume::Level2VolumeKey {
         self
     }
 }
@@ -5764,6 +5971,41 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::annotation::VelocityUnits>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::volume::VolumeGridDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.site.into_into_dart().into_dart(),
+            self.scan_epoch.into_into_dart().into_dart(),
+            self.vcp.into_into_dart().into_dart(),
+            self.side.into_into_dart().into_dart(),
+            self.levels.into_into_dart().into_dart(),
+            self.cell_km.into_into_dart().into_dart(),
+            self.level_km.into_into_dart().into_dart(),
+            self.atlas_cols.into_into_dart().into_dart(),
+            self.atlas_rows.into_into_dart().into_dart(),
+            self.atlas_width.into_into_dart().into_dart(),
+            self.atlas_height.into_into_dart().into_dart(),
+            self.atlas_rgba.into_into_dart().into_dart(),
+            self.palette_rgba.into_into_dart().into_dart(),
+            self.tilts_deg.into_into_dart().into_dart(),
+            self.echo_levels.into_into_dart().into_dart(),
+            self.max_dbz.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::volume::VolumeGridDto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::volume::VolumeGridDto>
+    for crate::api::volume::VolumeGridDto
+{
+    fn into_into_dart(self) -> crate::api::volume::VolumeGridDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::warnings::WarningDetail {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -6216,6 +6458,16 @@ impl SseEncode for crate::api::annotation::LegendTick {
     }
 }
 
+impl SseEncode for crate::api::volume::Level2VolumeKey {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.key, serializer);
+        <String>::sse_encode(self.url, serializer);
+        <i64>::sse_encode(self.scan_epoch, serializer);
+        <u64>::sse_encode(self.size_bytes, serializer);
+    }
+}
+
 impl SseEncode for Vec<String> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -6647,6 +6899,16 @@ impl SseEncode for Option<crate::api::annotation::Legend> {
     }
 }
 
+impl SseEncode for Option<crate::api::volume::Level2VolumeKey> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::volume::Level2VolumeKey>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<crate::api::live::LiveErrorKind> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -7053,6 +7315,13 @@ impl SseEncode for u32 {
     }
 }
 
+impl SseEncode for u64 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        serializer.cursor.write_u64::<NativeEndian>(self).unwrap();
+    }
+}
+
 impl SseEncode for u8 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -7124,6 +7393,28 @@ impl SseEncode for crate::api::annotation::VelocityUnits {
             },
             serializer,
         );
+    }
+}
+
+impl SseEncode for crate::api::volume::VolumeGridDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.site, serializer);
+        <i64>::sse_encode(self.scan_epoch, serializer);
+        <Option<u16>>::sse_encode(self.vcp, serializer);
+        <u32>::sse_encode(self.side, serializer);
+        <u32>::sse_encode(self.levels, serializer);
+        <f32>::sse_encode(self.cell_km, serializer);
+        <f32>::sse_encode(self.level_km, serializer);
+        <u32>::sse_encode(self.atlas_cols, serializer);
+        <u32>::sse_encode(self.atlas_rows, serializer);
+        <u32>::sse_encode(self.atlas_width, serializer);
+        <u32>::sse_encode(self.atlas_height, serializer);
+        <Vec<u8>>::sse_encode(self.atlas_rgba, serializer);
+        <Vec<u8>>::sse_encode(self.palette_rgba, serializer);
+        <Vec<f32>>::sse_encode(self.tilts_deg, serializer);
+        <u32>::sse_encode(self.echo_levels, serializer);
+        <Option<f32>>::sse_encode(self.max_dbz, serializer);
     }
 }
 

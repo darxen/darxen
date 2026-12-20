@@ -1,6 +1,11 @@
+import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
+import 'package:darxen/src/app_prefs.dart';
+import 'package:darxen/src/rust/api/volume.dart';
 import 'package:darxen/src/storm3d_feed.dart';
+import 'package:darxen/src/storm3d_volume.dart';
 import 'package:darxen/widgets/radar_info_overlay.dart';
 import 'package:darxen/widgets/product_toolbar.dart';
 import 'package:darxen/widgets/radar_view.dart';
@@ -22,6 +27,80 @@ void expectNear(
   expect(actual.$1, closeTo(expected.$1, 1e-6), reason: '$actual');
   expect(actual.$2, closeTo(expected.$2, 1e-6), reason: '$actual');
   expect(actual.$3, closeTo(expected.$3, 1e-6), reason: '$actual');
+}
+
+/// The bucket as lists of `key@epoch` per day: `today` (each listing after
+/// the key it's given) and `yesterday`; a volume's bytes are its epoch.
+class FakeLevel2 implements Level2Api {
+  final days = <String, List<(String, int)>>{'today': [], 'yesterday': []};
+  final requests = <String>[];
+  final built = <int>[];
+  bool failVolumes = false;
+
+  @override
+  List<String> listUrls(String site, DateTime now, String? after) => [
+    'list:today:$site:${after ?? ''}',
+    'list:yesterday:$site:',
+  ];
+
+  @override
+  Level2Key? newest(String xml, String site, DateTime now) {
+    if (xml.isEmpty) return null;
+    final (key, epoch) = xml.split(',').map((e) {
+      final [k, t] = e.split('@');
+      return (k, int.parse(t));
+    }).last;
+    return (key: key, url: 'get:$key', scanEpoch: epoch);
+  }
+
+  @override
+  Future<Uint8List> get(String url) async {
+    requests.add(url);
+    if (url.startsWith('list:')) {
+      final [_, day, _, after] = url.split(':');
+      final keys = days[day]!.where((k) => k.$1.compareTo(after) > 0);
+      return utf8.encode(keys.map((k) => '${k.$1}@${k.$2}').join(','));
+    }
+    if (failVolumes) throw StateError('HTTP 503');
+    final key = url.substring(4);
+    final epoch = [
+      ...days['today']!,
+      ...days['yesterday']!,
+    ].firstWhere((k) => k.$1 == key).$2;
+    return utf8.encode('$epoch');
+  }
+
+  @override
+  Future<VolumeGridDto> build(Uint8List bytes) async {
+    final epoch = int.parse(utf8.decode(bytes));
+    built.add(epoch);
+    return VolumeGridDto(
+      site: 'KTBW',
+      scanEpoch: epoch,
+      side: 2,
+      levels: 3,
+      cellKm: 1,
+      levelKm: 0.5,
+      atlasCols: 1,
+      atlasRows: 1,
+      atlasWidth: 2,
+      atlasHeight: 2,
+      atlasRgba: Uint8List(16),
+      paletteRgba: Uint8List(256 * 2 * 4),
+      tiltsDeg: Float32List.fromList([0.5]),
+      echoLevels: 2,
+    );
+  }
+}
+
+/// Lets the layer's real-time uploads finish until [done].
+Future<void> settle(WidgetTester tester, bool Function() done) async {
+  for (var i = 0; i < 100 && !done(); i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+    );
+    await tester.pump();
+  }
 }
 
 void main() {
@@ -92,6 +171,7 @@ void main() {
       loaded = [];
       layer = Storm3DLayer(
         open: watches.open,
+        mode: Storm3DMode.echoTops,
         load: (path) async {
           loaded.add(path);
           return RadarSweepResource.create(mockFrame());
@@ -147,6 +227,135 @@ void main() {
         liveBefore,
         reason: 'hiding releases the heights',
       );
+    });
+  });
+
+  group('Storm3DLayer, reflectivity', () {
+    late FakeLevel2 bucket;
+    late FakeWatches watches;
+    late Storm3DLayer layer;
+
+    setUp(() {
+      bucket = FakeLevel2();
+      watches = FakeWatches();
+      layer = Storm3DLayer(
+        open: watches.open,
+        level2: bucket,
+        mode: Storm3DMode.reflectivity,
+        volumePoll: const Duration(minutes: 2),
+      );
+    });
+
+    testWidgets('loads the newest volume while on, and newer ones as they '
+        'come', (tester) async {
+      addTearDown(layer.dispose);
+      bucket.days['today']!.addAll([('a', 100), ('b', 400)]);
+      layer.follow(site: 'KTBW');
+      expect(bucket.requests, isEmpty, reason: 'off by default');
+      layer.toggle();
+      expect(watches.opened, isEmpty, reason: 'no echo tops watch');
+      expect(layer.volumeStatus, Storm3DVolumeStatus.loading);
+      await settle(tester, () => layer.volume != null);
+      expect(layer.volume?.scanEpoch, 400);
+      expect(layer.volumeStatus, Storm3DVolumeStatus.ready);
+      expect(bucket.requests, ['list:today:KTBW:', 'get:b']);
+
+      // Nothing newer: one small listing after the known key.
+      await tester.pump(const Duration(minutes: 2));
+      await settle(tester, () => false);
+      expect(bucket.requests.sublist(2), ['list:today:KTBW:b']);
+
+      // A new volume replaces the old.
+      final first = layer.volume;
+      bucket.days['today']!.add(('c', 700));
+      await tester.pump(const Duration(minutes: 2));
+      await settle(tester, () => layer.volume?.scanEpoch == 700);
+      expect(bucket.built, [400, 700]);
+      expect(identical(layer.volume, first), isFalse);
+
+      layer.toggle();
+      expect(layer.volume, isNull, reason: 'hidden');
+      expect(layer.volumeStatus, Storm3DVolumeStatus.off);
+      final polls = bucket.requests.length;
+      await tester.pump(const Duration(minutes: 5));
+      expect(bucket.requests.length, polls, reason: 'hidden: no polling');
+    });
+
+    testWidgets('early in the day, yesterday\'s newest', (tester) async {
+      addTearDown(layer.dispose);
+      bucket.days['yesterday']!.add(('y', 50));
+      layer
+        ..follow(site: 'KTBW')
+        ..toggle();
+      await settle(tester, () => layer.volume != null);
+      expect(layer.volume?.scanEpoch, 50);
+      expect(bucket.requests, [
+        'list:today:KTBW:',
+        'list:yesterday:KTBW:',
+        'get:y',
+      ]);
+    });
+
+    testWidgets('says when there is no volume, or it fails', (tester) async {
+      addTearDown(layer.dispose);
+      layer
+        ..follow(site: 'KTBW')
+        ..toggle();
+      await settle(tester, () => false);
+      expect(layer.volumeStatus, Storm3DVolumeStatus.none);
+
+      bucket
+        ..days['today']!.add(('a', 100))
+        ..failVolumes = true;
+      await tester.pump(const Duration(minutes: 2));
+      await settle(tester, () => false);
+      expect(layer.volumeStatus, Storm3DVolumeStatus.failed);
+
+      bucket.failVolumes = false;
+      await tester.pump(const Duration(minutes: 2));
+      await settle(tester, () => layer.volume != null);
+      expect(layer.volumeStatus, Storm3DVolumeStatus.ready);
+    });
+
+    testWidgets('another radar starts over; the echo tops mode drops it', (
+      tester,
+    ) async {
+      addTearDown(layer.dispose);
+      bucket.days['today']!.add(('a', 100));
+      layer
+        ..follow(site: 'KTBW')
+        ..toggle();
+      await settle(tester, () => layer.volume != null);
+      layer.follow(site: 'KMLB');
+      expect(layer.volume, isNull);
+      expect(layer.volumeStatus, Storm3DVolumeStatus.loading);
+      await settle(tester, () => layer.volume != null);
+      expect(bucket.requests.last, 'get:a');
+      expect(bucket.requests, contains('list:today:KMLB:'));
+
+      final modes = <Storm3DMode>[];
+      layer
+        ..onMode = modes.add
+        ..setMode(Storm3DMode.echoTops);
+      expect(layer.volume, isNull);
+      expect(watches.opened, ['live://KMLB/EET']);
+      expect(modes, [Storm3DMode.echoTops]);
+      layer.restoreMode('reflectivity');
+      expect(layer.mode, Storm3DMode.reflectivity);
+      expect(modes, [Storm3DMode.echoTops], reason: 'restoring saves nothing');
+      layer.restoreMode('nonsense');
+      expect(layer.mode, Storm3DMode.reflectivity);
+    });
+
+    testWidgets('the mode is saved', (tester) async {
+      addTearDown(layer.dispose);
+      final prefs = AppPrefs(MemoryStore({}));
+      await prefs.load();
+      expect(prefs.storm3dMode, isNull);
+      await prefs.setStorm3dMode('echoTops');
+      final again = AppPrefs(prefs.store);
+      await again.load();
+      expect(again.storm3dMode, 'echoTops');
     });
   });
 
@@ -273,6 +482,48 @@ void main() {
       buttons: kSecondaryMouseButton,
     );
     expect(state.camera.yawDeg, isNot(0), reason: 'a right drag orbits');
+
+    // The mode switch: echo tops lit, reflectivity asks.
+    final modes = <Storm3DMode>[];
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Storm3DView(
+          initialCamera: start,
+          heights: null,
+          ground: null,
+          onCamera: cameras.add,
+          onMode: modes.add,
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('storm3dMode.reflectivity')));
+    expect(modes, [Storm3DMode.reflectivity]);
+    await tester.tap(find.byKey(const Key('storm3dMode.echoTops')));
+    expect(modes, [Storm3DMode.reflectivity], reason: 'already shown');
+
+    // Reflectivity: the volume's shader, and what it's waiting for.
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Storm3DView(
+          initialCamera: start,
+          heights: null,
+          ground: null,
+          mode: Storm3DMode.reflectivity,
+          volumeStatus: Storm3DVolumeStatus.loading,
+          onCamera: cameras.add,
+          onMode: modes.add,
+        ),
+      ),
+    );
+    expect(
+      tester
+          .widget<CustomPaint>(find.byKey(const Key('storm3dCanvas')))
+          .painter,
+      isA<Storm3DVolumePainter>(),
+    );
+    expect(find.text('Loading the newest volume scan'), findsOneWidget);
 
     // Double tap: back to the start.
     await tester.tap(find.byType(Storm3DView));

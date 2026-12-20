@@ -149,23 +149,9 @@ Walking this consumes exactly the 1,346,648 decompressed bytes. The maximum valu
 - CLI, at a site with rain: renders of all five line up with BR. DTA's loop grows frame by frame. DU6's 12-frame loop steps a day at a time.
 - In the GUI: More → Precipitation rate and Precipitation, each period, with legends, and with no "stale" badge on the 24-hour product.
 
-## 3D storm view, step 2: stacked reflectivity tilts from Level II
-
-Builds on step 1 (done: see ROADMAPPED.md), whose camera, gestures, switch and ground capture it keeps.
-
-**Goal.** Show each storm's real shape below its top: the reflectivity tilts drawn at their true beam heights, filled in between, so a leaning core, an overhang or a weak echo region shows. tgftp's Level III stops at 3.1°, which reaches only about 9 kft at 50 km, so the tilts come from Level II.
-
-**Data.** NOAA's Level II volumes in the AWS Open Data bucket `unidata-nexrad-level2` (keys `YYYY/MM/DD/SITE/SITEYYYYMMDD_HHMMSS_V06`, about 10–20 MB, every 4–6 minutes), plus the `unidata-nexrad-level2-chunks` real-time bucket for the volume in progress. Desktop and web first; the phone keeps step 1 unless the download is acceptable on Wi-Fi.
-
-**Files.**
-- `crates/darxen_core/src/level2/` (new): an Archive II decoder: the volume header, bzip2'd LDM records, Message 31 radials (`REF` moment, elevation, azimuth, gate spacing and first gate), and Message 5 for the VCP. Fixture: one volume of a storm, with the newest volume's first chunk.
-- `crates/darxen_fetch`: an `AwsLevel2Remote` and a watch of the newest volume per site; Level II isn't in the product catalogue.
-- `crates/darxen_core/src/volume.rs` (new): resample a volume into a 3D grid centred on the radar (1 km horizontal, 0.5 km vertical, out to 230 km and 20 km up), each cell's dBZ from the two tilts that bracket its beam height (4/3-earth formula), empty above the highest tilt and below the lowest.
-- The app: the grid as a 2D texture atlas (one slice per height), and the step 1 shader marching it instead of the height field, colouring by reflectivity. A setting picks what the 3D view shows: echo tops (step 1) or reflectivity volume.
-
-**Tests.** Level II decoding against the fixture (tilt count and angles, gate counts, a known dBZ); the grid's beam heights; the same storm's 0.5° slice lines up with Level III 94 of the same volume.
-
 ## 3D storm view, step 3: isosurfaces
+
+Builds on step 2 (done: see ROADMAPPED.md): `VolumeGrid` in `crates/darxen_core/src/volume.rs` is the grid, and the 3D view's Echo tops / Reflectivity switch gains the surfaces.
 
 **Goal.** From step 2's grid, draw the storms as surfaces at chosen reflectivities (30, 45 and 60 dBZ, the outer ones see-through), the classic 3D storm picture. Toggle each surface, and cut the volume with a vertical plane between two tapped points to see a cross-section.
 

@@ -1239,6 +1239,11 @@ class RadarViewportState extends State<RadarViewport>
                       ? null
                       : _storm3d?.heightsFor(_frameEpoch!),
                   ground: _ground,
+                  mode: _storm3d?.mode ?? Storm3DMode.echoTops,
+                  volume: _storm3d?.volume,
+                  volumeStatus:
+                      _storm3d?.volumeStatus ?? Storm3DVolumeStatus.off,
+                  onMode: _storm3d?.setMode,
                 ),
               ),
             if (!_in3D && tooltip != null && hoverPoint != null)
