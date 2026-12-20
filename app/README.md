@@ -235,7 +235,10 @@ bundle exec fastlane run validate_play_store_json_key json_key:$HOME/.android/da
    bundle exec fastlane android internal
    ```
 
-   Both go in one internal release, which shows the auto notes.
+   They go as two releases, phone then auto: Play refuses one holding
+   both, since the auto bundle would shadow the phone one on every
+   device. The auto release replaces the phone one, and the phone bundle
+   stays in Play's library for step 4.
 4. Once it has been tried, promote the phone build to open testing:
 
    ```bash

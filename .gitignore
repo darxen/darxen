@@ -2,3 +2,5 @@
 # fastlane run output
 fastlane/report.xml
 fastlane/test_output/
+# Wrangler's local cache and state (web/site, web/cloudflare)
+.wrangler/

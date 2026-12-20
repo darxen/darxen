@@ -81,16 +81,26 @@ platform :android do
       UI.user_error!("#{bundle_path(flavor)} is missing") unless File.exist?(bundle_path(flavor))
     end
 
-    # One internal release holds both bundles, so it has one set of notes.
-    # The auto bundle goes last, so its notes (21.txt) are the ones kept;
-    # internal testers get the auto build anyway.
-    upload_to_play_store(
-      track: "internal",
-      aab_paths: [bundle_path("phone"), bundle_path("auto")],
-      version_name: "#{v[:phone]} (#{v[:name]})",
-      validate_only: options[:validate] || false,
-      **SKIP_LISTING
-    )
+    # Two releases, phone then auto. Play refuses one release holding both:
+    # the auto bundle serves every device the phone bundle does, with a
+    # higher versionCode, so the phone bundle could never be downloaded. The
+    # auto release replaces the phone one on internal testing, and the phone
+    # bundle stays in Play's library for open_testing to promote. A rerun
+    # after a failure skips a bundle that's already on the track.
+    on_track = google_play_track_version_codes(track: "internal").map(&:to_i)
+    [["phone", v[:phone]], ["auto", v[:auto]]].each do |flavor, code|
+      if on_track.include?(code) || (flavor == "phone" && on_track.include?(v[:auto]))
+        UI.message("#{code} is already on internal testing")
+        next
+      end
+      upload_to_play_store(
+        track: "internal",
+        aab: bundle_path(flavor),
+        version_name: "#{code} (#{v[:name]})",
+        validate_only: options[:validate] || false,
+        **SKIP_LISTING
+      )
+    end
   end
 
   desc "Promote the phone build from internal testing to open testing"
