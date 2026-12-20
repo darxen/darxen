@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/physics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
@@ -9,6 +12,7 @@ import '../src/clock.dart';
 import '../src/rust/api/overlay.dart' show CityPoint;
 import '../src/rust/api/radar.dart';
 import '../src/site_status.dart';
+import '../src/storm3d_feed.dart';
 import '../src/storm_feed.dart';
 import '../src/warning_feed.dart';
 import 'city_painter.dart';
@@ -17,6 +21,7 @@ import 'overlay_painter.dart';
 import 'radar_geometry.dart';
 import 'radar_view.dart';
 import 'site_layer.dart';
+import 'storm3d_view.dart';
 import 'storm_details.dart';
 import 'sweep_cache.dart';
 import 'warning_painter.dart';
@@ -345,13 +350,154 @@ class RadarViewportState extends State<RadarViewport>
                 SiteMapResource.siteToleranceDeg ||
             (oldSite.$2 - frame.siteLon).abs() >
                 SiteMapResource.siteToleranceDeg)) {
-      _recenter(oldSite, frame);
+      if (_in3D) {
+        // The 3D view starts over at the new radar; leaving it shows the
+        // whole radar.
+        _saved2DView = Matrix4.identity();
+        _camera3D = Storm3DCamera.fromMap(
+          centreKm: (0, 0),
+          kmAcross: 2 * _maxRangeKm,
+        );
+      } else {
+        _recenter(oldSite, frame);
+      }
       // The sites move with the new radar. Another frame from the same
       // radar (a playing loop) keeps the hover and its tooltip.
       _setHover(null, null);
     }
     widget.onFrame?.call(frame);
     _updateWarningSummary();
+    if (_in3D) {
+      // The new frame's echo tops, and its picture on the ground.
+      setState(() {});
+      _scheduleCapture();
+    }
+  }
+
+  // -- 3D ---------------------------------------------------------------------
+
+  Storm3DLayer? _storm3d;
+
+  /// Whether the 3D view is on screen (see [_sync3D]).
+  bool _in3D = false;
+
+  /// The 2D view to go back to.
+  Matrix4? _saved2DView;
+  Storm3DCamera? _camera3D;
+  Storm3DGround? _ground;
+  final GlobalKey _groundKey = GlobalKey();
+  final List<Timer> _captureTimers = [];
+  int _captureGeneration = 0;
+
+  /// Shows or leaves the 3D view to match [Storm3DLayer.shown]. Entering
+  /// keeps the 2D view to restore, shows the whole radar in 2D (the ground
+  /// the 3D view stands on), and aims the camera at what the 2D view
+  /// showed.
+  void _sync3D() {
+    final want =
+        (_storm3d?.shown ?? false) &&
+        widget.filePath != null &&
+        widget.showSweep;
+    if (want == _in3D) return;
+    final size = _laidOutSize;
+    if (want) {
+      if (size == null) return;
+      _stopMotion();
+      final geometry = RadarGeometry.fromView(
+        size,
+        _maxRangeKm,
+        _controller.value,
+      );
+      _camera3D = Storm3DCamera.fromMap(
+        centreKm: geometry.screenToKm(size.center(Offset.zero)),
+        kmAcross: size.shortestSide / geometry.pxPerKm,
+      );
+      _saved2DView = _controller.value.clone();
+      _controller.value = Matrix4.identity();
+      _in3D = true;
+      _scheduleCapture();
+    } else {
+      _in3D = false;
+      final saved = _saved2DView;
+      if (saved != null) _controller.value = saved;
+      _saved2DView = null;
+      _camera3D = null;
+      _dropGround();
+    }
+  }
+
+  void _dropGround() {
+    for (final t in _captureTimers) {
+      t.cancel();
+    }
+    _captureTimers.clear();
+    _captureGeneration++;
+    final old = _ground;
+    _ground = null;
+    // Painted this frame still: released after it.
+    if (old != null) {
+      SchedulerBinding.instance.addPostFrameCallback(
+        (_) => old.image.dispose(),
+      );
+    }
+  }
+
+  /// Captures the ground after this frame, and again twice within 1.5 s:
+  /// the map and warnings arrive after the frame.
+  void _scheduleCapture() {
+    for (final t in _captureTimers) {
+      t.cancel();
+    }
+    _captureTimers
+      ..clear()
+      ..add(Timer(const Duration(milliseconds: 400), _captureAfterFrame))
+      ..add(Timer(const Duration(milliseconds: 1500), _captureAfterFrame));
+    _captureAfterFrame();
+  }
+
+  void _captureAfterFrame() {
+    if (!mounted || !_in3D) return;
+    SchedulerBinding.instance.addPostFrameCallback((_) => _capture());
+    SchedulerBinding.instance.ensureVisualUpdate();
+  }
+
+  Future<void> _capture() async {
+    final boundary = _groundKey.currentContext?.findRenderObject();
+    final size = _laidOutSize;
+    if (!mounted || !_in3D || size == null) return;
+    if (boundary is! RenderRepaintBoundary || !boundary.hasSize) return;
+    if (boundary.debugNeedsPaint) return _captureAfterFrame();
+    final generation = ++_captureGeneration;
+    final ratio = math.min(MediaQuery.devicePixelRatioOf(context), 2.0);
+    final ui.Image image;
+    try {
+      image = await boundary.toImage(pixelRatio: ratio);
+    } catch (error) {
+      debugPrint('3D ground: $error');
+      return;
+    }
+    if (!mounted || !_in3D || generation != _captureGeneration) {
+      image.dispose();
+      return;
+    }
+    final geometry = RadarGeometry.fromView(
+      size,
+      _maxRangeKm,
+      Matrix4.identity(),
+    );
+    final old = _ground;
+    setState(() {
+      _ground = Storm3DGround(
+        image: image,
+        originPx: geometry.origin * ratio,
+        pxPerKm: geometry.pxPerKm * ratio,
+      );
+    });
+    if (old != null) {
+      SchedulerBinding.instance.addPostFrameCallback(
+        (_) => old.image.dispose(),
+      );
+    }
   }
 
   // -- Warnings ---------------------------------------------------------------
@@ -648,6 +794,8 @@ class RadarViewportState extends State<RadarViewport>
     }
     _warnings = WarningScope.maybeOf(context);
     _storms = StormScope.maybeOf(context);
+    _storm3d = Storm3DScope.maybeOf(context);
+    _sync3D();
     _updateWarningSummary();
     final location = LocationScope.maybeOf(context);
     if (!identical(location, _location)) {
@@ -665,12 +813,15 @@ class RadarViewportState extends State<RadarViewport>
 
   @override
   void panBy(Offset delta) {
+    // The 2D view is the 3D view's ground: it stays put.
+    if (_in3D) return;
     _stopMotion();
     _setView(_scale, _translation + delta);
   }
 
   @override
   void zoomBy(double factor, Offset? focalPoint) {
+    if (_in3D) return;
     final size = context.size;
     _zoomBy(
       factor,
@@ -785,6 +936,7 @@ class RadarViewportState extends State<RadarViewport>
       }
       _controller.addListener(_updateWarningSummary);
     }
+    _sync3D();
   }
 
   @override
@@ -795,6 +947,7 @@ class RadarViewportState extends State<RadarViewport>
     _location?.recenter.removeListener(_centreLocation);
     _flingTicker.dispose();
     _resetAnimation.dispose();
+    _dropGround();
     _ownController?.dispose();
     _sites.dispose();
     super.dispose();
@@ -939,6 +1092,7 @@ class RadarViewportState extends State<RadarViewport>
     final old = _laidOutSize;
     _laidOutSize = size;
     if (old != size) _updateWarningSummary();
+    if (old != size && _in3D) _scheduleCapture();
     // A handed-over view still waits for the first frame, which places it
     // by the old viewport's size ([recenterViews]).
     if (old == null || old == size || _handoffSize != null) return;
@@ -1018,6 +1172,7 @@ class RadarViewportState extends State<RadarViewport>
             ),
           ];
     final hoverPoint = _hoverPoint;
+    final camera3D = _camera3D;
     // Opaque hit testing: gestures register anywhere in the viewport, even
     // where (or before) the radar has painted nothing.
     final viewport = Listener(
@@ -1039,8 +1194,10 @@ class RadarViewportState extends State<RadarViewport>
               (picker != null && sitesShown) || warningsShown || stormsShown
               ? _onTapUp
               : null,
-          // Pan/zoom repaints stay inside the radar's own layer.
+          // Pan/zoom repaints stay inside the radar's own layer. In 3D, it
+          // is also the ground image ([_capture]).
           child: RepaintBoundary(
+            key: _groundKey,
             child: RadarView(
               widget.filePath,
               overlays: widget.overlays,
@@ -1073,7 +1230,18 @@ class RadarViewportState extends State<RadarViewport>
           alignment: Alignment.topLeft,
           children: [
             viewport,
-            if (tooltip != null && hoverPoint != null)
+            if (_in3D && camera3D != null)
+              Positioned.fill(
+                child: Storm3DView(
+                  key: ValueKey(camera3D),
+                  initialCamera: camera3D,
+                  heights: _frameEpoch == null
+                      ? null
+                      : _storm3d?.heightsFor(_frameEpoch!),
+                  ground: _ground,
+                ),
+              ),
+            if (!_in3D && tooltip != null && hoverPoint != null)
               Positioned(
                 left: hoverPoint.dx + 14,
                 top: hoverPoint.dy + 16,

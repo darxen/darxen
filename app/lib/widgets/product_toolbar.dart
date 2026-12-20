@@ -4,10 +4,12 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../src/rust/api/products.dart';
+import '../src/storm3d_feed.dart';
 import 'about_page.dart';
 import 'loop_control_bar.dart'
     show SystemBarBackdrop, kLoopBarColor, kLoopBarDivider;
 import 'radar_source_controller.dart';
+import 'storm3d_button.dart';
 import 'storm_layers_menu.dart';
 
 const kProductBarHeight = 44.0;
@@ -195,7 +197,8 @@ class ProductToolbar extends StatelessWidget {
                         ),
                       ),
                       const StormLayersMenu(),
-                      const AppMenu(),
+                      // No room for the 3D button beside the menus.
+                      const AppMenu(storm3d: true),
                     ],
                   );
                 }
@@ -232,6 +235,7 @@ class ProductToolbar extends StatelessWidget {
                     ),
                     TiltMenu(controller: controller),
                     if (hdControl) HdChip(controller: controller),
+                    const Storm3DButton(),
                     const StormLayersMenu(),
                     const AppMenu(),
                     const SizedBox(width: 6),
@@ -261,25 +265,39 @@ class ProductToolbar extends StatelessWidget {
 }
 
 /// What an [AppMenu] item does.
-enum _AppItem { about }
+enum _AppItem { view3d, about }
 
 /// The toolbar's overflow menu, last on the bar: About Darxen.
 class AppMenu extends StatelessWidget {
-  const AppMenu({super.key});
+  const AppMenu({super.key, this.storm3d = false});
+
+  /// Whether the menu holds the 3D view's switch (the compact toolbar,
+  /// which has no room for [Storm3DButton]).
+  final bool storm3d;
 
   @override
   Widget build(BuildContext context) {
+    final layer = storm3d ? Storm3DScope.maybeOf(context) : null;
     return PopupMenuButton<_AppItem>(
       key: const Key('appMenu'),
       tooltip: 'Menu',
       icon: const Icon(Icons.more_vert, size: 20, color: _textColor),
       onSelected: (item) => switch (item) {
+        _AppItem.view3d => layer?.toggle(),
         _AppItem.about => Navigator.of(
           context,
         ).push(MaterialPageRoute<void>(builder: (_) => const AboutPage())),
       },
-      itemBuilder: (context) => const [
-        PopupMenuItem(value: _AppItem.about, child: Text('About Darxen')),
+      itemBuilder: (context) => [
+        if (layer != null && layer.site != null)
+          CheckedPopupMenuItem(
+            key: const Key('storm3dMenuItem'),
+            value: _AppItem.view3d,
+            checked: layer.shown,
+            enabled: layer.unavailableReason == null,
+            child: Text(layer.unavailableReason ?? '3D view'),
+          ),
+        const PopupMenuItem(value: _AppItem.about, child: Text('About Darxen')),
       ],
     );
   }

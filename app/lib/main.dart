@@ -14,6 +14,7 @@ import 'src/site_directory.dart';
 import 'src/replay.dart';
 import 'src/site_status.dart';
 import 'src/startup_controller.dart';
+import 'src/storm3d_feed.dart';
 import 'src/storm_feed.dart';
 import 'src/updates.dart';
 import 'src/warning_feed.dart';
@@ -95,6 +96,9 @@ Future<void> main() async {
   // The RPG's storm cells, tracks, hail, mesocyclones and TVSs: off until
   // `K` or the toolbar's storm menu shows them (four more watches).
   final storms = StormLayer();
+  // The 3D view of the echo tops: off until `D` or the toolbar's button
+  // (one more watch).
+  final storm3d = Storm3DLayer();
   // The desktop app's own updates (Linux and Windows installs only): the
   // first check a minute in, then every 12 hours.
   final updates = UpdateController(
@@ -112,6 +116,7 @@ Future<void> main() async {
         config: config,
         warnings: warnings,
         storms: storms,
+        storm3d: storm3d,
         prefs: AppPrefs(MemoryStore({'v1.site': event.sites.first})),
         siteLookup: SubsetSiteLookup(const FfiSiteLookup(), event.sites),
         updates: updates,
@@ -129,6 +134,7 @@ Future<void> main() async {
       config: config,
       warnings: warnings,
       storms: storms,
+      storm3d: storm3d,
       siteStatus: siteStatus,
       updates: updates,
       hdPolicy: HdPolicy.forPlatform(),
@@ -167,6 +173,7 @@ class DarxenApp extends StatelessWidget {
     required this.config,
     this.warnings,
     this.storms,
+    this.storm3d,
     this.siteStatus,
     this.prefs,
     this.siteLookup,
@@ -177,6 +184,7 @@ class DarxenApp extends StatelessWidget {
   final ValueNotifier<AnnotationConfig> config;
   final WarningLayer? warnings;
   final StormLayer? storms;
+  final Storm3DLayer? storm3d;
   final SiteStatusFeed? siteStatus;
 
   /// The remembered choices; shared preferences by default.
@@ -208,6 +216,7 @@ class DarxenApp extends StatelessWidget {
           config: config,
           warnings: warnings,
           storms: storms,
+          storm3d: storm3d,
           siteStatus: siteStatus,
           prefs: prefs,
           siteLookup: siteLookup,
@@ -279,6 +288,7 @@ class RadarHome extends StatefulWidget {
     this.hdPolicy = HdPolicy.none,
     this.warnings,
     this.storms,
+    this.storm3d,
     this.siteStatus,
   });
 
@@ -288,6 +298,10 @@ class RadarHome extends StatefulWidget {
   /// Storm cells over the radar, following the shown site; `null` for
   /// none (tests).
   final StormLayer? storms;
+
+  /// The 3D view's echo tops, following the shown site; `null` for none
+  /// (tests).
+  final Storm3DLayer? storm3d;
 
   /// The radars' notices and status, followed for the selected site;
   /// `null` for none (tests).
@@ -384,12 +398,18 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
     widget.siteStatus?.setForeground(foreground);
     _followed?.setForeground(foreground);
     widget.storms?.setForeground(foreground);
+    widget.storm3d?.setForeground(foreground);
   }
 
   void _onSelectedSite() {
     final sources = _followed;
     widget.siteStatus?.select(sources?.selectedSite);
     widget.storms?.follow(
+      site: sources?.activeSite,
+      tdwr: sources?.selectedIsTdwr ?? false,
+      frameCount: sources?.active?.frameCount ?? 12,
+    );
+    widget.storm3d?.follow(
       site: sources?.activeSite,
       tdwr: sources?.selectedIsTdwr ?? false,
       frameCount: sources?.active?.frameCount ?? 12,
@@ -504,6 +524,8 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
     if (siteStatus != null)
       home = SiteStatusScope(feed: siteStatus, child: home);
     if (storms != null) home = StormScope(layer: storms, child: home);
+    final storm3d = widget.storm3d;
+    if (storm3d != null) home = Storm3DScope(layer: storm3d, child: home);
     return warnings == null ? home : WarningScope(layer: warnings, child: home);
   }
 

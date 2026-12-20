@@ -9,6 +9,7 @@ import '../src/clock.dart';
 import '../src/rust/api/annotation.dart';
 import '../src/rust/api/live.dart';
 import '../src/rust/api/radar.dart';
+import '../src/storm3d_feed.dart';
 import '../src/storm_feed.dart';
 import '../src/warning_feed.dart';
 import 'frame_errors.dart';
@@ -1234,8 +1235,9 @@ String countdown(int seconds) {
 /// Keyboard shortcuts for the annotations: `T` cycles the time display
 /// (both → UTC → local), `L` shows or hides the legend, `S` shows or
 /// hides the radar sites (with a [SitePickerScope] above), `W` the
-/// warning polygons (with a [WarningScope] above), and `K` the storm cells
-/// (with a [StormScope] above).
+/// warning polygons (with a [WarningScope] above), `K` the storm cells
+/// (with a [StormScope] above), and `D` the 3D view (with a
+/// [Storm3DScope] above, at a WSR-88D).
 class RadarInfoShortcuts extends StatelessWidget {
   const RadarInfoShortcuts({
     super.key,
@@ -1268,6 +1270,10 @@ class RadarInfoShortcuts extends StatelessWidget {
         } else if (key == LogicalKeyboardKey.keyK &&
             StormScope.read(context) != null) {
           StormScope.read(context)!.toggle();
+        } else if (key == LogicalKeyboardKey.keyD &&
+            Storm3DScope.read(context)?.unavailableReason == null &&
+            Storm3DScope.read(context)?.site != null) {
+          Storm3DScope.read(context)!.toggle();
         } else {
           return KeyEventResult.ignored;
         }

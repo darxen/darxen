@@ -1,6 +1,49 @@
 
 # Completed
 
+## 3D storm view, step 1: echo tops in 3D
+
+**Goal.** A 3D switch, separate from the product choice and off by default, that shows the current weather in 3D. The map tilts into a perspective camera you can orbit, tilt and zoom. The shown product lies on the ground, with the map, warnings and labels as in 2D, and the storms stand on it as columns as tall as their echo tops. Turning it off returns to the flat map with the same site, product, loop and zoom. The loop keeps playing in 3D.
+
+**Where the heights come from.** The high-resolution echo tops (135, `EET`), one per volume, 1 km × 1°, in 1 kft steps. Only WSR-88Ds publish them, so at a TDWR the switch is disabled ("3D needs a WSR-88D"). A frame takes its volume's echo tops, else the newest up to 10 minutes older (as storm scenes do), else none: the ground alone, with "No echo tops yet" in the corner.
+
+**Files.**
+- `app/lib/src/storm3d_feed.dart` (new): `Storm3DLayer` (a `ChangeNotifier`, like `StormLayer`): `visible`, `toggle()`, `follow(site, tdwr, frameCount)`, `setForeground()`. While visible at a WSR-88D it watches `live://SITE/EET` with the loop's frame count, decodes each new volume's file (`parseRadarFile`) and uploads its levels and palette as images. `heightsFor(volumeEpoch)` gives the matching volume, as above. Hidden, nothing is watched and the images are released. `Storm3DScope` puts it in the tree.
+- `app/shaders/storm3d.frag` (new): a ray-marched height field. For each pixel, a ray from the camera; between where it enters the slab under the tallest top and where it meets the ground, a fixed number of steps (a constant loop, no early return: SkSL and flutter/flutter#190809), then a binary refinement. A hit on a column's top is lit full, a side darker by how it faces the light; topped bins' tops are lightened, since their real top may be higher. Columns take the echo tops palette. Misses take the ground image, or the map's background colour past it, or a dark sky above the horizon.
+  - Uniforms: canvas size; camera eye, forward, right and up; focal length in pixels; vertical exaggeration; slab top; the echo tops' radials, bins, range and scale; the ground image's origin, px per km and size.
+  - Samplers, bound by index (the web has no named samplers): echo tops levels, echo tops palette, ground image.
+- `app/lib/widgets/storm3d_view.dart` (new): `Storm3DCamera` (target km, yaw, pitch, distance; eye and basis, with tests) and `Storm3DView`, which paints the shader over the whole viewport and takes the gestures:
+  - one finger or the mouse: drag pans the ground under the pointer;
+  - two fingers: pinch zooms, twist turns, moving both up or down tilts;
+  - mouse: the right button (or Ctrl + left) drags to orbit (sideways turns, up and down tilts); the wheel zooms;
+  - double tap or click: back to the starting camera.
+  Pitch stays between 10° and 89°, distance between 5 and 1500 km. Vertical exaggeration is 3 (a 50 kft top stands 46 km tall).
+- `app/lib/widgets/radar_viewport.dart`: while 3D is on, the viewport saves its view, sets the 2D view to the whole radar (zoom 1), and captures the 2D layers (`RepaintBoundary.toImage`, at the device pixel ratio) as the ground image: on every new frame on screen, on a resize, and twice more within 1.5 s after one (the map and warnings load after the frame). The 3D view lies on top and takes the gestures. The camera starts looking north, 55° down, at the point that was at the centre of the 2D view, from as far as shows what the 2D view showed. Turning 3D off restores the saved view.
+- Switches: a toolbar icon button next to the storm menu ("3D view (D)", disabled with its reason at a TDWR), and the `D` key in `RadarInfoShortcuts`. `main.dart` creates the layer, follows the shown radar with it like the storm layer, and pauses it in the background.
+
+**Out of scope** (steps 2 and 3): heights from anything but echo tops, colouring columns by reflectivity, light and shadows across columns, picking a value in 3D, the 3D view in renders and exports.
+
+**Tests.**
+- `Storm3DCamera`: the eye of a camera looking north 90° down is above the target; looking north at 45° it's south of and above it; panning moves the target under the pointer; pitch and distance clamp.
+- `Storm3DLayer` with a fake watch: toggling starts and stops the `EET` watch; a TDWR isn't available and watches nothing; `heightsFor` picks the same volume, else the newest within 10 minutes, else none.
+- Widgets: `D` and the toolbar button toggle the layer; at a TDWR the button is disabled; with 3D on, the viewport shows `Storm3DView` and its gestures leave the 2D view alone; turning it off restores the 2D view.
+- The shader compiles in `flutter test` (the asset loads and binds).
+
+**Verification.** On Linux, at a radar with storms: toggle 3D, orbit, tilt and zoom; the columns stand on the matching echoes, the loop plays, and turning 3D off gives back the 2D view. The web build draws it too.
+
+**Implemented.**
+- As specified: `lib/src/storm3d_feed.dart`, `shaders/storm3d.frag`, `lib/widgets/storm3d_view.dart`, `lib/widgets/storm3d_button.dart`, and the viewport, toolbar, `D` key and `main.dart` wiring.
+- The compact (phone) toolbar has no room for another button: the HD chip squeezed the product name there before. 3D is a checked item in its app menu instead ("3D view", or the reason it's disabled); the wide toolbar has the button.
+- Shader details found on the way:
+  - SkSL makes a `<sampler>_size` name for each sampler, so a sampler `u_ground` clashes with a uniform `u_ground_size`. The samplers are `u_heights_tex`, `u_palette_tex` and `u_ground_tex`.
+  - The march's last step can land a hair below the ground, which read as a hit on an empty bin and speckled the ground: a column must have a height above 0 to be hit.
+  - "Entered through the top" means the ray was above this column's top just before the hit. Comparing bins instead put dark streaks on tops near bin edges.
+- "No echo tops yet" sits at the bottom centre of the view.
+- While 3D is on, the 2D map commands (`panBy`, `zoomBy`) do nothing, and a site switch restarts the camera at the new radar, with the whole radar as the 2D view to go back to.
+
+**Verified.** `flutter test` (336, 11 of them new in `test/storm3d_test.dart`), `flutter analyze` (no errors or warnings), and the shader compiles for SkSL (the web) as well as Impeller. `integration_test/storm3d_test.dart` on Linux drives the real viewport with KRTX's 06:24:42Z reflectivity and echo tops: `D` turns 3D on, the ground is captured, the columns load, a drag pans and a right drag orbits without touching the 2D view, and `D` again restores the 2D view. With `--dart-define=STORM3D_SHOTS=<dir>` it writes `2d.png`, `3d-start.png` and `3d-orbit.png`. Not yet seen: the full app at a live radar with storms, the web build in a browser, and frame rate on a phone (160 steps per pixel).
+
+
 ## High-resolution echo tops and VIL (EET 135, DVL 134)
 
 **Goal.** At WSR-88D sites, show the digital echo tops (135, "HREET") and VIL (134, "HRVIL") in place of the legacy raster ET (41) and VIL (57). The toolbar keeps one "Echo tops" and one "VIL" entry, as the raster spec planned. The legacy products are 16-level 4 km grids; these are 1 km × 1° polar products with 1 kft steps for echo tops and 256 levels for VIL. TDWRs don't publish 134/135, so they keep 41/57.

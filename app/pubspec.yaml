@@ -38,6 +38,7 @@ flutter:
   uses-material-design: true
   shaders:
     - shaders/radar.frag
+    - shaders/storm3d.frag
   assets:
     - assets/shapefiles/
     - assets/icon/darxen-192.png
