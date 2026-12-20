@@ -2,6 +2,7 @@
 #
 #   bundle exec fastlane android notes          # check the release notes only
 #   bundle exec fastlane android internal       # build both bundles, upload to internal testing
+#     skip_build:true                           # upload the bundles already built
 #   bundle exec fastlane android open_testing   # promote the phone build to open testing
 #
 # Add validate:true to any upload lane to have Play check it without
@@ -65,12 +66,19 @@ platform :android do
       UI.user_error!("app/android/key.properties is missing: the bundles would be debug-signed")
     end
 
-    commit = sh("git", "-C", ROOT, "rev-parse", "--short", "HEAD", log: false).strip
-    %w[phone auto].each do |flavor|
-      Dir.chdir(APP) do
-        sh("flutter", "build", "appbundle", "--release", "--flavor", flavor,
-           "--dart-define=DARXEN_COMMIT=#{commit}")
+    # skip_build:true uploads the bundles already built (tools/release.py
+    # builds them for testing, then publishes those).
+    unless options[:skip_build]
+      commit = sh("git", "-C", ROOT, "rev-parse", "--short", "HEAD", log: false).strip
+      %w[phone auto].each do |flavor|
+        Dir.chdir(APP) do
+          sh("flutter", "build", "appbundle", "--release", "--flavor", flavor,
+             "--dart-define=DARXEN_COMMIT=#{commit}")
+        end
       end
+    end
+    %w[phone auto].each do |flavor|
+      UI.user_error!("#{bundle_path(flavor)} is missing") unless File.exist?(bundle_path(flavor))
     end
 
     # One internal release holds both bundles, so it has one set of notes.
