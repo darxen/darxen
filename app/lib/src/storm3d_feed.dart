@@ -11,7 +11,12 @@ import 'storm3d_volume.dart';
 import 'storm_feed.dart';
 
 export 'storm3d_volume.dart'
-    show ReplayLevel2Api, Storm3DMode, Storm3DVolume, defaultStorm3DMode;
+    show
+        ReplayLevel2Api,
+        Storm3DMode,
+        Storm3DVolume,
+        defaultStorm3DMode,
+        storm3dSurfaceDbz;
 
 /// The product the 3D view stands the storms on: the high-resolution echo
 /// tops (135), one per volume, at WSR-88Ds only.
@@ -31,7 +36,7 @@ Future<RadarSweepResource> _load(String path) async =>
 
 /// Where the reflectivity volume stands ([Storm3DLayer.volumeStatus]).
 enum Storm3DVolumeStatus {
-  /// Not in reflectivity mode, or hidden.
+  /// Not in a volume mode, or hidden.
   off,
 
   /// Finding or downloading the newest volume, with none to show yet.
@@ -47,13 +52,15 @@ enum Storm3DVolumeStatus {
   failed,
 }
 
-/// What the 3D view shows (`D`), in one of two [mode]s:
+/// What the 3D view shows (`D`), by its [mode]:
 ///
 /// * [Storm3DMode.echoTops]: watches the shown radar's echo tops like a
 ///   radar loop, and gives each radar frame its volume's ([heightsFor]).
-/// * [Storm3DMode.reflectivity]: polls the Level II bucket for the radar's
-///   newest volume ([volumePoll] apart, while in sight) and keeps it
-///   resampled and uploaded ([volume]); one volume, whatever frame is shown.
+/// * [Storm3DMode.reflectivity] and [Storm3DMode.surfaces]: polls the
+///   Level II bucket for the radar's newest volume ([volumePoll] apart,
+///   while in sight) and keeps it resampled and uploaded ([volume]); one
+///   volume, whatever frame is shown. The surfaces are drawn at the levels
+///   switched on ([surfaces]).
 ///
 /// Off by default ([visible]). TDWRs have neither: there [available] is
 /// false and nothing is watched. Hidden, nothing is watched and everything
@@ -90,6 +97,22 @@ class Storm3DLayer extends ChangeNotifier {
   /// What the view shows.
   Storm3DMode get mode => _mode;
 
+  final Set<int> _surfaces = {...storm3dSurfaceDbz};
+
+  /// The surface levels on, dBZ, lowest first: all of
+  /// [storm3dSurfaceDbz] to start with.
+  List<int> get surfaces => [
+    for (final dbz in storm3dSurfaceDbz)
+      if (_surfaces.contains(dbz)) dbz,
+  ];
+
+  /// Switches the surface at [dbz] on or off.
+  void toggleSurface(int dbz) {
+    if (!storm3dSurfaceDbz.contains(dbz)) return;
+    if (!_surfaces.remove(dbz)) _surfaces.add(dbz);
+    notifyListeners();
+  }
+
   /// Called when [setMode] changes the mode (the app saves it).
   ValueChanged<Storm3DMode>? onMode;
 
@@ -103,6 +126,29 @@ class Storm3DLayer extends ChangeNotifier {
 
   /// The saved mode ([Storm3DMode.name]), when there is one; unknown names
   /// keep the default.
+  /// How many times their true height storms are drawn: 1 to 10, 3 to
+  /// start with.
+  double get exaggeration => _exaggeration;
+  double _exaggeration = 3;
+
+  /// Called when [setExaggeration] changes it (the app saves it).
+  ValueChanged<double>? onExaggeration;
+
+  void setExaggeration(double times) {
+    final t = times.clamp(1.0, 10.0);
+    if (t == _exaggeration) return;
+    _exaggeration = t;
+    notifyListeners();
+    onExaggeration?.call(t);
+  }
+
+  /// Takes the saved height, without saving it again.
+  void restoreExaggeration(double? times) {
+    if (times == null || !times.isFinite) return;
+    _exaggeration = times.clamp(1.0, 10.0);
+    notifyListeners();
+  }
+
   void restoreMode(String? name) {
     final mode = Storm3DMode.values.asNameMap()[name];
     if (mode == null || mode == _mode) return;
@@ -267,16 +313,13 @@ class Storm3DLayer extends ChangeNotifier {
 
   /// Where the reflectivity volume stands.
   Storm3DVolumeStatus get volumeStatus =>
-      shown && _mode == Storm3DMode.reflectivity
-      ? _volumeStatus
-      : Storm3DVolumeStatus.off;
+      shown && _mode.usesVolume ? _volumeStatus : Storm3DVolumeStatus.off;
 
-  /// The newest volume, uploaded, in reflectivity mode.
-  Storm3DVolume? get volume =>
-      shown && _mode == Storm3DMode.reflectivity ? _volume : null;
+  /// The newest volume, uploaded, in the volume modes.
+  Storm3DVolume? get volume => shown && _mode.usesVolume ? _volume : null;
 
   void _syncVolume() {
-    final want = shown && _mode == Storm3DMode.reflectivity ? _site : null;
+    final want = shown && _mode.usesVolume ? _site : null;
     if (want != _volumeSite) {
       _volumeTimer?.cancel();
       _volumeTimer = null;
@@ -334,9 +377,12 @@ class Storm3DLayer extends ChangeNotifier {
       if (_volume == null) _setVolumeStatus(Storm3DVolumeStatus.loading);
       final bytes = await api.get(newest.url);
       if (stale()) return;
-      final grid = await api.build(bytes);
-      if (stale()) return;
-      final volume = await Storm3DVolume.create(grid);
+      final built = await api.build(bytes);
+      if (stale()) {
+        built.release?.call();
+        return;
+      }
+      final volume = await Storm3DVolume.create(built);
       if (stale()) {
         volume.dispose();
         return;

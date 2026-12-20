@@ -26,10 +26,15 @@
 /pkg/darxen_bridge_bg.wasm
   Cache-Control: no-cache
 
+# Flutter's icon fonts (Material and Cupertino) are cut down to the icons
+# the build uses, under the same names each time: a week's cache kept a
+# font from before an icon was added, and the icon drew as nothing (the 3D
+# button). A few KB: revalidate.
+/assets/fonts/*
+  Cache-Control: no-cache
+
 # Large and rarely changed: a week, then ETag revalidation.
 /assets/assets/shapefiles/*
-  Cache-Control: public, max-age=604800
-/assets/fonts/*
   Cache-Control: public, max-age=604800
 /assets/assets/fonts/*
   Cache-Control: public, max-age=604800

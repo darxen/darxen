@@ -20,3 +20,9 @@ opt-level = 3
 
 [profile.dev.package.darxen_bridge]
 opt-level = 3
+
+# And every dependency: bzip2 (pure Rust since bzip2 0.6) decompresses each
+# Level II volume and many Level III products, about 4 times slower
+# unoptimised (8 s for one volume). Built once, so it costs little.
+[profile.dev.package."*"]
+opt-level = 3

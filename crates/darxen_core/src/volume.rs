@@ -122,6 +122,22 @@ impl<'a> Tilt<'a> {
     }
 }
 
+/// Columns of a [CrossSection] are this far apart, km.
+pub const SECTION_STEP_KM: f32 = 0.5;
+
+/// A vertical cut through a [VolumeGrid] ([VolumeGrid::cross_section]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct CrossSection {
+    /// From the first point to the second, km.
+    pub length_km: f32,
+    /// One every [SECTION_STEP_KM] from the first point, the first at it.
+    pub columns: usize,
+    /// One per grid level.
+    pub levels: usize,
+    /// Codes by row (row 0 the highest level), then column.
+    pub codes: Vec<u8>,
+}
+
 /// The reflectivity grid of a volume (see the module note).
 #[derive(Debug, Clone, PartialEq)]
 pub struct VolumeGrid {
@@ -211,6 +227,24 @@ impl VolumeGrid {
             echo_levels,
             max_dbz: dbz_of(max_code),
         }
+    }
+
+    /// A vertical cut through the grid from `a` to `b` (km east and north),
+    /// one column every [SECTION_STEP_KM] from `a` and one row per level.
+    pub fn cross_section(&self, a: (f32, f32), b: (f32, f32)) -> CrossSection {
+        let length_km = (b.0 - a.0).hypot(b.1 - a.1);
+        let columns = (length_km / SECTION_STEP_KM).floor() as usize + 1;
+        let mut codes = vec![0u8; columns * self.levels];
+        for col in 0..columns {
+            let f = if length_km > 0.0 { (col as f32 * SECTION_STEP_KM / length_km).min(1.0) } else { 0.0 };
+            let (x, y) = (a.0 + (b.0 - a.0) * f, a.1 + (b.1 - a.1) * f);
+            for level in 0..self.levels {
+                let up = (level as f32 + 0.5) * LEVEL_KM;
+                let row = self.levels - 1 - level;
+                codes[row * columns + col] = self.code_at(x, y, up).unwrap_or(0);
+            }
+        }
+        CrossSection { length_km, columns, levels: self.levels, codes }
     }
 
     /// The code of the cell holding (`east_km`, `north_km`, `up_km`), or
@@ -318,6 +352,53 @@ mod tests {
         assert_eq!(g.code_at(50.0, 0.5, h).and_then(dbz_of), Some(45.0), "east");
         assert_eq!(g.code_at(-50.0, 0.5, h), Some(0), "west");
         assert_eq!(g.code_at(0.5, 50.0, h), Some(0), "north");
+    }
+
+    /// An empty grid with a 45 dBZ column 4 km across at (50, 0), 8 km tall.
+    fn column_grid() -> VolumeGrid {
+        let (side, levels) = (460, 40);
+        let mut codes = vec![0u8; side * side * levels];
+        for level in 0..16 {
+            for row in 228..232 {
+                for col in 278..282 {
+                    codes[(level * side + row) * side + col] = code_of(45.0);
+                }
+            }
+        }
+        VolumeGrid { side, levels, codes, tilts_deg: vec![0.5], echo_levels: 16, max_dbz: Some(45.0) }
+    }
+
+    #[test]
+    fn a_cross_section_cuts_through_a_column() {
+        let g = column_grid();
+        let s = g.cross_section((0.0, 0.0), (100.0, 0.0));
+        assert_eq!((s.length_km, s.columns, s.levels), (100.0, 201, 40));
+        let at = |row: usize, col: usize| s.codes[row * s.columns + col];
+        // The column spans x = 48–52 km: columns 96–103; 16 levels up from
+        // the bottom row (39).
+        for col in [96, 100, 103] {
+            assert_eq!(at(39, col), code_of(45.0), "bottom, column {col}");
+            assert_eq!(at(24, col), code_of(45.0), "8 km up, column {col}");
+            assert_eq!(at(23, col), 0, "above the top, column {col}");
+        }
+        assert_eq!(at(39, 95), 0);
+        assert_eq!(at(39, 104), 0);
+        assert_eq!(at(39, 0), 0);
+    }
+
+    #[test]
+    fn a_cross_section_any_way_round_and_past_the_grid() {
+        let g = column_grid();
+        // Back from (50, 30) to (50, -30), north to south through the column.
+        let s = g.cross_section((50.0, 30.0), (50.0, -30.0));
+        assert_eq!(s.columns, 121);
+        assert_eq!(s.codes[39 * s.columns + 60], code_of(45.0), "the middle, at y = 0");
+        assert_eq!(s.codes[39 * s.columns], 0);
+        // Out past the grid's edge: empty, not a panic.
+        let s = g.cross_section((200.0, 0.0), (300.0, 0.0));
+        assert!(s.codes.iter().all(|&c| c == 0));
+        // A point: one column.
+        assert_eq!(g.cross_section((50.0, 0.5), (50.0, 0.5)).columns, 1);
     }
 
     #[test]

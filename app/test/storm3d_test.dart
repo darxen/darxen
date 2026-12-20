@@ -70,11 +70,17 @@ class FakeLevel2 implements Level2Api {
     return utf8.encode('$epoch');
   }
 
+  /// The volumes whose grids were released, by scan time.
+  final released = <int>[];
+
+  /// The cuts asked for, (ax, ay, bx, by).
+  final sections = <(double, double, double, double)>[];
+
   @override
-  Future<VolumeGridDto> build(Uint8List bytes) async {
+  Future<Level2Build> build(Uint8List bytes) async {
     final epoch = int.parse(utf8.decode(bytes));
     built.add(epoch);
-    return VolumeGridDto(
+    final grid = VolumeGridDto(
       site: 'KTBW',
       scanEpoch: epoch,
       side: 2,
@@ -89,6 +95,26 @@ class FakeLevel2 implements Level2Api {
       paletteRgba: Uint8List(256 * 2 * 4),
       tiltsDeg: Float32List.fromList([0.5]),
       echoLevels: 2,
+    );
+    return (
+      grid: grid,
+      section: (double ax, double ay, double bx, double by) {
+        sections.add((ax, ay, bx, by));
+        // 4 columns, 2 levels: echo at the bottom left.
+        final rgba = Uint8List(4 * 2 * 4);
+        rgba.setAll(4 * 4, [0, 200, 0, 255]);
+        return CrossSectionDto(
+          lengthKm: 1.5,
+          width: 4,
+          stepKm: 0.5,
+          height: 2,
+          levelKm: 0.5,
+          rgba: rgba,
+          maxDbz: 30,
+          echoLevels: 1,
+        );
+      },
+      release: () => released.add(epoch),
     );
   }
 }
@@ -143,13 +169,78 @@ void main() {
       expect(north, greaterThan(0));
     });
 
+    test('a drag keeps the ground under the pointer, any way round', () {
+      const size = Size(800, 600);
+      for (final yaw in [0.0, 30.0, 90.0, 200.0, 315.0]) {
+        for (final pitch in [25.0, 55.0, 85.0]) {
+          final c = Storm3DCamera(
+            targetKm: (20, -10),
+            yawDeg: yaw,
+            pitchDeg: pitch,
+            distanceKm: 150,
+          );
+          // From the middle, where the target is.
+          const from = Offset(400, 300);
+          const delta = Offset(15, 0);
+          final g = c.groundAt(from, size)!;
+          final moved = c.pan(delta, size).project((g.$1, g.$2, 0), size)!;
+          expect(
+            (moved - (from + delta)).distance,
+            lessThan(0.5),
+            reason: 'yaw $yaw, pitch $pitch: $moved',
+          );
+        }
+      }
+    });
+
+    test('a sideways orbit turns the ground with the pointer', () {
+      const size = Size(800, 600);
+      const c = Storm3DCamera(targetKm: (0, 0), pitchDeg: 40, distanceKm: 150);
+      // A point on the near side, below the middle.
+      final near = c.groundAt(const Offset(400, 450), size)!;
+      final after = c.orbit(const Offset(30, 0)).project((
+        near.$1,
+        near.$2,
+        0,
+      ), size)!;
+      expect(after.dx, greaterThan(400), reason: 'dragged right, moved right');
+    });
+
     test('pitch and distance stay in range', () {
       const c = Storm3DCamera(targetKm: (0, 0), distanceKm: 100);
       expect(c.orbit(const Offset(0, 10000)).pitchDeg, 89);
-      expect(c.orbit(const Offset(0, -10000)).pitchDeg, 10);
+      expect(c.orbit(const Offset(0, -10000)).pitchDeg, 2);
       expect(c.zoom(1e6).distanceKm, Storm3DCamera.minDistanceKm);
       expect(c.zoom(1e-6).distanceKm, Storm3DCamera.maxDistanceKm);
-      expect(c.orbit(const Offset(400, 0)).yawDeg, closeTo(240, 1e-9));
+      expect(c.orbit(const Offset(-400, 0)).yawDeg, closeTo(240, 1e-9));
+    });
+
+    test('a point on the ground projects back to where it was tapped', () {
+      const size = Size(800, 600);
+      const c = Storm3DCamera(
+        targetKm: (30, -20),
+        yawDeg: 40,
+        pitchDeg: 35,
+        distanceKm: 200,
+      );
+      // The centre of the screen is the target.
+      final (tx, ty) = c.groundAt(const Offset(400, 300), size)!;
+      expect(tx, closeTo(30, 1e-6));
+      expect(ty, closeTo(-20, 1e-6));
+      for (final tap in const [Offset(120, 500), Offset(700, 260)]) {
+        final (x, y) = c.groundAt(tap, size)!;
+        final back = c.project((x, y, 0), size)!;
+        expect((back - tap).distance, lessThan(1e-6), reason: '$tap');
+      }
+      // Above the horizon (the top of the view, looking 10° down with a 50°
+      // field): nothing; behind the camera: nothing.
+      expect(
+        c.copyWith(pitchDeg: 10).groundAt(const Offset(400, 0), size),
+        isNull,
+      );
+      final (ex, ey, _) = c.eye;
+      final (fx, fy, _) = c.forward;
+      expect(c.project((ex - fx * 1000, ey - fy * 1000, 0), size), isNull);
     });
 
     test('from the 2D view: the same centre, about the same area', () {
@@ -347,15 +438,61 @@ void main() {
       expect(layer.mode, Storm3DMode.reflectivity);
     });
 
+    testWidgets('surfaces: the same volume, at the levels switched on', (
+      tester,
+    ) async {
+      addTearDown(layer.dispose);
+      bucket.days['today']!.add(('a', 100));
+      layer
+        ..follow(site: 'KTBW')
+        ..toggle();
+      await settle(tester, () => layer.volume != null);
+      final volume = layer.volume;
+      expect(volume?.section, isNotNull, reason: 'cuts are kept');
+
+      layer.setMode(Storm3DMode.surfaces);
+      expect(identical(layer.volume, volume), isTrue, reason: 'no reload');
+      expect(layer.surfaces, [30, 45, 60]);
+      var notes = 0;
+      layer.addListener(() => notes++);
+      layer
+        ..toggleSurface(30)
+        ..toggleSurface(60);
+      expect(layer.surfaces, [45]);
+      layer.toggleSurface(60);
+      expect(layer.surfaces, [45, 60]);
+      layer.toggleSurface(50);
+      expect(layer.surfaces, [45, 60], reason: 'not a surface level');
+      expect(notes, 3);
+
+      // The drawn height: clamped, saved when set, not when restored.
+      final saved = <double>[];
+      layer.onExaggeration = saved.add;
+      expect(layer.exaggeration, 3);
+      layer
+        ..setExaggeration(6)
+        ..setExaggeration(40)
+        ..restoreExaggeration(2);
+      expect(saved, [6, 10]);
+      expect(layer.exaggeration, 2);
+
+      // The grid behind the cuts is released with the volume.
+      expect(bucket.released, isEmpty);
+      layer.setMode(Storm3DMode.echoTops);
+      expect(bucket.released, [100]);
+    });
+
     testWidgets('the mode is saved', (tester) async {
       addTearDown(layer.dispose);
       final prefs = AppPrefs(MemoryStore({}));
       await prefs.load();
       expect(prefs.storm3dMode, isNull);
       await prefs.setStorm3dMode('echoTops');
+      await prefs.setStorm3dHeight(4.5);
       final again = AppPrefs(prefs.store);
       await again.load();
       expect(again.storm3dMode, 'echoTops');
+      expect(again.storm3dHeight, 4.5);
     });
   });
 
@@ -539,5 +676,139 @@ void main() {
     await tester.tap(find.byType(Storm3DView));
     await tester.pump(const Duration(milliseconds: 400));
     expect(state.camera, start);
+  });
+
+  testWidgets('the 3D view\'s surfaces and cross-section', (tester) async {
+    // Small: the test renderer runs the volume shader on the CPU.
+    tester.view
+      ..physicalSize = const Size(400, 300)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final bucket = FakeLevel2()..days['today']!.add(('a', 100));
+    final volume = await tester.runAsync(
+      () async => Storm3DVolume.create(
+        await bucket.build(Uint8List.fromList(utf8.encode('100'))),
+      ),
+    );
+    addTearDown(volume!.dispose);
+    const start = Storm3DCamera(targetKm: (0, 0), distanceKm: 300);
+    final toggled = <int>[];
+    final heights = <double>[];
+    Widget view(Storm3DMode mode, {List<int> surfaces = const [30, 45, 60]}) =>
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Storm3DView(
+            initialCamera: start,
+            heights: null,
+            ground: null,
+            mode: mode,
+            volume: volume,
+            volumeStatus: Storm3DVolumeStatus.ready,
+            onMode: (_) {},
+            surfaces: surfaces,
+            onSurface: toggled.add,
+            exaggeration: 3,
+            onExaggeration: heights.add,
+          ),
+        );
+    await tester.pumpWidget(view(Storm3DMode.reflectivity));
+    for (var i = 0; i < 100; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
+      final paint = tester.widget<CustomPaint>(
+        find.byKey(const Key('storm3dCanvas')),
+      );
+      if (paint.painter != null) break;
+    }
+    Storm3DVolumePainter painter() =>
+        tester
+                .widget<CustomPaint>(find.byKey(const Key('storm3dCanvas')))
+                .painter!
+            as Storm3DVolumePainter;
+    expect(painter().surfaces, isNull, reason: 'the cloud');
+    expect(find.byKey(const Key('storm3dSurface.30')), findsNothing);
+
+    // Surfaces: chips for each level, the painter drawing those on.
+    await tester.pumpWidget(view(Storm3DMode.surfaces, surfaces: [45, 60]));
+    expect(painter().surfaces, [45, 60]);
+    await tester.tap(find.byKey(const Key('storm3dSurface.30')));
+    expect(toggled, [30]);
+
+    // The cross-section: two taps, the cut between them in a panel.
+    final state = tester.state<Storm3DViewState>(find.byType(Storm3DView));
+    await tester.tap(find.byKey(const Key('storm3dSection')));
+    await tester.pump();
+    expect(find.text('Tap where the cross-section starts'), findsOneWidget);
+    final centre = tester.getCenter(find.byType(Storm3DView));
+    await tester.tapAt(centre + const Offset(-100, -20));
+    await tester.pump();
+    expect(find.text('Tap where it ends'), findsOneWidget);
+    expect(find.text('A'), findsOneWidget);
+    expect(painter().section, isNotNull, reason: 'the first end marked');
+    await tester.tapAt(centre + const Offset(120, -60));
+    await tester.pump();
+    expect(bucket.sections, hasLength(1));
+    final (ax, ay, bx, by) = bucket.sections.single;
+    expect(ax, lessThan(bx), reason: 'A west of B');
+    expect(ay, lessThan(by), reason: 'A nearer the camera, south of B');
+    expect(state.section, ((ax, ay), (bx, by)));
+    expect(painter().section, state.section);
+    expect(find.text('B'), findsOneWidget);
+    expect(find.byKey(const Key('storm3dSectionPanel')), findsOneWidget);
+    expect(find.text('Cross-section A to B, 2 km, max 30 dBZ'), findsOneWidget);
+    CrossSectionPainter chart() =>
+        tester
+                .widget<CustomPaint>(
+                  find.descendant(
+                    of: find.byKey(const Key('storm3dSectionPanel')),
+                    matching: find.byType(CustomPaint),
+                  ),
+                )
+                .painter!
+            as CrossSectionPainter;
+    for (var i = 0; i < 100 && chart().image == null; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
+    }
+    expect(chart().image, isNotNull, reason: 'the cut uploaded');
+
+    // Dragging B moves it and cuts again as it goes.
+    final b = state.camera.project((bx, by, 0), const Size(400, 300))!;
+    final cuts = bucket.sections.length;
+    final drag = await tester.startGesture(
+      tester.getTopLeft(find.byType(Storm3DView)) + b,
+    );
+    for (var i = 0; i < 6; i++) {
+      await drag.moveBy(const Offset(-12, 0));
+      await tester.pump();
+    }
+    await drag.up();
+    await tester.pump(const Duration(milliseconds: 400)); // no double tap
+    expect(bucket.sections.length, greaterThan(cuts + 1), reason: 'live');
+    final (_, _, bx2, _) = bucket.sections.last;
+    expect(bx2, lessThan(bx), reason: 'B moved west');
+    expect(state.section!.$1, (ax, ay), reason: 'A stayed');
+    expect(state.camera, start, reason: 'the drag moved B, not the camera');
+
+    // Close: the panel and the marks go.
+    await tester.tap(find.byKey(const Key('storm3dSectionClose')));
+    await tester.pump();
+    expect(find.byKey(const Key('storm3dSectionPanel')), findsNothing);
+    expect(state.section, isNull);
+    expect(painter().section, isNull);
+
+    // The height slider (above where the panel was): its label, and a tap near its end asks for more.
+    expect(find.text('Height ×3'), findsOneWidget);
+    final slider = find.byKey(const Key('storm3dHeight'));
+    await tester.tapAt(tester.getRect(slider).centerRight - const Offset(2, 0));
+    expect(heights.single, closeTo(10, 0.5));
+
+    // Echo tops: no cross-section to take.
+    await tester.pumpWidget(view(Storm3DMode.echoTops));
+    expect(find.byKey(const Key('storm3dSection')), findsNothing);
   });
 }

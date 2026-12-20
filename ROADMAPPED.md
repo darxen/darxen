@@ -1,6 +1,64 @@
 
 # Completed
 
+## 3D storm view, step 3: isosurfaces
+
+Builds on step 2 (done: see ROADMAPPED.md): `VolumeGrid` in `crates/darxen_core/src/volume.rs` is the grid, and the 3D view's Echo tops / Reflectivity switch gains the surfaces.
+
+**Goal.** From step 2's grid, draw the storms as surfaces at chosen reflectivities (30, 45 and 60 dBZ, the outer ones see-through), the classic 3D storm picture. Toggle each surface, and cut the volume with a vertical plane between two tapped points to see a cross-section.
+
+**Files.** Marching cubes in Rust (`crates/darxen_core/src/volume.rs`) to triangle meshes per level, handed to the app as vertex lists and drawn with `Canvas.drawVertices` from the step 1 camera, sorted back to front for the see-through layers. The cross-section is a 2D chart of the grid along the line (range by height), in a panel.
+
+**Tests.** Marching cubes on synthetic spheres (closed surfaces, the right radius); the cross-section of a synthetic column.
+
+**Implemented.**
+- **Surfaces in the shader, not meshes.** No marching cubes. In Ian's volume the 30 dBZ surface would take about 625,000 triangles (313,000 cells crossing it). `Canvas.drawVertices` would need them projected and sorted back to front on the CPU every frame the camera moves. Instead `shaders/storm3d_volume.frag` (step 2's ray march) finds the surfaces as it marches:
+  - Where the reflectivity between two steps crosses a level on, it draws a lit surface there. Its normal comes from the reflectivity's slope over 1.5 cells either way.
+  - The march runs front to back, so the layers come out in depth order with no sort. Going in, the levels are crossed lowest first; coming out, highest first.
+  - The innermost level on is nearly opaque (0.92), the next 0.5 and the outer 0.3.
+  - An outer level shows only its first two crossings along a ray: in and out of the nearest storm. Without that, a ray through a hurricane's rainbands crossed 30 dBZ dozens of times and the see-through layer became a wall.
+  - The atlas is sampled bilinearly, so the surfaces are smooth rather than 1 km blocks. The cloud gains it too.
+- **The switch** has a third option, Surfaces, saved like the others in `v1.storm3dMode`. Below it are chips for 30, 45 and 60 dBZ, all on to start with. The chips aren't saved.
+- **The cross-section.** With either volume mode on, "Cross-section" takes two taps on the ground.
+  - `Storm3DCamera.groundAt` turns a tap into km; `project` places the "A" and "B" labels.
+  - Between the ends: an amber line on the ground and a faint curtain above it, both in the shader.
+  - The panel at the bottom shows the cut: distance along the bottom, kft up the side as the echo tops, reflectivity colours, with its length and highest dBZ. Close removes it.
+  - A new volume recuts the same line.
+  - Rust: `VolumeGrid::cross_section(a, b)`, one column every 0.5 km and one row per level.
+  - Bridge: `buildVolumeGrid` became `buildVolume`, which returns the atlas DTO and an opaque `VolumeGridHandle`. The grid stays in Rust for `crossSection(ax, ay, bx, by)` and is released with the volume.
+
+**Verified.**
+- `volume.rs`: a synthetic column's cross-section, at its edges and its top, from either end and past the grid's edge; and a cut of one point.
+- The bridge: a cut south through Ian's eyewall (≥ 45 dBZ, tops above 10 km, clear pixels fully clear).
+- `integration_test/storm3d_test.dart` on Linux, on the GPU:
+  - **A synthetic sphere** (53 dBZ at its centre, 1 dB less per km out) drawn at 45 dBZ from above. The outline matches the drawn ellipsoid's (heights are 3 times true) within 2.3 px of about 78 on each side, a fifth of a 1 km cell. It is lit all the way across: closed, with no holes. The surface sits slightly outside the true sphere on every side; the cause isn't known.
+  - **Ian:** surfaces from low and from the start, the 30 dBZ surface off, and a cross-section from 50 to 130 km south of the radar (max 59 dBZ: the eyewall). Shots: `sphere.png`, `ian-surfaces-low.png`, `ian-surfaces.png`, `ian-surfaces-45.png` and `ian-section.png`.
+- `flutter test` (344; 19 in `test/storm3d_test.dart`):
+  - the camera's `groundAt` and `project` round trip;
+  - surfaces keep the volume and toggle;
+  - the grid is released with the volume;
+  - the view's chips, the two taps, the panel and Close.
+- `cargo test --workspace`, clippy, the bridge's wasm32 check and the shader's SkSL compile.
+
+**Not yet seen.**
+- The web, a phone, and the frame rate on a slow GPU. A step crossing a surface reads the atlas 12 more times for the normal.
+- The panel and the chips on a phone-sized screen. The controls at the top shrink to fit a narrow view.
+
+**Fixed after first use.**
+- With only A picked, the curtain had no direction and drew as a plane out to the horizon. Where a plane was seen edge-on, the distance to it blew up, leaving a dotted black seam. The curtain now waits for both ends and stays finite edge-on. The Ian integration test checks that picking A changes nothing beyond 40 px of it (33,222 pixels did before).
+- Orbiting sideways turned the camera against the pointer. Now the ground turns with it, as if grabbed. Panning was right at every heading and tilt; a test now says so.
+- A supercell fixture, from the same bucket: Greenfield, Iowa, KDMX 2024-05-21 20:37:57Z (VCP 212, 19.4 MB), in `crates/darxen_core/tests/samples/greenfield-kdmx-2024-05-21/`. A 66.5 dBZ core 5.75 km up, 97 km south-west of the radar, with 60 dBZ reaching 9.5 km. One supercell only, since Level II volumes are large. Rolling Fork (KDGX 2023-03-25, 64.5 dBZ at 3.25 km, 50 dBZ to 10.5 km) is in `../archive` for replay with Greenfield's, via `darxen-archive fetch --level2`, but not in the repository: its volume stops at 12.4°.
+  - `level2_volume_test.rs` checks the core. The integration test draws Greenfield's surfaces, with and without 30 dBZ, as a cloud, and cut through the core (max 65 dBZ). Shots: `greenfield-*.png`. The 60 dBZ surface draws its cores in red. At 97 km, the 45 dBZ surface shows vertical streaks from the 1 km grid and the gaps between beams.
+- Decoding a volume took 8 s in a debug build: bzip2, pure Rust since 0.6, was built unoptimised. Dev builds now optimise every dependency, and the decoder inflates a batch of records at once, one per core (up to 16). A volume is ready in 0.85 s in a debug build, 0.7 s in release (from 2.1 s); D to drawn in the integration test went from 7.2 s to 1.0 s.
+- **A/B move.** After the cut, dragging near either end (within 28 px of where the pointer went down) moves it, and the cut follows each move. Each finished upload shows if it's newer than the one on screen, so the panel keeps up during the drag.
+- **A height slider**, 1 to 10 times true in half steps ("Height ×3"; ×1 is true scale). Saved as `v1.storm3dHeight`, 3 to start with.
+- **The ground is no longer dimmed under the surfaces.** It read as a shade over a pop-up that never opened. The surfaces are lit brighter instead (shaded side at 75%, mixed a fifth of the way to white), so they stand out from the ground's same colours.
+- **The camera tilts down to 2° above the horizon** (from 10°), to get low over storms at true scale.
+- **A black seam across the background** when zoomed out (up to 2,300 pixels a frame from 1,200 km at headings of 25°–65°, and the same each quarter turn). A ray that missed the grid's box left its exit far behind the eye, so the haze's `exp` overflowed and infinity times zero opacity gave NaN. The haze's distance is now clamped. A sweep of 72 headings, both modes and two distances found no black pixels after the fix; a test keeps five of them.
+- **The grid's edge** is a faint ring on the ground at 230 km. The 2D reflectivity reaches 460 km, and the volume shows nothing past the ring. In Greenfield's volume, 99% of the 0.5° echo at 50 dBZ or more within 230 km has geometry; beyond it, none does.
+- **The web.** The browser's menu no longer opens on a right drag in 3D: the view turns it off while shown. The 3D button drew as nothing because Flutter cuts its icon fonts down to the icons used, under the same name every build, and `_headers` cached them for a week. A font cached before the button existed lacked its glyph. `/assets/fonts/*` now revalidates. Live KTBW's volume decoded and drew in the browser.
+- During loop playback each new frame started a ground capture and discarded any still running, so frames faster than captures left the ground behind. Captures now run one at a time, with one more after if frames came meanwhile, and every finished capture is shown. Not yet watched in a replay.
+
 ## 3D storm view, step 2: stacked reflectivity tilts from Level II
 
 Builds on step 1 (done: see ROADMAPPED.md), whose camera, gestures, switch and ground capture it keeps.

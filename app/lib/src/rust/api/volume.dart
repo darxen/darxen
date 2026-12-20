@@ -57,8 +57,99 @@ Future<Uint8List> level2ReadFile({required String path}) =>
     RustLib.instance.api.crateApiVolumeLevel2ReadFile(path: path);
 
 /// Decodes a Level II volume and resamples its reflectivity.
-Future<VolumeGridDto> buildVolumeGrid({required List<int> bytes}) =>
-    RustLib.instance.api.crateApiVolumeBuildVolumeGrid(bytes: bytes);
+Future<BuiltVolume> buildVolume({required List<int> bytes}) =>
+    RustLib.instance.api.crateApiVolumeBuildVolume(bytes: bytes);
+
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<VolumeGridHandle>>
+abstract class VolumeGridHandle implements RustOpaqueInterface {
+  /// The cut from (`ax`, `ay`) to (`bx`, `by`), km east and north of the
+  /// radar.
+  CrossSectionDto crossSection({
+    required double ax,
+    required double ay,
+    required double bx,
+    required double by,
+  });
+}
+
+/// A resampled volume: its atlas for the GPU, and the grid itself, kept in
+/// Rust for cross-sections.
+class BuiltVolume {
+  final VolumeGridDto dto;
+  final VolumeGridHandle grid;
+
+  const BuiltVolume({required this.dto, required this.grid});
+
+  @override
+  int get hashCode => dto.hashCode ^ grid.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BuiltVolume &&
+          runtimeType == other.runtimeType &&
+          dto == other.dto &&
+          grid == other.grid;
+}
+
+/// A vertical cut through a volume's grid, as an image.
+class CrossSectionDto {
+  /// From the first point to the second, km.
+  final double lengthKm;
+
+  /// Columns, one every `step_km` from the first point.
+  final int width;
+  final double stepKm;
+
+  /// Rows, one per level, row 0 the highest.
+  final int height;
+  final double levelKm;
+
+  /// `width × height × 4` bytes, straight RGBA, clear where empty.
+  final Uint8List rgba;
+
+  /// The cut's highest reflectivity, dBZ.
+  final double? maxDbz;
+
+  /// One above the highest row from the bottom holding echo.
+  final int echoLevels;
+
+  const CrossSectionDto({
+    required this.lengthKm,
+    required this.width,
+    required this.stepKm,
+    required this.height,
+    required this.levelKm,
+    required this.rgba,
+    this.maxDbz,
+    required this.echoLevels,
+  });
+
+  @override
+  int get hashCode =>
+      lengthKm.hashCode ^
+      width.hashCode ^
+      stepKm.hashCode ^
+      height.hashCode ^
+      levelKm.hashCode ^
+      rgba.hashCode ^
+      maxDbz.hashCode ^
+      echoLevels.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CrossSectionDto &&
+          runtimeType == other.runtimeType &&
+          lengthKm == other.lengthKm &&
+          width == other.width &&
+          stepKm == other.stepKm &&
+          height == other.height &&
+          levelKm == other.levelKm &&
+          rgba == other.rgba &&
+          maxDbz == other.maxDbz &&
+          echoLevels == other.echoLevels;
+}
 
 /// One volume in the bucket.
 class Level2VolumeKey {

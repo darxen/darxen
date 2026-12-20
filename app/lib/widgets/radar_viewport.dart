@@ -389,6 +389,13 @@ class RadarViewportState extends State<RadarViewport>
   final List<Timer> _captureTimers = [];
   int _captureGeneration = 0;
 
+  // One capture at a time: frames that arrive during one (a loop playing
+  // faster than captures finish) ask for one more after it, rather than
+  // each starting its own and discarding the one before, which left the
+  // ground behind for as long as the loop played.
+  bool _capturing = false;
+  bool _captureAgain = false;
+
   /// Shows or leaves the 3D view to match [Storm3DLayer.shown]. Entering
   /// keeps the 2D view to restore, shows the whole radar in 2D (the ground
   /// the 3D view stands on), and aims the camera at what the 2D view
@@ -432,6 +439,7 @@ class RadarViewportState extends State<RadarViewport>
     }
     _captureTimers.clear();
     _captureGeneration++;
+    _captureAgain = false;
     final old = _ground;
     _ground = null;
     // Painted this frame still: released after it.
@@ -467,14 +475,25 @@ class RadarViewportState extends State<RadarViewport>
     if (!mounted || !_in3D || size == null) return;
     if (boundary is! RenderRepaintBoundary || !boundary.hasSize) return;
     if (boundary.debugNeedsPaint) return _captureAfterFrame();
-    final generation = ++_captureGeneration;
+    if (_capturing) {
+      _captureAgain = true;
+      return;
+    }
+    final generation = _captureGeneration;
     final ratio = math.min(MediaQuery.devicePixelRatioOf(context), 2.0);
     final ui.Image image;
+    _capturing = true;
     try {
       image = await boundary.toImage(pixelRatio: ratio);
     } catch (error) {
       debugPrint('3D ground: $error');
       return;
+    } finally {
+      _capturing = false;
+      if (_captureAgain) {
+        _captureAgain = false;
+        _captureAfterFrame();
+      }
     }
     if (!mounted || !_in3D || generation != _captureGeneration) {
       image.dispose();
@@ -1244,6 +1263,10 @@ class RadarViewportState extends State<RadarViewport>
                   volumeStatus:
                       _storm3d?.volumeStatus ?? Storm3DVolumeStatus.off,
                   onMode: _storm3d?.setMode,
+                  surfaces: _storm3d?.surfaces ?? storm3dSurfaceDbz,
+                  onSurface: _storm3d?.toggleSurface,
+                  exaggeration: _storm3d?.exaggeration ?? storm3dExaggeration,
+                  onExaggeration: _storm3d?.setExaggeration,
                 ),
               ),
             if (!_in3D && tooltip != null && hoverPoint != null)

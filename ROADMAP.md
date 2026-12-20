@@ -149,16 +149,6 @@ Walking this consumes exactly the 1,346,648 decompressed bytes. The maximum valu
 - CLI, at a site with rain: renders of all five line up with BR. DTA's loop grows frame by frame. DU6's 12-frame loop steps a day at a time.
 - In the GUI: More → Precipitation rate and Precipitation, each period, with legends, and with no "stale" badge on the 24-hour product.
 
-## 3D storm view, step 3: isosurfaces
-
-Builds on step 2 (done: see ROADMAPPED.md): `VolumeGrid` in `crates/darxen_core/src/volume.rs` is the grid, and the 3D view's Echo tops / Reflectivity switch gains the surfaces.
-
-**Goal.** From step 2's grid, draw the storms as surfaces at chosen reflectivities (30, 45 and 60 dBZ, the outer ones see-through), the classic 3D storm picture. Toggle each surface, and cut the volume with a vertical plane between two tapped points to see a cross-section.
-
-**Files.** Marching cubes in Rust (`crates/darxen_core/src/volume.rs`) to triangle meshes per level, handed to the app as vertex lists and drawn with `Canvas.drawVertices` from the step 1 camera, sorted back to front for the see-through layers. The cross-section is a 2D chart of the grid along the line (range by height), in a panel.
-
-**Tests.** Marching cubes on synthetic spheres (closed surfaces, the right radius); the cross-section of a synthetic column.
-
 # Planning
 
 ## Known issues

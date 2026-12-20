@@ -108,7 +108,7 @@ void main() {
   // The slab the columns stand in: from where the ray comes below the
   // tallest top to where it meets the ground.
   bool march = u_has_heights > 0.5 && down && u_top_km > 0.0;
-  float t0 = max((u_eye.z - u_top_km) / -dir.z, 0.0);
+  float t0 = max((u_eye.z - u_top_km) / max(-dir.z, 1e-6), 0.0);
   float t1 = min(t_ground, t0 + 1500.0);
   float dt = max(t1 - t0, 0.0) / float(STEPS);
 

@@ -6,7 +6,7 @@
 use darxen_core::{
     level2::{self, Level2Volume, ReflectivitySweep},
     radar::{self, RadarRaster},
-    volume::{self, VolumeGrid},
+    volume::{self, LEVEL_KM, VolumeGrid, code_of, dbz_of},
 };
 
 const DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/samples/ian-ktbw-2022-09-28");
@@ -166,4 +166,49 @@ fn the_grids_echo_tops_line_up_with_eet() {
     assert!(n > 3000, "{n}");
     assert!((sum / n as f32).abs() < 3.0, "mean difference {} kft", sum / n as f32);
     assert!(within * 100 >= n * 85, "{within} of {n} within 6 kft");
+}
+
+/// A supercell fixture's grid.
+fn supercell(path: &str) -> VolumeGrid {
+    let bytes = std::fs::read(format!("{}/tests/samples/{path}", env!("CARGO_MANIFEST_DIR"))).unwrap();
+    VolumeGrid::from_volume(&level2::decode(&bytes).unwrap())
+}
+
+/// The strongest cell within `radius` km of (`x`, `y`): its dBZ and height
+/// (km), and the top of `dbz` there (km, the top of the highest level).
+fn core_near(g: &VolumeGrid, (x, y): (f32, f32), radius: f32, dbz: f32) -> (f32, f32, f32) {
+    let n = g.side;
+    let threshold = code_of(dbz);
+    let (mut best, mut best_up, mut top) = (0u8, 0.0, 0.0f32);
+    for level in 0..g.levels {
+        for row in 0..n {
+            for col in 0..n {
+                let (cx, cy) = (col as f32 + 0.5 - n as f32 / 2.0, n as f32 / 2.0 - row as f32 - 0.5);
+                if (cx - x).hypot(cy - y) > radius {
+                    continue;
+                }
+                let code = g.codes[(level * n + row) * n + col];
+                if code > best {
+                    (best, best_up) = (code, (level as f32 + 0.5) * LEVEL_KM);
+                }
+                if code >= threshold {
+                    top = top.max((level as f32 + 1.0) * LEVEL_KM);
+                }
+            }
+        }
+    }
+    (dbz_of(best).unwrap_or(f32::NAN), best_up, top)
+}
+
+#[test]
+fn greenfield_a_hail_core_aloft() {
+    // KDMX 2024-05-21 20:37:57Z (VCP 212): the Greenfield supercell, about
+    // 97 km south-west of the radar, minutes before its tornado.
+    let g = supercell("greenfield-kdmx-2024-05-21/KDMX20240521_203757_V06");
+    assert_eq!(g.tilts_deg.len(), 14);
+    let (max, up, top60) = core_near(&g, (-55.0, -80.0), 20.0, 60.0);
+    assert!(max >= 65.0, "the core: {max} dBZ");
+    assert!(up >= 4.0, "the strongest echo aloft: {up} km");
+    assert!(top60 >= 8.0, "60 dBZ reaching {top60} km");
+    assert!(g.max_dbz.unwrap() >= 65.0);
 }

@@ -12,8 +12,19 @@ import 'rust/api/volume.dart' as rust;
 
 /// What the 3D view shows: the echo tops as columns (one Level III product
 /// a volume), or the reflectivity volume from Level II (a 6–20 MB download
-/// a volume, the newest only).
-enum Storm3DMode { echoTops, reflectivity }
+/// a volume, the newest only) as a see-through cloud or as surfaces at
+/// chosen levels ([storm3dSurfaceDbz]).
+enum Storm3DMode {
+  echoTops,
+  reflectivity,
+  surfaces;
+
+  /// Whether this mode draws the Level II volume.
+  bool get usesVolume => this != echoTops;
+}
+
+/// The reflectivities the surfaces can be drawn at, dBZ, lowest first.
+const storm3dSurfaceDbz = [30, 45, 60];
 
 /// The mode until one is chosen: the volume on the desktop and the web,
 /// the echo tops on the phone, which downloads far less.
@@ -44,8 +55,25 @@ abstract class Level2Api {
   Future<Uint8List> get(String url);
 
   /// Decodes a volume and resamples it into the 3D grid.
-  Future<rust.VolumeGridDto> build(Uint8List bytes);
+  Future<Level2Build> build(Uint8List bytes);
 }
+
+/// A vertical cut through a volume's grid from (`ax`, `ay`) to (`bx`,
+/// `by`), km east and north of the radar.
+typedef CrossSectioner = rust.CrossSectionDto Function(
+  double ax,
+  double ay,
+  double bx,
+  double by,
+);
+
+/// A built volume: the grid for the GPU, the cuts through it (none in some
+/// tests), and how to release what holds them.
+typedef Level2Build = ({
+  rust.VolumeGridDto grid,
+  CrossSectioner? section,
+  VoidCallback? release,
+});
 
 /// [Level2Api] over the AWS bucket (`DARXEN_AWS_L2_BASE` overrides it) and
 /// the Rust decoder.
@@ -91,8 +119,16 @@ class BucketLevel2Api implements Level2Api {
   }
 
   @override
-  Future<rust.VolumeGridDto> build(Uint8List bytes) =>
-      rust.buildVolumeGrid(bytes: bytes);
+  Future<Level2Build> build(Uint8List bytes) async {
+    final built = await rust.buildVolume(bytes: bytes);
+    final grid = built.grid;
+    return (
+      grid: built.dto,
+      section: (double ax, double ay, double bx, double by) =>
+          grid.crossSection(ax: ax, ay: ay, bx: bx, by: by),
+      release: grid.dispose,
+    );
+  }
 }
 
 /// [Level2Api] in an archive replay: the event's own volumes
@@ -141,11 +177,21 @@ Future<String> getText(Level2Api api, String url) async =>
 /// A volume's grid, uploaded: the atlas (see [rust.VolumeGridDto]) and its
 /// reflectivity palette.
 class Storm3DVolume {
-  Storm3DVolume._(this.grid, this.atlas, this.palette);
+  Storm3DVolume._(
+    this.grid,
+    this.atlas,
+    this.palette,
+    this.section,
+    this._release,
+  );
 
   final rust.VolumeGridDto grid;
   final ui.Image atlas;
   final ui.Image palette;
+
+  /// Cuts through the grid; `null` when it isn't kept.
+  final CrossSectioner? section;
+  final VoidCallback? _release;
 
   /// The volume's start, Unix seconds.
   int get scanEpoch => grid.scanEpoch.toInt();
@@ -153,21 +199,36 @@ class Storm3DVolume {
   /// The grid's height, km, up to its highest echo.
   double get echoTopKm => grid.echoLevels * grid.levelKm;
 
-  static Future<Storm3DVolume> create(rust.VolumeGridDto grid) async {
-    final atlas = await RadarSweepResource.imageFromRgba(
-      grid.atlasRgba,
-      grid.atlasWidth,
-      grid.atlasHeight,
-    );
+  /// Uploads [built]; on failure, releases it.
+  static Future<Storm3DVolume> create(Level2Build built) async {
+    final grid = built.grid;
+    final ui.Image atlas;
+    try {
+      atlas = await RadarSweepResource.imageFromRgba(
+        grid.atlasRgba,
+        grid.atlasWidth,
+        grid.atlasHeight,
+      );
+    } catch (_) {
+      built.release?.call();
+      rethrow;
+    }
     try {
       final palette = await RadarSweepResource.imageFromRgba(
         grid.paletteRgba,
         256,
         2,
       );
-      return Storm3DVolume._(grid, atlas, palette);
+      return Storm3DVolume._(
+        grid,
+        atlas,
+        palette,
+        built.section,
+        built.release,
+      );
     } catch (_) {
       atlas.dispose();
+      built.release?.call();
       rethrow;
     }
   }
@@ -175,5 +236,6 @@ class Storm3DVolume {
   void dispose() {
     atlas.dispose();
     palette.dispose();
+    _release?.call();
   }
 }

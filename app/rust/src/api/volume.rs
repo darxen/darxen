@@ -10,6 +10,7 @@ use darxen_core::{
     radar::{palette::value_color, ProductFamily},
     volume::{self, VolumeGrid},
 };
+use flutter_rust_bridge::frb;
 use darxen_fetch::{
     chrono::{TimeZone, Utc},
     level2::{newest, newest_list_urls, object_url, LEVEL2_BASE},
@@ -140,12 +141,72 @@ pub struct VolumeGridDto {
     pub max_dbz: Option<f32>,
 }
 
+/// A resampled volume: its atlas for the GPU, and the grid itself, kept in
+/// Rust for cross-sections.
+#[frb(non_opaque)]
+pub struct BuiltVolume {
+    pub dto: VolumeGridDto,
+    pub grid: VolumeGridHandle,
+}
+
+/// A [VolumeGrid], held by the app while its volume is shown.
+#[frb(opaque)]
+pub struct VolumeGridHandle(VolumeGrid);
+
+/// A vertical cut through a volume's grid, as an image.
+pub struct CrossSectionDto {
+    /// From the first point to the second, km.
+    pub length_km: f32,
+    /// Columns, one every `step_km` from the first point.
+    pub width: u32,
+    pub step_km: f32,
+    /// Rows, one per level, row 0 the highest.
+    pub height: u32,
+    pub level_km: f32,
+    /// `width × height × 4` bytes, straight RGBA, clear where empty.
+    pub rgba: Vec<u8>,
+    /// The cut's highest reflectivity, dBZ.
+    pub max_dbz: Option<f32>,
+    /// One above the highest row from the bottom holding echo.
+    pub echo_levels: u32,
+}
+
+impl VolumeGridHandle {
+    /// The cut from (`ax`, `ay`) to (`bx`, `by`), km east and north of the
+    /// radar.
+    #[frb(sync)]
+    pub fn cross_section(&self, ax: f32, ay: f32, bx: f32, by: f32) -> CrossSectionDto {
+        let s = self.0.cross_section((ax, ay), (bx, by));
+        let mut rgba = Vec::with_capacity(s.codes.len() * 4);
+        let mut max_code = 0;
+        let mut echo_levels = 0;
+        for (i, &code) in s.codes.iter().enumerate() {
+            let colour = volume::dbz_of(code).map_or([0; 4], |dbz| value_color(ProductFamily::Reflectivity, dbz));
+            rgba.extend_from_slice(&colour);
+            if code >= 2 {
+                max_code = max_code.max(code);
+                echo_levels = echo_levels.max(s.levels - i / s.columns);
+            }
+        }
+        CrossSectionDto {
+            length_km: s.length_km,
+            width: s.columns as u32,
+            step_km: volume::SECTION_STEP_KM,
+            height: s.levels as u32,
+            level_km: volume::LEVEL_KM,
+            rgba,
+            max_dbz: volume::dbz_of(max_code),
+            echo_levels: echo_levels as u32,
+        }
+    }
+}
+
 /// Decodes a Level II volume and resamples its reflectivity.
-pub fn build_volume_grid(bytes: Vec<u8>) -> Result<VolumeGridDto, String> {
+pub fn build_volume(bytes: Vec<u8>) -> Result<BuiltVolume, String> {
     let volume = level2::decode(&bytes).map_err(|e| e.to_string())?;
     drop(bytes);
     let grid = VolumeGrid::from_volume(&volume);
-    Ok(grid_dto(&volume, &grid))
+    Ok(BuiltVolume { dto: grid_dto(&volume, &grid), grid: VolumeGridHandle(grid) })
 }
 
 fn grid_dto(volume: &level2::Level2Volume, grid: &VolumeGrid) -> VolumeGridDto {
@@ -246,7 +307,8 @@ mod tests {
             env!("CARGO_MANIFEST_DIR"),
             "/../../crates/darxen_core/tests/samples/ian-ktbw-2022-09-28/KTBW20220928_190142_V06"
         );
-        let g = build_volume_grid(std::fs::read(path).unwrap()).unwrap();
+        let built = build_volume(std::fs::read(path).unwrap()).unwrap();
+        let g = &built.dto;
         assert_eq!((g.side, g.levels), (460, 40));
         // 40 levels in 14 slices of 3: 5 tiles across, 3 down.
         assert_eq!((g.atlas_cols, g.atlas_rows, g.atlas_width, g.atlas_height), (5, 3, 2300, 1380));
@@ -267,5 +329,16 @@ mod tests {
         // Palette: 50 dBZ (code 166) is coloured and opaque; empty is clear.
         assert_eq!(g.palette_rgba[(256 + 166) * 4], 0xFF);
         assert_eq!(g.palette_rgba[256 * 4], 0);
+
+        // A cut south from the radar through Ian's eyewall.
+        let s = built.grid.cross_section(0.0, -40.0, 0.0, -160.0);
+        assert_eq!((s.width, s.height), (241, 40));
+        assert_eq!(s.rgba.len(), 241 * 40 * 4);
+        assert!(s.max_dbz.unwrap() >= 45.0, "{:?}", s.max_dbz);
+        assert!(s.echo_levels >= 20, "tops above 10 km: {}", s.echo_levels);
+        // The bottom row has echo; the clear pixels are fully clear.
+        let bottom = &s.rgba[(39 * 241 * 4) as usize..];
+        assert!(bottom.as_chunks::<4>().0.iter().any(|px| px[3] == 0xFF));
+        assert!(s.rgba.as_chunks::<4>().0.iter().all(|px| px[3] == 0xFF || *px == [0; 4]));
     }
 }

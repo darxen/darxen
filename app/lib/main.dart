@@ -392,7 +392,11 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
     if (sources != null && _followed == null && storm3d != null) {
       storm3d
         ..restoreMode(startup.prefs.storm3dMode)
-        ..onMode = (mode) => unawaited(startup.prefs.setStorm3dMode(mode.name));
+        ..restoreExaggeration(startup.prefs.storm3dHeight)
+        ..onMode = ((mode) =>
+            unawaited(startup.prefs.setStorm3dMode(mode.name)))
+        ..onExaggeration = ((times) =>
+            unawaited(startup.prefs.setStorm3dHeight(times)));
     }
     _followed?.removeListener(_onSelectedSite);
     _followed = sources?..addListener(_onSelectedSite);

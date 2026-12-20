@@ -149,25 +149,32 @@ pub fn decode(bytes: &[u8]) -> Result<Level2Volume, Level2Error> {
         return Err(Level2Error::NotArchive2);
     }
 
-    let mut record = Vec::new();
-    let mut index = 0;
+    // The records' spans, up to the last whole one (a volume cut short
+    // keeps the records before the cut).
+    let mut spans = Vec::new();
     while pos + 4 <= bytes.len() {
         let size = (be_u32(bytes, pos).unwrap_or(0) as i32).unsigned_abs() as usize;
         let start = pos + 4;
         pos = start + size;
-        let Some(compressed) = bytes.get(start..start + size) else {
-            break; // cut short: keep the whole records before it
-        };
-        record.clear();
-        let read = bzip2::read::BzDecoder::new(compressed).take(MAX_RECORD_BYTES).read_to_end(&mut record);
-        if let Err(source) = read {
-            if volume.sweeps.is_empty() {
-                return Err(Level2Error::Bzip2 { record: index, source });
-            }
+        if start + size > bytes.len() {
             break;
         }
-        read_messages(&record, &mut volume);
-        index += 1;
+        spans.push(start..start + size);
+    }
+
+    // Decompressed a batch at a time, a record per core (bzip2 is most of
+    // the decode), then read in order: a corrupt record ends the volume
+    // there, or fails it if no radial came before.
+    let mut index = 0;
+    'records: for batch in spans.chunks(decode_workers()) {
+        for record in inflate_all(bytes, batch) {
+            match record {
+                Ok(record) => read_messages(&record, &mut volume),
+                Err(source) if volume.sweeps.is_empty() => return Err(Level2Error::Bzip2 { record: index, source }),
+                Err(_) => break 'records,
+            }
+            index += 1;
+        }
     }
 
     for sweep in &mut volume.sweeps {
@@ -182,6 +189,39 @@ pub fn decode(bytes: &[u8]) -> Result<Level2Volume, Level2Error> {
         volume.start_ms = volume.sweeps[0].start_ms;
     }
     Ok(volume)
+}
+
+/// Records decompressed at once: one per core, up to 16 (about 20 MB
+/// decompressed); one on the web, which has no threads.
+fn decode_workers() -> usize {
+    #[cfg(target_arch = "wasm32")]
+    {
+        1
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        std::thread::available_parallelism().map_or(1, |n| n.get()).clamp(1, 16)
+    }
+}
+
+fn inflate(compressed: &[u8]) -> std::io::Result<Vec<u8>> {
+    let mut record = Vec::new();
+    bzip2::read::BzDecoder::new(compressed).take(MAX_RECORD_BYTES).read_to_end(&mut record)?;
+    Ok(record)
+}
+
+/// The records at `spans`, decompressed in parallel when there are several.
+fn inflate_all(bytes: &[u8], spans: &[std::ops::Range<usize>]) -> Vec<std::io::Result<Vec<u8>>> {
+    if spans.len() < 2 {
+        return spans.iter().map(|r| inflate(&bytes[r.clone()])).collect();
+    }
+    std::thread::scope(|scope| {
+        let workers: Vec<_> = spans.iter().map(|r| scope.spawn(move || inflate(&bytes[r.clone()]))).collect();
+        workers
+            .into_iter()
+            .map(|w| w.join().unwrap_or_else(|_| Err(std::io::Error::other("bzip2 worker panicked"))))
+            .collect()
+    })
 }
 
 /// Walks a decompressed record's messages, adding each Message 31's

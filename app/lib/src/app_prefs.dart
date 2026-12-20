@@ -82,6 +82,7 @@ class AppPrefs {
   static const _updateNoticeShown = 'v1.updateNoticeShown';
   static const _hd = 'v1.hd';
   static const _storm3dMode = 'v1.storm3dMode';
+  static const _storm3dHeight = 'v1.storm3dHeight';
 
   String? _siteValue;
   String? _productValue;
@@ -94,6 +95,7 @@ class AppPrefs {
   String? _noticeShown;
   bool? _hdValue;
   String? _storm3dModeValue;
+  double? _storm3dHeightValue;
 
   /// The last site shown (ICAO, upper case).
   String? get site => _siteValue;
@@ -163,6 +165,7 @@ class AppPrefs {
       _ => null,
     };
     _storm3dModeValue = await read(_storm3dMode);
+    _storm3dHeightValue = double.tryParse(await read(_storm3dHeight) ?? '');
   }
 
   static bool _isIcao(String s) => RegExp(r'^[A-Z]{4}$').hasMatch(s);
@@ -288,5 +291,13 @@ class AppPrefs {
   Future<void> setStorm3dMode(String mode) async {
     _storm3dModeValue = mode;
     await _write(_storm3dMode, mode);
+  }
+
+  /// How many times their true height the 3D view draws storms, once set.
+  double? get storm3dHeight => _storm3dHeightValue;
+
+  Future<void> setStorm3dHeight(double times) async {
+    _storm3dHeightValue = times;
+    await _write(_storm3dHeight, '$times');
   }
 }
