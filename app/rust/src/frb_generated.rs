@@ -43,7 +43,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1872787627;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 302730406;
 
 // Section: executor
 
@@ -1666,6 +1666,73 @@ fn wire__crate__api__volume__level2_newest_impl(
             transform_result_sse::<_, String>((move || {
                 let output_ok =
                     crate::api::volume::level2_newest(api_xml, api_site, api_now_epoch, api_base)?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__volume__level2_read_file_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "level2_read_file",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_path = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::volume::level2_read_file(api_path)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__volume__level2_replay_newest_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "level2_replay_newest",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_site = <String>::sse_decode(&mut deserializer);
+            let api_now_epoch = <i64>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::volume::level2_replay_newest(
+                    api_site,
+                    api_now_epoch,
+                ))?;
                 std::result::Result::Ok(output_ok)
             })())
         },
@@ -4675,15 +4742,16 @@ fn pde_ffi_dispatcher_primary_impl(
         33 => wire__crate__api__status__fetch_outage_index_impl(port, ptr, rust_vec_len, data_len),
         34 => wire__crate__api__status__fetch_site_status_impl(port, ptr, rust_vec_len, data_len),
         36 => wire__crate__api__radar__init_app_impl(port, ptr, rust_vec_len, data_len),
-        40 => {
+        40 => wire__crate__api__volume__level2_read_file_impl(port, ptr, rust_vec_len, data_len),
+        42 => {
             wire__crate__api__animation__list_radar_frames_impl(port, ptr, rust_vec_len, data_len)
         }
-        43 => wire__crate__api__radar__mock_radar_frame_impl(port, ptr, rust_vec_len, data_len),
-        56 => wire__crate__api__radar__parse_radar_bytes_impl(port, ptr, rust_vec_len, data_len),
-        57 => wire__crate__api__radar__parse_radar_file_impl(port, ptr, rust_vec_len, data_len),
-        59 => wire__crate__api__storms__parse_storm_scene_impl(port, ptr, rust_vec_len, data_len),
-        66 => wire__crate__api__update__restart_to_update_impl(port, ptr, rust_vec_len, data_len),
-        74 => wire__crate__api__update__watch_updates_impl(port, ptr, rust_vec_len, data_len),
+        45 => wire__crate__api__radar__mock_radar_frame_impl(port, ptr, rust_vec_len, data_len),
+        58 => wire__crate__api__radar__parse_radar_bytes_impl(port, ptr, rust_vec_len, data_len),
+        59 => wire__crate__api__radar__parse_radar_file_impl(port, ptr, rust_vec_len, data_len),
+        61 => wire__crate__api__storms__parse_storm_scene_impl(port, ptr, rust_vec_len, data_len),
+        68 => wire__crate__api__update__restart_to_update_impl(port, ptr, rust_vec_len, data_len),
+        76 => wire__crate__api__update__watch_updates_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -4734,39 +4802,40 @@ fn pde_ffi_dispatcher_sync_impl(
         37 => wire__crate__api__web_live__inspect_frame_bytes_impl(ptr, rust_vec_len, data_len),
         38 => wire__crate__api__volume__level2_list_urls_impl(ptr, rust_vec_len, data_len),
         39 => wire__crate__api__volume__level2_newest_impl(ptr, rust_vec_len, data_len),
-        41 => wire__crate__api__products__live_uri_for_impl(ptr, rust_vec_len, data_len),
-        42 => wire__crate__api__sites__live_uri_for_site_impl(ptr, rust_vec_len, data_len),
-        44 => wire__crate__api__sites__nearest_site_impl(ptr, rust_vec_len, data_len),
-        45 => wire__crate__api__sites__nearest_site_preferring_impl(ptr, rust_vec_len, data_len),
-        46 => wire__crate__api__status__newest_ftm_slot_impl(ptr, rust_vec_len, data_len),
-        47 => wire__crate__api__web_live__next_poll_delay_secs_impl(ptr, rust_vec_len, data_len),
-        48 => wire__crate__api__replay__now_epoch_ms_impl(ptr, rust_vec_len, data_len),
-        49 => wire__crate__api__warnings__nws_active_warnings_url_impl(ptr, rust_vec_len, data_len),
-        50 => wire__crate__api__warnings__nws_warning_history_url_impl(ptr, rust_vec_len, data_len),
-        51 => wire__crate__api__status__outage_index_dir_impl(ptr, rust_vec_len, data_len),
-        52 => wire__crate__api__status__parse_ftm_dto_impl(ptr, rust_vec_len, data_len),
-        53 => wire__crate__api__status__parse_gsm_dto_impl(ptr, rust_vec_len, data_len),
-        54 => wire__crate__api__web_live__parse_live_source_impl(ptr, rust_vec_len, data_len),
-        55 => wire__crate__api__status__parse_outage_index_impl(ptr, rust_vec_len, data_len),
-        58 => wire__crate__api__web_live__parse_ring_index_html_impl(ptr, rust_vec_len, data_len),
-        60 => wire__crate__api__products__product_families_impl(ptr, rust_vec_len, data_len),
-        61 => wire__crate__api__products__product_of_uri_impl(ptr, rust_vec_len, data_len),
-        62 => wire__crate__api__sites__project_point_impl(ptr, rust_vec_len, data_len),
-        63 => wire__crate__api__sites__project_sites_impl(ptr, rust_vec_len, data_len),
-        64 => wire__crate__api__radar__put_cached_frame_bytes_impl(ptr, rust_vec_len, data_len),
-        65 => wire__crate__api__sites__radar_sites_impl(ptr, rust_vec_len, data_len),
-        67 => wire__crate__api__radar__retain_cached_frames_impl(ptr, rust_vec_len, data_len),
-        68 => wire__crate__api__sites__search_sites_impl(ptr, rust_vec_len, data_len),
-        69 => wire__crate__api__radar__set_radar_cache_dir_impl(ptr, rust_vec_len, data_len),
-        70 => wire__crate__api__status__site_status_dirs_impl(ptr, rust_vec_len, data_len),
-        71 => wire__crate__api__animation__uniform_frame_durations_ms_impl(
+        41 => wire__crate__api__volume__level2_replay_newest_impl(ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__products__live_uri_for_impl(ptr, rust_vec_len, data_len),
+        44 => wire__crate__api__sites__live_uri_for_site_impl(ptr, rust_vec_len, data_len),
+        46 => wire__crate__api__sites__nearest_site_impl(ptr, rust_vec_len, data_len),
+        47 => wire__crate__api__sites__nearest_site_preferring_impl(ptr, rust_vec_len, data_len),
+        48 => wire__crate__api__status__newest_ftm_slot_impl(ptr, rust_vec_len, data_len),
+        49 => wire__crate__api__web_live__next_poll_delay_secs_impl(ptr, rust_vec_len, data_len),
+        50 => wire__crate__api__replay__now_epoch_ms_impl(ptr, rust_vec_len, data_len),
+        51 => wire__crate__api__warnings__nws_active_warnings_url_impl(ptr, rust_vec_len, data_len),
+        52 => wire__crate__api__warnings__nws_warning_history_url_impl(ptr, rust_vec_len, data_len),
+        53 => wire__crate__api__status__outage_index_dir_impl(ptr, rust_vec_len, data_len),
+        54 => wire__crate__api__status__parse_ftm_dto_impl(ptr, rust_vec_len, data_len),
+        55 => wire__crate__api__status__parse_gsm_dto_impl(ptr, rust_vec_len, data_len),
+        56 => wire__crate__api__web_live__parse_live_source_impl(ptr, rust_vec_len, data_len),
+        57 => wire__crate__api__status__parse_outage_index_impl(ptr, rust_vec_len, data_len),
+        60 => wire__crate__api__web_live__parse_ring_index_html_impl(ptr, rust_vec_len, data_len),
+        62 => wire__crate__api__products__product_families_impl(ptr, rust_vec_len, data_len),
+        63 => wire__crate__api__products__product_of_uri_impl(ptr, rust_vec_len, data_len),
+        64 => wire__crate__api__sites__project_point_impl(ptr, rust_vec_len, data_len),
+        65 => wire__crate__api__sites__project_sites_impl(ptr, rust_vec_len, data_len),
+        66 => wire__crate__api__radar__put_cached_frame_bytes_impl(ptr, rust_vec_len, data_len),
+        67 => wire__crate__api__sites__radar_sites_impl(ptr, rust_vec_len, data_len),
+        69 => wire__crate__api__radar__retain_cached_frames_impl(ptr, rust_vec_len, data_len),
+        70 => wire__crate__api__sites__search_sites_impl(ptr, rust_vec_len, data_len),
+        71 => wire__crate__api__radar__set_radar_cache_dir_impl(ptr, rust_vec_len, data_len),
+        72 => wire__crate__api__status__site_status_dirs_impl(ptr, rust_vec_len, data_len),
+        73 => wire__crate__api__animation__uniform_frame_durations_ms_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        72 => wire__crate__api__sites__unproject_impl(ptr, rust_vec_len, data_len),
-        73 => wire__crate__api__update__update_status_impl(ptr, rust_vec_len, data_len),
-        75 => wire__crate__api__sites__zip_centroid_impl(ptr, rust_vec_len, data_len),
+        74 => wire__crate__api__sites__unproject_impl(ptr, rust_vec_len, data_len),
+        75 => wire__crate__api__update__update_status_impl(ptr, rust_vec_len, data_len),
+        77 => wire__crate__api__sites__zip_centroid_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }

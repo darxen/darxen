@@ -58,6 +58,51 @@ pub fn level2_newest(
     }))
 }
 
+/// In an archive replay, the newest of `site`'s archived Level II volumes
+/// (`<event>/<SITE>/L2/`, from `darxen-archive fetch --level2`) that
+/// started by `now_epoch`, its `url` the file's path. `None` outside a
+/// replay, and when the event has no volumes of `site` by then: the app
+/// then asks the bucket, which has the event's days too.
+#[flutter_rust_bridge::frb(sync)]
+pub fn level2_replay_newest(site: String, now_epoch: i64) -> Option<Level2VolumeKey> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = (site, now_epoch);
+        None
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let event = darxen_fetch::replay::event()?;
+        replay_newest(&event.dir, &site, now_epoch)
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn replay_newest(event_dir: &std::path::Path, site: &str, now_epoch: i64) -> Option<Level2VolumeKey> {
+    let (path, key) = darxen_fetch::archive::level2_on_disk(event_dir, site)
+        .into_iter()
+        .rev()
+        .find(|(_, k)| k.time.timestamp() <= now_epoch)?;
+    Some(Level2VolumeKey {
+        url: path.to_string_lossy().into_owned(),
+        scan_epoch: key.time.timestamp(),
+        size_bytes: key.size_bytes,
+        key: key.key,
+    })
+}
+
+/// The bytes of an archived volume ([`level2_replay_newest`]'s `url`).
+pub fn level2_read_file(path: String) -> Result<Vec<u8>, String> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        Err(format!("{path}: no files on the web"))
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        std::fs::read(&path).map_err(|e| format!("{path}: {e}"))
+    }
+}
+
 /// Heights per atlas pixel: R, G and B (alpha stays 255, so
 /// premultiplication can't alter the codes).
 pub const LEVELS_PER_TEXEL: u32 = 3;
@@ -175,6 +220,24 @@ mod tests {
         assert_eq!(key.scan_epoch, 1_664_391_702);
         assert_eq!(key.url, "https://unidata-nexrad-level2.s3.amazonaws.com/2022/09/28/KTBW/KTBW20220928_190142_V06");
         assert!(level2_newest("<Error/>".into(), "KTBW".into(), 1_664_395_080, None).is_err());
+    }
+
+    #[test]
+    fn the_newest_archived_volume_by_the_replay_clock() {
+        let event = tempfile::tempdir().unwrap();
+        let l2 = event.path().join("KTBW/L2");
+        std::fs::create_dir_all(&l2).unwrap();
+        for name in ["KTBW20220928_190142_V06", "KTBW20220928_190822_V06", "KTBW20220928_191501_V06.part"] {
+            std::fs::write(l2.join(name), b"volume").unwrap();
+        }
+        // 19:10Z: the volume that started at 19:08:22, not the partial one.
+        let at_1910 = 1_664_392_200;
+        let k = replay_newest(event.path(), "KTBW", at_1910).unwrap();
+        assert_eq!((k.key.as_str(), k.scan_epoch, k.size_bytes), ("KTBW20220928_190822_V06", 1_664_392_102, 6));
+        assert_eq!(level2_read_file(k.url).unwrap(), b"volume");
+        assert!(replay_newest(event.path(), "KTBW", 1_664_391_000).is_none(), "before the first");
+        assert!(replay_newest(event.path(), "KMLB", at_1910).is_none(), "no volumes there");
+        assert!(level2_read_file("/nonexistent/volume".into()).is_err());
     }
 
     #[test]

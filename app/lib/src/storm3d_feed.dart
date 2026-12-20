@@ -11,7 +11,7 @@ import 'storm3d_volume.dart';
 import 'storm_feed.dart';
 
 export 'storm3d_volume.dart'
-    show Storm3DMode, Storm3DVolume, defaultStorm3DMode;
+    show ReplayLevel2Api, Storm3DMode, Storm3DVolume, defaultStorm3DMode;
 
 /// The product the 3D view stands the storms on: the high-resolution echo
 /// tops (135), one per volume, at WSR-88Ds only.
@@ -75,6 +75,12 @@ class Storm3DLayer extends ChangeNotifier {
   final Storm3DLoader _loadFile;
   Level2Api? _level2;
   Level2Api get _api => _level2 ??= BucketLevel2Api();
+
+  /// The real time between volume polls in a replay running [speed] times
+  /// as fast: two simulated minutes, at least 10 s (2 min when stopped).
+  static Duration replayVolumePoll(double speed) => speed <= 1
+      ? const Duration(minutes: 2)
+      : Duration(milliseconds: (120000 / speed).round().clamp(10000, 120000));
 
   /// How often the newest volume is looked for.
   final Duration volumePoll;

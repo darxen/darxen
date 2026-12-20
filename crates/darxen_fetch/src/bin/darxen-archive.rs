@@ -3,7 +3,7 @@
 //!
 //! ```text
 //! darxen-archive list [--root DIR]
-//! darxen-archive fetch [<slug>…] [--root DIR] [--products showcase|all|N0B,N0G,…] [--dry-run]
+//! darxen-archive fetch [<slug>…] [--root DIR] [--products showcase|all|N0B,N0G,…] [--level2] [--dry-run]
 //! darxen-archive probe <SITE> <start> <end> [--source aws|gcp] [--root DIR]
 //! ```
 //!
@@ -47,6 +47,10 @@ enum Command {
         /// `showcase`, `all` or a list like `N0B,N0G` (default: each event's).
         #[arg(long, value_name = "showcase|all|N0B,N0G,…", value_parser = parse_products)]
         products: Option<Products>,
+        /// Also the sites' Level II volumes, for the 3D view (6–20 MB each,
+        /// one every 4–10 minutes).
+        #[arg(long)]
+        level2: bool,
         /// Lists what would be downloaded.
         #[arg(long)]
         dry_run: bool,
@@ -136,7 +140,7 @@ fn list(root: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn fetch(root: &Path, slugs: &[String], products: Option<Products>, dry_run: bool) -> Result<(), String> {
+fn fetch(root: &Path, slugs: &[String], products: Option<Products>, level2: bool, dry_run: bool) -> Result<(), String> {
     let events = load_events(root)?;
     let chosen: Vec<&Event> = if slugs.is_empty() {
         events.iter().collect()
@@ -146,7 +150,7 @@ fn fetch(root: &Path, slugs: &[String], products: Option<Products>, dry_run: boo
             .map(|slug| events.iter().find(|e| &e.slug == slug).ok_or_else(|| format!("no event {slug} in {EVENTS_FILE}")))
             .collect::<Result<_, _>>()?
     };
-    let options = FetchOptions { dry_run, products };
+    let options = FetchOptions { dry_run, products, level2 };
     let mut failed = false;
     for event in chosen {
         eprintln!("== {} ({}, {} – {}, {})", event.slug, event.sites.join(","), event.start, event.end, event.source().name());
@@ -160,6 +164,22 @@ fn fetch(root: &Path, slugs: &[String], products: Option<Products>, dry_run: boo
                         event.slug,
                         r.found.len(),
                         if dry_run { files - r.skipped } else { r.downloaded },
+                        megabytes(r.bytes),
+                        r.skipped,
+                        if r.errors.is_empty() { String::new() } else { format!(", {} errors", r.errors.len()) }
+                    );
+                    for e in r.errors.iter().take(5) {
+                        eprintln!("  error: {e}");
+                    }
+                    failed |= !r.errors.is_empty();
+                }
+                for (site, r) in &report.level2 {
+                    let verb = if dry_run { "to download" } else { "downloaded" };
+                    println!(
+                        "{} {site}: {} Level II volumes; {} {verb} ({}), {} present{}",
+                        event.slug,
+                        r.found.values().sum::<usize>(),
+                        if dry_run { r.found.values().sum::<usize>() - r.skipped } else { r.downloaded },
                         megabytes(r.bytes),
                         r.skipped,
                         if r.errors.is_empty() { String::new() } else { format!(", {} errors", r.errors.len()) }
@@ -206,7 +226,7 @@ fn main() -> ExitCode {
     let root = cli.root.unwrap_or_else(default_root);
     let result = match cli.command {
         Command::List => list(&root),
-        Command::Fetch { slugs, products, dry_run } => fetch(&root, &slugs, products, dry_run),
+        Command::Fetch { slugs, products, level2, dry_run } => fetch(&root, &slugs, products, level2, dry_run),
         Command::Probe { site, start, end, source } => probe(&root, &site, start, end, source),
     };
     match result {
@@ -239,11 +259,13 @@ mod tests {
             "/a",
             "--products",
             "n0b,N0G",
+            "--level2",
             "--dry-run",
         ])
             .unwrap();
         assert_eq!(cli.root, Some(PathBuf::from("/a")));
-        let Command::Fetch { slugs, products, dry_run } = cli.command else { panic!("{cli:?}") };
+        let Command::Fetch { slugs, products, level2, dry_run } = cli.command else { panic!("{cli:?}") };
+        assert!(level2);
         let n0b_n0g = Products::List(vec!["N0B".into(), "N0G".into()]);
         assert_eq!((slugs, products, dry_run), (vec!["ian-2022".to_owned()], Some(n0b_n0g), true));
         let probe = ["darxen-archive", "probe", "ktbw", "2022-09-28T15:00Z", "2022-09-28T16:00Z", "--source", "gcp"];

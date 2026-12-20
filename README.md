@@ -178,6 +178,8 @@ cargo run --release -p darxen_fetch --bin darxen-archive -- fetch ian-2022 milto
 cargo run --release -p darxen_fetch --bin darxen-archive -- probe KTBW 2022-09-28T19:00Z 2022-09-28T20:00Z
 ```
 
+For the 3D view's reflectivity volume, add `--level2` to fetch the sites' Level II volumes too (about 1 GB for Ian's six hours). The replay reads them from disk, the newest by its clock.
+
 Then open one in the app on the desktop, stopped at a time or running ten times as fast:
 
 ```bash

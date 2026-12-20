@@ -14,12 +14,18 @@
 //!   wanted products. Members are named `KOUN_SDUS54_N0QTLX_201305202010`:
 //!   origin, WMO heading, AWIPS id (product and site), minute.
 //!
+//! With `--level2`, an event also gets its sites' Level II volumes, from
+//! [`Level2Archive`] (`unidata-nexrad-level2`, by day), for the 3D view's
+//! reflectivity volume. Each is the bucket's object as is (6 to 20 MB a
+//! volume, one every 4 to 10 minutes).
+//!
 //! ```text
 //! archive/
 //!   events.toml                            the queue (Event::parse_all)
 //!   ian-2022/
 //!     event.json                           written by Event::fetch
 //!     KTBW/N0B/KTBW_N0B_20220928_190142.l3 raw bytes as archived
+//!     KTBW/L2/KTBW20220928_190142_V06      Level II volumes (--level2)
 //!   .downloads/                            GCP tarballs; safe to delete
 //! ```
 //!
@@ -47,8 +53,12 @@ use ureq::{config::Config, Agent};
 /// What the archive requests identify themselves as: the tool, no person.
 pub const USER_AGENT: &str = concat!("darxen-archive/", env!("CARGO_PKG_VERSION"));
 
+pub use crate::level2::LEVEL2_BASE;
 pub use crate::s3::AWS_BASE;
-use crate::s3::{query_encode, AwsKey, ListQuery, NotAListing, S3Object, S3Page};
+use crate::{
+    level2::{day_prefix, Level2Key},
+    s3::{query_encode, AwsKey, ListQuery, NotAListing, S3Object, S3Page},
+};
 pub const GCP_BUCKET_URL: &str = "https://storage.googleapis.com/gcp-public-data-nexrad-l3";
 pub const GCP_LIST_URL: &str = "https://storage.googleapis.com/storage/v1/b/gcp-public-data-nexrad-l3/o";
 
@@ -70,6 +80,13 @@ pub const EVENT_JSON: &str = "event.json";
 pub const DOWNLOADS_DIR: &str = ".downloads";
 /// Product file extension.
 pub const EXTENSION: &str = "l3";
+/// A site's Level II volumes: `<event>/<SITE>/L2/`.
+pub const LEVEL2_DIR: &str = "L2";
+/// Largest Level II volume accepted (a busy one is about 20 MB).
+const MAX_VOLUME_BYTES: u64 = 96 << 20;
+/// How long before the window a volume may start and still be fetched:
+/// the one under way at the window's start.
+const LEVEL2_LEAD_MINUTES: i64 = 12;
 
 #[derive(Debug, Error)]
 pub enum ArchiveError {
@@ -629,6 +646,8 @@ pub struct FetchOptions {
     pub dry_run: bool,
     /// Replaces the event's own product selection.
     pub products: Option<Products>,
+    /// Also the sites' Level II volumes ([`Level2Archive`]).
+    pub level2: bool,
 }
 
 /// A time window, UTC, both ends included.
@@ -816,6 +835,126 @@ impl ArchiveSource for AwsLevel3 {
         }
         Ok(report)
     }
+}
+
+/// The Level II bucket `unidata-nexrad-level2`, by site and UTC day (see
+/// [`crate::level2`]).
+pub struct Level2Archive {
+    http: Http,
+    base: String,
+}
+
+impl Default for Level2Archive {
+    fn default() -> Self {
+        Self::new(LEVEL2_BASE)
+    }
+}
+
+impl Level2Archive {
+    pub fn new(base: &str) -> Self {
+        Level2Archive { http: Http::new(), base: base.trim_end_matches('/').to_owned() }
+    }
+
+    /// `site`'s volumes that started in the window, or up to
+    /// [`LEVEL2_LEAD_MINUTES`] before it, oldest first.
+    pub fn list(&self, site: &str, window: Window) -> Result<Vec<Level2Key>, ArchiveError> {
+        let first = window.start - chrono::Duration::minutes(LEVEL2_LEAD_MINUTES);
+        let mut days = Vec::new();
+        let mut day = first.date_naive();
+        while day <= window.end.date_naive() {
+            days.push(Utc.from_utc_datetime(&day.and_hms_opt(0, 0, 0).expect("midnight")));
+            day = day.succ_opt().expect("a next day");
+        }
+        let mut keys = Vec::new();
+        for day in days {
+            let prefix = day_prefix(site, day);
+            let page = ListQuery { prefix: &prefix, ..Default::default() }.list_all(&self.base, usize::MAX, |url| {
+                self.http.get_text(url)?.ok_or_else(|| ArchiveError::Http {
+                    url: url.to_owned(),
+                    message: "the bucket listing is missing".into(),
+                })
+            })?;
+            keys.extend(
+                page.keys
+                    .iter()
+                    .filter_map(|o| Level2Key::parse(&o.key, o.size_bytes))
+                    .filter(|k| k.site.eq_ignore_ascii_case(site) && k.time >= first && k.time <= window.end),
+            );
+        }
+        keys.sort_by_key(|k| k.time);
+        keys.dedup();
+        Ok(keys)
+    }
+
+    /// Brings the window's volumes of `site` into `<event_dir>/<SITE>/L2/`.
+    pub fn fetch(
+        &self,
+        site: &str,
+        window: Window,
+        event_dir: &Path,
+        options: &FetchOptions,
+        progress: &(dyn Fn(&str) + Sync),
+    ) -> Result<SiteReport, ArchiveError> {
+        let keys = self.list(site, window)?;
+        let path = |k: &Level2Key| level2_path(event_dir, site, k);
+        let mut report = SiteReport { found: [(LEVEL2_DIR.to_owned(), keys.len())].into(), ..Default::default() };
+        let (have, need): (Vec<&Level2Key>, Vec<&Level2Key>) =
+            keys.iter().partition(|k| present(&path(k), Some(k.size_bytes)));
+        report.skipped = have.len();
+        let total = need.len();
+        let mb = need.iter().map(|k| k.size_bytes).sum::<u64>() as f64 / 1e6;
+        progress(&format!("{site}: {} Level II volumes, {} present, {total} to download ({mb:.0} MB)", keys.len(), have.len()));
+        if options.dry_run {
+            report.bytes = need.iter().map(|k| k.size_bytes).sum();
+            return Ok(report);
+        }
+        let done = Mutex::new(0usize);
+        let results = parallel(&need, |k| {
+            let result = self.http.download(&format!("{}/{}", self.base, k.key), &path(k), MAX_VOLUME_BYTES);
+            let mut n = done.lock().unwrap_or_else(|e| e.into_inner());
+            *n += 1;
+            if n.is_multiple_of(5) || *n == total {
+                progress(&format!("{site}: {n}/{total} Level II volumes downloaded"));
+            }
+            result
+        });
+        for (k, result) in need.iter().zip(results) {
+            match result {
+                Ok(true) => {
+                    report.downloaded += 1;
+                    report.bytes += k.size_bytes;
+                }
+                Ok(false) => report.errors.push(format!("{}: gone from the bucket", k.key)),
+                Err(e) => report.errors.push(e.to_string()),
+            }
+        }
+        Ok(report)
+    }
+}
+
+/// Where a volume is kept: `<event_dir>/<SITE>/L2/<name>`, the key's last
+/// part (`KTBW20220928_190142_V06`).
+pub fn level2_path(event_dir: &Path, site: &str, key: &Level2Key) -> PathBuf {
+    let name = key.key.rsplit('/').next().unwrap_or(&key.key);
+    event_dir.join(site.to_ascii_uppercase()).join(LEVEL2_DIR).join(name)
+}
+
+/// The Level II volumes on disk at `site` in an event: (path, key), oldest
+/// first. A partial download (`.part`) isn't one.
+pub fn level2_on_disk(event_dir: &Path, site: &str) -> Vec<(PathBuf, Level2Key)> {
+    let dir = event_dir.join(site.to_ascii_uppercase()).join(LEVEL2_DIR);
+    let Ok(files) = fs::read_dir(&dir) else { return Vec::new() };
+    let mut out: Vec<(PathBuf, Level2Key)> = files
+        .flatten()
+        .filter_map(|f| {
+            let name = f.file_name().to_string_lossy().into_owned();
+            let size = f.metadata().ok().filter(|m| m.is_file())?.len();
+            let key = Level2Key::parse(&name, size).filter(|k| k.site.eq_ignore_ascii_case(site))?;
+            Some((f.path(), key))
+        })
+        .collect();
+    out.sort_by_key(|(_, k)| k.time);
+    out
 }
 
 /// GCP `gcp-public-data-nexrad-l3`: one `.tar.Z` per site and day.
@@ -1035,6 +1174,8 @@ impl ArchiveSource for GcpDailyTar {
 #[derive(Debug, Default)]
 pub struct EventReport {
     pub sites: BTreeMap<String, SiteReport>,
+    /// The Level II volumes' fetch, by site (with `--level2`).
+    pub level2: BTreeMap<String, SiteReport>,
 }
 
 impl Event {
@@ -1062,6 +1203,13 @@ impl Event {
             let window = Window { start: self.start, end: self.end };
             let site_report = source.fetch(site, &products, window, &dir, options, progress)?;
             report.sites.insert(site.clone(), site_report);
+        }
+        if options.level2 {
+            let level2 = Level2Archive::default();
+            for site in &self.sites {
+                let window = Window { start: self.start, end: self.end };
+                report.level2.insert(site.clone(), level2.fetch(site, window, &dir, options, progress)?);
+            }
         }
         if !options.dry_run {
             write_event_json(self, &dir, source.kind(), &report)?;
@@ -1135,6 +1283,22 @@ pub fn write_event_json(event: &Event, dir: &Path, source: SourceKind, report: &
         }
         sites.insert(site.clone(), json!({ "products": products }));
     }
+    // The Level II volumes on disk, by site (none without `--level2`).
+    let mut level2 = serde_json::Map::new();
+    for site in &event.sites {
+        let volumes = level2_on_disk(dir, site);
+        if let (Some((_, first)), Some((_, last))) = (volumes.first(), volumes.last()) {
+            level2.insert(
+                site.clone(),
+                json!({
+                    "count": volumes.len(),
+                    "bytes": volumes.iter().map(|(_, k)| k.size_bytes).sum::<u64>(),
+                    "first": rfc(first.time),
+                    "last": rfc(last.time),
+                }),
+            );
+        }
+    }
     // `sites` is the list the replay reads; the counts are by site under
     // `products_by_site`.
     let doc = json!({
@@ -1147,6 +1311,7 @@ pub fn write_event_json(event: &Event, dir: &Path, source: SourceKind, report: &
         "source": source.name(),
         "fetched": rfc(Utc::now()),
         "products_by_site": Value::Object(sites),
+        "level2_by_site": Value::Object(level2),
     });
     let path = dir.join(EVENT_JSON);
     let text = serde_json::to_string_pretty(&doc).map_err(|e| ArchiveError::Config(e.to_string()))? + "\n";
@@ -1364,6 +1529,10 @@ mod tests {
         fs::write(dir.join("KTBW/N0B/KTBW_N0B_20220928_190142.l3"), b"abc").unwrap();
         fs::write(dir.join("KTBW/N0B/KTBW_N0B_20220928_190456.l3"), b"defg").unwrap();
         fs::write(dir.join("KTBW/N0B/notes.txt"), b"ignored").unwrap();
+        fs::create_dir_all(dir.join("KTBW/L2")).unwrap();
+        fs::write(dir.join("KTBW/L2/KTBW20220928_190822_V06"), b"vol2").unwrap();
+        fs::write(dir.join("KTBW/L2/KTBW20220928_190142_V06"), b"vol").unwrap();
+        fs::write(dir.join("KTBW/L2/KTBW20220928_191501_V06.part"), b"partial").unwrap();
         let mut report = EventReport::default();
         report.sites.insert("KTBW".into(), SiteReport { found: [("N0B".to_owned(), 3)].into(), ..Default::default() });
         write_event_json(&event, &dir, SourceKind::Aws, &report).unwrap();
@@ -1374,5 +1543,16 @@ mod tests {
         assert_eq!((n0b["found"].as_u64(), n0b["count"].as_u64(), n0b["bytes"].as_u64()), (Some(3), Some(2), Some(7)));
         assert_eq!(n0b["last"], "2022-09-28T19:04:56Z");
         assert_eq!(event.status(root.path()), EventStatus { fetched: true, present: 2, missing: 1, bytes: 7 });
+        assert_eq!(
+            json["level2_by_site"]["KTBW"],
+            json!({ "count": 2, "bytes": 7, "first": "2022-09-28T19:01:42Z", "last": "2022-09-28T19:08:22Z" })
+        );
+        let volumes = level2_on_disk(&dir, "ktbw");
+        assert_eq!(volumes.iter().map(|(p, _)| p.file_name().unwrap().to_owned()).collect::<Vec<_>>(), [
+            "KTBW20220928_190142_V06",
+            "KTBW20220928_190822_V06"
+        ]);
+        let key = &volumes[0].1;
+        assert_eq!(level2_path(&dir, "KTBW", key), dir.join("KTBW/L2/KTBW20220928_190142_V06"));
     }
 }

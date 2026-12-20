@@ -15,6 +15,11 @@ const clockDefine = String.fromEnvironment('DARXEN_CLOCK');
 rust.ReplayInfo? get replayEvent => _event;
 rust.ReplayInfo? _event;
 
+/// How many times as fast as real time the replay's clock runs: 1 without
+/// a simulated clock, 0 while it is stopped.
+double get replaySpeed => _speed;
+double _speed = 1;
+
 /// Sets the replay mode from the defines, in Rust (which fetches) and in
 /// the app's [clock]. Call after `RustLib.init`, before anything fetches.
 /// Nothing to do without them (and on the web, which has no replay yet).
@@ -29,6 +34,7 @@ void configureReplay({
   _event = mode.event;
   final sim = mode.clock;
   if (sim != null) {
+    _speed = sim.speed;
     setAppClock(
       simulatedClock(
         anchorMs: sim.anchorMs.toInt(),

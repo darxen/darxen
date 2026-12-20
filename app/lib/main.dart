@@ -98,7 +98,13 @@ Future<void> main() async {
   final storms = StormLayer();
   // The 3D view of the echo tops or the Level II reflectivity: off until
   // `D` or the toolbar's button (one more watch, or the newest volume).
-  final storm3d = Storm3DLayer();
+  // A replay reads the event's own volumes, polled by its clock.
+  final storm3d = event == null
+      ? Storm3DLayer()
+      : Storm3DLayer(
+          level2: ReplayLevel2Api(),
+          volumePoll: Storm3DLayer.replayVolumePoll(replaySpeed),
+        );
   // The desktop app's own updates (Linux and Windows installs only): the
   // first check a minute in, then every 12 hours.
   final updates = UpdateController(

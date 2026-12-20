@@ -7,7 +7,7 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `base_or_default`, `grid_dto`, `palette`
+// These functions are ignored because they are not marked as `pub`: `base_or_default`, `grid_dto`, `palette`, `replay_newest`
 
 /// The listings that find `site`'s newest volume at `now_epoch`, in order:
 /// today's after `after` (the newest key known), then yesterday's, which
@@ -38,6 +38,23 @@ Level2VolumeKey? level2Newest({
   nowEpoch: nowEpoch,
   base: base,
 );
+
+/// In an archive replay, the newest of `site`'s archived Level II volumes
+/// (`<event>/<SITE>/L2/`, from `darxen-archive fetch --level2`) that
+/// started by `now_epoch`, its `url` the file's path. `None` outside a
+/// replay, and when the event has no volumes of `site` by then: the app
+/// then asks the bucket, which has the event's days too.
+Level2VolumeKey? level2ReplayNewest({
+  required String site,
+  required PlatformInt64 nowEpoch,
+}) => RustLib.instance.api.crateApiVolumeLevel2ReplayNewest(
+  site: site,
+  nowEpoch: nowEpoch,
+);
+
+/// The bytes of an archived volume ([`level2_replay_newest`]'s `url`).
+Future<Uint8List> level2ReadFile({required String path}) =>
+    RustLib.instance.api.crateApiVolumeLevel2ReadFile(path: path);
 
 /// Decodes a Level II volume and resamples its reflectivity.
 Future<VolumeGridDto> buildVolumeGrid({required List<int> bytes}) =>

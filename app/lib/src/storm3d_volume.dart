@@ -95,6 +95,45 @@ class BucketLevel2Api implements Level2Api {
       rust.buildVolumeGrid(bytes: bytes);
 }
 
+/// [Level2Api] in an archive replay: the event's own volumes
+/// (`darxen-archive fetch --level2`), read from disk, the newest by the
+/// replay's clock. An event without them, or before its first, falls back
+/// to the bucket, which keeps the event's days too.
+class ReplayLevel2Api extends BucketLevel2Api {
+  ReplayLevel2Api({super.client, super.base});
+
+  /// A listing that stands for the archive itself: [newest] reads the disk.
+  static const _archive = 'archive:';
+
+  rust.Level2VolumeKey? _onDisk(String site, DateTime now) =>
+      rust.level2ReplayNewest(
+        site: site,
+        nowEpoch: PlatformInt64Util.from(BucketLevel2Api._epoch(now)),
+      );
+
+  @override
+  List<String> listUrls(String site, DateTime now, String? after) =>
+      _onDisk(site, now) != null
+      ? [_archive]
+      : super.listUrls(site, now, after);
+
+  @override
+  Level2Key? newest(String xml, String site, DateTime now) {
+    if (xml != _archive) return super.newest(xml, site, now);
+    final k = _onDisk(site, now);
+    return k == null
+        ? null
+        : (key: k.key, url: k.url, scanEpoch: k.scanEpoch.toInt());
+  }
+
+  @override
+  Future<Uint8List> get(String url) async {
+    if (url == _archive) return utf8.encode(_archive);
+    if (url.startsWith('/')) return rust.level2ReadFile(path: url);
+    return super.get(url);
+  }
+}
+
 /// The text of a listing GET.
 Future<String> getText(Level2Api api, String url) async =>
     utf8.decode(await api.get(url), allowMalformed: true);

@@ -359,6 +359,14 @@ void main() {
     });
   });
 
+  test('a replay polls for volumes every two simulated minutes', () {
+    expect(Storm3DLayer.replayVolumePoll(0), const Duration(minutes: 2));
+    expect(Storm3DLayer.replayVolumePoll(1), const Duration(minutes: 2));
+    expect(Storm3DLayer.replayVolumePoll(4), const Duration(seconds: 30));
+    expect(Storm3DLayer.replayVolumePoll(10), const Duration(seconds: 12));
+    expect(Storm3DLayer.replayVolumePoll(60), const Duration(seconds: 10));
+  });
+
   group('switches', () {
     Future<Storm3DLayer> pumpToolbar(
       WidgetTester tester, {
