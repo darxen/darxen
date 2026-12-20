@@ -1,0 +1,4 @@
+• HD radar: sharper reflectivity and velocity. Off by default; turn it on with the HD switch.
+• Finer echo tops and VIL at NEXRAD sites.
+• 3D storm view: echo tops as columns, the reflectivity volume, or storm surfaces, plus a cross-section between two points you tap.
+• Smooth switch: echo edges and color bands drawn as smooth curves.
