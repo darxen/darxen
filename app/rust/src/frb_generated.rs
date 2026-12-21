@@ -3273,6 +3273,8 @@ impl SseDecode for crate::api::products::Family {
             9 => crate::api::products::Family::LayerReflectivity,
             10 => crate::api::products::Family::EchoTops,
             11 => crate::api::products::Family::Vil,
+            12 => crate::api::products::Family::PrecipitationRate,
+            13 => crate::api::products::Family::Precipitation,
             _ => unreachable!("Invalid variant for Family: {}", inner),
         };
     }
@@ -3326,6 +3328,11 @@ impl SseDecode for crate::api::annotation::FrameInfo {
         let mut var_maxZdrDb = <Option<f32>>::sse_decode(deserializer);
         let mut var_maxEchoTopKft = <Option<f32>>::sse_decode(deserializer);
         let mut var_maxVilKgPerM2 = <Option<f32>>::sse_decode(deserializer);
+        let mut var_maxPrecipIn = <Option<f32>>::sse_decode(deserializer);
+        let mut var_maxRateInPerH = <Option<f32>>::sse_decode(deserializer);
+        let mut var_periodHours = <Option<u16>>::sse_decode(deserializer);
+        let mut var_periodStartEpoch = <Option<i64>>::sse_decode(deserializer);
+        let mut var_periodEndEpoch = <Option<i64>>::sse_decode(deserializer);
         let mut var_layerBottomKft = <Option<u16>>::sse_decode(deserializer);
         let mut var_layerTopKft = <Option<u16>>::sse_decode(deserializer);
         let mut var_scaleKind = <crate::api::annotation::ScaleKind>::sse_decode(deserializer);
@@ -3356,6 +3363,11 @@ impl SseDecode for crate::api::annotation::FrameInfo {
             max_zdr_db: var_maxZdrDb,
             max_echo_top_kft: var_maxEchoTopKft,
             max_vil_kg_per_m2: var_maxVilKgPerM2,
+            max_precip_in: var_maxPrecipIn,
+            max_rate_in_per_h: var_maxRateInPerH,
+            period_hours: var_periodHours,
+            period_start_epoch: var_periodStartEpoch,
+            period_end_epoch: var_periodEndEpoch,
             layer_bottom_kft: var_layerBottomKft,
             layer_top_kft: var_layerTopKft,
             scale_kind: var_scaleKind,
@@ -4564,11 +4576,13 @@ impl SseDecode for crate::api::products::TiltInfo {
         let mut var_nominalDeg = <Option<f32>>::sse_decode(deserializer);
         let mut var_label = <Option<String>>::sse_decode(deserializer);
         let mut var_hdAvailable = <bool>::sse_decode(deserializer);
+        let mut var_update = <crate::api::products::UpdatePeriod>::sse_decode(deserializer);
         return crate::api::products::TiltInfo {
             id: var_id,
             nominal_deg: var_nominalDeg,
             label: var_label,
             hd_available: var_hdAvailable,
+            update: var_update,
         };
     }
 }
@@ -4617,6 +4631,19 @@ impl SseDecode for u8 {
 impl SseDecode for () {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {}
+}
+
+impl SseDecode for crate::api::products::UpdatePeriod {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::products::UpdatePeriod::Volume,
+            1 => crate::api::products::UpdatePeriod::Hourly,
+            2 => crate::api::products::UpdatePeriod::Daily,
+            _ => unreachable!("Invalid variant for UpdatePeriod: {}", inner),
+        };
+    }
 }
 
 impl SseDecode for crate::api::update::UpdateState {
@@ -5243,6 +5270,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::products::Family {
             Self::LayerReflectivity => 9.into_dart(),
             Self::EchoTops => 10.into_dart(),
             Self::Vil => 11.into_dart(),
+            Self::PrecipitationRate => 12.into_dart(),
+            Self::Precipitation => 13.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -5321,6 +5350,11 @@ impl flutter_rust_bridge::IntoDart for crate::api::annotation::FrameInfo {
             self.max_zdr_db.into_into_dart().into_dart(),
             self.max_echo_top_kft.into_into_dart().into_dart(),
             self.max_vil_kg_per_m2.into_into_dart().into_dart(),
+            self.max_precip_in.into_into_dart().into_dart(),
+            self.max_rate_in_per_h.into_into_dart().into_dart(),
+            self.period_hours.into_into_dart().into_dart(),
+            self.period_start_epoch.into_into_dart().into_dart(),
+            self.period_end_epoch.into_into_dart().into_dart(),
             self.layer_bottom_kft.into_into_dart().into_dart(),
             self.layer_top_kft.into_into_dart().into_dart(),
             self.scale_kind.into_into_dart().into_dart(),
@@ -6117,6 +6151,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::products::TiltInfo {
             self.nominal_deg.into_into_dart().into_dart(),
             self.label.into_into_dart().into_dart(),
             self.hd_available.into_into_dart().into_dart(),
+            self.update.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -6151,6 +6186,28 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::annotation::TimeDisplay>
     for crate::api::annotation::TimeDisplay
 {
     fn into_into_dart(self) -> crate::api::annotation::TimeDisplay {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::products::UpdatePeriod {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Volume => 0.into_dart(),
+            Self::Hourly => 1.into_dart(),
+            Self::Daily => 2.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::products::UpdatePeriod
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::products::UpdatePeriod>
+    for crate::api::products::UpdatePeriod
+{
+    fn into_into_dart(self) -> crate::api::products::UpdatePeriod {
         self
     }
 }
@@ -6606,6 +6663,8 @@ impl SseEncode for crate::api::products::Family {
                 crate::api::products::Family::LayerReflectivity => 9,
                 crate::api::products::Family::EchoTops => 10,
                 crate::api::products::Family::Vil => 11,
+                crate::api::products::Family::PrecipitationRate => 12,
+                crate::api::products::Family::Precipitation => 13,
                 _ => {
                     unimplemented!("");
                 }
@@ -6662,6 +6721,11 @@ impl SseEncode for crate::api::annotation::FrameInfo {
         <Option<f32>>::sse_encode(self.max_zdr_db, serializer);
         <Option<f32>>::sse_encode(self.max_echo_top_kft, serializer);
         <Option<f32>>::sse_encode(self.max_vil_kg_per_m2, serializer);
+        <Option<f32>>::sse_encode(self.max_precip_in, serializer);
+        <Option<f32>>::sse_encode(self.max_rate_in_per_h, serializer);
+        <Option<u16>>::sse_encode(self.period_hours, serializer);
+        <Option<i64>>::sse_encode(self.period_start_epoch, serializer);
+        <Option<i64>>::sse_encode(self.period_end_epoch, serializer);
         <Option<u16>>::sse_encode(self.layer_bottom_kft, serializer);
         <Option<u16>>::sse_encode(self.layer_top_kft, serializer);
         <crate::api::annotation::ScaleKind>::sse_encode(self.scale_kind, serializer);
@@ -7582,6 +7646,7 @@ impl SseEncode for crate::api::products::TiltInfo {
         <Option<f32>>::sse_encode(self.nominal_deg, serializer);
         <Option<String>>::sse_encode(self.label, serializer);
         <bool>::sse_encode(self.hd_available, serializer);
+        <crate::api::products::UpdatePeriod>::sse_encode(self.update, serializer);
     }
 }
 
@@ -7633,6 +7698,23 @@ impl SseEncode for u8 {
 impl SseEncode for () {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {}
+}
+
+impl SseEncode for crate::api::products::UpdatePeriod {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::products::UpdatePeriod::Volume => 0,
+                crate::api::products::UpdatePeriod::Hourly => 1,
+                crate::api::products::UpdatePeriod::Daily => 2,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
 }
 
 impl SseEncode for crate::api::update::UpdateState {

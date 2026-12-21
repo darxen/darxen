@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
@@ -78,12 +79,35 @@ List<ProductChoiceInfo> availableProductsFor(String icao) =>
 /// TDWR's long-range scan.
 bool isLongRange(TiltInfo tilt) => tilt.id == 'lr';
 
-/// The ids of the whole-volume grids' variants: composite range, layer, or
-/// `v` (the one ET and VIL product).
-const _wholeVolumeTiltIds = {'124', '248', 'll', 'lm', 'lh', 'v'};
+/// The ids of the whole-volume products' variants: composite range, layer,
+/// precipitation period, or `v` (the one ET, VIL and precipitation rate
+/// product).
+const _wholeVolumeTiltIds = {
+  '124',
+  '248',
+  'll',
+  'lm',
+  'lh',
+  'v',
+  '1h',
+  '3h',
+  '24h',
+  'st',
+};
 
-/// A whole-volume grid's variant (`124 nmi`, `Low 0–24 kft`), not an
-/// elevation.
+/// How much older than the site's newest scan a product's newest may be
+/// before it is stale: [RadarSourceController.staleAfterSeconds] for the
+/// products that update every volume, 75 min for the hourly 3-hour
+/// precipitation, and 25 h for the daily 24-hour one, whose newest frame
+/// is up to a day old by design.
+int staleAllowanceSeconds(UpdatePeriod update) => switch (update) {
+  UpdatePeriod.volume => RadarSourceController.staleAfterSeconds,
+  UpdatePeriod.hourly => 75 * 60,
+  UpdatePeriod.daily => 25 * 60 * 60,
+};
+
+/// A whole-volume product's variant (`124 nmi`, `Low 0–24 kft`, `24
+/// hours`), not an elevation.
 bool isWholeVolume(TiltInfo tilt) => _wholeVolumeTiltIds.contains(tilt.id);
 
 /// Whether [tiltId] names a whole-volume grid's variant.
@@ -134,15 +158,22 @@ class _FreshGate {
   _FreshGate({
     required this.refEpoch,
     required this.cadence,
+    this.slack = 0,
     required this.started,
     required this.onTimeout,
   });
 
-  /// Scans at least this new are fresh (see [RadarSourceController.freshScans]).
-  int get freshFrom => refEpoch - RadarSourceController.freshScans * cadence;
+  /// Scans at least this new are fresh (see [RadarSourceController.freshScans]),
+  /// or within [slack] for a product that updates hourly or daily.
+  int get freshFrom =>
+      refEpoch - math.max(RadarSourceController.freshScans * cadence, slack);
 
   final int refEpoch;
   final int cadence;
+
+  /// How old the source's own product may be: 0 for one that updates every
+  /// volume, else its [staleAllowanceSeconds].
+  final int slack;
 
   /// When the source was opened.
   final DateTime started;
@@ -235,7 +266,7 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
       _activeUri = uri;
       try {
         _setActive(_openWatch(uri, defaultFrameCount));
-        _activeGate = _startGate(() {
+        _activeGate = _startGate(uri, () {
           if (_checkActiveGate()) notifyListeners();
         });
         _checkActiveGate();
@@ -756,8 +787,8 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
     if (changed) notifyListeners();
   }
 
-  /// Whether the active product's newest scan is [staleAfterSeconds] older
-  /// than the newest seen at the site.
+  /// Whether the active product's newest scan is older than the newest seen
+  /// at the site by more than its [staleAllowanceSeconds].
   bool get activeIsStale {
     final p = selectedProduct;
     return _pending == null &&
@@ -766,13 +797,16 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
   }
 
   /// Whether the active product's newest scan is [staleAfterSeconds] older
-  /// than [now] (epoch): the radar has gone quiet, or is down. A source
-  /// with no frames counts once the server said its directory is empty.
+  /// than [now] (epoch), or its [staleAllowanceSeconds] for a product that
+  /// updates hourly or daily: the radar has gone quiet, or is down. A
+  /// source with no frames counts once the server said its directory is
+  /// empty.
   bool activeHasNoRecentScans(int now) {
     final active = _active;
     if (_pending != null || active == null || radarCleared) return false;
     if (active.frames.isEmpty) return active.lastUpdate?.noFrames ?? false;
-    return now - active.frames.last.scanTimeEpoch.toInt() > staleAfterSeconds;
+    return now - active.frames.last.scanTimeEpoch.toInt() >
+        staleAllowanceSeconds(_updateOf(_activeUri));
   }
 
   /// The bottom-right status: what is loading (`Switching to KTLX…`,
@@ -883,7 +917,7 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
         _active?.frameCount ?? defaultFrameCount,
       );
       _pending = controller;
-      _pendingGate = _startGate(_onPending);
+      _pendingGate = _startGate(uri, _onPending);
       controller.addListener(_onPending);
     } catch (error) {
       _switchError = error;
@@ -1009,9 +1043,23 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
     if (_checkStale() | gate) notifyListeners();
   }
 
-  /// A gate from what is on screen now: the active product's newest scan
-  /// and cadence, or the time now and 5 min with nothing shown.
-  _FreshGate _startGate(VoidCallback onTimeout) {
+  /// How often the product [uri] shows updates (every volume for anything
+  /// not in the catalogue).
+  UpdatePeriod _updateOf(String? uri) {
+    final p = uri == null ? null : catalog.productOf(uri);
+    if (p == null) return UpdatePeriod.volume;
+    final tilts = _productsAt(p.site)
+        .where((c) => c.family == p.family)
+        .firstOrNull
+        ?.tilts;
+    return tilts?.where((t) => t.id == p.tiltId).firstOrNull?.update ??
+        UpdatePeriod.volume;
+  }
+
+  /// A gate for opening [uri] from what is on screen now: the active
+  /// product's newest scan and cadence, or the time now and 5 min with
+  /// nothing shown.
+  _FreshGate _startGate(String uri, VoidCallback onTimeout) {
     final now = clock.now().millisecondsSinceEpoch ~/ 1000;
     final frames = _activeHeld
         ? const <LiveFrameInfo>[]
@@ -1019,6 +1067,10 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
     return _FreshGate(
       refEpoch: frames.isEmpty ? now : frames.last.scanTimeEpoch.toInt(),
       cadence: scanCadenceSeconds(frames),
+      slack: switch (_updateOf(uri)) {
+        UpdatePeriod.volume => 0,
+        final update => staleAllowanceSeconds(update),
+      },
       started: clock.now(),
       onTimeout: onTimeout,
     );
@@ -1079,7 +1131,8 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
     final key = _key(product.site, product.family, product.tiltId);
     final newest = active.frames.last.scanTimeEpoch.toInt();
     final stale =
-        (_siteNewest[product.site] ?? newest) - newest > staleAfterSeconds;
+        (_siteNewest[product.site] ?? newest) - newest >
+        staleAllowanceSeconds(_updateOf(uri));
     return (stale ? _stale.add(key) : _stale.remove(key)) | emptyChanged;
   }
 

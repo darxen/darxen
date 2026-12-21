@@ -17,13 +17,14 @@
 //! BR 0.5° · max 63 dBZ                      (next update: app only)
 //! BR 0.5° · max 63 dBZ · SAILS              (a SAILS repeat, when shown)
 //! LRM mid 24–33 kft · max 50 dBZ            (a whole-volume grid)
+//! PRECIP 3 h to 10:00 PM PST · max 1.3 in   (an accumulation)
 //! ```
 
 use chrono::{DateTime, FixedOffset, Utc};
 
 use crate::radar::{
-    CutKind, MaxValue, RadarMetadata, ValueScale,
-    palette::HCA_CLASSES,
+    CutKind, MaxValue, PrecipPeriod, RadarMetadata, ValueScale,
+    palette::{HCA_CLASSES, PRECIPITATION_RATE_STEPS, PRECIPITATION_STEPS},
     pdb::OperationalMode,
     product_info::{ProductFamily, product_info},
 };
@@ -189,7 +190,7 @@ pub fn annotate(
     if config.show_product {
         blocks.push(AnnotationBlock {
             corner: Corner::BottomLeft,
-            lines: vec![product_line(meta, config, cut)],
+            lines: vec![product_line(meta, config, local, cut)],
         });
     }
     blocks
@@ -264,11 +265,33 @@ fn time_lines(meta: &RadarMetadata, time: TimeDisplay, local: Option<&LocalZone>
 /// `ET · max 33 kft`, `VIL · max 26 kg/m²`. The digital echo tops and VIL
 /// cover the whole volume too: `HR ET · max 22 kft`,
 /// `HR VIL · max 3.3 kg/m²` (one decimal below 10).
-fn product_line(meta: &RadarMetadata, config: &AnnotationConfig, cut: Option<CutKind>) -> String {
+///
+/// The precipitation estimates name their period, its times in the scan
+/// time's zone and clock style, with the date when it isn't the scan's:
+/// `PRECIP 1 h · max 0.6 in`, `PRECIP 3 h to 10:00 PM PST · max 1.3 in`,
+/// `PRECIP 24 h to 4:00 AM PST Dec 18 · max 4.1 in`,
+/// `PRECIP storm total since 5:19 AM PST Dec 16 · max 8.2 in`,
+/// `RATE · max 2.04 in/h`.
+fn product_line(
+    meta: &RadarMetadata,
+    config: &AnnotationConfig,
+    local: Option<&LocalZone>,
+    cut: Option<CutKind>,
+) -> String {
     let mut line = product_info(meta.product_code)
         .map_or_else(|| format!("P{}", meta.product_code), |p| p.label.to_owned());
     if let Some(variant) = grid_variant(meta) {
         line += &format!(" {variant}");
+    }
+    let at = |epoch: i64| period_time(epoch, meta.volume_scan_epoch, config.time, local);
+    match meta.period {
+        // The hour to this volume: no time to give.
+        Some(PrecipPeriod::Hours { hours: 1, .. }) if meta.product_code == 170 => line += " 1 h",
+        Some(PrecipPeriod::Hours { hours, end_epoch }) => line += &format!(" {hours} h to {}", at(end_epoch)),
+        Some(PrecipPeriod::StormTotal { start_epoch, .. }) => {
+            line += &format!(" storm total since {}", at(start_epoch));
+        }
+        None => {}
     }
     if let Some(elevation) = meta.elevation_deg {
         // A real minus sign below the horizon: `−0.2°` (KMAX's lowest tilt).
@@ -301,12 +324,32 @@ fn product_line(meta: &RadarMetadata, config: &AnnotationConfig, cut: Option<Cut
             let value = if kg_per_m2 < 9.95 { decimal(kg_per_m2, 1, false) } else { plain(kg_per_m2) };
             line += &format!(" · max {value} kg/m²");
         }
+        Some(MaxValue::Precipitation { inches }) => line += &format!(" · max {} in", decimal(inches, 1, false)),
+        Some(MaxValue::PrecipitationRate { inches_per_hour }) => {
+            line += &format!(" · max {} in/h", decimal(inches_per_hour, 2, false));
+        }
         None => {}
     }
     if let Some(label) = cut.filter(|_| config.show_sails).and_then(sails_label) {
         line += &format!(" · {label}");
     }
     line
+}
+
+/// A precipitation period's end or start: `06:00Z`, or in the viewer's
+/// zone as the scan time shows it (`10:00 PM PST`), followed by the date
+/// (`Dec 18`) when it isn't the scan's own in that zone.
+fn period_time(epoch: i64, scan_epoch: i64, time: TimeDisplay, local: Option<&LocalZone>) -> String {
+    let utc = |e: i64| DateTime::<Utc>::from_timestamp(e, 0).unwrap_or_default();
+    let (text, date, scan_date) = match local.filter(|_| time != TimeDisplay::Utc) {
+        Some(zone) => {
+            let offset = FixedOffset::east_opt(zone.offset_seconds).unwrap_or(FixedOffset::east_opt(0).unwrap());
+            let (t, scan) = (utc(epoch).with_timezone(&offset), utc(scan_epoch).with_timezone(&offset));
+            (format!("{} {}", t.format("%-I:%M %p"), zone.name()), t.date_naive(), scan.date_naive())
+        }
+        None => (utc(epoch).format("%H:%MZ").to_string(), utc(epoch).date_naive(), utc(scan_epoch).date_naive()),
+    };
+    if date == scan_date { text } else { format!("{text} {}", date.format("%b %-d")) }
 }
 
 /// What sets a whole-volume grid apart from its family's other products:
@@ -423,11 +466,16 @@ struct TickStyle {
     per_native: f32,
     spacing: f32,
     label: fn(f32) -> String,
+    /// Ticks at these values instead, each on the first level at or above
+    /// it: the colour steps of palettes whose steps aren't evenly spaced.
+    steps: Option<&'static [f32]>,
 }
 
 fn tick_style(family: ProductFamily, config: &AnnotationConfig) -> TickStyle {
     let v = config.velocity_units;
-    let style = |units: &str, per_native, spacing, label| TickStyle { units: units.to_owned(), per_native, spacing, label };
+    let style =
+        |units: &str, per_native, spacing, label| TickStyle { units: units.to_owned(), per_native, spacing, label, steps: None };
+    let stepped = |units: &str, steps| TickStyle { steps: Some(steps), ..style(units, 1.0, 1.0, inches) };
     match family {
         ProductFamily::Reflectivity
         | ProductFamily::HydrometeorClass
@@ -442,7 +490,16 @@ fn tick_style(family: ProductFamily, config: &AnnotationConfig) -> TickStyle {
         ProductFamily::DifferentialReflectivity => style("DB", 1.0, 2.0, signed),
         ProductFamily::CorrelationCoefficient => style("CC", 1.0, 0.1, |v| decimal(v, 1, false)),
         ProductFamily::SpecificDifferentialPhase => style("°/KM", 1.0, 2.0, signed),
+        ProductFamily::Precipitation => stepped("IN", &PRECIPITATION_STEPS),
+        ProductFamily::PrecipitationRate => stepped("IN/H", &PRECIPITATION_RATE_STEPS),
     }
+}
+
+/// Inches with up to two decimals, trailing zeros dropped: `0.01`, `0.1`,
+/// `0.25`, `1`, `1.5`.
+fn inches(value: f32) -> String {
+    let text = format!("{value:.2}");
+    text.trim_end_matches('0').trim_end_matches('.').to_owned()
 }
 
 /// The legend for a sweep drawn with `palette_rgba` (256 straight-alpha
@@ -497,7 +554,14 @@ pub fn legend(
     let display = |level: u8| scale.value(level).map(|v| v * style.per_native);
 
     let mut ticks: Vec<LegendTick> = Vec::new();
-    if let ValueScale::Thresholds { .. } = scale {
+    if let Some(steps) = style.steps {
+        for &step in steps {
+            let at = (first_level..=last_level).find(|&l| data(&l) && display(l).is_some_and(|v| v >= step - 1e-5));
+            if let Some(level) = at.filter(|&l| ticks.last().is_none_or(|t| t.level != l)) {
+                ticks.push(LegendTick { level, label: (style.label)(step) });
+            }
+        }
+    } else if let ValueScale::Thresholds { .. } = scale {
         for level in first_level..=last_level {
             if let Some(value) = display(level).filter(|_| data(&level)) {
                 ticks.push(LegendTick { level, label: (style.label)(value) });

@@ -7,12 +7,13 @@ use darxen_core::{
 };
 use darxen_fetch::{
     ProductSpec, SourceId, Tilt,
-    catalog::{self, ProductChoice},
+    catalog::{self, CatalogEntry, ProductChoice, Update},
 };
 use flutter_rust_bridge::frb;
 
 /// A product family (mirrors `darxen_core::radar::ProductFamily`): the
-/// digit-key families in key order (`1`–`8`), then the whole-volume grids.
+/// digit-key families in key order (`1`–`8`), then the whole-volume grids
+/// and the precipitation estimates, in "More" menu order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Family {
     Reflectivity,
@@ -27,11 +28,13 @@ pub enum Family {
     LayerReflectivity,
     EchoTops,
     Vil,
+    PrecipitationRate,
+    Precipitation,
 }
 
 /// Every core family, in [`Family`] order.
 fn core_families() -> impl Iterator<Item = ProductFamily> {
-    ProductFamily::ALL.into_iter().chain(ProductFamily::WHOLE_VOLUME)
+    ProductFamily::ALL.into_iter().chain(ProductFamily::more())
 }
 
 impl From<ProductFamily> for Family {
@@ -49,6 +52,8 @@ impl From<ProductFamily> for Family {
             ProductFamily::LayerReflectivity => Family::LayerReflectivity,
             ProductFamily::EchoTops => Family::EchoTops,
             ProductFamily::Vil => Family::Vil,
+            ProductFamily::PrecipitationRate => Family::PrecipitationRate,
+            ProductFamily::Precipitation => Family::Precipitation,
         }
     }
 }
@@ -69,24 +74,40 @@ pub struct FamilyInfo {
     pub short: String,
 }
 
+/// How often a product gets a new frame (mirrors `catalog::Update`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UpdatePeriod {
+    /// Every volume scan.
+    Volume,
+    /// Hourly: the 3-hour precipitation.
+    Hourly,
+    /// Daily, about 12:10Z: the 24-hour precipitation.
+    Daily,
+}
+
 /// One tilt a site offers for a family: an elevation, or a pseudo-tilt
-/// (TDWR's long-range scan, a grid's range or layer).
+/// (TDWR's long-range scan, a grid's range or layer, a precipitation
+/// period).
 #[derive(Debug, Clone, PartialEq)]
 pub struct TiltInfo {
     /// `x`, `y`, `z` (below 0.5°, a few sites), `0`, `a`, `1`, `b`, `2`,
     /// `3`, `lr` (TDWR long range), or for the grids `124`, `248` (CR),
-    /// `ll`, `lm`, `lh` (layers) and `v` (ET, VIL).
+    /// `ll`, `lm`, `lh` (layers) and `v` (ET, VIL, the precipitation
+    /// rate), and the precipitation periods `1h`, `3h`, `24h`, `st`.
     pub id: String,
     /// The usual elevation; frames carry the real one. `None` below 0.5°,
     /// where each site has its own, and for the grids.
     pub nominal_deg: Option<f32>,
     /// What a pseudo-tilt is called: `225 nmi` (TDWR long range),
-    /// `124 nmi`, `Low 0–24 kft`… `None` for elevations and `v`.
+    /// `124 nmi`, `Low 0–24 kft`, `24 hours`… `None` for elevations and
+    /// `v`.
     pub label: Option<String>,
     /// Whether this tilt has a super-resolution (HD) twin: WSR-88D
     /// reflectivity at every tilt from 0.5°, velocity at 0.5°–1.3°
     /// (`catalog::hd_variant`).
     pub hd_available: bool,
+    /// How often the product updates, which its age is judged against.
+    pub update: UpdatePeriod,
 }
 
 // Rust-side helpers only: the Dart side has its own (`radar_source_controller.dart`),
@@ -145,11 +166,17 @@ pub fn available_products(icao: String) -> Result<Vec<ProductChoiceInfo>, String
 fn products_at(network: Network, icao: &str) -> Vec<ProductChoiceInfo> {
     let mut out: Vec<ProductChoiceInfo> = Vec::new();
     for choice in catalog::available_choices(network, icao) {
+        let update = CatalogEntry::for_choice(network, choice).map_or(Update::Volume, |e| e.update);
         let tilt = TiltInfo {
             id: choice.tilt.id().to_owned(),
             nominal_deg: choice.tilt.nominal_deg(network),
             label: choice.tilt.label(network).map(str::to_owned),
             hd_available: catalog::hd_variant(network, choice).is_some(),
+            update: match update {
+                Update::Volume => UpdatePeriod::Volume,
+                Update::Hourly => UpdatePeriod::Hourly,
+                Update::Daily => UpdatePeriod::Daily,
+            },
         };
         let family = Family::from(choice.family);
         match out.last_mut() {
@@ -219,8 +246,9 @@ mod tests {
             assert_eq!(ProductFamily::from(Family::from(f)), f);
         }
         assert_eq!(product_families()[2].display_name, "Storm-relative velocity");
-        assert_eq!(product_families().len(), 12);
+        assert_eq!(product_families().len(), 14);
         assert_eq!(product_families()[11].short, "VIL");
+        assert_eq!((product_families()[12].short.as_str(), product_families()[13].short.as_str()), ("RATE", "PRECIP"));
     }
 
     #[test]
@@ -235,7 +263,21 @@ mod tests {
         assert_eq!(p[0].tilts[3].label.as_deref(), Some("225 nmi"));
         assert_eq!(p[0].tilts[0].label, None);
         let ktbw = available_products("ktbw".into()).unwrap();
-        assert_eq!(ktbw.len(), 12);
+        assert_eq!(ktbw.len(), 14);
+        let precip = ktbw.iter().find(|c| c.family == Family::Precipitation).unwrap();
+        let periods: Vec<_> = precip.tilts.iter().map(|t| (t.id.as_str(), t.label.as_deref().unwrap(), t.update)).collect();
+        assert_eq!(
+            periods,
+            [
+                ("1h", "1 hour", UpdatePeriod::Volume),
+                ("3h", "3 hours", UpdatePeriod::Hourly),
+                ("24h", "24 hours", UpdatePeriod::Daily),
+                ("st", "Storm total", UpdatePeriod::Volume)
+            ]
+        );
+        assert!(precip.tilts.iter().all(TiltInfo::whole_volume));
+        let rate = ktbw.iter().find(|c| c.family == Family::PrecipitationRate).unwrap();
+        assert_eq!((rate.tilts.len(), rate.tilts[0].id.as_str(), rate.tilts[0].label.as_deref()), (1, "v", None));
         let labels = |f| {
             ktbw.iter().find(|c| c.family == f).unwrap().tilts.iter().map(|t| (t.id.clone(), t.label.clone())).collect::<Vec<_>>()
         };
@@ -277,6 +319,11 @@ mod tests {
         assert_eq!(uri("TTPA", Family::CompositeReflectivity, "124").unwrap(), "live://TTPA/NCR");
         assert_eq!(uri("KTBW", Family::LayerReflectivity, "lh").unwrap(), "live://KTBW/NHL");
         assert!(uri("TTPA", Family::CompositeReflectivity, "248").is_err());
+        assert_eq!(uri("KRTX", Family::Precipitation, "24h").unwrap(), "live://KRTX/DU6");
+        assert_eq!(uri("KRTX", Family::PrecipitationRate, "v").unwrap(), "live://KRTX/DPR");
+        assert!(uri("TTPA", Family::Precipitation, "1h").is_err());
+        let r = product_of_uri("live://KRTX/DU3".into()).unwrap();
+        assert_eq!((r.family, r.tilt_id.as_str()), (Family::Precipitation, "3h"));
         let r = product_of_uri("live://TTPA/NCR".into()).unwrap();
         assert_eq!((r.family, r.tilt_id.as_str(), r.tdwr), (Family::CompositeReflectivity, "124", true));
         let r = product_of_uri("live://KTBW/NVL".into()).unwrap();

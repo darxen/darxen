@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:darxen/src/rust/api/annotation.dart';
+import 'package:darxen/src/rust/api/live.dart';
 import 'package:darxen/src/rust/api/products.dart';
 import 'package:darxen/widgets/radar_source_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -232,4 +233,73 @@ void main() {
       reason: 'the menu still marks it',
     );
   });
+
+  testWidgets(
+    'the 24-hour precipitation a day old is current; the 1 hour 30 min behind is stale',
+    (tester) async {
+      await start(tester);
+      final newest = sources.active!.frames.last.scanTimeEpoch.toInt();
+      sources.selectProduct(Family.precipitation, tiltId: '24h');
+      expect(fakes.opened.last.$1, 'live://KTBW/DU6');
+      // From the cache, before any listing: 20 h older than tilt 0's.
+      final day = [
+        for (final (i, hours) in [68, 44, 20].indexed)
+          LiveFrameInfo(
+            path: 'd$i',
+            scanTimeEpoch: newest - hours * 3600,
+            seq: i,
+            cut: FrameCut.unknown,
+            sailsIndex: 0,
+          ),
+      ];
+      await fakes.send(tester, 'live://KTBW/DU6', day, listed: false);
+      expect(
+        sources.activeUri,
+        'live://KTBW/DU6',
+        reason: 'not held back by the fresh gate',
+      );
+      expect(sources.activeIsStale, isFalse);
+      expect(sources.activeHasNoRecentScans(newest), isFalse);
+      expect(sources.status, isNull);
+      expect(sources.activeHasNoRecentScans(newest + 6 * 3600), isTrue);
+
+      sources.selectProduct(Family.precipitation, tiltId: '1h');
+      expect(fakes.opened.last.$1, 'live://KTBW/DAA');
+      await fakes.send(tester, 'live://KTBW/DAA', window(-3, -3));
+      expect(sources.activeUri, 'live://KTBW/DAA');
+      expect(sources.isStale(Family.precipitation, '1h'), isTrue);
+      expect(sources.isStale(Family.precipitation, '24h'), isFalse);
+    },
+  );
+
+  testWidgets(
+    'precipitation starts at 1 hour, and leaving it restores the tilt',
+    (tester) async {
+      await start(tester);
+      sources.selectTilt('1');
+      await fakes.send(tester, 'live://KTBW/N1Q', window(0, 3));
+      sources.selectProduct(Family.precipitation);
+      expect(fakes.opened.last.$1, 'live://KTBW/DAA');
+      await fakes.send(tester, 'live://KTBW/DAA', window(0, 3));
+      expect(
+        sources.productLabel(sources.selectedProduct!),
+        'Precipitation 1 hour',
+      );
+      sources.selectTilt('st');
+      expect(fakes.opened.last.$1, 'live://KTBW/DTA');
+      await fakes.send(tester, 'live://KTBW/DTA', window(0, 3));
+      sources.selectProduct(Family.precipitationRate);
+      expect(fakes.opened.last.$1, 'live://KTBW/DPR');
+      await fakes.send(tester, 'live://KTBW/DPR', window(0, 3));
+      expect(
+        sources.productLabel(sources.selectedProduct!),
+        'Precipitation rate',
+      );
+      sources.selectProduct(Family.reflectivity);
+      expect(
+        (sources.selectedProduct!.family, sources.selectedProduct!.tiltId),
+        (Family.reflectivity, '1'),
+      );
+    },
+  );
 }

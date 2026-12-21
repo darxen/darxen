@@ -6,7 +6,7 @@
 
 use darxen_core::{
     annotation as shared,
-    radar::{CutKind, LayerKft, MaxValue, RadarMetadata, ValueScale, pdb::OperationalMode},
+    radar::{CutKind, LayerKft, MaxValue, PrecipPeriod, RadarMetadata, ValueScale, pdb::OperationalMode},
 };
 
 /// What a frame is within its loop (`darxen_core::radar::CutKind`):
@@ -77,14 +77,24 @@ pub struct FrameInfo {
     pub max_echo_top_kft: Option<f32>,
     /// Highest VIL, kg/m².
     pub max_vil_kg_per_m2: Option<f32>,
+    /// Most precipitation, inches (accumulations).
+    pub max_precip_in: Option<f32>,
+    /// Fastest precipitation rate, inches per hour.
+    pub max_rate_in_per_h: Option<f32>,
+    /// An accumulation's period (`PrecipPeriod`): `period_hours` to
+    /// `period_end_epoch`, or with `period_start_epoch` instead, the storm
+    /// total from then to the end. Unix seconds (UTC).
+    pub period_hours: Option<u16>,
+    pub period_start_epoch: Option<i64>,
+    pub period_end_epoch: Option<i64>,
     /// A layer reflectivity product's layer: bottom and top, kft.
     pub layer_bottom_kft: Option<u16>,
     pub layer_top_kft: Option<u16>,
     /// How levels map to values (`ValueScale`, flattened):
     /// * `Linear`: `scale_a` min, `scale_b` step, `scale_flag` level 1 is
     ///   range folded;
-    /// * `ScaleOffset`: `scale_a` scale, `scale_b` offset, data levels
-    ///   `scale_first_level..=scale_last_level`;
+    /// * `ScaleOffset`: `scale_a` scale, `scale_b` offset, `scale_c` the
+    ///   factor, data levels `scale_first_level..=scale_last_level`;
     /// * `Thresholds`: `scale_codes` the 16 threshold halfwords, `scale_a`
     ///   the factor;
     /// * `EchoTops`: `scale_a` scale, `scale_b` offset, `scale_first_level`
@@ -268,6 +278,11 @@ impl From<&RadarMetadata> for FrameInfo {
             max_zdr_db: None,
             max_echo_top_kft: None,
             max_vil_kg_per_m2: None,
+            max_precip_in: None,
+            max_rate_in_per_h: None,
+            period_hours: None,
+            period_start_epoch: None,
+            period_end_epoch: None,
             layer_bottom_kft: m.layer.map(|l| l.bottom_kft),
             layer_top_kft: m.layer.map(|l| l.top_kft),
             scale_kind: ScaleKind::Categorical,
@@ -291,6 +306,17 @@ impl From<&RadarMetadata> for FrameInfo {
             }
             Some(MaxValue::EchoTops { kft }) => info.max_echo_top_kft = Some(kft),
             Some(MaxValue::Vil { kg_per_m2 }) => info.max_vil_kg_per_m2 = Some(kg_per_m2),
+            Some(MaxValue::Precipitation { inches }) => info.max_precip_in = Some(inches),
+            Some(MaxValue::PrecipitationRate { inches_per_hour }) => info.max_rate_in_per_h = Some(inches_per_hour),
+            None => {}
+        }
+        match m.period {
+            Some(PrecipPeriod::Hours { hours, end_epoch }) => {
+                (info.period_hours, info.period_end_epoch) = (Some(hours), Some(end_epoch));
+            }
+            Some(PrecipPeriod::StormTotal { start_epoch, end_epoch }) => {
+                (info.period_start_epoch, info.period_end_epoch) = (Some(start_epoch), Some(end_epoch));
+            }
             None => {}
         }
         match m.value_scale {
@@ -298,8 +324,8 @@ impl From<&RadarMetadata> for FrameInfo {
                 (info.scale_kind, info.scale_a, info.scale_b, info.scale_flag) =
                     (ScaleKind::Linear, min, step, level_one_folded);
             }
-            ValueScale::ScaleOffset { scale, offset, first_data_level, last_data_level } => {
-                (info.scale_kind, info.scale_a, info.scale_b) = (ScaleKind::ScaleOffset, scale, offset);
+            ValueScale::ScaleOffset { scale, offset, first_data_level, last_data_level, factor } => {
+                (info.scale_kind, info.scale_a, info.scale_b, info.scale_c) = (ScaleKind::ScaleOffset, scale, offset, factor);
                 (info.scale_first_level, info.scale_last_level) = (first_data_level, last_data_level);
             }
             ValueScale::Thresholds { codes, factor } => {
@@ -329,8 +355,17 @@ impl From<FrameInfo> for RadarMetadata {
                 (Some(min_db), Some(max_db), ..) => Some(MaxValue::DifferentialReflectivity { min_db, max_db }),
                 (_, _, Some(kft), _) => Some(MaxValue::EchoTops { kft }),
                 (.., Some(kg_per_m2)) => Some(MaxValue::Vil { kg_per_m2 }),
-                _ => None,
+                _ => match (i.max_precip_in, i.max_rate_in_per_h) {
+                    (Some(inches), _) => Some(MaxValue::Precipitation { inches }),
+                    (_, Some(inches_per_hour)) => Some(MaxValue::PrecipitationRate { inches_per_hour }),
+                    _ => None,
+                },
             },
+        };
+        let period = match (i.period_hours, i.period_start_epoch, i.period_end_epoch) {
+            (Some(hours), _, Some(end_epoch)) => Some(PrecipPeriod::Hours { hours, end_epoch }),
+            (None, Some(start_epoch), Some(end_epoch)) => Some(PrecipPeriod::StormTotal { start_epoch, end_epoch }),
+            _ => None,
         };
         let value_scale = match i.scale_kind {
             ScaleKind::Linear => ValueScale::Linear { min: i.scale_a, step: i.scale_b, level_one_folded: i.scale_flag },
@@ -339,6 +374,7 @@ impl From<FrameInfo> for RadarMetadata {
                 offset: i.scale_b,
                 first_data_level: i.scale_first_level,
                 last_data_level: i.scale_last_level,
+                factor: i.scale_c,
             },
             ScaleKind::Thresholds => {
                 let mut codes = [0x8000u16; 16];
@@ -378,6 +414,7 @@ impl From<FrameInfo> for RadarMetadata {
             elevation_number: i.elevation_number,
             radar_height_ft: i.radar_height_ft,
             max_value,
+            period,
             value_scale,
         }
     }
@@ -494,7 +531,7 @@ mod tests {
         assert_eq!(RadarMetadata::from(FrameInfo::from(&velocity)), velocity);
         let mut zdr = velocity.clone();
         zdr.max_value = Some(MaxValue::DifferentialReflectivity { min_db: -7.9, max_db: 7.9 });
-        zdr.value_scale = ValueScale::ScaleOffset { scale: 16.0, offset: 128.0, first_data_level: 2, last_data_level: 255 };
+        zdr.value_scale = ValueScale::ScaleOffset { scale: 16.0, offset: 128.0, first_data_level: 2, last_data_level: 255, factor: 1.0 };
         assert_eq!(RadarMetadata::from(FrameInfo::from(&zdr)), zdr);
         let mut sw = velocity.clone();
         sw.max_value = Some(MaxValue::SpectrumWidth { kt: 19.0 });
@@ -510,6 +547,18 @@ mod tests {
         vil.value_scale =
             ValueScale::LogLinear { lin_scale: 90.6875, lin_offset: 2.0, log_start: 20, log_scale: 38.875, log_offset: 83.875 };
         assert_eq!(RadarMetadata::from(FrameInfo::from(&vil)), vil);
+        let mut du3 = et.clone();
+        du3.max_value = Some(MaxValue::Precipitation { inches: 1.3 });
+        du3.period = Some(PrecipPeriod::Hours { hours: 3, end_epoch: 1_797_660_000 });
+        du3.value_scale =
+            ValueScale::ScaleOffset { scale: 2.0, offset: 0.8, first_data_level: 1, last_data_level: 255, factor: 0.01 };
+        assert_eq!(RadarMetadata::from(FrameInfo::from(&du3)), du3);
+        let mut dta = du3.clone();
+        dta.period = Some(PrecipPeriod::StormTotal { start_epoch: 1_797_400_000, end_epoch: 1_797_660_000 });
+        assert_eq!(RadarMetadata::from(FrameInfo::from(&dta)), dta);
+        let mut dpr = et.clone();
+        dpr.max_value = Some(MaxValue::PrecipitationRate { inches_per_hour: 1.896 });
+        assert_eq!(RadarMetadata::from(FrameInfo::from(&dpr)), dpr);
         let mut hca = velocity;
         hca.max_value = None;
         hca.value_scale = ValueScale::Categorical;

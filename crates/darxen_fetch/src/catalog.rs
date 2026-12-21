@@ -23,6 +23,13 @@
 //! TDWRs don't publish those, and keep the legacy 4 km grids (`p41et`,
 //! `57vil`). TDWRs share the WSR-88D directories for the other grids they
 //! publish.
+//!
+//! The precipitation estimates are whole-volume too: the rate has one
+//! product ([`Tilt::Volume`]), and the accumulation's periods are its
+//! pseudo-tilts ([`Tilt::Hour1`]…). Two of those share product code 173,
+//! so entries are found by directory, never by code. Most products update
+//! every volume; the 3- and 24-hour accumulations hourly and daily
+//! ([`Update`]).
 
 use std::sync::LazyLock;
 
@@ -55,14 +62,23 @@ pub enum Tilt {
     LayerMid,
     /// Layer reflectivity, high layer (33–60 kft).
     LayerHigh,
-    /// The whole volume: echo tops and VIL, which have one product each.
+    /// The whole volume: echo tops, VIL and the precipitation rate, which
+    /// have one product each.
     Volume,
+    /// Precipitation over the last hour.
+    Hour1,
+    /// Precipitation over 3 hours, to the last whole hour.
+    Hour3,
+    /// Precipitation over the 24 hours to 12Z.
+    Day,
+    /// Precipitation since the storm began.
+    StormTotal,
 }
 
 impl Tilt {
     /// Stable id for URIs and the bridge: `x`, `y`, `z`, `0`, `a`, `1`, `b`,
     /// `2`, `3`, `lr`, and for the grids `124`, `248`, `ll`, `lm`, `lh`,
-    /// `v`.
+    /// `v`, and the precipitation periods `1h`, `3h`, `24h`, `st`.
     pub fn id(self) -> &'static str {
         match self {
             Tilt::X => "x",
@@ -81,6 +97,10 @@ impl Tilt {
             Tilt::LayerMid => "lm",
             Tilt::LayerHigh => "lh",
             Tilt::Volume => "v",
+            Tilt::Hour1 => "1h",
+            Tilt::Hour3 => "3h",
+            Tilt::Day => "24h",
+            Tilt::StormTotal => "st",
         }
     }
 
@@ -88,7 +108,7 @@ impl Tilt {
         Self::ALL.into_iter().find(|t| t.id().eq_ignore_ascii_case(id))
     }
 
-    pub const ALL: [Tilt; 16] = [
+    pub const ALL: [Tilt; 20] = [
         Tilt::X,
         Tilt::Y,
         Tilt::Z,
@@ -105,6 +125,10 @@ impl Tilt {
         Tilt::LayerMid,
         Tilt::LayerHigh,
         Tilt::Volume,
+        Tilt::Hour1,
+        Tilt::Hour3,
+        Tilt::Day,
+        Tilt::StormTotal,
     ];
 
     /// One of the below-0.5° tilts, which only some sites have.
@@ -127,6 +151,10 @@ impl Tilt {
             Tilt::LayerLow => Some("Low 0–24 kft"),
             Tilt::LayerMid => Some("Mid 24–33 kft"),
             Tilt::LayerHigh => Some("High 33–60 kft"),
+            Tilt::Hour1 => Some("1 hour"),
+            Tilt::Hour3 => Some("3 hours"),
+            Tilt::Day => Some("24 hours"),
+            Tilt::StormTotal => Some("Storm total"),
             _ => None,
         }
     }
@@ -147,6 +175,19 @@ impl ProductChoice {
     }
 }
 
+/// How often a product gets a new frame.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Update {
+    /// Every volume scan: every product but two.
+    #[default]
+    Volume,
+    /// About :10 past each hour: the 3-hour accumulation.
+    Hourly,
+    /// About 12:10Z each day: the 24-hour accumulation, whose newest frame
+    /// is up to a day old by design.
+    Daily,
+}
+
 /// One catalogue entry.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CatalogEntry {
@@ -161,6 +202,7 @@ pub struct CatalogEntry {
     pub nominal_deg: Option<f32>,
     /// Short name: `N0Q`, `N1U`, `TZL`…
     pub alias: &'static str,
+    pub update: Update,
 }
 
 use ProductFamily as F;
@@ -211,6 +253,7 @@ fn build() -> Vec<CatalogEntry> {
             code,
             nominal_deg,
             alias: leak(alias),
+            update: Update::Volume,
         });
     };
     let alias_tilt = |c: char| c.to_ascii_uppercase();
@@ -285,13 +328,33 @@ fn build() -> Vec<CatalogEntry> {
             add(network, family, tilt, false, dir.to_owned(), code, None, alias.to_owned());
         }
     }
+    // The dual-pol precipitation estimates, at every WSR-88D and no TDWR.
+    // DU3 and DU6 are both code 173, the user-selectable accumulation; their
+    // periods come from their headers.
+    let precipitation: [(ProductFamily, Tilt, &str, i16, &str); 5] = [
+        (F::PrecipitationRate, T::Volume, "176pr", 176, "DPR"),
+        (F::Precipitation, T::Hour1, "170aa", 170, "DAA"),
+        (F::Precipitation, T::Hour3, "173u1", 173, "DU3"),
+        (F::Precipitation, T::Day, "173u3", 173, "DU6"),
+        (F::Precipitation, T::StormTotal, "172dt", 172, "DTA"),
+    ];
+    for (family, tilt, dir, code, alias) in precipitation {
+        add(Network::Wsr88d, family, tilt, false, dir.to_owned(), code, None, alias.to_owned());
+    }
+    for e in &mut out {
+        e.update = match e.choice.tilt {
+            T::Hour3 => Update::Hourly,
+            T::Day => Update::Daily,
+            _ => Update::Volume,
+        };
+    }
     out
 }
 
 /// Families in toolbar order: the digit-key families, then the
-/// whole-volume grids.
+/// whole-volume grids and the precipitation estimates.
 fn family_order(family: ProductFamily) -> usize {
-    ProductFamily::ALL.iter().chain(&ProductFamily::WHOLE_VOLUME).position(|f| *f == family).unwrap_or(usize::MAX)
+    ProductFamily::ALL.into_iter().chain(ProductFamily::more()).position(|f| f == family).unwrap_or(usize::MAX)
 }
 
 impl Tilt {
@@ -332,14 +395,14 @@ pub fn offers(network: Network, icao: &str, choice: ProductChoice) -> bool {
 /// What the toolbar offers at site `icao` on `network`: every family and
 /// tilt the server keeps current, lowest tilt first within each family,
 /// families in [`ProductFamily::ALL`] order, then the whole-volume grids
-/// ([`ProductFamily::WHOLE_VOLUME`]). TDWR offers reflectivity (three tilts
+/// ([`ProductFamily::more`]). TDWR offers reflectivity (three tilts
 /// and the long-range scan), velocity (three tilts), CR 124, ET and VIL; a
 /// few WSR-88Ds add tilts below 0.5° ([`SUB_HALF_DEGREE_SITES`]).
 pub fn available_choices(network: Network, icao: &str) -> Vec<ProductChoice> {
     let mut out: Vec<ProductChoice> = ProductFamily::ALL
-        .iter()
-        .chain(&ProductFamily::WHOLE_VOLUME)
-        .flat_map(|&family| {
+        .into_iter()
+        .chain(ProductFamily::more())
+        .flat_map(|family| {
             CATALOG
                 .iter()
                 .filter(move |e| e.network == network && e.choice.family == family && !e.choice.high_res)
@@ -491,7 +554,20 @@ mod tests {
             c.iter().filter(|c| c.family.is_whole_volume()).map(|c| (c.family.short(), c.tilt.id())).collect();
         assert_eq!(
             grids,
-            [("CR", "124"), ("CR", "248"), ("LRM", "ll"), ("LRM", "lm"), ("LRM", "lh"), ("ET", "v"), ("VIL", "v")]
+            [
+                ("CR", "124"),
+                ("CR", "248"),
+                ("LRM", "ll"),
+                ("LRM", "lm"),
+                ("LRM", "lh"),
+                ("ET", "v"),
+                ("VIL", "v"),
+                ("RATE", "v"),
+                ("PRECIP", "1h"),
+                ("PRECIP", "3h"),
+                ("PRECIP", "24h"),
+                ("PRECIP", "st")
+            ]
         );
         assert!(CATALOG.iter().all(|e| e.code != 65), "layer 1 max (00nll) is stale");
         let cr = ProductChoice::new(F::CompositeReflectivity, T::Range124);
@@ -530,7 +606,7 @@ mod tests {
         assert_eq!(tilts(F::SpectrumWidth), ["0"]);
         assert_eq!(tilts(F::HydrometeorClass).len(), 6);
         assert_eq!(c.first().unwrap().family, F::Reflectivity);
-        assert_eq!(c.last().unwrap().family, F::Vil, "the grids come last");
+        assert_eq!(c.last().unwrap().family, F::Precipitation, "the whole-volume products come last");
     }
 
     #[test]
@@ -616,5 +692,45 @@ mod tests {
         assert_eq!(CatalogEntry::for_dir("00n1g").unwrap().code, 154);
         assert!(crate::ProductSpec::parse("N0B").unwrap().is_high_res());
         assert!(!crate::ProductSpec::parse("N0Q").unwrap().is_high_res());
+    }
+
+    #[test]
+    fn precipitation_is_by_directory_and_period() {
+        let w = Network::Wsr88d;
+        let entry = |f, t| CatalogEntry::for_choice(w, ProductChoice::new(f, t)).unwrap();
+        let rows: Vec<_> = [
+            entry(F::PrecipitationRate, T::Volume),
+            entry(F::Precipitation, T::Hour1),
+            entry(F::Precipitation, T::Hour3),
+            entry(F::Precipitation, T::Day),
+            entry(F::Precipitation, T::StormTotal),
+        ]
+        .iter()
+        .map(|e| (e.dir, e.code, e.alias, e.update))
+        .collect();
+        assert_eq!(
+            rows,
+            [
+                ("176pr", 176, "DPR", Update::Volume),
+                ("170aa", 170, "DAA", Update::Volume),
+                ("173u1", 173, "DU3", Update::Hourly),
+                ("173u3", 173, "DU6", Update::Daily),
+                ("172dt", 172, "DTA", Update::Volume),
+            ]
+        );
+        // The shared code 173: each directory maps back to its own entry.
+        assert_eq!(CatalogEntry::for_dir("173u1").unwrap().choice.tilt, T::Hour3);
+        assert_eq!(CatalogEntry::for_dir("173u3").unwrap().choice.tilt, T::Day);
+        let labels: Vec<_> = [T::Hour1, T::Hour3, T::Day, T::StormTotal].iter().map(|t| t.label(w).unwrap()).collect();
+        assert_eq!(labels, ["1 hour", "3 hours", "24 hours", "Storm total"]);
+        assert!(T::StormTotal.is_whole_volume() && T::Day.nominal_deg(w).is_none());
+        // Every WSR-88D, no TDWR.
+        let families = |n, site| {
+            available_choices(n, site).iter().filter(|c| ProductFamily::PRECIPITATION.contains(&c.family)).count()
+        };
+        assert_eq!((families(w, "KTBW"), families(w, "TJUA"), families(Network::Tdwr, "TTPA")), (5, 5, 0));
+        let du6 = ProductChoice::new(F::Precipitation, T::Day);
+        assert_eq!(closest_choice(w, du6, Network::Tdwr, "TTPA"), network_default(Network::Tdwr));
+        assert_eq!(closest_choice(w, du6, w, "KRTX"), du6);
     }
 }

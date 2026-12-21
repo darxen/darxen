@@ -83,7 +83,49 @@ pub fn value_color(family: ProductFamily, v: f32) -> [u8; 4] {
         ProductFamily::HydrometeorClass => TRANSPARENT,
         ProductFamily::EchoTops => steps(&ECHO_TOPS, v),
         ProductFamily::Vil => steps(&VIL, v),
+        ProductFamily::Precipitation => steps(&PRECIPITATION, v),
+        ProductFamily::PrecipitationRate => steps(&PRECIPITATION_RATE, v),
     }
+}
+
+/// The colour steps of the precipitation estimates: light to dark greens
+/// for light amounts, yellow and orange through an inch or so, reds,
+/// then magenta, purple and white for the heaviest. Not tied to the
+/// reflectivity colours, so heavy rain reads as heavy whatever the
+/// reflectivity was. Nothing is drawn below the first step, which hides
+/// the trace levels that would otherwise colour the whole disc.
+const PRECIP_COLORS: [[u8; 3]; 12] = [
+    [0xAA, 0xEE, 0xAA],
+    [0x55, 0xCC, 0x55],
+    [0x22, 0xA0, 0x22],
+    [0x0F, 0x6E, 0x0F],
+    [0xF0, 0xF0, 0x00],
+    [0xF0, 0xB4, 0x00],
+    [0xF0, 0x78, 0x00],
+    [0xE0, 0x00, 0x00],
+    [0xA0, 0x00, 0x00],
+    [0xE0, 0x00, 0xE0],
+    [0x90, 0x00, 0xC0],
+    [0xFF, 0xFF, 0xFF],
+];
+
+/// Where the accumulation steps start, inches.
+pub const PRECIPITATION_STEPS: [f32; 12] = [0.01, 0.10, 0.25, 0.50, 0.75, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 6.0];
+
+/// Where the rate steps start, inches per hour.
+pub const PRECIPITATION_RATE_STEPS: [f32; 12] = [0.01, 0.05, 0.10, 0.25, 0.50, 0.75, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0];
+
+const PRECIPITATION: [(f32, [u8; 3]); 12] = zip_steps(PRECIPITATION_STEPS);
+const PRECIPITATION_RATE: [(f32, [u8; 3]); 12] = zip_steps(PRECIPITATION_RATE_STEPS);
+
+const fn zip_steps(at: [f32; 12]) -> [(f32, [u8; 3]); 12] {
+    let mut out = [(0.0, [0; 3]); 12];
+    let mut i = 0;
+    while i < 12 {
+        out[i] = (at[i], PRECIP_COLORS[i]);
+        i += 1;
+    }
+    out
 }
 
 /// The colour of the highest stop at or below `v`; transparent below the

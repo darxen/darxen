@@ -194,6 +194,19 @@ class FrameInfo {
   /// Highest VIL, kg/m².
   final double? maxVilKgPerM2;
 
+  /// Most precipitation, inches (accumulations).
+  final double? maxPrecipIn;
+
+  /// Fastest precipitation rate, inches per hour.
+  final double? maxRateInPerH;
+
+  /// An accumulation's period (`PrecipPeriod`): `period_hours` to
+  /// `period_end_epoch`, or with `period_start_epoch` instead, the storm
+  /// total from then to the end. Unix seconds (UTC).
+  final int? periodHours;
+  final PlatformInt64? periodStartEpoch;
+  final PlatformInt64? periodEndEpoch;
+
   /// A layer reflectivity product's layer: bottom and top, kft.
   final int? layerBottomKft;
   final int? layerTopKft;
@@ -201,8 +214,8 @@ class FrameInfo {
   /// How levels map to values (`ValueScale`, flattened):
   /// * `Linear`: `scale_a` min, `scale_b` step, `scale_flag` level 1 is
   ///   range folded;
-  /// * `ScaleOffset`: `scale_a` scale, `scale_b` offset, data levels
-  ///   `scale_first_level..=scale_last_level`;
+  /// * `ScaleOffset`: `scale_a` scale, `scale_b` offset, `scale_c` the
+  ///   factor, data levels `scale_first_level..=scale_last_level`;
   /// * `Thresholds`: `scale_codes` the 16 threshold halfwords, `scale_a`
   ///   the factor;
   /// * `EchoTops`: `scale_a` scale, `scale_b` offset, `scale_first_level`
@@ -240,6 +253,11 @@ class FrameInfo {
     this.maxZdrDb,
     this.maxEchoTopKft,
     this.maxVilKgPerM2,
+    this.maxPrecipIn,
+    this.maxRateInPerH,
+    this.periodHours,
+    this.periodStartEpoch,
+    this.periodEndEpoch,
     this.layerBottomKft,
     this.layerTopKft,
     required this.scaleKind,
@@ -273,6 +291,11 @@ class FrameInfo {
       maxZdrDb.hashCode ^
       maxEchoTopKft.hashCode ^
       maxVilKgPerM2.hashCode ^
+      maxPrecipIn.hashCode ^
+      maxRateInPerH.hashCode ^
+      periodHours.hashCode ^
+      periodStartEpoch.hashCode ^
+      periodEndEpoch.hashCode ^
       layerBottomKft.hashCode ^
       layerTopKft.hashCode ^
       scaleKind.hashCode ^
@@ -308,6 +331,11 @@ class FrameInfo {
           maxZdrDb == other.maxZdrDb &&
           maxEchoTopKft == other.maxEchoTopKft &&
           maxVilKgPerM2 == other.maxVilKgPerM2 &&
+          maxPrecipIn == other.maxPrecipIn &&
+          maxRateInPerH == other.maxRateInPerH &&
+          periodHours == other.periodHours &&
+          periodStartEpoch == other.periodStartEpoch &&
+          periodEndEpoch == other.periodEndEpoch &&
           layerBottomKft == other.layerBottomKft &&
           layerTopKft == other.layerTopKft &&
           scaleKind == other.scaleKind &&

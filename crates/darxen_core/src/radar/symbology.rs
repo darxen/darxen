@@ -7,6 +7,10 @@
 //! * **Packet code `16` (`0x0010`)**: Digital Radial Data Array Packet, 256 data
 //!   levels (ICD Figure 3-11c). One byte per range bin, radials halfword-padded.
 //!   Used by digital products such as 94/99 and super-resolution 153/154.
+//! * **Packet code `28` (`0x001C`)**: Generic Data Packet (ICD Appendix E),
+//!   an XDR-encoded product. Only its radial component is read, into the
+//!   same [`RadialData`] packet 16 gives: the digital precipitation rate
+//!   (176), with its values quantised to 8 bits ([`decode_generic_packet`]).
 //! * **Packet codes `0xBA0F` / `0xBA07`**: Raster Data Packet, 16 data levels
 //!   on a square grid of cells (ICD Figure 3-11). Each row is run-length
 //!   encoded like `0xAF1F`. Used by composite reflectivity (37, 38), echo tops
@@ -35,6 +39,8 @@ use super::{
 pub const PACKET_RADIAL_RLE: u16 = 0xAF1F;
 /// Packet code of the 256-level digital radial data array packet.
 pub const PACKET_DIGITAL_RADIAL: u16 = 0x0010;
+/// Packet code of the generic (XDR) data packet.
+pub const PACKET_GENERIC: u16 = 0x001C;
 /// Packet codes of the 16-level raster data packet (the ICD gives both the
 /// same layout; only `0xBA07` has been seen on tgftp).
 pub const PACKET_RASTER: [u16; 2] = [0xBA0F, 0xBA07];
@@ -51,6 +57,9 @@ pub enum RadialEncoding {
     Rle16Level,
     /// Packet `16`: 8-bit levels (0–255), one byte per bin.
     Digital256Level,
+    /// Packet `28`: a generic radial component, its values quantised to
+    /// 8-bit levels (see [`decode_generic_packet`]).
+    Generic,
 }
 
 impl RadialEncoding {
@@ -59,6 +68,7 @@ impl RadialEncoding {
         match self {
             Self::Rle16Level => PACKET_RADIAL_RLE,
             Self::Digital256Level => PACKET_DIGITAL_RADIAL,
+            Self::Generic => PACKET_GENERIC,
         }
     }
 }
@@ -203,6 +213,10 @@ pub fn decode(message: &[u8], offset_halfwords: u32) -> Result<Symbology, ParseE
                 PACKET_DIGITAL_RADIAL => symbology
                     .radials
                     .push(decode_radial_packet(&mut layer, RadialEncoding::Digital256Level)?),
+                PACKET_GENERIC => match decode_generic_packet(&mut layer)? {
+                    Some(radials) => symbology.radials.push(radials),
+                    None => symbology.skipped_packets.push(PACKET_GENERIC),
+                },
                 code if PACKET_RASTER.contains(&code) => symbology.rasters.push(decode_raster_packet(&mut layer)?),
                 code if graphic::handles(code) => {
                     let mut decoded = Vec::new();
@@ -250,7 +264,8 @@ fn decode_radial_packet(
         let row = &mut levels[index * width..(index + 1) * width];
         match encoding {
             RadialEncoding::Rle16Level => unpack_rle(r.bytes(count * 2)?, row),
-            RadialEncoding::Digital256Level => {
+            // Generic packets have their own decoder.
+            RadialEncoding::Digital256Level | RadialEncoding::Generic => {
                 // Radials are halfword-aligned; an odd count is followed by one pad byte.
                 let data = r.bytes(count + (count & 1))?;
                 let n = count.min(width);
@@ -270,6 +285,142 @@ fn decode_radial_packet(
         delta_angles_deg,
         levels,
     })
+}
+
+/// The generic packet's component type for radials (ICD Figure E-2).
+const GENERIC_RADIAL: u32 = 1;
+
+/// Decodes one generic data packet (ICD Appendix E, Figures E-1 to E-4).
+/// `r` is positioned just after the packet code; the packet is consumed
+/// whole, by its own length. `None` when it holds no radial component
+/// (other component types and events aren't read).
+///
+/// After the code: a reserved halfword, the byte length, then XDR data
+/// (4-byte big-endian items; strings a length plus bytes padded to 4):
+/// * name, description, product code, type, generation time, radar name,
+///   latitude, longitude, height, volume time, elevation time, elevation
+///   angle, volume number, operating mode, VCP, elevation number,
+///   compression, size;
+/// * parameters (a count, then two strings each);
+/// * components: a count, then an array of optional pointers (length,
+///   then per item a present flag and the component type).
+///
+/// A radial component: description, bin size and range to the first bin's
+/// centre (metres), parameters, the radial count and array length, then
+/// per radial its azimuth, elevation and width (degrees), bin count, an
+/// attribute string and the bins, one 4-byte int each.
+///
+/// Levels are 8-bit, so values are quantised the way the precipitation
+/// rate (176, thousandths of an inch per hour) needs: 0 stays 0, and
+/// `v` becomes `min(255, 1 + round(v / 10))`, hundredths of an inch per
+/// hour up to 2.54. It is the only generic product supported.
+fn decode_generic_packet(r: &mut Reader<'_>) -> Result<Option<RadialData>, ParseError> {
+    let _reserved = r.u16()?;
+    let length = r.u32()? as usize;
+    let mut x = Xdr(r.sub(length)?);
+    // Name, description; code, type, generation time; radar name.
+    x.string()?;
+    x.string()?;
+    x.skip_words(3)?;
+    x.string()?;
+    // Latitude, longitude, height; volume and elevation times; elevation
+    // angle; volume number, mode, VCP, elevation number, compression, size.
+    x.skip_words(3 + 2 + 1 + 6)?;
+    x.parameters()?;
+    let components = x.u32()?;
+    let pointers = x.u32()?;
+    if components == 0 || pointers == 0 || x.u32()? == 0 || x.u32()? != GENERIC_RADIAL {
+        return Ok(None);
+    }
+    x.string()?;
+    let bin_m = x.f32()?;
+    let first_centre_m = x.f32()?;
+    x.parameters()?;
+    let _count = x.u32()?;
+    let radial_count = x.u32()? as usize;
+    // Every radial is at least seven words: don't trust a count the packet
+    // can't hold.
+    if radial_count > x.0.buf.len() / 28 {
+        return Err(x.short(radial_count * 28));
+    }
+    let mut start_angles_deg = Vec::with_capacity(radial_count);
+    let mut delta_angles_deg = Vec::with_capacity(radial_count);
+    let mut elevation_deg = 0.0;
+    let mut rows: Vec<Vec<u8>> = Vec::with_capacity(radial_count);
+    for _ in 0..radial_count {
+        start_angles_deg.push(x.f32()?);
+        elevation_deg = x.f32()?;
+        delta_angles_deg.push(x.f32()?);
+        let _bins = x.u32()?;
+        x.string()?;
+        let n = x.u32()? as usize;
+        let data = x.0.bytes(n.checked_mul(4).ok_or_else(|| x.short(usize::MAX))?)?;
+        rows.push(
+            data.as_chunks::<4>()
+                .0
+                .iter()
+                .map(|w| match u32::from_be_bytes(*w) {
+                    0 => 0,
+                    v => (1 + (v + 5) / 10).min(255) as u8,
+                })
+                .collect(),
+        );
+    }
+    let width = rows.iter().map(Vec::len).max().unwrap_or(0);
+    let mut levels = vec![0u8; radial_count * width];
+    for (row, data) in levels.chunks_exact_mut(width.max(1)).zip(&rows) {
+        row[..data.len()].copy_from_slice(data);
+    }
+    let first_bin = if bin_m > 0.0 { ((first_centre_m - bin_m / 2.0) / bin_m).round().max(0.0) as u16 } else { 0 };
+    Ok(Some(RadialData {
+        encoding: RadialEncoding::Generic,
+        first_bin,
+        bin_count: width.min(usize::from(u16::MAX)) as u16,
+        i_center: 0,
+        j_center: 0,
+        scale_factor_raw: (elevation_deg.to_radians().cos() * 1000.0).round() as u16,
+        start_angles_deg,
+        delta_angles_deg,
+        levels,
+    }))
+}
+
+/// XDR items over a bounded reader (RFC 4506): 4-byte big-endian words,
+/// strings as a length plus bytes padded to a multiple of 4.
+struct Xdr<'a>(Reader<'a>);
+
+impl Xdr<'_> {
+    fn u32(&mut self) -> Result<u32, ParseError> {
+        self.0.u32()
+    }
+
+    fn f32(&mut self) -> Result<f32, ParseError> {
+        self.0.u32().map(f32::from_bits)
+    }
+
+    fn skip_words(&mut self, n: usize) -> Result<(), ParseError> {
+        self.0.bytes(n * 4).map(drop)
+    }
+
+    /// Skips a string, failing when its length runs past the packet.
+    fn string(&mut self) -> Result<(), ParseError> {
+        let n = self.u32()? as usize;
+        let padded = n.checked_add(3).ok_or_else(|| self.short(usize::MAX))? & !3;
+        self.0.bytes(padded).map(drop)
+    }
+
+    /// Skips a parameter list: a count, then two strings each.
+    fn parameters(&mut self) -> Result<(), ParseError> {
+        for _ in 0..self.u32()? {
+            self.string()?;
+            self.string()?;
+        }
+        Ok(())
+    }
+
+    fn short(&self, needed: usize) -> ParseError {
+        ParseError::Truncated { offset: self.0.offset(), needed, available: self.0.buf.len() }
+    }
 }
 
 /// Decodes one raster packet (ICD Figure 3-11). `r` is positioned just after

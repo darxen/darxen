@@ -24,6 +24,8 @@ class FakeCatalog implements ProductCatalog {
     Family.layerReflectivity: ('Layer reflectivity', 'LRM', ''),
     Family.echoTops: ('Echo tops', 'ET', ''),
     Family.vil: ('Vertically integrated liquid', 'VIL', ''),
+    Family.precipitationRate: ('Precipitation rate', 'RATE', ''),
+    Family.precipitation: ('Precipitation', 'PRECIP', ''),
   };
 
   /// The whole-volume products: family, tilt id, label, WSR-88D alias,
@@ -37,12 +39,29 @@ class FakeCatalog implements ProductCatalog {
     (Family.layerReflectivity, 'lh', 'High 33–60 kft', 'NHL', null),
     (Family.echoTops, 'v', null, 'EET', 'NET'),
     (Family.vil, 'v', null, 'DVL', 'NVL'),
+    (Family.precipitationRate, 'v', null, 'DPR', null),
+    (Family.precipitation, '1h', '1 hour', 'DAA', null),
+    (Family.precipitation, '3h', '3 hours', 'DU3', null),
+    (Family.precipitation, '24h', '24 hours', 'DU6', null),
+    (Family.precipitation, 'st', 'Storm total', 'DTA', null),
   ];
+
+  /// The 3- and 24-hour precipitation update hourly and daily.
+  static UpdatePeriod _updateOf(String tiltId) => switch (tiltId) {
+    '3h' => UpdatePeriod.hourly,
+    '24h' => UpdatePeriod.daily,
+    _ => UpdatePeriod.volume,
+  };
 
   static List<TiltInfo> _gridTilts(Family family, {required bool tdwr}) => [
     for (final (f, id, label, _, atTdwr) in _grids)
       if (f == family && (atTdwr != null || !tdwr))
-        TiltInfo(id: id, label: label, hdAvailable: false),
+        TiltInfo(
+          id: id,
+          label: label,
+          hdAvailable: false,
+          update: _updateOf(id),
+        ),
   ];
 
   static List<ProductChoiceInfo> _gridChoices({required bool tdwr}) => [
@@ -51,6 +70,8 @@ class FakeCatalog implements ProductCatalog {
       Family.layerReflectivity,
       Family.echoTops,
       Family.vil,
+      Family.precipitationRate,
+      Family.precipitation,
     ])
       if (_gridTilts(f, tdwr: tdwr).isNotEmpty)
         ProductChoiceInfo(
@@ -69,8 +90,12 @@ class FakeCatalog implements ProductCatalog {
   ];
   static const _tdwrTilts = [('0', 0.3), ('1', 1.0), ('2', 2.7)];
 
-  static TiltInfo _tilt((String, double) t, {bool hd = false}) =>
-      TiltInfo(id: t.$1, nominalDeg: t.$2, hdAvailable: hd);
+  static TiltInfo _tilt((String, double) t, {bool hd = false}) => TiltInfo(
+    id: t.$1,
+    nominalDeg: t.$2,
+    hdAvailable: hd,
+    update: UpdatePeriod.volume,
+  );
 
   /// The tilts with a super-resolution twin (`catalog::hd_variant`):
   /// WSR-88D reflectivity at all six, velocity at the lowest three.
@@ -102,6 +127,7 @@ class FakeCatalog implements ProductCatalog {
               nominalDeg: 0.3,
               label: '225 nmi',
               hdAvailable: false,
+              update: UpdatePeriod.volume,
             ),
           ],
         ),
@@ -127,7 +153,11 @@ class FakeCatalog implements ProductCatalog {
             _ => [
               if (subHalf)
                 for (final id in ['x', 'y', 'z'])
-                  TiltInfo(id: id, hdAvailable: false),
+                  TiltInfo(
+                    id: id,
+                    hdAvailable: false,
+                    update: UpdatePeriod.volume,
+                  ),
               for (final t in _wsrTilts) _tilt(t, hd: _hdAt(f, t.$1)),
             ],
           },

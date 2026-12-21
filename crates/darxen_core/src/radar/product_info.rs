@@ -31,6 +31,11 @@ pub enum ProductFamily {
     EchoTops,
     /// Vertically integrated liquid, kg/m² (57, and the digital 134).
     Vil,
+    /// Liquid-equivalent accumulation over a period, inches: 1 hour (170),
+    /// the storm total (172) and the user-selectable periods (173).
+    Precipitation,
+    /// Liquid-equivalent precipitation rate, inches per hour (176).
+    PrecipitationRate,
 }
 
 impl ProductFamily {
@@ -52,10 +57,20 @@ impl ProductFamily {
     pub const WHOLE_VOLUME: [ProductFamily; 4] =
         [Self::CompositeReflectivity, Self::LayerReflectivity, Self::EchoTops, Self::Vil];
 
-    /// Whether the family's products cover the whole volume (see
-    /// [`Self::WHOLE_VOLUME`]).
+    /// The precipitation estimates, in "More" menu order. Whole-volume
+    /// too: polar, but with no elevation.
+    pub const PRECIPITATION: [ProductFamily; 2] = [Self::PrecipitationRate, Self::Precipitation];
+
+    /// Every family with no digit key, in "More" menu order:
+    /// [`Self::WHOLE_VOLUME`], then [`Self::PRECIPITATION`].
+    pub fn more() -> impl Iterator<Item = ProductFamily> {
+        Self::WHOLE_VOLUME.into_iter().chain(Self::PRECIPITATION)
+    }
+
+    /// Whether the family's products cover the whole volume, not a tilt
+    /// (see [`Self::WHOLE_VOLUME`] and [`Self::PRECIPITATION`]).
     pub fn is_whole_volume(self) -> bool {
-        Self::WHOLE_VOLUME.contains(&self)
+        Self::WHOLE_VOLUME.contains(&self) || Self::PRECIPITATION.contains(&self)
     }
 
     /// Plain-English name for menus: `Storm-relative velocity`.
@@ -73,11 +88,13 @@ impl ProductFamily {
             Self::LayerReflectivity => "Layer reflectivity",
             Self::EchoTops => "Echo tops",
             Self::Vil => "Vertically integrated liquid",
+            Self::Precipitation => "Precipitation",
+            Self::PrecipitationRate => "Precipitation rate",
         }
     }
 
     /// Compact code: `BR`, `BV`, `SRV`, `SW`, `ZDR`, `CC`, `KDP`, `HCA`, `CR`,
-    /// `LRM`, `ET`, `VIL`.
+    /// `LRM`, `ET`, `VIL`, `PRECIP`, `RATE`.
     pub fn short(self) -> &'static str {
         match self {
             Self::Reflectivity => "BR",
@@ -92,6 +109,8 @@ impl ProductFamily {
             Self::LayerReflectivity => "LRM",
             Self::EchoTops => "ET",
             Self::Vil => "VIL",
+            Self::Precipitation => "PRECIP",
+            Self::PrecipitationRate => "RATE",
         }
     }
 
@@ -120,6 +139,10 @@ pub enum Units {
     Kft,
     /// VIL.
     KgPerM2,
+    /// Precipitation accumulation, liquid equivalent.
+    Inches,
+    /// Precipitation rate, liquid equivalent.
+    InchesPerHour,
 }
 
 /// The radar network a product comes from.
@@ -152,6 +175,10 @@ pub enum MaxField {
     /// HW47: max VIL as a digital level (134), converted through the
     /// frame's scale.
     VilLevel,
+    /// HW47: max accumulation, tenths of an inch.
+    PrecipTenths,
+    /// HW47: max rate, thousandths of an inch per hour.
+    RateThousandths,
 }
 
 /// How a product lays out its data.
@@ -203,6 +230,10 @@ pub const PRODUCTS: &[ProductInfo] = &[
     row(165, "HCA", "Digital Hydrometeor Classification", F::HydrometeorClass, 0.25, Network::Wsr88d, M::None),
     row(134, "HR VIL", "Digital High Resolution VIL", F::Vil, 1.0, Network::Wsr88d, M::VilLevel),
     row(135, "HR ET", "Digital High Resolution Enhanced Echo Tops", F::EchoTops, 1.0, Network::Wsr88d, M::EchoTops),
+    row(170, "PRECIP", "Digital Accumulation Array", F::Precipitation, 0.25, Network::Wsr88d, M::PrecipTenths),
+    row(172, "PRECIP", "Digital Storm Total Accumulation", F::Precipitation, 0.25, Network::Wsr88d, M::PrecipTenths),
+    row(173, "PRECIP", "Digital User-Selectable Accumulation", F::Precipitation, 0.25, Network::Wsr88d, M::PrecipTenths),
+    row(176, "RATE", "Digital Instantaneous Precipitation Rate", F::PrecipitationRate, 0.25, Network::Wsr88d, M::RateThousandths),
     row(180, "TBR", "TDWR Digital Base Reflectivity", F::Reflectivity, 0.15, Network::Tdwr, M::None),
     row(182, "TBV", "TDWR Digital Base Velocity", F::Velocity, 0.15, Network::Tdwr, M::None),
     row(186, "TBR LR", "TDWR Long Range Digital Base Reflectivity", F::Reflectivity, 0.3, Network::Tdwr, M::None),
@@ -226,6 +257,8 @@ const fn units_of(family: ProductFamily) -> Units {
         F::HydrometeorClass => Units::Category,
         F::EchoTops => Units::Kft,
         F::Vil => Units::KgPerM2,
+        F::Precipitation => Units::Inches,
+        F::PrecipitationRate => Units::InchesPerHour,
     }
 }
 
@@ -309,7 +342,7 @@ mod tests {
             (67, F::LayerReflectivity, 4.0),
             (90, F::LayerReflectivity, 4.0),
         ];
-        assert_eq!(PRODUCTS.len(), expected.len() + grids.len() + 2);
+        assert_eq!(PRODUCTS.len(), expected.len() + grids.len() + 2 + 4);
         for (code, family, bin_size_km) in expected {
             let p = product_info(code).unwrap();
             assert_eq!((p.family, p.shape), (family, Shape::Radial { bin_size_km }), "product {code}");
@@ -324,6 +357,12 @@ mod tests {
             assert_eq!((p.family, p.shape, p.network), (family, Shape::Radial { bin_size_km: 1.0 }, Network::Wsr88d));
             assert!(p.family.is_whole_volume() && !p.is_grid(), "polar, but no tilt");
         }
+        for (code, family) in [(170, F::Precipitation), (172, F::Precipitation), (173, F::Precipitation), (176, F::PrecipitationRate)] {
+            let p = product_info(code).unwrap();
+            assert_eq!((p.family, p.shape), (family, Shape::Radial { bin_size_km: 0.25 }), "product {code}");
+            assert!(p.family.is_whole_volume() && !p.is_grid(), "polar, but no tilt");
+        }
+        assert_eq!((product_info(172).unwrap().units, product_info(176).unwrap().units), (Units::Inches, Units::InchesPerHour));
         assert_eq!(product_info(41).unwrap().units, Units::Kft);
         assert_eq!(product_info(57).unwrap().units, Units::KgPerM2);
         assert_eq!(product_info(66).unwrap().units, Units::Dbz);
@@ -343,5 +382,7 @@ mod tests {
         assert!(ProductFamily::ALL.iter().all(|f| !f.is_whole_volume()), "no digit keys for grids");
         let more: Vec<_> = ProductFamily::WHOLE_VOLUME.iter().map(|f| f.short()).collect();
         assert_eq!(more, ["CR", "LRM", "ET", "VIL"]);
+        let more: Vec<_> = ProductFamily::more().map(|f| f.display_name()).collect();
+        assert_eq!(&more[4..], ["Precipitation rate", "Precipitation"]);
     }
 }

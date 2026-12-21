@@ -261,6 +261,59 @@ void main() {
     },
   );
 
+  testWidgets(
+    'precipitation: a More group, periods in the tilt menu, none for the rate',
+    (tester) async {
+      await pumpBar(tester, uri: 'live://KTBW/N1Q');
+      await tester.tap(find.byKey(const Key('moreProducts')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Precipitation rate'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Precipitation'),
+        findsNWidgets(2),
+        reason: 'group and family',
+      );
+      expect(
+        find.text(productDescriptions[Family.precipitationRate]!),
+        findsOneWidget,
+      );
+      await tester.ensureVisible(find.text('Precipitation').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Precipitation').last);
+      await tester.pumpAndSettle();
+      expect(fakes.opened.last.$1, 'live://KTBW/DAA');
+      await fakes.send(tester, 'live://KTBW/DAA', window(0, 3));
+      expect(tiltText(tester), '1 hour ▾');
+
+      await tester.tap(find.byKey(const Key('tiltMenu')));
+      await tester.pumpAndSettle();
+      final entries = tester
+          .widgetList<PopupMenuItem<String>>(find.byType(PopupMenuItem<String>))
+          .map((i) => (i.child! as Text).data!)
+          .toList();
+      expect(entries, ['1 hour', '3 hours', '24 hours', 'Storm total']);
+      await tester.tap(find.text('24 hours'));
+      await tester.pumpAndSettle();
+      expect(fakes.opened.last.$1, 'live://KTBW/DU6');
+
+      sources.selectProduct(Family.precipitationRate);
+      await fakes.send(tester, 'live://KTBW/DPR', window(0, 3));
+      expect(find.byKey(const Key('tiltMenu')), findsNothing);
+
+      // Back to reflectivity: the 1.3° tilt shown before.
+      await tester.tap(chip(Family.reflectivity));
+      await tester.pump();
+      expect(sources.selectedProduct!.tiltId, '1');
+    },
+  );
+
+  testWidgets('a TDWR has no precipitation', (tester) async {
+    await pumpBar(tester, uri: 'live://TTPA/TZL');
+    expect(sources.offers(Family.precipitation), isFalse);
+    expect(sources.offers(Family.precipitationRate), isFalse);
+  });
+
   testWidgets('a TDWR offers CR 124, ET and VIL', (tester) async {
     await pumpBar(tester, uri: 'live://TTPA/TZL');
     expect(sources.offers(Family.compositeReflectivity), isTrue);

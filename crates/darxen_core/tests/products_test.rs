@@ -125,7 +125,7 @@ fn dual_pol_scale_and_offset_come_from_the_header() {
         assert_eq!((r.metadata.product_code, polar(&r).1, polar(&r).2), (code, 1200, 0.25), "{name}");
         assert_eq!(
             r.metadata.value_scale,
-            ValueScale::ScaleOffset { scale, offset, first_data_level: 2, last_data_level: last },
+            ValueScale::ScaleOffset { scale, offset, first_data_level: 2, last_data_level: last, factor: 1.0 },
             "{name}"
         );
         assert_eq!(radar::product_info::product_info(code).unwrap().units, units);
@@ -222,13 +222,13 @@ fn typical_scale(family: ProductFamily) -> ValueScale {
             factor: KT,
         },
         ProductFamily::DifferentialReflectivity => {
-            ValueScale::ScaleOffset { scale: 16.0, offset: 128.0, first_data_level: 2, last_data_level: 255 }
+            ValueScale::ScaleOffset { scale: 16.0, offset: 128.0, first_data_level: 2, last_data_level: 255, factor: 1.0 }
         }
         ProductFamily::CorrelationCoefficient => {
-            ValueScale::ScaleOffset { scale: 300.0, offset: -60.5, first_data_level: 2, last_data_level: 255 }
+            ValueScale::ScaleOffset { scale: 300.0, offset: -60.5, first_data_level: 2, last_data_level: 255, factor: 1.0 }
         }
         ProductFamily::SpecificDifferentialPhase => {
-            ValueScale::ScaleOffset { scale: 20.0, offset: 43.0, first_data_level: 2, last_data_level: 243 }
+            ValueScale::ScaleOffset { scale: 20.0, offset: 43.0, first_data_level: 2, last_data_level: 243, factor: 1.0 }
         }
         ProductFamily::HydrometeorClass => ValueScale::Categorical,
         // The grids' 16 levels: ND, then 5–75 dBZ, 0–70 kft or 1–70 kg/m².
@@ -255,6 +255,14 @@ fn typical_scale(family: ProductFamily) -> ValueScale {
             ],
             factor: 1.0,
         },
+        // DTA's: 0.04 in steps, from a trace.
+        ProductFamily::Precipitation => {
+            ValueScale::ScaleOffset { scale: 0.25, offset: 0.0, first_data_level: 1, last_data_level: 255, factor: 0.01 }
+        }
+        // As decoded: 0.01 in/h steps.
+        ProductFamily::PrecipitationRate => {
+            ValueScale::ScaleOffset { scale: 100.0, offset: 1.0, first_data_level: 1, last_data_level: 255, factor: 1.0 }
+        }
     }
 }
 
@@ -270,6 +278,10 @@ fn every_product_has_a_palette_that_draws_its_data() {
             match scale.classify(level) {
                 // Reflectivity below 5 dBZ is clear air, transparent by design.
                 Level::Value(v) if p.family == ProductFamily::Reflectivity && v < 5.0 => assert_eq!(alpha, 0),
+                // So are the precipitation estimates' traces.
+                Level::Value(v) if ProductFamily::PRECIPITATION.contains(&p.family) && v < 0.01 => {
+                    assert_eq!(alpha, 0)
+                }
                 Level::Value(v) => assert_eq!(alpha, 255, "product {} level {level} ({v})", p.code),
                 Level::RangeFolded => assert_eq!(&pal[usize::from(level) * 4..][..4], &RANGE_FOLDED),
                 Level::Empty => assert_eq!(alpha, 0, "product {} flag level {level}", p.code),

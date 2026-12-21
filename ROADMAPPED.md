@@ -1,6 +1,177 @@
 
 # Completed
 
+## Precipitation: rate, 1-hour, 3-hour, 24-hour and storm total
+
+**Goal.** Add the dual-pol precipitation estimates as a "Precipitation" group under More. There are two families:
+- **Precipitation rate** (DPR 176): how hard it's raining or snowing now, in liquid inches per hour.
+- **Precipitation** (accumulation): what fell over a period. Its periods sit in the tilt menu, the way composite reflectivity's ranges do: 1 hour (DAA 170), 3 hours (DU3, `173u1`), 24 hours ending 12Z (DU6, `173u3`) and storm total (DTA 172).
+
+Values are in inches. Millimetres come with the settings screen.
+
+**Measurements** (2026-12-19, KRTX volume 06:31:53Z, rain over western Washington and Oregon):
+
+| Dir | Code | AWIPS | Packet | Radials × bins | Bin | Updates | Size (bzip2) | HW31–34 (scale, offset) | HW47 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `176pr` | 176 | DPR | 28 (generic) | 360 × 920 | 0.25 km | each volume | 112 KB (1.35 MB unpacked) | 1000, 0 | max rate, 0.001 in/h (2042) |
+| `170aa` | 170 | DAA | 16 | 360 × 920 | 0.25 km | each volume | 85 KB | 3.938, 0.606 | max, 0.1 in (6) |
+| `173u1` | 173 | DU3 | 16 | 360 × 920 | 0.25 km | hourly, about :10 | 93 KB | 2.003, 0.800 | max, 0.1 in (13) |
+| `173u3` | 173 | DU6 | 16 | 360 × 920 | 0.25 km | daily, about 12:10Z | 103 KB | 0.615, 0.939 | max, 0.1 in (41) |
+| `172dt` | 172 | DTA | 16 | 360 × 920 | 0.25 km | each volume | 92 KB | 0.25, 0 | max, 0.1 in (82) |
+
+- **Values.** For 170, 172 and 173, a level is `(n − offset) / scale` in **hundredths of an inch**. HW36 is 255, and HW37 (leading flags) is 1, with level 0 meaning no data. The scale and offset change from product to product, with the maximum reported (ICD 2620001Y p. 3-37, Note A), so always read them from the header. Level 1 is a trace: 0.001 in for DAA, 0.04 in for DTA.
+- **Periods come from the header, not the directory.** DUA is "user-selectable", so use its header for the period.
+  - 173: HW27 is the end time in minutes after 00Z, and HW28 the duration in minutes. All five sites checked had 360/180 for `173u1` (3 hours to 06Z, rolling hourly) and 720/1440 for `173u3` (24 hours to 12Z).
+  - 172: HW27/28 are the storm's start date and time (Julian date, minutes), Dec 16 13:19Z in the sample.
+  - 170/172/173: HW48/49 are the end date and time.
+- **DU6's newest frame is up to 24 hours old by design.** Its volume date is the day before (20806, against 20807 for the others).
+- **Coverage.** All five are at 162 sites (every WSR-88D, including TJUA) and no TDWR.
+- **Bucket keys** for the fixture volume: `RTX_DPR_2026_12_19_06_31_53`, `RTX_DAA_…_06_31_53`, `RTX_DTA_…_06_31_53`, `RTX_DU3_2026_12_19_06_10_21` and `RTX_DU6_2026_12_18_12_09_32`.
+
+**Packet 28 (DPR), checked byte for byte against the sample.** Packet 28's halfwords are: the code, a reserved halfword, then a u32 byte length. That is followed by XDR data: 4-byte big-endian items, with strings as a u32 length plus bytes padded to 4. The ICD's Appendix E, Figures E-1 to E-4, describes the layout. In the sample it runs:
+- name (`Digital Precipitation Rate (DPR)`), description;
+- product code (176), type (1), generation time (Unix);
+- radar name (`KRTX`), latitude, longitude and height (floats);
+- volume time (Unix), elevation time, elevation angle (float);
+- volume number, operating mode, VCP, elevation number, compression, size;
+- the parameter count (0), with each parameter as two strings;
+- the component count (1), then an XDR pointer array: length 1, a present flag of 1, then component type 1 (radial);
+- the radial component:
+  - description (`Rate Data array product output`), bin size in metres (250.0), range to the first bin centre in metres (125.0);
+  - parameter count (0), radial count (360), then the array length again (360);
+  - per radial: azimuth, elevation and width (floats), bin count (920), an attribute string (`type = ushort; Unit = inches/hour`), the array length (920), then 920 values. Each value is a 4-byte int.
+
+Walking this consumes exactly the 1,346,648 decompressed bytes. The maximum value, 2042, matches HW47.
+
+**Design.**
+1. **Decode packet 28's radial component into ordinary radials** in `symbology.rs`. Add a `PACKET_GENERIC = 0x001C` arm with a small XDR reader that bounds-checks every length against the packet's own. Map the radial component to the same radial structure packet 16 produces, with `first_bin_km` taken from the range to the first bin minus half a bin. Anything else in packet 28 (other component types, events) goes in `skipped_packets`. The textures stay 8-bit, so quantise DPR's values when decoding:
+   - level 0 = 0;
+   - otherwise level = `min(255, 1 + round(v / 10))`, which is 0.01 in/h steps up to 2.54 in/h.
+
+   Give the frame `ValueScale::ScaleOffset { scale: 100, offset: 1, first_data_level: 1, last_data_level: 255, factor: 1.0 }`. Rates past 2.54 in/h saturate in the texture, but the product line's maximum comes from HW47, so it stays exact.
+2. **Value scale.** Give `ValueScale::ScaleOffset` a `factor` (1.0 for dual-pol). Read 170, 172 and 173 through the same HW31–38 path as dual-pol, with `factor: 0.01`, so values come out in inches.
+3. **Products** (`product_info.rs`): add two families after `Vil`, `Precipitation` (accumulation) and `PrecipitationRate`, and a `PRECIPITATION` list for the More menu, like `WHOLE_VOLUME`.
+   - Display names: "Precipitation", "Precipitation rate". Short names: `PRECIP`, `RATE`.
+   - New units: `Inches` and `InchesPerHour`.
+   - Rows, all `Shape::Radial { bin_size_km: 0.25 }`:
+     - 170 `PRECIP` "Digital Accumulation Array";
+     - 172 `PRECIP` "Digital Storm Total Accumulation";
+     - 173 `PRECIP` "Digital User-Selectable Accumulation";
+     - 176 `RATE` "Digital Instantaneous Precipitation Rate".
+   - `MaxField::PrecipTenths` reads HW47 ÷ 10 in inches, and `MaxField::RateThousandths` reads HW47 ÷ 1000 in in/h.
+   - `RadarMetadata` gains `period: Option<PrecipPeriod>`, with:
+     - `Hours { hours, end }` for 170 (1 hour, ending at HW48/49) and 173 (HW28 ÷ 60, ending at HW48 date + HW27);
+     - `StormTotal { start, end }` for 172 (HW27/28 to HW48/49).
+
+     These are whole-volume families, so `elevation_deg` is already `None`: `metadata()` gives every whole-volume family `None` since the HR echo tops and VIL.
+4. **Catalogue** (`catalog.rs`): add pseudo-tilts after `Volume`, with their ids and labels:
+   - `Hour1` (`1h`, "1 hour");
+   - `Hour3` (`3h`, "3 hours");
+   - `Day` (`24h`, "24 hours");
+   - `StormTotal` (`st`, "Storm total").
+
+   The WSR-88D entries are:
+   - `Precipitation`/`Hour1` → `170aa`, `DAA`;
+   - `Hour3` → `173u1`, `DU3`;
+   - `Day` → `173u3`, `DU6`;
+   - `StormTotal` → `172dt`, `DTA`;
+   - `PrecipitationRate`/`Volume` → `176pr`, `DPR`.
+
+   Two directories share code 173, so anything that maps a code to an entry (`source.rs`'s code table, `for_code`-style lookups) must go by directory. Grep for these before relying on the code.
+5. **Update periods.** Give `CatalogEntry` an `update: Update::{Volume, Hourly, Daily}`: `Hourly` for DU3, `Daily` for DU6, `Volume` for the rest. Carry it to the app (`TiltInfo`). `RadarSourceController` scales its two age rules by it:
+   - the stale marker (`staleAfterSeconds`, 20 min) becomes 75 min for `Hourly` and 25 h for `Daily`;
+   - the fresh gate accepts a cached newest frame within one period (plus that slack) for those products.
+
+   Without this, DU6 always shows as stale and its cached frames are held back. The monitor's polling cadence clamp of [1, 12 min] doesn't change: a listing is cheap.
+6. **Palettes** (`palette.rs`): use hard steps, like ET/VIL, with nothing drawn below the first stop. That hides the trace levels, which would otherwise colour the whole disc.
+   - Accumulation, inches:
+
+     | in | colour |
+     | --- | --- |
+     | 0.01 | `#AAEEAA` |
+     | 0.10 | `#55CC55` |
+     | 0.25 | `#22A022` |
+     | 0.50 | `#0F6E0F` |
+     | 0.75 | `#F0F000` |
+     | 1.00 | `#F0B400` |
+     | 1.50 | `#F07800` |
+     | 2.00 | `#E00000` |
+     | 2.50 | `#A00000` |
+     | 3.00 | `#E000E0` |
+     | 4.00 | `#9000C0` |
+     | 6.00 | `#FFFFFF` |
+
+   - Rate, in/h: the same colours at 0.01, 0.05, 0.10, 0.25, 0.50, 0.75, 1.0, 1.5, 2.0, 2.5, 3.0 and 4.0.
+
+   The palettes aren't tied to reflectivity colours, so heavy rain reads as heavy at a glance whatever the reflectivity was.
+7. **Annotations** (`annotation.rs`): format end and start times in the same zone and clock style as the scan time.
+   - Product lines:
+     - `PRECIP 1 h · max 0.6 in`;
+     - `PRECIP 3 h to 22:00 PST · max 1.3 in`;
+     - `PRECIP 24 h to 04:00 PST Dec 18 · max 4.1 in` (the date only when it isn't the scan's own);
+     - `PRECIP storm total since 05:19 PST Dec 16 · max 8.2 in`;
+     - `RATE · max 2.04 in/h`.
+   - Legends: `IN` and `IN/H`, with a tick at each step.
+   - No SAILS label: these are per volume.
+8. **App.**
+   - Add a "Precipitation" group to `moreProductGroups`, after "Whole volume", with `productDescriptions`:
+     - Precipitation rate: "how hard it's raining or snowing now, as melted inches per hour";
+     - Precipitation: "rain and melted snow over the period, estimated by the radar".
+   - The tilt menu shows the period labels, and hides itself for the rate.
+   - Switching into Precipitation starts at 1 hour. Switching back restores the last tilt (`_lastRadialTiltId`, as for the grids).
+   - The bridge's `Family` gains both. `FrameInfo` carries the max and period, for the car card's detail (`max 0.6 in`).
+   - Not in the car's product list.
+9. **CLI.** `darxen-render --product DAA|DU3|DU6|DTA|DPR` works from files and `--live`.
+
+**Fixtures.** `crates/darxen_core/tests/samples/dpr-176-sample.sn`, `daa-170-sample.sn`, `du3-173-sample.sn`, `du6-173-sample.sn` and `dta-172-sample.sn`, from the bucket keys above. That's about 500 KB in all; if that's too much for the repo, keep DPR, DAA and DU6.
+
+**Data use.** These are about 3× the size of N0Q per frame. DPR and DAA are close to HD's size. Polled only while shown, like every product; no policy change.
+
+**Out of scope:**
+- millimetres (the settings screen);
+- DHR 32;
+- the legacy and retired precipitation products (see Planning);
+- a "total rain over my location" readout (the cursor readout item covers values under the cursor).
+
+**Tests.**
+- **Packet 28.** The DPR fixture decodes to 360 radials of 920 bins of 0.25 km, with the first bin centred at 0.125 km, and with 185,501 non-zero bins. The highest quantised level is 205 (2.04 in/h), and the max is 2.042 in/h from HW47. A truncated packet, and a string length past the packet's end, are decode errors, not panics.
+- **Scales.** DAA level 1 is 0.001 in, and level 255 is about 0.646 in. DTA level 205 is 8.2 in. Level 0 is empty everywhere, and values under 0.01 in are transparent.
+- **Periods.**
+  - DU3 is `Hours { 3, Dec 19 06:00Z }`;
+  - DU6 is `Hours { 24, Dec 18 12:00Z }`;
+  - DTA is `StormTotal { Dec 16 13:19Z, Dec 19 06:31Z }`.
+- **Annotations.** The five product lines above, in UTC and in a local zone. The legends.
+- **Catalogue.** KTBW offers both families and the four periods. TTPA offers neither. Each directory maps back to its own entry, despite the shared code 173.
+- **Controller.** A DU6 frame 20 hours older than the site's newest reflectivity is neither stale nor held back by the fresh gate. A DAA frame 30 minutes behind is stale.
+- **Flutter.** The More menu shows the group. The tilt menu lists the periods for Precipitation and hides for the rate. BR 1.3° → Precipitation → BR returns to 1.3°.
+
+**Verification.**
+- `cargo test --workspace`, clippy, the bridge's wasm32 typecheck, `flutter analyze` and `flutter test`.
+- CLI, at a site with rain: renders of all five line up with BR. DTA's loop grows frame by frame. DU6's 12-frame loop steps a day at a time.
+- In the GUI: More → Precipitation rate and Precipitation, each period, with legends, and with no "stale" badge on the 24-hour product.
+
+**Implemented.**
+- **Core.** `ProductFamily::Precipitation` and `PrecipitationRate`, listed in `ProductFamily::PRECIPITATION` and whole-volume; `ProductFamily::more()` is the More menu's order (the grids, then these). Packet 28 is decoded in `symbology.rs` (`decode_generic_packet`, an `Xdr` reader bounded by the packet's own length) into `RadialData` with `RadialEncoding::Generic`, quantised as specified. `ValueScale::ScaleOffset` gains `factor`. `RadarMetadata.period: Option<PrecipPeriod>`; `MaxValue::Precipitation` and `PrecipitationRate`.
+- **Palettes and legends** as specified; the legend ticks each step on the first level at or above it (`TickStyle::steps`), labelled `0.01`, `0.1`, `0.25`…
+- **Product lines: local times in the scan time's clock style**, not the 24-hour clock of the spec's examples: `PRECIP 3 h to 10:00 PM PST`, and `06:00Z` in UTC. The date follows only when it differs from the frame's own scan date in that zone, so DU6's line usually has none (its scan is minutes after its 12Z end).
+- **Catalogue:** the four period pseudo-tilts and five entries; `CatalogEntry.update: Update`. The bridge's `TiltInfo.update: UpdatePeriod`, and `FrameInfo` gains the maxima (`max_precip_in`, `max_rate_in_per_h`) and the period (`period_hours`, `period_start_epoch`, `period_end_epoch`); the ScaleOffset factor rides in `scale_c`.
+- **App:** `staleAllowanceSeconds(update)` (20 min, 75 min, 25 h) drives the stale marker and "no recent scans"; the fresh gate's window is the larger of three scans and that allowance for hourly and daily products. The car card shows `max 0.6 in` / `max 1.90 in/h`; the car's product list leaves them out. The period menu's tooltip says "Period".
+
+**The fixtures differ from the measured samples.** The bucket's copies at the spec's keys have DPR's maximum 1.896 in/h (HW47 and the data agree, 185,998 non-zero bins, top level 191) and DAA's scale 4.327 / offset 0.567 (level 255 is 0.588 in). The tests use those. DAA's and DTA's period end (HW48/49) is 06:38Z, after the 06:31:53Z volume start.
+
+**Verified.**
+- `cargo test --workspace` (426), clippy, the bridge's wasm32 check, `flutter analyze` (no new issues) and `flutter test` (358).
+- **Core** (`precipitation_test.rs`): all five decode to 360 × 920 quarter-km radials with no elevation; packet 28's radials, levels and max; truncated packets and an overlong string are errors; DAA's and DTA's scales; the three periods; the five product lines in UTC and PST; the legends.
+- **Catalogue and bridge:** both families and the four periods at WSR-88Ds (TJUA included), none at TDWRs; DU3 and DU6 map back to their own directories; live URIs (`live://KRTX/DU6`); `FrameInfo` round-trips both periods.
+- **Flutter:** the More group; the period menu (`1 hour`, `3 hours`, `24 hours`, `Storm total`), none for the rate; BR 1.3° → Precipitation → BR returns to 1.3°; a DU6 frame 20 h behind is neither stale nor held back, and a DAA frame 30 min behind is stale.
+- **CLI:** the five fixtures render and line up with BR; live 3-frame loops of all five at KRTX (`--live KRTX --product DPR`…). DU6's loop steps a day at a time; DTA's storm (since Dec 16) reaches 13.6 in.
+- **Web app** at KATX: More → Precipitation, 1 hour and 24 hours, with legends; the 24-hour product's morning frame has no stale marker.
+
+**Fixed after first use.**
+- **Dry periods.** When nothing fell, the RPG sends a "null product": 230 bytes, uncompressed, its one layer a text packet ("No precipitation detected during the specified time span") and no radials. Most of a dry site's 3- and 24-hour frames are like that, and they failed as bad data ("product 173 has no radial packet"). A precipitation product without radials now draws as an empty 360 × 920 sweep (`du3-173-null.sn`, KRGX).
+
+**Not yet seen.** Android, Windows, macOS; the rate in the GUI (covered by tests).
+
 ## Radar smoothing
 
 **Goal.** Add a "Smooth" switch. When it's on, each pixel is coloured from the value interpolated between the four nearest bins, not from the one bin it falls in. Echo edges and colour boundaries become smooth curves instead of stair-stepped blocks, at any zoom. Off is today's drawing. It applies to every polar and grid product except category products (HCA). It works in the app (all platforms, the car included) and in `darxen-render`.

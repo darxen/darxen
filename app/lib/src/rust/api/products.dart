@@ -8,7 +8,7 @@ import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `core_families`, `products_at`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `hash`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `hash`
 // These functions are ignored (category: IgnoreBecauseExplicitAttribute): `long_range`, `whole_volume`
 
 /// Every family, in [`Family`] order: the digit-key families, then the
@@ -43,7 +43,8 @@ ProductRef? productOfUri({required String uri}) =>
     RustLib.instance.api.crateApiProductsProductOfUri(uri: uri);
 
 /// A product family (mirrors `darxen_core::radar::ProductFamily`): the
-/// digit-key families in key order (`1`–`8`), then the whole-volume grids.
+/// digit-key families in key order (`1`–`8`), then the whole-volume grids
+/// and the precipitation estimates, in "More" menu order.
 enum Family {
   reflectivity,
   velocity,
@@ -57,6 +58,8 @@ enum Family {
   layerReflectivity,
   echoTops,
   vil,
+  precipitationRate,
+  precipitation,
 }
 
 /// A family's names.
@@ -147,11 +150,13 @@ class ProductRef {
 }
 
 /// One tilt a site offers for a family: an elevation, or a pseudo-tilt
-/// (TDWR's long-range scan, a grid's range or layer).
+/// (TDWR's long-range scan, a grid's range or layer, a precipitation
+/// period).
 class TiltInfo {
   /// `x`, `y`, `z` (below 0.5°, a few sites), `0`, `a`, `1`, `b`, `2`,
   /// `3`, `lr` (TDWR long range), or for the grids `124`, `248` (CR),
-  /// `ll`, `lm`, `lh` (layers) and `v` (ET, VIL).
+  /// `ll`, `lm`, `lh` (layers) and `v` (ET, VIL, the precipitation
+  /// rate), and the precipitation periods `1h`, `3h`, `24h`, `st`.
   final String id;
 
   /// The usual elevation; frames carry the real one. `None` below 0.5°,
@@ -159,7 +164,8 @@ class TiltInfo {
   final double? nominalDeg;
 
   /// What a pseudo-tilt is called: `225 nmi` (TDWR long range),
-  /// `124 nmi`, `Low 0–24 kft`… `None` for elevations and `v`.
+  /// `124 nmi`, `Low 0–24 kft`, `24 hours`… `None` for elevations and
+  /// `v`.
   final String? label;
 
   /// Whether this tilt has a super-resolution (HD) twin: WSR-88D
@@ -167,16 +173,24 @@ class TiltInfo {
   /// (`catalog::hd_variant`).
   final bool hdAvailable;
 
+  /// How often the product updates, which its age is judged against.
+  final UpdatePeriod update;
+
   const TiltInfo({
     required this.id,
     this.nominalDeg,
     this.label,
     required this.hdAvailable,
+    required this.update,
   });
 
   @override
   int get hashCode =>
-      id.hashCode ^ nominalDeg.hashCode ^ label.hashCode ^ hdAvailable.hashCode;
+      id.hashCode ^
+      nominalDeg.hashCode ^
+      label.hashCode ^
+      hdAvailable.hashCode ^
+      update.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -186,5 +200,18 @@ class TiltInfo {
           id == other.id &&
           nominalDeg == other.nominalDeg &&
           label == other.label &&
-          hdAvailable == other.hdAvailable;
+          hdAvailable == other.hdAvailable &&
+          update == other.update;
+}
+
+/// How often a product gets a new frame (mirrors `catalog::Update`).
+enum UpdatePeriod {
+  /// Every volume scan.
+  volume,
+
+  /// Hourly: the 3-hour precipitation.
+  hourly,
+
+  /// Daily, about 12:10Z: the 24-hour precipitation.
+  daily,
 }

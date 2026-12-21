@@ -54,6 +54,7 @@ const moreProductGroups = <(String, List<Family>)>[
       Family.vil,
     ],
   ),
+  ('Precipitation', [Family.precipitationRate, Family.precipitation]),
 ];
 
 /// Chip labels where the display name is too long.
@@ -77,6 +78,10 @@ const productDescriptions = {
   Family.echoTops:
       'ET: how high the echoes reach: tall tops mean strong updrafts',
   Family.vil: 'VIL: the water and ice in the column: high values mean heavy rain or hail',
+  Family.precipitationRate:
+      "How hard it's raining or snowing now, as melted inches per hour",
+  Family.precipitation:
+      'Rain and melted snow over the period, estimated by the radar',
 };
 
 const _textColor = Color(0xFFD0D4D8);
@@ -577,7 +582,9 @@ class TiltMenu extends StatelessWidget {
 
     return PopupMenuButton<String>(
       key: const Key('tiltMenu'),
-      tooltip: grid
+      tooltip: selected.family == Family.precipitation
+          ? 'Period (PageUp / PageDown)'
+          : grid
           ? 'Range or layer (PageUp / PageDown)'
           : 'Tilt (PageUp / PageDown)',
       enabled: tilts.length > 1,

@@ -9,6 +9,7 @@ use thiserror::Error;
 use crate::geo::LatLon;
 
 use super::{
+    header::nexrad_datetime,
     pdb::{OperationalMode, ProductDescription},
     palette::{code_palette, palette},
     product_info::{product_info, MaxField, Network, ProductFamily, ProductInfo, Shape},
@@ -138,6 +139,8 @@ pub struct RadarMetadata {
     pub radar_height_ft: i16,
     /// Maximum value in the sweep, where the PDB carries one.
     pub max_value: Option<MaxValue>,
+    /// The period a precipitation accumulation covers (170, 172, 173).
+    pub period: Option<PrecipPeriod>,
     /// How levels map to values.
     pub value_scale: ValueScale,
 }
@@ -147,6 +150,17 @@ pub struct RadarMetadata {
 pub struct LayerKft {
     pub bottom_kft: u16,
     pub top_kft: u16,
+}
+
+/// The period a precipitation accumulation covers, from its PDB (ICD
+/// 2620001 Table V). Times are Unix seconds (UTC).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PrecipPeriod {
+    /// The `hours` up to `end_epoch`: 1 hour (170), or the user-selectable
+    /// period (173: 3 hours rolling hourly, 24 hours to 12Z).
+    Hours { hours: u16, end_epoch: i64 },
+    /// Since the storm began (172).
+    StormTotal { start_epoch: i64, end_epoch: i64 },
 }
 
 /// A product's maximum value (or range), from PDB HW47/HW48 (ICD Table V).
@@ -160,6 +174,10 @@ pub enum MaxValue {
     DifferentialReflectivity { min_db: f32, max_db: f32 },
     EchoTops { kft: f32 },
     Vil { kg_per_m2: f32 },
+    /// Accumulation, liquid equivalent.
+    Precipitation { inches: f32 },
+    /// Rate, liquid equivalent.
+    PrecipitationRate { inches_per_hour: f32 },
 }
 
 /// What one level of a frame stands for.
@@ -235,11 +253,15 @@ pub enum ValueScale {
     /// threshold; level 1 is missing, or range folded when
     /// `level_one_folded` (velocity).
     Linear { min: f32, step: f32, level_one_folded: bool },
-    /// The dual-pol products (159, 161, 163): level `n` in
-    /// `first_data_level..=last_data_level` is `(n − offset) / scale`, with
-    /// `scale` and `offset` the IEEE floats in HW31–32 and HW33–34. With two
-    /// leading flags, level 1 is range folded.
-    ScaleOffset { scale: f32, offset: f32, first_data_level: u8, last_data_level: u8 },
+    /// The dual-pol products (159, 161, 163) and the precipitation
+    /// accumulations (170, 172, 173): level `n` in
+    /// `first_data_level..=last_data_level` is `(n − offset) / scale ×
+    /// factor`, with `scale` and `offset` the IEEE floats in HW31–32 and
+    /// HW33–34. `factor` is 1, or 0.01 for the accumulations, whose values
+    /// are hundredths of an inch. With two leading flags, level 1 is range
+    /// folded. The precipitation rate (176) is quantised onto this scale
+    /// when decoded: scale 100, offset 1.
+    ScaleOffset { scale: f32, offset: f32, first_data_level: u8, last_data_level: u8, factor: f32 },
     /// The 16-level products (19, 20, 27, 30, 56, and the grids 37–90):
     /// level `n < 16` is defined
     /// by the PDB's data level threshold halfword `codes[n]` (HW31 + n),
@@ -272,10 +294,10 @@ impl ValueScale {
                 1 => Level::Empty,
                 n => Level::Value(min + f32::from(n - 2) * step),
             },
-            Self::ScaleOffset { scale, offset, first_data_level, last_data_level } => match level {
+            Self::ScaleOffset { scale, offset, first_data_level, last_data_level, factor } => match level {
                 1 if first_data_level >= 2 => Level::RangeFolded,
                 n if n >= first_data_level && n <= last_data_level => {
-                    Level::Value((f32::from(n) - offset) / scale)
+                    Level::Value((f32::from(n) - offset) / scale * factor)
                 }
                 _ => Level::Empty,
             },
@@ -359,7 +381,7 @@ impl ValueScale {
     pub fn level_of(&self, value: f32) -> Option<f32> {
         match *self {
             Self::Linear { min, step, .. } => Some(2.0 + (value - min) / step),
-            Self::ScaleOffset { scale, offset, .. } => Some(value * scale + offset),
+            Self::ScaleOffset { scale, offset, factor, .. } => Some(value / factor * scale + offset),
             Self::EchoTops { scale, offset, .. } => Some((value + offset) * scale),
             Self::LogLinear { lin_scale, lin_offset, log_start, log_scale, log_offset } => {
                 // The log part starts at the log start's own value: the two
@@ -523,6 +545,7 @@ impl RadarRaster {
                 elevation_number: 1,
                 radar_height_ft: 122,
                 max_value: Some(MaxValue::Reflectivity { dbz: 94.5 }),
+                period: None,
                 value_scale: MOCK_SCALE,
             },
             geometry: SweepGeometry::Polar {
@@ -548,6 +571,20 @@ fn frame_from_product(product: &Level3Product) -> Result<RadarRaster, RasterErro
     let info = product_info(pdb.product_code).ok_or(RasterError::UnsupportedProduct(pdb.product_code))?;
     let symbology = product.symbology.as_ref();
     let (geometry, max_range_km, levels, value_scale) = match info.shape {
+        // A precipitation estimate with nothing to show is a "null
+        // product": its one layer is a text packet ("No precipitation
+        // detected during the specified time span"), with no radials. It
+        // draws as an empty sweep of its usual size.
+        Shape::Radial { bin_size_km }
+            if ProductFamily::PRECIPITATION.contains(&info.family)
+                && symbology.is_none_or(|s| s.radials.is_empty()) =>
+        {
+            let (rows, num_bins) = (360, (PRECIP_RANGE_KM / bin_size_km).round() as usize);
+            let geometry =
+                SweepGeometry::Polar { num_radials: rows as u32, num_bins: num_bins as u32, first_bin_km: 0.0, bin_size_km };
+            let levels = vec![0; rows * num_bins];
+            (geometry, PRECIP_RANGE_KM, levels, value_scale(RadialEncoding::Digital256Level, info, pdb))
+        }
         Shape::Radial { bin_size_km } => {
             let data = symbology
                 .and_then(|s| s.radials.first())
@@ -607,6 +644,8 @@ fn value_scale(encoding: RadialEncoding, info: &ProductInfo, pdb: &ProductDescri
     // The digital echo tops and VIL have scales of their own; the legacy
     // 41 / 57 are threshold grids.
     match info.code {
+        // Quantised when decoded (see `symbology::decode_generic_packet`).
+        176 => return PRECIP_RATE_SCALE,
         135 => {
             return ValueScale::EchoTops {
                 mask: t[0].min(255) as u8,
@@ -635,9 +674,10 @@ fn value_scale(encoding: RadialEncoding, info: &ProductInfo, pdb: &ProductDescri
         (_, ProductFamily::HydrometeorClass) => ValueScale::Categorical,
         (
             _,
-            ProductFamily::DifferentialReflectivity
+            family @ (ProductFamily::DifferentialReflectivity
             | ProductFamily::CorrelationCoefficient
-            | ProductFamily::SpecificDifferentialPhase,
+            | ProductFamily::SpecificDifferentialPhase
+            | ProductFamily::Precipitation),
         ) => {
             let float = |hi: u16, lo: u16| f32::from_bits((u32::from(hi) << 16) | u32::from(lo));
             // HW36 the maximum data level, HW37 / HW38 the leading and
@@ -648,12 +688,35 @@ fn value_scale(encoding: RadialEncoding, info: &ProductInfo, pdb: &ProductDescri
                 offset: float(t[2], t[3]),
                 first_data_level: leading.min(255) as u8,
                 last_data_level: max_level.saturating_sub(trailing).min(255) as u8,
+                // The accumulations are in hundredths of an inch.
+                factor: if family == ProductFamily::Precipitation { 0.01 } else { 1.0 },
             }
         }
-        (RadialEncoding::Digital256Level, family) => {
+        (RadialEncoding::Digital256Level | RadialEncoding::Generic, family) => {
             let (min, step) = digital_scale(t[0], t[1]);
             ValueScale::Linear { min, step, level_one_folded: family.is_velocity() }
         }
+    }
+}
+
+/// How far the precipitation estimates reach: 920 quarter-km bins.
+const PRECIP_RANGE_KM: f32 = 230.0;
+
+/// The precipitation rate's levels once decoded: level `n ≥ 1` is
+/// `(n − 1) / 100` in/h.
+const PRECIP_RATE_SCALE: ValueScale =
+    ValueScale::ScaleOffset { scale: 100.0, offset: 1.0, first_data_level: 1, last_data_level: 255, factor: 1.0 };
+
+/// The period of accumulation `code` (Table V): 170 is the hour to HW48
+/// (date) / HW49 (minutes); 173 the HW28 minutes to HW27 minutes on HW48's
+/// date; 172 from HW27 (date) / HW28 (minutes) to HW48 / HW49.
+fn precip_period(pdb: &ProductDescription, code: i16) -> Option<PrecipPeriod> {
+    let at = |date: u16, minutes: u16| nexrad_datetime(date, u32::from(minutes) * 60).map(|t| t.timestamp());
+    match code {
+        170 => Some(PrecipPeriod::Hours { hours: 1, end_epoch: at(pdb.p5, pdb.p6)? }),
+        173 => Some(PrecipPeriod::Hours { hours: pdb.p2 / 60, end_epoch: at(pdb.p5, pdb.p1)? }),
+        172 => Some(PrecipPeriod::StormTotal { start_epoch: at(pdb.p1, pdb.p2)?, end_epoch: at(pdb.p5, pdb.p6)? }),
+        _ => None,
     }
 }
 
@@ -690,6 +753,10 @@ fn metadata(pdb: &ProductDescription, info: &ProductInfo, awips_site: &str, valu
         MaxField::VilLevel => {
             value_scale.value(pdb.p4.min(255) as u8).map(|kg_per_m2| MaxValue::Vil { kg_per_m2 })
         }
+        MaxField::PrecipTenths => Some(MaxValue::Precipitation { inches: f32::from(pdb.p4) / 10.0 }),
+        MaxField::RateThousandths => {
+            Some(MaxValue::PrecipitationRate { inches_per_hour: f32::from(pdb.p4) / 1000.0 })
+        }
     };
     // Layer reflectivity: HW48 / HW49 are the layer's bottom and top, kft.
     let layer = (info.family == ProductFamily::LayerReflectivity)
@@ -710,6 +777,7 @@ fn metadata(pdb: &ProductDescription, info: &ProductInfo, awips_site: &str, valu
         elevation_number: pdb.elevation_number,
         radar_height_ft: pdb.height_ft,
         max_value,
+        period: precip_period(pdb, info.code),
         value_scale,
     }
 }
@@ -800,14 +868,14 @@ mod tests {
     #[test]
     fn scale_offset_levels() {
         // ZDR's typical header: scale 16, offset 128, levels 2–255.
-        let zdr = ValueScale::ScaleOffset { scale: 16.0, offset: 128.0, first_data_level: 2, last_data_level: 255 };
+        let zdr = ValueScale::ScaleOffset { scale: 16.0, offset: 128.0, first_data_level: 2, last_data_level: 255, factor: 1.0 };
         assert_eq!(zdr.classify(0), Level::Empty);
         assert_eq!(zdr.classify(1), Level::RangeFolded);
         assert_eq!(zdr.value(128), Some(0.0));
         assert_eq!(zdr.value(2), Some(-7.875));
         assert_eq!(zdr.level_of(0.0), Some(128.0));
         // KDP stops at its HW36 maximum data level.
-        let kdp = ValueScale::ScaleOffset { scale: 20.0, offset: 43.0, first_data_level: 2, last_data_level: 243 };
+        let kdp = ValueScale::ScaleOffset { scale: 20.0, offset: 43.0, first_data_level: 2, last_data_level: 243, factor: 1.0 };
         assert_eq!(kdp.value(243), Some(10.0));
         assert_eq!(kdp.classify(244), Level::Empty);
     }

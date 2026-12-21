@@ -3303,8 +3303,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   FrameInfo dco_decode_frame_info(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 29)
-      throw Exception('unexpected arr length: expect 29 but see ${arr.length}');
+    if (arr.length != 34)
+      throw Exception('unexpected arr length: expect 34 but see ${arr.length}');
     return FrameInfo(
       siteIcao: dco_decode_String(arr[0]),
       productCode: dco_decode_i_16(arr[1]),
@@ -3324,17 +3324,22 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       maxZdrDb: dco_decode_opt_box_autoadd_f_32(arr[15]),
       maxEchoTopKft: dco_decode_opt_box_autoadd_f_32(arr[16]),
       maxVilKgPerM2: dco_decode_opt_box_autoadd_f_32(arr[17]),
-      layerBottomKft: dco_decode_opt_box_autoadd_u_16(arr[18]),
-      layerTopKft: dco_decode_opt_box_autoadd_u_16(arr[19]),
-      scaleKind: dco_decode_scale_kind(arr[20]),
-      scaleA: dco_decode_f_32(arr[21]),
-      scaleB: dco_decode_f_32(arr[22]),
-      scaleC: dco_decode_f_32(arr[23]),
-      scaleD: dco_decode_f_32(arr[24]),
-      scaleFlag: dco_decode_bool(arr[25]),
-      scaleFirstLevel: dco_decode_u_8(arr[26]),
-      scaleLastLevel: dco_decode_u_8(arr[27]),
-      scaleCodes: dco_decode_list_prim_u_16_strict(arr[28]),
+      maxPrecipIn: dco_decode_opt_box_autoadd_f_32(arr[18]),
+      maxRateInPerH: dco_decode_opt_box_autoadd_f_32(arr[19]),
+      periodHours: dco_decode_opt_box_autoadd_u_16(arr[20]),
+      periodStartEpoch: dco_decode_opt_box_autoadd_i_64(arr[21]),
+      periodEndEpoch: dco_decode_opt_box_autoadd_i_64(arr[22]),
+      layerBottomKft: dco_decode_opt_box_autoadd_u_16(arr[23]),
+      layerTopKft: dco_decode_opt_box_autoadd_u_16(arr[24]),
+      scaleKind: dco_decode_scale_kind(arr[25]),
+      scaleA: dco_decode_f_32(arr[26]),
+      scaleB: dco_decode_f_32(arr[27]),
+      scaleC: dco_decode_f_32(arr[28]),
+      scaleD: dco_decode_f_32(arr[29]),
+      scaleFlag: dco_decode_bool(arr[30]),
+      scaleFirstLevel: dco_decode_u_8(arr[31]),
+      scaleLastLevel: dco_decode_u_8(arr[32]),
+      scaleCodes: dco_decode_list_prim_u_16_strict(arr[33]),
     );
   }
 
@@ -4122,13 +4127,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TiltInfo dco_decode_tilt_info(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 4)
-      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
     return TiltInfo(
       id: dco_decode_String(arr[0]),
       nominalDeg: dco_decode_opt_box_autoadd_f_32(arr[1]),
       label: dco_decode_opt_String(arr[2]),
       hdAvailable: dco_decode_bool(arr[3]),
+      update: dco_decode_update_period(arr[4]),
     );
   }
 
@@ -4166,6 +4172,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void dco_decode_unit(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return;
+  }
+
+  @protected
+  UpdatePeriod dco_decode_update_period(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return UpdatePeriod.values[raw as int];
   }
 
   @protected
@@ -4847,6 +4859,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_maxZdrDb = sse_decode_opt_box_autoadd_f_32(deserializer);
     var var_maxEchoTopKft = sse_decode_opt_box_autoadd_f_32(deserializer);
     var var_maxVilKgPerM2 = sse_decode_opt_box_autoadd_f_32(deserializer);
+    var var_maxPrecipIn = sse_decode_opt_box_autoadd_f_32(deserializer);
+    var var_maxRateInPerH = sse_decode_opt_box_autoadd_f_32(deserializer);
+    var var_periodHours = sse_decode_opt_box_autoadd_u_16(deserializer);
+    var var_periodStartEpoch = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_periodEndEpoch = sse_decode_opt_box_autoadd_i_64(deserializer);
     var var_layerBottomKft = sse_decode_opt_box_autoadd_u_16(deserializer);
     var var_layerTopKft = sse_decode_opt_box_autoadd_u_16(deserializer);
     var var_scaleKind = sse_decode_scale_kind(deserializer);
@@ -4877,6 +4894,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       maxZdrDb: var_maxZdrDb,
       maxEchoTopKft: var_maxEchoTopKft,
       maxVilKgPerM2: var_maxVilKgPerM2,
+      maxPrecipIn: var_maxPrecipIn,
+      maxRateInPerH: var_maxRateInPerH,
+      periodHours: var_periodHours,
+      periodStartEpoch: var_periodStartEpoch,
+      periodEndEpoch: var_periodEndEpoch,
       layerBottomKft: var_layerBottomKft,
       layerTopKft: var_layerTopKft,
       scaleKind: var_scaleKind,
@@ -5997,11 +6019,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_nominalDeg = sse_decode_opt_box_autoadd_f_32(deserializer);
     var var_label = sse_decode_opt_String(deserializer);
     var var_hdAvailable = sse_decode_bool(deserializer);
+    var var_update = sse_decode_update_period(deserializer);
     return TiltInfo(
       id: var_id,
       nominalDeg: var_nominalDeg,
       label: var_label,
       hdAvailable: var_hdAvailable,
+      update: var_update,
     );
   }
 
@@ -6039,6 +6063,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   @protected
   void sse_decode_unit(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
+  }
+
+  @protected
+  UpdatePeriod sse_decode_update_period(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return UpdatePeriod.values[inner];
   }
 
   @protected
@@ -6794,6 +6825,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_box_autoadd_f_32(self.maxZdrDb, serializer);
     sse_encode_opt_box_autoadd_f_32(self.maxEchoTopKft, serializer);
     sse_encode_opt_box_autoadd_f_32(self.maxVilKgPerM2, serializer);
+    sse_encode_opt_box_autoadd_f_32(self.maxPrecipIn, serializer);
+    sse_encode_opt_box_autoadd_f_32(self.maxRateInPerH, serializer);
+    sse_encode_opt_box_autoadd_u_16(self.periodHours, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.periodStartEpoch, serializer);
+    sse_encode_opt_box_autoadd_i_64(self.periodEndEpoch, serializer);
     sse_encode_opt_box_autoadd_u_16(self.layerBottomKft, serializer);
     sse_encode_opt_box_autoadd_u_16(self.layerTopKft, serializer);
     sse_encode_scale_kind(self.scaleKind, serializer);
@@ -7776,6 +7812,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_box_autoadd_f_32(self.nominalDeg, serializer);
     sse_encode_opt_String(self.label, serializer);
     sse_encode_bool(self.hdAvailable, serializer);
+    sse_encode_update_period(self.update, serializer);
   }
 
   @protected
@@ -7811,6 +7848,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   @protected
   void sse_encode_unit(void self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
+  }
+
+  @protected
+  void sse_encode_update_period(UpdatePeriod self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
   }
 
   @protected
