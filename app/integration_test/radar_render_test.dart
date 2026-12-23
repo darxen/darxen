@@ -14,6 +14,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
+import '../test/segment_grids.dart';
+
 const _p94Fixture = '../crates/darxen_core/tests/fixtures/p94r0-sample.sn';
 const _cr37Sample = '../crates/darxen_core/tests/samples/cr-37-sample.sn';
 
@@ -206,7 +208,7 @@ void main() {
     'overlay maps km to pixels, north up, and is not clipped to range',
     (tester) async {
       final key = GlobalKey();
-      final overlay = ProjectedOverlay(
+      final overlay = overlayOf(
         const OverlayStyle(
           asset: 'unused',
           color: Color(0xFFFF0000),
@@ -325,10 +327,10 @@ void main() {
     const canvas = Size(1200, 900);
     late List<ProjectedOverlay> overlays;
     setUpAll(() async {
-      overlays = await Future.wait([
+      overlays = [
         for (final style in standardMapOverlays)
-          ProjectedOverlay.load(style, siteLat: 27.705, siteLon: -82.402),
-      ]);
+          ProjectedOverlay.around(style, siteLat: 27.705, siteLon: -82.402),
+      ];
     });
 
     for (final (pxPerKm, layers) in [(0.51, 4), (0.36, 2)]) {
@@ -351,6 +353,7 @@ void main() {
             if (o.style.visibleAt(pxPerKm)) o,
         ];
         expect(visible, hasLength(layers));
+        await Future.wait([for (final o in visible) o.prepare(pxPerKm)]);
         var segments = 0;
         for (final o in visible) {
           final n = o.segmentsFor(geometry, canvas).length ~/ 4;

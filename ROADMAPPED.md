@@ -1,6 +1,21 @@
 
 # Completed
 
+## Performance: map levels on demand, and memory
+
+**Goal.** Two findings of the 2026-12-21 baseline: a site switch (and startup) waited on projecting and indexing the whole map, and memory grew to 700–880 MB and stayed there. Numbers: `docs/performance.md`.
+
+**The map** (`overlay_painter.dart`, `radar_view.dart`, `darxen_core`'s `overlay::SegmentGrid`)
+- Rust projects one detail level at a time and buckets it into grid cells (`ShapefileSource::project_lines`), so nothing is indexed on the UI isolate. All eight levels were 6.4 M floats a site; the one a view draws is ~0.5 M.
+- The map loads with the level its view draws. The others load when a zoom first needs them (30–90 ms), the nearest one held standing in. Layers hidden at that scale load after the first paint.
+- The level is known before the view is: `SiteMapRequest.likelyPxPerKm`, the last scale used, or the window's less the bars. A wrong guess costs one more projection.
+- The last two maps are kept, trimmed to the level last drawn (`SiteMapResource.keep`), so going back to a site loads no map.
+
+**Memory**
+- Decoded texels are freed once uploaded (`RadarSweepResource.load`): 5.3 MB a super-resolution frame, 64 MB a loop. So is the 3D volume's atlas (13 MB). `SweepCache` counts texture sizes instead.
+- Most of the rest was memory already freed, kept by glibc: ~230 MB of its heaps against 32 MB of Dart's. The bridge returns it once decoding has stopped for 3 s (`memory.rs`, `malloc_trim`), and the Linux runner limits glibc to two heaps, since trimming leaves the free end of the others.
+- Tried and dropped: a fixed `M_MMAP_THRESHOLD` of 1 MB. It returned as much, but mapping every buffer afresh made a loop take ~100 ms longer.
+
 ## Performance: map lines, startup and the connection lock
 
 **Goal.** The first three findings of the 2026-12-21 baseline (`docs/performance.md`, which also has the before and after numbers).

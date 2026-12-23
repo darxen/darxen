@@ -226,6 +226,7 @@ class Storm3DVolume {
         256,
         2,
       );
+      grid.atlasRgba = Uint8List(0); // the GPU's now
       return Storm3DVolume._(
         grid,
         atlas,

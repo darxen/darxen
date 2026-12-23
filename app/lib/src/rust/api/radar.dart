@@ -125,7 +125,10 @@ class RadarFrame {
 
   /// RGBA8 texture, `texture_width × texture_height × 4` bytes (see type
   /// docs).
-  final Uint8List radialBytes;
+  ///
+  /// Settable in Dart, which empties it once uploaded: 5 MB for a
+  /// super-resolution sweep.
+  Uint8List radialBytes;
 
   /// 256 straight-alpha RGBA entries, indexed by level.
   final Uint8List paletteRgba;
@@ -136,7 +139,7 @@ class RadarFrame {
   /// 256 straight-alpha RGBA entries, indexed by smoothing code.
   final Uint8List codePaletteRgba;
 
-  const RadarFrame({
+  RadarFrame({
     required this.siteId,
     required this.siteLat,
     required this.siteLon,

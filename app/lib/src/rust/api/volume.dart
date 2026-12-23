@@ -206,8 +206,9 @@ class VolumeGridDto {
   final int atlasWidth;
   final int atlasHeight;
 
-  /// `atlas_width × atlas_height × 4` bytes.
-  final Uint8List atlasRgba;
+  /// `atlas_width × atlas_height × 4` bytes. Settable in Dart, which
+  /// empties it once uploaded (13 MB).
+  Uint8List atlasRgba;
 
   /// 256 × 2 RGBA, by code: row 0 the colour, row 1 its alpha in R (both
   /// rows opaque, as the radar's palette textures).
@@ -220,7 +221,7 @@ class VolumeGridDto {
   final int echoLevels;
   final double? maxDbz;
 
-  const VolumeGridDto({
+  VolumeGridDto({
     required this.site,
     required this.scanEpoch,
     this.vcp,

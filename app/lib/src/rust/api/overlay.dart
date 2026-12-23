@@ -38,17 +38,15 @@ abstract class ShapefileSource implements RustOpaqueInterface {
     required double siteLon,
   });
 
-  /// Projects the lines and polygon outlines around a radar site, once per
-  /// tolerance in `tolerances_km` (0 = full detail; see
-  /// [`default_lod_tolerances_km`]).
-  ///
-  /// Each level is `[x1, y1, x2, y2, …]` in km from the radar, x east and y
-  /// **north** (flip y for screen space): a `Float32List` that can go
-  /// straight to `Canvas.drawRawPoints(PointMode.lines, …)`.
-  Future<List<Float32List>> projectLinesLod({
+  /// Projects the lines and polygon outlines around a radar site at one
+  /// level of detail, simplified to `tolerance_km` (0 = full detail; see
+  /// [`default_lod_tolerances_km`]), and buckets them into cells of
+  /// `cell_km`.
+  Future<LineGrid> projectLines({
     required double siteLat,
     required double siteLon,
-    required List<double> tolerancesKm,
+    required double toleranceKm,
+    required double cellKm,
   });
 }
 
@@ -108,4 +106,35 @@ class CityPoint {
           dxKm == other.dxKm &&
           dyKm == other.dyKm &&
           population == other.population;
+}
+
+/// One layer at one level of detail, in km from the radar (x east, y
+/// **north**), bucketed by location: see [`SegmentGridBuffers`].
+class LineGrid {
+  /// The populated cells' keys, ascending.
+  final Uint32List cells;
+
+  /// Where each cell starts in `coords`, then the length of `coords`.
+  final Uint32List starts;
+
+  /// `[x1, y1, x2, y2, …]`, cell by cell.
+  final Float32List coords;
+
+  const LineGrid({
+    required this.cells,
+    required this.starts,
+    required this.coords,
+  });
+
+  @override
+  int get hashCode => cells.hashCode ^ starts.hashCode ^ coords.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LineGrid &&
+          runtimeType == other.runtimeType &&
+          cells == other.cells &&
+          starts == other.starts &&
+          coords == other.coords;
 }

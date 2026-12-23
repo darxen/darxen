@@ -116,6 +116,7 @@ pub const LEVELS_PER_TEXEL: u32 = 3;
 /// row `s / atlas_cols`, each tile `side × side` pixels with row 0 the
 /// northernmost and column 0 the westernmost. Cells hold Level II codes
 /// (`dBZ = (code − 66) / 2`, 0 empty).
+#[frb]
 pub struct VolumeGridDto {
     pub site: String,
     /// The volume's start, Unix seconds.
@@ -129,7 +130,9 @@ pub struct VolumeGridDto {
     pub atlas_rows: u32,
     pub atlas_width: u32,
     pub atlas_height: u32,
-    /// `atlas_width × atlas_height × 4` bytes.
+    /// `atlas_width × atlas_height × 4` bytes. Settable in Dart, which
+    /// empties it once uploaded (13 MB).
+    #[frb(non_final)]
     pub atlas_rgba: Vec<u8>,
     /// 256 × 2 RGBA, by code: row 0 the colour, row 1 its alpha in R (both
     /// rows opaque, as the radar's palette textures).
@@ -206,6 +209,7 @@ pub fn build_volume(bytes: Vec<u8>) -> Result<BuiltVolume, String> {
     let _span = darxen_perf::span("volume", "build_volume").with("bytes", bytes.len());
     let volume = level2::decode(&bytes).map_err(|e| e.to_string())?;
     drop(bytes);
+    crate::memory::trim_when_idle();
     let grid = VolumeGrid::from_volume(&volume);
     Ok(BuiltVolume { dto: grid_dto(&volume, &grid), grid: VolumeGridHandle(grid) })
 }

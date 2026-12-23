@@ -67,8 +67,17 @@ void main() {
       ], reason: 'z-order: rivers → counties → highways → states');
       for (final o in overlays) {
         expect(
-          o.segments,
-          isNotEmpty,
+          o.segmentsFor(
+            RadarGeometry.fromView(
+              const Size(_side, _side),
+              460,
+              controller.value,
+            ),
+            const Size(_side, _side),
+          ),
+          o.style.visibleAt(_side / 920 * controller.value.storage[0])
+              ? isNotEmpty
+              : anything,
           reason: '${o.style.asset} has lines near KTBW',
         );
       }

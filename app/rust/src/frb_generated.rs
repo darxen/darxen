@@ -44,7 +44,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1545198595;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1475434391;
 
 // Section: executor
 
@@ -703,7 +703,7 @@ fn wire__crate__api__overlay__ShapefileSource_project_cities_impl(
         },
     )
 }
-fn wire__crate__api__overlay__ShapefileSource_project_lines_lod_impl(
+fn wire__crate__api__overlay__ShapefileSource_project_lines_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -711,7 +711,7 @@ fn wire__crate__api__overlay__ShapefileSource_project_lines_lod_impl(
 ) {
     FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "ShapefileSource_project_lines_lod",
+            debug_name: "ShapefileSource_project_lines",
             port: Some(port_),
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
@@ -730,7 +730,8 @@ fn wire__crate__api__overlay__ShapefileSource_project_lines_lod_impl(
             >>::sse_decode(&mut deserializer);
             let api_site_lat = <f64>::sse_decode(&mut deserializer);
             let api_site_lon = <f64>::sse_decode(&mut deserializer);
-            let api_tolerances_km = <Vec<f64>>::sse_decode(&mut deserializer);
+            let api_tolerance_km = <f64>::sse_decode(&mut deserializer);
+            let api_cell_km = <f64>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, String>((move || {
@@ -748,11 +749,12 @@ fn wire__crate__api__overlay__ShapefileSource_project_lines_lod_impl(
                         }
                     }
                     let api_that_guard = api_that_guard.unwrap();
-                    let output_ok = crate::api::overlay::ShapefileSource::project_lines_lod(
+                    let output_ok = crate::api::overlay::ShapefileSource::project_lines(
                         &*api_that_guard,
                         api_site_lat,
                         api_site_lon,
-                        api_tolerances_km,
+                        api_tolerance_km,
+                        api_cell_km,
                     )?;
                     std::result::Result::Ok(output_ok)
                 })())
@@ -3694,6 +3696,20 @@ impl SseDecode for crate::api::volume::Level2VolumeKey {
     }
 }
 
+impl SseDecode for crate::api::overlay::LineGrid {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_cells = <Vec<u32>>::sse_decode(deserializer);
+        let mut var_starts = <Vec<u32>>::sse_decode(deserializer);
+        let mut var_coords = <Vec<f32>>::sse_decode(deserializer);
+        return crate::api::overlay::LineGrid {
+            cells: var_cells,
+            starts: var_starts,
+            coords: var_coords,
+        };
+    }
+}
+
 impl SseDecode for Vec<String> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -3779,18 +3795,6 @@ impl SseDecode for Vec<crate::api::annotation::LegendTick> {
             ans_.push(<crate::api::annotation::LegendTick>::sse_decode(
                 deserializer,
             ));
-        }
-        return ans_;
-    }
-}
-
-impl SseDecode for Vec<Vec<f32>> {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut len_ = <i32>::sse_decode(deserializer);
-        let mut ans_ = Vec::with_capacity(len_ as usize);
-        for idx_ in 0..len_ {
-            ans_.push(<Vec<f32>>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -5125,7 +5129,7 @@ fn pde_ffi_dispatcher_primary_impl(
             rust_vec_len,
             data_len,
         ),
-        15 => wire__crate__api__overlay__ShapefileSource_project_lines_lod_impl(
+        15 => wire__crate__api__overlay__ShapefileSource_project_lines_impl(
             port,
             ptr,
             rust_vec_len,
@@ -5803,6 +5807,25 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::volume::Level2VolumeKey>
     for crate::api::volume::Level2VolumeKey
 {
     fn into_into_dart(self) -> crate::api::volume::Level2VolumeKey {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::overlay::LineGrid {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.cells.into_into_dart().into_dart(),
+            self.starts.into_into_dart().into_dart(),
+            self.coords.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::overlay::LineGrid {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::overlay::LineGrid>
+    for crate::api::overlay::LineGrid
+{
+    fn into_into_dart(self) -> crate::api::overlay::LineGrid {
         self
     }
 }
@@ -7156,6 +7179,15 @@ impl SseEncode for crate::api::volume::Level2VolumeKey {
     }
 }
 
+impl SseEncode for crate::api::overlay::LineGrid {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Vec<u32>>::sse_encode(self.cells, serializer);
+        <Vec<u32>>::sse_encode(self.starts, serializer);
+        <Vec<f32>>::sse_encode(self.coords, serializer);
+    }
+}
+
 impl SseEncode for Vec<String> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -7222,16 +7254,6 @@ impl SseEncode for Vec<crate::api::annotation::LegendTick> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::annotation::LegendTick>::sse_encode(item, serializer);
-        }
-    }
-}
-
-impl SseEncode for Vec<Vec<f32>> {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <i32>::sse_encode(self.len() as _, serializer);
-        for item in self {
-            <Vec<f32>>::sse_encode(item, serializer);
         }
     }
 }

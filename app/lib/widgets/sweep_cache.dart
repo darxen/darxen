@@ -1,7 +1,5 @@
 import 'dart:async';
 
-import '../src/rust/api/radar.dart';
-import '../src/perf.dart';
 import 'radar_view.dart';
 
 /// What a loop player needs from a cache of decoded frames.
@@ -62,12 +60,8 @@ class SweepCache<T extends Object> implements FramePreloader {
   static SweepCache<RadarSweepResource> gpu({
     int budgetBytes = defaultBudgetBytes,
   }) => SweepCache<RadarSweepResource>(
-    load: (path) async => RadarSweepResource.create(
-      await Perf.span('decode', 'ffi', () => parseRadarFile(path: path), {
-        'path': path,
-      }),
-    ),
-    sizeOf: (sweep) => sweep.frame.radialBytes.length + overheadBytes,
+    load: RadarSweepResource.load,
+    sizeOf: (sweep) => sweep.textureBytes + overheadBytes,
     release: (sweep) => sweep.dispose(),
     budgetBytes: budgetBytes,
   );

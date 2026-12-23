@@ -13,6 +13,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
+import '../test/segment_grids.dart';
+
 const _p94Fixture = '../crates/darxen_core/tests/fixtures/p94r0-sample.sn';
 const _side = 400.0;
 const _mockRangeKm = 460.0; // mock_radar_frame: 460 bins × 1 km
@@ -20,7 +22,7 @@ const _mockRangeKm = 460.0; // mock_radar_frame: 460 bins × 1 km
 /// A vertical red line at x = 105 km from y = −20 to +20 km. It crosses the
 /// mock frame's 72.5 dBZ marker ring (bins 100–109) on the east spoke, where the
 /// radar itself is transparent.
-final _redLine = ProjectedOverlay(
+final _redLine = overlayOf(
   const OverlayStyle(asset: 'unused', color: Color(0xFFFF0000), strokeWidth: 3),
   Float32List.fromList([105, -20, 105, 20]),
 );

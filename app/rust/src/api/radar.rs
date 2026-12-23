@@ -12,6 +12,7 @@ use std::{
 use std::path::PathBuf;
 
 use darxen_core::radar::{self, RadarRaster, SweepGeometry};
+use flutter_rust_bridge::frb;
 
 use super::annotation::FrameInfo;
 use darxen_fetch::LIVE_URI_SCHEME;
@@ -91,6 +92,7 @@ pub(crate) fn live_cache() -> Arc<RadarCache<AnyRemote>> {
 /// its smoothing code in **G**, its kind in **B** (0 empty, 128 flag, 255
 /// value), and A = 255. Keeping A opaque means premultiplication can never
 /// alter the other channels.
+#[frb]
 pub struct RadarFrame {
     /// Radar identifier from the AWIPS ID (e.g. `TBW`), or `"UNKNOWN"`.
     pub site_id: String,
@@ -125,6 +127,10 @@ pub struct RadarFrame {
     pub max_range_km: f32,
     /// RGBA8 texture, `texture_width × texture_height × 4` bytes (see type
     /// docs).
+    ///
+    /// Settable in Dart, which empties it once uploaded: 5 MB for a
+    /// super-resolution sweep.
+    #[frb(non_final)]
     pub radial_bytes: Vec<u8>,
     /// 256 straight-alpha RGBA entries, indexed by level.
     pub palette_rgba: Vec<u8>,
@@ -212,6 +218,7 @@ pub fn parse_radar_bytes(bytes: Vec<u8>) -> Result<RadarFrame, String> {
     let product = radar::parse(&bytes).map_err(|e| format!("decoding: {e}"))?;
     span.arg("product", product.description.product_code);
     drop(span);
+    crate::memory::trim_when_idle();
     let raster = {
         let _span = darxen_perf::span("decode", "raster");
         RadarRaster::from_product(&product).map_err(|e| e.to_string())?

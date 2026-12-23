@@ -56,8 +56,9 @@ and memory) with a `summary` beside the events. Compare runs with
 | `fetch` | `sync` (a cache sync: listed? downloaded?), `remote.lock` (one request waiting for its server's connection; `priority`: `newest` or `backfill`), `monitor.poll`, `monitor.emit_cached`, `fetch_latest` | Rust, per watched source thread (`darxen-monitor <site>/<product>`) |
 | `decode` | `ffi` (Dart: the bridge call), `parse_radar_file` (Rust, whole), `read`, `parse`, `raster`, `texels` | one frame |
 | `gpu` | `upload` | `ui.Image`s and shader for one frame |
-| `map` | `asset_load`, `shapefile_ffi`, `parse_shapefile`, `project_ffi`, `project_lines_lod`, `project_cities`, `overlay_index` (a detail level's grid, when it is needed before the idle slices reach it) | overlays |
+| `map` | `asset_load`, `shapefile_ffi`, `parse_shapefile`, `project_ffi`, `project_cities`, `project_lines` (`tolerance_km`; Rust's part of `project_ffi`, with its grid) | overlays |
 | `catalog` | `available_products` | |
+| `mem` | `trim` | free memory given back to the system once decoding stops (Linux) |
 | `storm`, `volume` | `parse`, `parse_storm_scene`; `build_ffi`, `build_volume` | |
 | `radar` | `paint_new_sweep` | a sweep painted for the first time |
 | `ui` | `select_site`, `select_product`, `previous_product`, `set_hd`, `set_smooth`, `toggle_storms`, `toggle_3d`, `source_active` | user actions |
@@ -321,22 +322,48 @@ light frames vary between about 5 and 12 ms from run to run.
   II download on the UI isolate, which takes that long with nothing else
   going on: see the roadmap.
 * CPU over a whole run: 145 → 103 % warm. Peak RSS: 734 → 697 MB warm, 879 →
-  822 MB cold. It still does not come back down.
+  822 MB cold. It did not come back down until the fixes below.
 * The web build was checked by eye only, not timed.
+
+## Map levels on demand, and memory, 2026-12-23
+
+Two more findings fixed (`ROADMAPPED.md`, *Performance: map levels on demand,
+and memory*). `after-*` are the runs of the section above, `map-*` the ones
+with these changes; one run each.
+
+| | Warm: before → after | Cold: before → after |
+| --- | --- | --- |
+| Another site, new picture (ms) | 249 → 116 | 502 → 413 |
+| Back to the first site (ms) | 244 → 79 | 251 → 88 |
+| Longest build while switching (ms) | 38 → 17 | 44 → 11 |
+| First radar ready (ms) | 347 → 314 | 628 → 615 |
+| Peak RSS (MB) | 697 → 478 | 822 → 594 |
+| RSS at the end (MB) | 646 → 364 | 821 → 492 |
+
+* Memory now comes back down after each burst of loading (337 MB idle after
+  startup, 594 before). The app on its own settles at ~350 MB, ~490 before.
+* Six short runs of the site switch gave 108–131 ms to another site and
+  66–121 ms back, without the limit of two heaps. Three with it: 112–149
+  and 79–105.
+* Startup gained little: the first picture now waits for the city layer
+  (`city_layer` ~275 ms), which is on the roadmap.
+* 3D on varies with its download (3.8 s, now 5.5 s, warm): also on the
+  roadmap.
+* The memory figures are Linux's. Android and the web gain from the freed
+  texels and the levels on demand, but have not been measured.
 
 ## Findings on the roadmap
 
 `ROADMAP.md`, *Performance*, has an item for each of these not fixed yet:
 
 1. *Fixed:* raster cost, every frame over 16.7 ms, panning at ~25 fps.
-2. *Fixed, but for the map projection (6):* the startup critical path: map
-   work waited on the first decode, and all 12 decodes and uploads ran at
-   once.
+2. *Fixed, but for the city layer:* the startup critical path: map work
+   waited on the first decode, and all 12 decodes and uploads ran at once.
 3. *Fixed:* one lock for every source: backfills held up the next switch.
 4. Storm scenes re-parsed on every toggle.
-5. Memory grows with sites and the 3D view and does not come back.
-6. Map projection and line indexing on every site switch, partly on the UI
-   isolate, and nothing kept for a site seen before.
+5. *Fixed:* memory grew with sites and the 3D view and did not come back.
+6. *Fixed:* map projection and line indexing on every site switch, partly on
+   the UI isolate, and nothing kept for a site seen before.
 7. The web: bridge calls cost 15–30× the Rust work, and the map takes 1.2 s.
 8. *Settled by 1:* the idle repaint each second costs a full frame, now ~5 ms
    of raster rather than ~32.

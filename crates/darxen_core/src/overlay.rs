@@ -22,6 +22,7 @@
 //! * cities: [`parse_cities`], then [`project_cities`] into [`CityPoint`]s.
 
 mod cities;
+mod grid;
 mod lines;
 mod projection;
 
@@ -29,6 +30,7 @@ use shapefile::dbase;
 use thiserror::Error;
 
 pub use cities::{clean_city_name, parse_cities, parse_cities_bytes, project_cities, CityPoint, ParsedCity};
+pub use grid::{SegmentGrid, SegmentGridBuffers};
 pub use lines::{LineSegments, OverlayStats, ParsedLayer, DEFAULT_LOD_TOLERANCES_KM};
 pub use projection::{MapExtent, RadarProjection, EARTH_RADIUS_KM};
 

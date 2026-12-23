@@ -7,7 +7,6 @@ import '../widgets/live_radar.dart';
 import '../widgets/radar_view.dart';
 import 'clock.dart';
 import 'perf.dart';
-import 'rust/api/radar.dart';
 import 'storm3d_volume.dart';
 import 'storm_feed.dart';
 
@@ -32,13 +31,8 @@ typedef Storm3DWatchFactory = LiveRadarController Function(
 /// Decodes one echo tops file and uploads its levels and palette.
 typedef Storm3DLoader = Future<RadarSweepResource> Function(String path);
 
-Future<RadarSweepResource> _load(String path) async =>
-    RadarSweepResource.create(
-      await Perf.span('decode', 'ffi', () => parseRadarFile(path: path), {
-        'path': path,
-        'for': '3d',
-      }),
-    );
+Future<RadarSweepResource> _load(String path) =>
+    RadarSweepResource.load(path, {'for': '3d'});
 
 /// Where the reflectivity volume stands ([Storm3DLayer.volumeStatus]).
 enum Storm3DVolumeStatus {

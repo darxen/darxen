@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -13,6 +14,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'radar_info_overlay_test.dart' show mockFrame;
+import 'segment_grids.dart';
 
 Matrix4 view(double scale, double tx, double ty) =>
     Matrix4.translationValues(tx, ty, 0)
@@ -97,7 +99,7 @@ void main() {
     });
 
     test('dashes stay within 1-2x nominal on-screen length across zoom', () {
-      final overlay = ProjectedOverlay(
+      final overlay = overlayOf(
         const OverlayStyle(
           asset: 'x',
           color: Color(0xFFFFFFFF),
@@ -126,12 +128,10 @@ void main() {
 
   group('SegmentGrid', () {
     test('returns only cells near the visible area', () {
-      final grid = SegmentGrid(
-        Float32List.fromList([
-          0, 0, 1, 1, // near the radar
-          300, 300, 301, 301, // far north-east
-        ]),
-      );
+      final grid = gridOf(([
+        0, 0, 1, 1, // near the radar
+        300, 300, 301, 301, // far north-east
+      ]));
       final near = grid.concat(
         grid.cellsOverlapping(const Rect.fromLTRB(-5, -5, 5, 5)),
         grid.segmentsIn,
@@ -140,7 +140,7 @@ void main() {
     });
 
     test('a view with no scale (0×0) shows no cells, rather than throwing', () {
-      final grid = SegmentGrid(Float32List.fromList([0, 0, 1, 1]));
+      final grid = gridOf(([0, 0, 1, 1]));
       const nan = double.nan;
       expect(
         grid.cellRangeFor(const Rect.fromLTRB(nan, nan, nan, nan)),
@@ -160,7 +160,7 @@ void main() {
 
     test('long segments are split so a crossing is never missed', () {
       // 400 km east-west line whose endpoints are far outside a 10 km window.
-      final grid = SegmentGrid(Float32List.fromList([-200, 3, 200, 3]));
+      final grid = gridOf(([-200, 3, 200, 3]));
       final visible = grid.concat(
         grid.cellsOverlapping(const Rect.fromLTRB(-5, -5, 5, 5)),
         grid.segmentsIn,
@@ -202,14 +202,12 @@ void main() {
 
     test('eastern (positive column) cells are found by both query paths', () {
       // One short segment in each quadrant, 200 km out.
-      final grid = SegmentGrid(
-        Float32List.fromList([
-          200, 200, 201, 201, // NE: column +10
-          200, -200, 201, -201, // SE
-          -200, 200, -201, 201, // NW
-          -200, -200, -201, -201, // SW
-        ]),
-      );
+      final grid = gridOf(([
+        200, 200, 201, 201, // NE: column +10
+        200, -200, 201, -201, // SE
+        -200, 200, -201, 201, // NW
+        -200, -200, -201, -201, // SW
+      ]));
       Set<(int, int)> cells(Rect km) => {
         for (final k in grid.cellsOverlapping(km)) (cellColumn(k), cellRow(k)),
       };
@@ -236,7 +234,7 @@ void main() {
     });
 
     test('views larger than the data clip to one stable cell range', () {
-      final grid = SegmentGrid(Float32List.fromList([-100, -100, 100, 100]));
+      final grid = gridOf(([-100, -100, 100, 100]));
       expect(
         grid.cellRangeFor(const Rect.fromLTRB(-900, -900, 900, 900)),
         grid.cellRangeFor(const Rect.fromLTRB(-950, -870, 880, 940)),
@@ -254,7 +252,7 @@ void main() {
     ]);
 
     test('repaints with an unchanged view reuse the same buffer', () {
-      final overlay = ProjectedOverlay(
+      final overlay = overlayOf(
         const OverlayStyle(asset: 'x', color: Color(0xFFFFFFFF)),
         segments,
       );
@@ -276,7 +274,7 @@ void main() {
     });
 
     test('dash cache keeps only the two most recent octaves', () {
-      final overlay = ProjectedOverlay(
+      final overlay = overlayOf(
         const OverlayStyle(
           asset: 'x',
           color: Color(0xFFFFFFFF),
@@ -330,35 +328,31 @@ void main() {
       ]);
     });
 
-    test(
-      'an overlay draws from the level for the view, each in its own grid',
-      () {
-        final full = Float32List.fromList([
-          for (var i = -150; i < 150; i += 1) ...[i.toDouble(), 0, i + 1.0, 0],
-        ]);
-        final coarse = Float32List.fromList([-150, 0, 150, 0]);
-        final overlay = ProjectedOverlay.levels(
-          const OverlayStyle(asset: 'x', color: Color(0xFFFFFFFF)),
-          [for (var i = 0; i < 7; i++) full, coarse],
-          lodTolerancesKm,
-        );
-        expect(
-          overlay.grids.map((g) => g.cellKm),
-          lodTolerancesKm.map(lodCellKm),
-        );
-        expect(
-          overlay.segmentsFor(geometryAt(1), const Size(400, 400)).length,
-          greaterThan(400),
-        );
-        expect(overlay.lastLevel, 2, reason: '400 px over 400 km: 1 px/km');
-        // 0.02 px/km: 16 km is 0.32 px.
-        expect(
-          overlay.segmentsFor(geometryAt(0.02), const Size(400, 400)),
-          coarse,
-        );
-        expect(overlay.lastLevel, 7);
-      },
-    );
+    test('an overlay draws from the level for the view', () {
+      final full = Float32List.fromList([
+        for (var i = -150; i < 150; i += 1) ...[i.toDouble(), 0, i + 1.0, 0],
+      ]);
+      final coarse = Float32List.fromList([-150, 0, 150, 0]);
+      final overlay = ProjectedOverlay.of(
+        const OverlayStyle(asset: 'x', color: Color(0xFFFFFFFF)),
+        [
+          for (final (level, km) in lodTolerancesKm.indexed)
+            gridOf(level < 7 ? full : coarse, cellKm: lodCellKm(km)),
+        ],
+        tolerancesKm: lodTolerancesKm,
+      );
+      expect(
+        overlay.segmentsFor(geometryAt(1), const Size(400, 400)).length,
+        greaterThan(400),
+      );
+      expect(overlay.lastLevel, 2, reason: '400 px over 400 km: 1 px/km');
+      // 0.02 px/km: 16 km is 0.32 px.
+      expect(
+        overlay.segmentsFor(geometryAt(0.02), const Size(400, 400)),
+        coarse,
+      );
+      expect(overlay.lastLevel, 7);
+    });
 
     test('finer layers hide when zoomed out', () {
       final byAsset = {
@@ -381,7 +375,7 @@ void main() {
     });
 
     test('dashed layers go solid when zoomed out', () {
-      final counties = ProjectedOverlay(
+      final counties = overlayOf(
         const OverlayStyle(
           asset: 'x',
           color: Color(0xFFFFFFFF),
@@ -474,25 +468,63 @@ void main() {
     );
   });
 
-  test('a grid filled in slices is the one filled at once', () {
-    final random = math.Random(1);
-    final segments = Float32List.fromList([
-      for (var i = 0; i < 4 * 500; i++) random.nextDouble() * 400 - 200,
-    ]);
-    final whole = SegmentGrid(segments);
-    final sliced = SegmentGrid.filling(segments);
-    var slices = 0;
-    while (!sliced.isFilled) {
-      sliced.fill(64);
-      slices++;
-    }
-    expect(slices, 8);
-    expect(sliced.bounds, whole.bounds);
-    final cells = whole.cellsIn(whole.bounds).toSet();
-    expect(sliced.cellsIn(sliced.bounds).toSet(), cells);
-    for (final cell in cells) {
-      expect(sliced.segmentsIn(cell), whole.segmentsIn(cell));
-    }
+  test('levels load when drawn, the nearest one standing in', () async {
+    final asked = <int>[];
+    final gates = [for (final _ in lodTolerancesKm) Completer<SegmentGrid>()];
+    final overlay = ProjectedOverlay(
+      const OverlayStyle(asset: 'x', color: Color(0xFFFFFFFF)),
+      (level) {
+        asked.add(level);
+        return gates[level].future;
+      },
+    );
+    var repaints = 0;
+    overlay.addListener(() => repaints++);
+    const size = Size(400, 400);
+    Float32List draw(double zoom) =>
+        overlay.segmentsFor(geometryAt(zoom), size);
+
+    final prepared = overlay.prepare(1);
+    expect(draw(1), isEmpty);
+    expect(asked, [2], reason: 'once, though prepared and drawn');
+    gates[2].complete(gridOf([0, 0, 2, 0]));
+    await prepared;
+    expect(repaints, 1);
+    expect(draw(1), [0, 0, 2, 0]);
+
+    // Zoomed in: level 2 until level 0 arrives.
+    expect(draw(4), [0, 0, 2, 0]);
+    expect(asked, [2, 0]);
+    expect(overlay.lastLevel, 2);
+    gates[0].complete(gridOf([0, 0, 1, 0]));
+    await pumpEventQueue();
+    expect(repaints, 2);
+    expect(draw(4), [0, 0, 1, 0]);
+
+    overlay.trim();
+    expect(overlay.loadedLevels, [0], reason: 'the one last drawn');
+
+    // Disposed with a level on its way: nothing happens when it arrives.
+    draw(0.5);
+    overlay.dispose();
+    gates[3].complete(gridOf([0, 0, 3, 0]));
+    await pumpEventQueue();
+    expect(repaints, 2);
+  });
+
+  test('the last maps shown are kept for their sites', () {
+    SiteMapResource map(double lat) =>
+        SiteMapResource(lat, -80, const [], null, const [], null);
+    SiteMapRequest at(double lat) =>
+        SiteMapRequest(lat, -80, overlays: const [], cities: null);
+    final maps = [for (var lat = 30.0; lat < 33; lat++) map(lat)];
+    maps.forEach(SiteMapResource.keep);
+    Future<SiteMapResource> take(double lat) =>
+        SiteMapResource.take(at(lat)).future;
+    expect(take(32), completion(same(maps[2])));
+    expect(take(31), completion(same(maps[1])));
+    expect(SiteMapResource.isKept(at(30)), isFalse, reason: 'two at most');
+    expect(SiteMapResource.isKept(at(31)), isFalse, reason: 'taken');
   });
 
   test('a stroke covers its width, whatever its feather', () {
@@ -669,7 +701,7 @@ void main() {
 
     test('a cased layer draws its outline first, wider, then the line', () {
       final segments = Float32List.fromList([-50, 0, 50, 0]);
-      final overlay = ProjectedOverlay(byAsset['highways.shp']!, segments);
+      final overlay = overlayOf(byAsset['highways.shp']!, segments);
       final canvas = RecordingCanvas();
       // 400 × 400 over 200 km: 1 px/km.
       OverlayPainter(

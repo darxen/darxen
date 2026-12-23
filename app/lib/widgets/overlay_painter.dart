@@ -1,11 +1,11 @@
-import '../src/perf.dart';
-
 import 'dart:collection';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../src/perf.dart';
 import 'line_mesh.dart';
 import 'map_sources.dart';
 import 'radar_geometry.dart';
@@ -123,9 +123,13 @@ int lodLevelFor(double pxPerKm, [List<double> tolerancesKm = lodTolerancesKm]) {
 /// An overlay projected around one radar site, at one or more levels of
 /// detail.
 ///
-/// Each level's segments are bucketed into a [SegmentGrid] the first time the
-/// level is drawn, or ahead of it by [indexMore] (coarser levels in
-/// larger cells: [lodCellKm]), so each frame strokes only the
+/// Levels are loaded one at a time, when first drawn ([prepare] loads one
+/// ahead): the finest hold most of the data, and most views never need them.
+/// Until a level arrives the nearest one held is drawn, and listeners are
+/// told when it has.
+///
+/// Each level is a [SegmentGrid] (coarser levels in larger cells:
+/// [lodCellKm]), so each frame strokes only the
 /// cells near the visible area, at the coarsest level that still looks
 /// exact ([lodLevelFor]). Dashed styles are dashed lazily per cell, level and
 /// zoom octave, and stroked solid below [minDashPxPerKm].
@@ -133,74 +137,124 @@ int lodLevelFor(double pxPerKm, [List<double> tolerancesKm = lodTolerancesKm]) {
 /// The buffer to draw is rebuilt only when the level, visible cell range or
 /// dash octave changes, and its [LineMesh] also when the scale does, not on
 /// every paint.
-class ProjectedOverlay {
-  /// One full-detail level.
-  ProjectedOverlay(OverlayStyle style, Float32List segments)
-    : this.levels(style, [segments], const [0.0]);
+class ProjectedOverlay extends ChangeNotifier {
+  /// One level per tolerance (km, ascending, the first 0), each loaded by
+  /// [loadLevel] when needed.
+  ProjectedOverlay(
+    this.style,
+    this._loadLevel, {
+    this.tolerancesKm = lodTolerancesKm,
+  }) : _grids = List.filled(tolerancesKm.length, null);
 
-  /// One level per tolerance (km, ascending, the first 0).
-  ProjectedOverlay.levels(this.style, this.levelSegments, this.tolerancesKm)
-    : assert(
-        levelSegments.length == tolerancesKm.length && levelSegments.isNotEmpty,
-      ),
-      _grids = List.filled(levelSegments.length, null);
+  /// Every level already at hand.
+  ProjectedOverlay.of(
+    this.style,
+    List<SegmentGrid> grids, {
+    this.tolerancesKm = const [0.0],
+  }) : assert(grids.length == tolerancesKm.length && grids.isNotEmpty),
+       _loadLevel = ((level) async => grids[level]),
+       _grids = List.of(grids);
+
+  /// [style]'s asset, projected in Rust around the given site over the whole
+  /// hemisphere. The asset itself crosses FFI and is parsed only the first
+  /// time (see [MapSources]).
+  ProjectedOverlay.around(
+    OverlayStyle style, {
+    required double siteLat,
+    required double siteLon,
+    AssetBundle? bundle,
+  }) : this(style, (level) async {
+         final source = await MapSources.lines(style.asset, bundle: bundle);
+         final toleranceKm = lodTolerancesKm[level];
+         final cellKm = lodCellKm(toleranceKm);
+         final lines = await Perf.span(
+           'map',
+           'project_ffi',
+           () => source.projectLines(
+             siteLat: siteLat,
+             siteLon: siteLon,
+             toleranceKm: toleranceKm,
+             cellKm: cellKm,
+           ),
+           {'asset': style.asset, 'level': level},
+         );
+         Perf.once('startup', 'map.first_overlay_projected');
+         return SegmentGrid(
+           cells: lines.cells,
+           starts: lines.starts,
+           coords: lines.coords,
+           cellKm: cellKm,
+         );
+       });
 
   final OverlayStyle style;
-
-  /// Per level, `[x1, y1, x2, y2, …]` in km from the radar; x east, y north.
-  final List<Float32List> levelSegments;
 
   /// Simplification tolerance of each level, km.
   final List<double> tolerancesKm;
 
+  final Future<SegmentGrid> Function(int level) _loadLevel;
+
+  /// The levels held.
   final List<SegmentGrid?> _grids;
 
-  SegmentGrid _gridOf(int level) => _grids[level] ??= SegmentGrid.filling(
-    levelSegments[level],
-    cellKm: lodCellKm(tolerancesKm[level]),
-  );
+  /// Levels on their way, or that failed to load (not tried again).
+  final Map<int, Future<void>> _loads = {};
+  bool _disposed = false;
 
-  /// [levelSegments] at [level], bucketed by location.
-  SegmentGrid gridAt(int level) {
-    final grid = _gridOf(level);
-    if (!grid.isFilled) {
-      Perf.syncSpan('map', 'overlay_index', grid.fill, {
-        'asset': style.asset,
-        'level': level,
-      });
-    }
-    return grid;
-  }
-
-  /// [gridAt] of every level.
+  /// Levels held (for tests).
   @visibleForTesting
-  List<SegmentGrid> get grids => [
-    for (var i = 0; i < levelSegments.length; i++) gridAt(i),
+  List<int> get loadedLevels => [
+    for (final (level, grid) in _grids.indexed)
+      if (grid != null) level,
   ];
 
-  /// Segments bucketed by one [indexMore]: 2–4 ms.
-  static const indexSliceSegments = 4096;
+  /// Loads what a view at [pxPerKm] draws, or first draws once zoomed in to
+  /// where the layer shows.
+  Future<void> prepare(double pxPerKm) =>
+      _load(lodLevelFor(math.max(pxPerKm, style.minPxPerKm), tolerancesKm));
 
-  /// Buckets a few more segments of the levels not drawn yet, coarsest
-  /// level first, so that a zoom finds them ready. Returns whether any were
-  /// left.
-  bool indexMore() {
-    for (var level = _grids.length - 1; level >= 0; level--) {
-      final grid = _gridOf(level);
-      if (grid.isFilled) continue;
-      grid.fill(indexSliceSegments);
-      return true;
-    }
-    return false;
+  Future<void> _load(int level) {
+    if (_grids[level] != null) return Future.value();
+    return _loads[level] ??= _loadLevel(level).then((grid) {
+      _loads.remove(level);
+      if (_disposed) return;
+      _grids[level] = grid;
+      notifyListeners();
+    });
   }
 
-  /// Full-detail segments.
-  Float32List get segments => levelSegments.first;
+  /// The level to draw where [wanted] is best: it, or until it has loaded
+  /// the nearest coarser one, else the nearest finer. `null` without any.
+  int? _levelFor(int wanted) {
+    if (_grids[wanted] != null) return wanted;
+    _load(wanted).onError((Object error, _) {
+      debugPrint('map: ${style.asset} level $wanted: $error');
+    });
+    for (var level = wanted + 1; level < _grids.length; level++) {
+      if (_grids[level] != null) return level;
+    }
+    for (var level = wanted - 1; level >= 0; level--) {
+      if (_grids[level] != null) return level;
+    }
+    return null;
+  }
 
-  /// Full-detail grid.
-  SegmentGrid get grid => gridAt(0);
+  /// Lets go of all but the level last drawn: nothing draws this for now.
+  void trim() {
+    final keep = _visibleLevel;
+    if (keep != null) {
+      for (var level = 0; level < _grids.length; level++) {
+        if (level != keep) _grids[level] = null;
+      }
+    }
+    _dashed.clear();
+    _visible = null;
+    _meshSegments = null;
+    _mesh?.dispose();
+    _mesh = null;
+  }
 
-  /// Level of detail chosen by the last [segmentsFor] call.
+  /// Level of detail drawn by the last [segmentsFor] call.
   int get lastLevel => _visibleLevel ?? 0;
 
   /// Dashed cells per zoom octave (octave → cell key → dashes), least
@@ -244,8 +298,9 @@ class ProjectedOverlay {
   /// Returns the same buffer while the visible cell range and octave are
   /// unchanged, so painting at frame rate allocates nothing.
   Float32List segmentsFor(RadarGeometry geometry, Size canvasSize) {
-    final level = lodLevelFor(geometry.pxPerKm, tolerancesKm);
-    final grid = gridAt(level);
+    final level = _levelFor(lodLevelFor(geometry.pxPerKm, tolerancesKm));
+    if (level == null) return SegmentGrid._empty; // nothing yet
+    final grid = _grids[level]!;
     final (x0, y0) = geometry.screenToKm(Offset.zero);
     final (x1, y1) = geometry.screenToKm(canvasSize.bottomRight(Offset.zero));
     final range = grid.cellRangeFor(
@@ -352,10 +407,12 @@ class ProjectedOverlay {
     );
   }
 
-  /// Frees the mesh (it is built again if the overlay is drawn again).
+  @override
   void dispose() {
+    _disposed = true;
     _mesh?.dispose();
     _mesh = null;
+    super.dispose();
   }
 
   /// The dash cache for [key] (level and octave), marked most recently used;
@@ -367,30 +424,6 @@ class ProjectedOverlay {
       _dashed.remove(_dashed.keys.first);
     }
     return cache;
-  }
-
-  /// Projects [style]'s asset in Rust around the given site, over the whole
-  /// hemisphere, at every [lodTolerancesKm] level. The asset itself crosses
-  /// FFI and is parsed only the first time (see [MapSources]).
-  static Future<ProjectedOverlay> load(
-    OverlayStyle style, {
-    required double siteLat,
-    required double siteLon,
-    AssetBundle? bundle,
-  }) async {
-    final source = await MapSources.lines(style.asset, bundle: bundle);
-    final levels = await Perf.span(
-      'map',
-      'project_ffi',
-      () => source.projectLinesLod(
-        siteLat: siteLat,
-        siteLon: siteLon,
-        tolerancesKm: lodTolerancesKm,
-      ),
-      {'asset': style.asset},
-    );
-    Perf.once('startup', 'map.first_overlay_projected');
-    return ProjectedOverlay.levels(style, levels, lodTolerancesKm);
   }
 }
 
@@ -442,80 +475,45 @@ class CellRange {
 
 /// Uniform grid of km-space segments, for drawing only what is on screen.
 ///
-/// Segments longer than a cell are split into pieces of at most one cell
-/// (same geometry), then each piece is filed under the cell holding its
-/// midpoint. Every point of a piece is therefore within half a cell of that
-/// cell, so a query only needs to widen the visible rectangle by half a cell.
+/// Built in Rust (`darxen_core`'s `SegmentGrid`): segments are split to at
+/// most a cell's length and filed under the cell holding their midpoint, so
+/// a query only needs to widen the visible rectangle by half a cell.
 class SegmentGrid {
-  SegmentGrid(Float32List segments, {double cellKm = 20.0})
-    : this._(segments, cellKm, fillNow: true);
+  /// Cell `cells[i]` ([packCell]) holds `coords` from `starts[i]` up to
+  /// `starts[i + 1]`: `[x1, y1, x2, y2, …]`, km.
+  SegmentGrid({
+    required Uint32List cells,
+    required Uint32List starts,
+    required this.coords,
+    required this.cellKm,
+  }) : assert(starts.length == cells.length + 1),
+       _starts = starts,
+       _indexOf = {for (var i = 0; i < cells.length; i++) cells[i]: i},
+       bounds = _boundsOf(cells);
 
-  /// A grid still empty: [fill] it before use.
-  SegmentGrid.filling(Float32List segments, {double cellKm = 20.0})
-    : this._(segments, cellKm, fillNow: false);
+  final Uint32List _starts;
+  final Map<int, int> _indexOf;
 
-  SegmentGrid._(this._segments, this.cellKm, {required bool fillNow}) {
-    if (fillNow) fill();
-  }
-
-  final Float32List _segments;
-
-  /// Index into [_segments] of the next segment to file.
-  int _next = 0;
-
-  /// Whether every segment is filed.
-  bool get isFilled => _next + 3 >= _segments.length;
-
-  /// Files the next [count] segments, or all that are left.
-  void fill([int? count]) {
-    final segments = _segments;
-    final end = count == null
-        ? segments.length
-        : math.min(segments.length, _next + 4 * count);
-    var bounds = _bounds;
-    var i = _next;
-    for (; i + 3 < end; i += 4) {
-      final x1 = segments[i], y1 = segments[i + 1];
-      final x2 = segments[i + 2], y2 = segments[i + 3];
-      final length = math.sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1));
-      final pieces = math.max(1, (length / cellKm).ceil());
-      for (var p = 0; p < pieces; p++) {
-        final ax = x1 + (x2 - x1) * p / pieces,
-            ay = y1 + (y2 - y1) * p / pieces;
-        final bx = x1 + (x2 - x1) * (p + 1) / pieces,
-            by = y1 + (y2 - y1) * (p + 1) / pieces;
-        final ix = _cell((ax + bx) / 2), iy = _cell((ay + by) / 2);
-        if (bounds.isEmpty) {
-          bounds = CellRange(ix, iy, ix, iy);
-        } else if (!bounds.contains(ix, iy)) {
-          bounds = CellRange(
-            math.min(bounds.ix0, ix),
-            math.min(bounds.iy0, iy),
-            math.max(bounds.ix1, ix),
-            math.max(bounds.iy1, iy),
-          );
-        }
-        (_filling[packCell(ix, iy)] ??= Float32Builder(
-          16,
-        )).add4(ax, ay, bx, by);
-      }
-    }
-    _next = i;
-    _bounds = bounds;
-  }
-
+  /// Every segment, cell by cell.
+  final Float32List coords;
   final double cellKm;
 
-  /// Cells as filled, each moved to [_cells] (right-sized) when first read.
-  final Map<int, Float32Builder> _filling = {};
-  final Map<int, Float32List> _cells = {};
-
-  bool _hasCell(int key) =>
-      _cells.containsKey(key) || _filling.containsKey(key);
-
   /// Smallest cell range holding every populated cell.
-  CellRange get bounds => _bounds;
-  CellRange _bounds = CellRange.empty;
+  final CellRange bounds;
+
+  static CellRange _boundsOf(Uint32List cells) {
+    if (cells.isEmpty) return CellRange.empty;
+    var ix0 = cellColumn(cells.first), ix1 = ix0;
+    var iy0 = cellRow(cells.first), iy1 = iy0;
+    for (final cell in cells) {
+      final ix = cellColumn(cell), iy = cellRow(cell);
+      ix0 = math.min(ix0, ix);
+      ix1 = math.max(ix1, ix);
+      iy0 = math.min(iy0, iy);
+      iy1 = math.max(iy1, iy);
+    }
+    return CellRange(ix0, iy0, ix1, iy1);
+  }
 
   static final Float32List _empty = Float32List(0);
 
@@ -541,16 +539,16 @@ class SegmentGrid {
   List<int> cellsIn(CellRange range) {
     if (range.isEmpty) return const [];
     // Querying more cells than exist: just walk the populated ones.
-    if (range.cellCount > _cells.length + _filling.length) {
+    if (range.cellCount > _indexOf.length) {
       return [
-        for (final key in _cells.keys.followedBy(_filling.keys))
+        for (final key in _indexOf.keys)
           if (range.contains(cellColumn(key), cellRow(key))) key,
       ];
     }
     return [
       for (var ix = range.ix0; ix <= range.ix1; ix++)
         for (var iy = range.iy0; iy <= range.iy1; iy++)
-          if (_hasCell(packCell(ix, iy))) packCell(ix, iy),
+          if (_indexOf.containsKey(packCell(ix, iy))) packCell(ix, iy),
     ];
   }
 
@@ -559,10 +557,9 @@ class SegmentGrid {
 
   /// The (split) segments filed under [cell].
   Float32List segmentsIn(int cell) {
-    assert(isFilled);
-    final filled = _filling.remove(cell);
-    if (filled != null) return _cells[cell] = filled.build();
-    return _cells[cell] ?? _empty;
+    final i = _indexOf[cell];
+    if (i == null) return _empty;
+    return Float32List.sublistView(coords, _starts[i], _starts[i + 1]);
   }
 
   /// Concatenates `buffer(cell)` for every cell in [cells].
@@ -667,7 +664,7 @@ class OverlayPainter extends CustomPainter {
     this.view,
     this.devicePixelRatio = 1,
     this.mapOffsetKm = Offset.zero,
-  }) : super(repaint: view);
+  }) : super(repaint: Listenable.merge([view, ...overlays]));
 
   final List<ProjectedOverlay> overlays;
   final double maxRangeKm;

@@ -83,7 +83,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 1545198595;
+  int get rustContentHash => -1475434391;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -156,11 +156,12 @@ abstract class RustLibApi extends BaseApi {
     required double siteLon,
   });
 
-  Future<List<Float32List>> crateApiOverlayShapefileSourceProjectLinesLod({
+  Future<LineGrid> crateApiOverlayShapefileSourceProjectLines({
     required ShapefileSource that,
     required double siteLat,
     required double siteLon,
-    required List<double> tolerancesKm,
+    required double toleranceKm,
+    required double cellKm,
   });
 
   CrossSectionDto crateApiVolumeVolumeGridHandleCrossSection({
@@ -934,11 +935,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
-  Future<List<Float32List>> crateApiOverlayShapefileSourceProjectLinesLod({
+  Future<LineGrid> crateApiOverlayShapefileSourceProjectLines({
     required ShapefileSource that,
     required double siteLat,
     required double siteLon,
-    required List<double> tolerancesKm,
+    required double toleranceKm,
+    required double cellKm,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -950,7 +952,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           );
           sse_encode_f_64(siteLat, serializer);
           sse_encode_f_64(siteLon, serializer);
-          sse_encode_list_prim_f_64_loose(tolerancesKm, serializer);
+          sse_encode_f_64(toleranceKm, serializer);
+          sse_encode_f_64(cellKm, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
@@ -959,20 +962,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           );
         },
         codec: SseCodec(
-          decodeSuccessData: sse_decode_list_list_prim_f_32_strict,
+          decodeSuccessData: sse_decode_line_grid,
           decodeErrorData: sse_decode_String,
         ),
-        constMeta: kCrateApiOverlayShapefileSourceProjectLinesLodConstMeta,
-        argValues: [that, siteLat, siteLon, tolerancesKm],
+        constMeta: kCrateApiOverlayShapefileSourceProjectLinesConstMeta,
+        argValues: [that, siteLat, siteLon, toleranceKm, cellKm],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiOverlayShapefileSourceProjectLinesLodConstMeta =>
+  TaskConstMeta get kCrateApiOverlayShapefileSourceProjectLinesConstMeta =>
       const TaskConstMeta(
-        debugName: "ShapefileSource_project_lines_lod",
-        argNames: ["that", "siteLat", "siteLon", "tolerancesKm"],
+        debugName: "ShapefileSource_project_lines",
+        argNames: ["that", "siteLat", "siteLon", "toleranceKm", "cellKm"],
       );
 
   @override
@@ -3606,6 +3609,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  LineGrid dco_decode_line_grid(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return LineGrid(
+      cells: dco_decode_list_prim_u_32_strict(arr[0]),
+      starts: dco_decode_list_prim_u_32_strict(arr[1]),
+      coords: dco_decode_list_prim_f_32_strict(arr[2]),
+    );
+  }
+
+  @protected
   List<String> dco_decode_list_String(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_String).toList();
@@ -3648,14 +3664,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  List<Float32List> dco_decode_list_list_prim_f_32_strict(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return (raw as List<dynamic>)
-        .map(dco_decode_list_prim_f_32_strict)
-        .toList();
-  }
-
-  @protected
   List<LiveFrameInfo> dco_decode_list_live_frame_info(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_live_frame_info).toList();
@@ -3689,12 +3697,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Float32List dco_decode_list_prim_f_32_strict(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as Float32List;
-  }
-
-  @protected
-  List<double> dco_decode_list_prim_f_64_loose(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return raw as List<double>;
   }
 
   @protected
@@ -5233,6 +5235,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  LineGrid sse_decode_line_grid(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_cells = sse_decode_list_prim_u_32_strict(deserializer);
+    var var_starts = sse_decode_list_prim_u_32_strict(deserializer);
+    var var_coords = sse_decode_list_prim_f_32_strict(deserializer);
+    return LineGrid(cells: var_cells, starts: var_starts, coords: var_coords);
+  }
+
+  @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -5321,20 +5332,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  List<Float32List> sse_decode_list_list_prim_f_32_strict(
-    SseDeserializer deserializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    var len_ = sse_decode_i_32(deserializer);
-    var ans_ = <Float32List>[];
-    for (var idx_ = 0; idx_ < len_; ++idx_) {
-      ans_.add(sse_decode_list_prim_f_32_strict(deserializer));
-    }
-    return ans_;
-  }
-
-  @protected
   List<LiveFrameInfo> sse_decode_list_live_frame_info(
     SseDeserializer deserializer,
   ) {
@@ -5401,13 +5398,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var len_ = sse_decode_i_32(deserializer);
     return deserializer.buffer.getFloat32List(len_);
-  }
-
-  @protected
-  List<double> sse_decode_list_prim_f_64_loose(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    var len_ = sse_decode_i_32(deserializer);
-    return deserializer.buffer.getFloat64List(len_);
   }
 
   @protected
@@ -7215,6 +7205,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_line_grid(LineGrid self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_list_prim_u_32_strict(self.cells, serializer);
+    sse_encode_list_prim_u_32_strict(self.starts, serializer);
+    sse_encode_list_prim_f_32_strict(self.coords, serializer);
+  }
+
+  @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.length, serializer);
@@ -7296,18 +7294,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  void sse_encode_list_list_prim_f_32_strict(
-    List<Float32List> self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.length, serializer);
-    for (final item in self) {
-      sse_encode_list_prim_f_32_strict(item, serializer);
-    }
-  }
-
-  @protected
   void sse_encode_list_live_frame_info(
     List<LiveFrameInfo> self,
     SseSerializer serializer,
@@ -7372,18 +7358,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.length, serializer);
     serializer.buffer.putFloat32List(self);
-  }
-
-  @protected
-  void sse_encode_list_prim_f_64_loose(
-    List<double> self,
-    SseSerializer serializer,
-  ) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_i_32(self.length, serializer);
-    serializer.buffer.putFloat64List(
-      self is Float64List ? self : Float64List.fromList(self),
-    );
   }
 
   @protected
@@ -8435,22 +8409,21 @@ class ShapefileSourceImpl extends RustOpaque implements ShapefileSource {
     siteLon: siteLon,
   );
 
-  /// Projects the lines and polygon outlines around a radar site, once per
-  /// tolerance in `tolerances_km` (0 = full detail; see
-  /// [`default_lod_tolerances_km`]).
-  ///
-  /// Each level is `[x1, y1, x2, y2, …]` in km from the radar, x east and y
-  /// **north** (flip y for screen space): a `Float32List` that can go
-  /// straight to `Canvas.drawRawPoints(PointMode.lines, …)`.
-  Future<List<Float32List>> projectLinesLod({
+  /// Projects the lines and polygon outlines around a radar site at one
+  /// level of detail, simplified to `tolerance_km` (0 = full detail; see
+  /// [`default_lod_tolerances_km`]), and buckets them into cells of
+  /// `cell_km`.
+  Future<LineGrid> projectLines({
     required double siteLat,
     required double siteLon,
-    required List<double> tolerancesKm,
-  }) => RustLib.instance.api.crateApiOverlayShapefileSourceProjectLinesLod(
+    required double toleranceKm,
+    required double cellKm,
+  }) => RustLib.instance.api.crateApiOverlayShapefileSourceProjectLines(
     that: this,
     siteLat: siteLat,
     siteLon: siteLon,
-    tolerancesKm: tolerancesKm,
+    toleranceKm: toleranceKm,
+    cellKm: cellKm,
   );
 }
 

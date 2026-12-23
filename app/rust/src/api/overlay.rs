@@ -7,7 +7,7 @@
 
 use darxen_core::{
     geo::LatLon,
-    overlay::{self, parse_cities_bytes, ParsedCity, ParsedLayer},
+    overlay::{self, parse_cities_bytes, ParsedCity, ParsedLayer, SegmentGrid, SegmentGridBuffers},
 };
 use flutter_rust_bridge::frb;
 
@@ -49,27 +49,26 @@ impl ShapefileSource {
         Ok(ShapefileSource { layer })
     }
 
-    /// Projects the lines and polygon outlines around a radar site, once per
-    /// tolerance in `tolerances_km` (0 = full detail; see
-    /// [`default_lod_tolerances_km`]).
-    ///
-    /// Each level is `[x1, y1, x2, y2, …]` in km from the radar, x east and y
-    /// **north** (flip y for screen space): a `Float32List` that can go
-    /// straight to `Canvas.drawRawPoints(PointMode.lines, …)`.
-    pub fn project_lines_lod(
+    /// Projects the lines and polygon outlines around a radar site at one
+    /// level of detail, simplified to `tolerance_km` (0 = full detail; see
+    /// [`default_lod_tolerances_km`]), and buckets them into cells of
+    /// `cell_km`.
+    pub fn project_lines(
         &self,
         site_lat: f64,
         site_lon: f64,
-        tolerances_km: Vec<f64>,
-    ) -> Result<Vec<Vec<f32>>, String> {
+        tolerance_km: f64,
+        cell_km: f64,
+    ) -> Result<LineGrid, String> {
         let ParsedSource::Lines(layer) = &self.layer else {
             return Err("this source is a city point layer, not lines".into());
         };
-        let mut span = darxen_perf::span("map", "project_lines_lod");
+        let mut span = darxen_perf::span("map", "project_lines").with("tolerance_km", tolerance_km);
         let projection = hemisphere(LatLon::new(site_lat, site_lon))?;
-        let levels: Vec<Vec<f32>> = layer.project_lod(&projection, &tolerances_km).into_iter().map(|l| l.coords).collect();
-        span.arg("floats", levels.iter().map(Vec::len).sum::<usize>());
-        Ok(levels)
+        let lines = layer.project_lod(&projection, &[tolerance_km]).pop().unwrap_or_default();
+        let SegmentGridBuffers { cells, starts, coords } = SegmentGrid::new(&lines.coords, cell_km).into_buffers();
+        span.arg("floats", coords.len());
+        Ok(LineGrid { cells, starts, coords })
     }
 
     /// Projects the cities around a radar site, largest population first.
@@ -115,6 +114,17 @@ pub struct CityMatch {
     pub population: u32,
 }
 
+/// One layer at one level of detail, in km from the radar (x east, y
+/// **north**), bucketed by location: see [`SegmentGridBuffers`].
+pub struct LineGrid {
+    /// The populated cells' keys, ascending.
+    pub cells: Vec<u32>,
+    /// Where each cell starts in `coords`, then the length of `coords`.
+    pub starts: Vec<u32>,
+    /// `[x1, y1, x2, y2, …]`, cell by cell.
+    pub coords: Vec<f32>,
+}
+
 /// A populated place projected around a radar site (km, x east, y north).
 pub struct CityPoint {
     pub name: String,
@@ -140,7 +150,10 @@ mod tests {
     #[test]
     fn states_project_at_every_level_across_the_country() {
         let states = ShapefileSource::new(asset("states.shp"), None).unwrap();
-        let levels = states.project_lines_lod(27.705, -82.402, default_lod_tolerances_km()).unwrap();
+        let levels: Vec<_> = default_lod_tolerances_km()
+            .into_iter()
+            .map(|t| states.project_lines(27.705, -82.402, t, 20.0).unwrap().coords)
+            .collect();
         assert_eq!(levels.len(), 8);
         assert!(levels.iter().all(|l| l.len() % 4 == 0));
         let counts: Vec<_> = levels.iter().map(|l| l.len() / 4).collect();
@@ -149,9 +162,9 @@ mod tests {
         let far = levels[0].as_chunks::<2>().0.iter().map(|p| p[0].hypot(p[1])).fold(0f32, f32::max);
         assert!(far > 4000.0, "{far}");
 
-        let new_york = states.project_lines_lod(40.866, -72.864, vec![0.0]).unwrap();
-        assert_ne!(new_york[0], levels[0], "projected around each site");
-        assert!(states.project_lines_lod(95.0, 0.0, vec![0.0]).is_err());
+        let new_york = states.project_lines(40.866, -72.864, 0.0, 20.0).unwrap();
+        assert_ne!(new_york.coords, levels[0], "projected around each site");
+        assert!(states.project_lines(95.0, 0.0, 0.0, 20.0).is_err());
         assert!(states.project_cities(27.705, -82.402).is_err(), "no .dbf");
     }
 
@@ -163,7 +176,7 @@ mod tests {
         assert_eq!(names[0], "New York", "largest anywhere: {names:?}");
         assert!(cities.windows(2).all(|w| w[0].population >= w[1].population));
         assert!(cities.iter().any(|c| c.name == "Seattle"));
-        assert!(source.project_lines_lod(27.705, -82.402, vec![0.0]).is_err(), "point layer");
+        assert!(source.project_lines(27.705, -82.402, 0.0, 20.0).is_err(), "point layer");
     }
 
     #[test]
