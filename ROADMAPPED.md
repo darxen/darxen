@@ -1,6 +1,16 @@
 
 # Completed
 
+## Performance: map layers appear as they arrive
+
+**Goal.** The first map of a run waited for all its layers, the cities (the slowest) included, and the radar waited for the map. On the web's first load the national map stayed empty until 12 MB of shapefiles had arrived. Numbers: `docs/performance.md`.
+
+- **Nothing waits for the map** (`radar_view.dart`). `SiteMapResource.around` returns at once with the radar sites; the lines and the cities load after, and each repaints when it arrives. The radar shows as soon as its texture is uploaded. `SiteMapLoad` is gone: a map can be shown while it loads.
+- **What matters most loads first** (`SiteMapResource.prepare`): the lines the view shows, then the cities, then the lines that only show once zoomed in. Asking for everything at once made the state lines share the connection with counties the national map doesn't draw.
+- The national map waits one frame for its opening zoom, so it doesn't ask for layers which that zoom hides.
+- **A layer that fails leaves the rest.** It is logged and tried again when painted, at most every 5 s (`RetryPause`). Before, one missing file replaced the radar with an error.
+- Tests can no longer take a painter on screen for a loaded map: `integration_test/map_waits.dart` (`waitForMap`).
+
 ## Performance: map levels on demand, and memory
 
 **Goal.** Two findings of the 2026-12-21 baseline: a site switch (and startup) waited on projecting and indexing the whole map, and memory grew to 700–880 MB and stayed there. Numbers: `docs/performance.md`.

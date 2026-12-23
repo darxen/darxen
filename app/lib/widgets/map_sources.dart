@@ -70,3 +70,19 @@ abstract final class MapSources {
     return source;
   }
 }
+
+/// Keeps a map layer that failed to load from being asked for again at once,
+/// by every paint.
+class RetryPause {
+  static const pause = Duration(seconds: 5);
+
+  final Stopwatch _since = Stopwatch();
+
+  void failed() => _since
+    ..reset()
+    ..start();
+
+  bool get hasFailed => _since.isRunning;
+
+  bool get isWaiting => _since.isRunning && _since.elapsed < pause;
+}

@@ -51,7 +51,7 @@ and memory) with a `summary` beside the events. Compare runs with
 
 | Category | Names | Where |
 | --- | --- | --- |
-| `startup` | `main.start`, `rust.init`, `run_app`, `live.first_update`, `live.first_frames`, `first_frame_rasterized`, `radar.first_uploaded`, `map.first_asset_parsed`, `map.first_overlay_projected`, `radar.first_paint` | milestones, each once |
+| `startup` | `main.start`, `rust.init`, `run_app`, `live.first_update`, `live.first_frames`, `first_frame_rasterized`, `radar.first_uploaded`, `map.first_asset_parsed`, `map.first_overlay_projected`, `map.first_cities`, `radar.first_paint` | milestones, each once |
 | `net` | `GET`, `LIST`, `RETR` (args `via`: `https`, `ftp`, `aws`, `nws-api`, `iem`, `archive`, `dart`) | one request |
 | `fetch` | `sync` (a cache sync: listed? downloaded?), `remote.lock` (one request waiting for its server's connection; `priority`: `newest` or `backfill`), `monitor.poll`, `monitor.emit_cached`, `fetch_latest` | Rust, per watched source thread (`darxen-monitor <site>/<product>`) |
 | `decode` | `ffi` (Dart: the bridge call), `parse_radar_file` (Rust, whole), `read`, `parse`, `raster`, `texels` | one frame |
@@ -352,12 +352,43 @@ with these changes; one run each.
 * The memory figures are Linux's. Android and the web gain from the freed
   texels and the levels on demand, but have not been measured.
 
+## Map layers as they arrive, 2026-12-23
+
+The radar and the radar sites no longer wait for the map, and each map layer
+shows when it is ready (`ROADMAPPED.md`, *Performance: map layers appear as
+they arrive*). There is no `site_map` span any more; `map.first_cities` is a
+new milestone.
+
+The web's first visit (the national map, nothing cached), two runs each in
+headless Chromium with software rendering, on a connection limited to 30
+Mbit/s and 40 ms, from the local server, which compresses nothing:
+
+| On screen after (s) | Before | After |
+| --- | --- | --- |
+| Welcome card | 4.7, 4.8 | 5.0, 5.1 |
+| Radar sites | 10.7, 10.7 | 5.0, 5.1 |
+| State lines | 10.7, 10.7 | 6.2, 6.2 |
+| Map fully downloaded | 10.0, 10.0 | 12.0, 12.1 |
+
+* The ~5 s before the welcome card are the app itself (CanvasKit, the Dart
+  code, the fonts, the bridge), and still a blank page.
+* The last row is the counties, which the national map doesn't show: layers
+  now download in order of need rather than all at once.
+
+Linux, `map-*` against `layers-*`:
+
+* Cold start, first radar ready: 615 → 528 ms (one run each).
+* Warm start: 314 → 314, 268 and 343 ms, so no change beyond the noise. The
+  cities follow 50–85 ms after the radar.
+* Another site 116 → 110 and 114 ms, and back 79 → 72, 71 and 80 ms: as
+  before. (`layers-warm` had to download the second site's frames.)
+
 ## Findings on the roadmap
 
 `ROADMAP.md`, *Performance*, has an item for each of these not fixed yet:
 
 1. *Fixed:* raster cost, every frame over 16.7 ms, panning at ~25 fps.
-2. *Fixed, but for the city layer:* the startup critical path: map work
+2. *Fixed:* the startup critical path: map work
    waited on the first decode, and all 12 decodes and uploads ran at once.
 3. *Fixed:* one lock for every source: backfills held up the next switch.
 4. Storm scenes re-parsed on every toggle.
@@ -365,5 +396,6 @@ with these changes; one run each.
 6. *Fixed:* map projection and line indexing on every site switch, partly on
    the UI isolate, and nothing kept for a site seen before.
 7. The web: bridge calls cost 15–30× the Rust work, and the map takes 1.2 s.
+   Its shapefiles are sent uncompressed.
 8. *Settled by 1:* the idle repaint each second costs a full frame, now ~5 ms
    of raster rather than ~32.

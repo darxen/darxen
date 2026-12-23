@@ -15,6 +15,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
+import 'map_waits.dart';
+
 const _p94Fixture = '../crates/darxen_core/tests/fixtures/p94r0-sample.sn';
 const _tdwrFixture =
     '../crates/darxen_core/tests/fixtures/tdwr-base-48nmi-sample.last';
@@ -50,7 +52,7 @@ void main() {
           ),
         ),
       );
-      await _waitFor<CityPainter>(tester);
+      await waitForMap(tester);
       stopwatch.stop();
 
       final overlays = tester
@@ -112,7 +114,7 @@ void main() {
 
     // The mock frame is placed at KTBW with a 460 km range, like the P94 file.
     await show('mock://');
-    await _waitFor<CityPainter>(tester);
+    await waitForMap(tester);
     final overlays = painter<OverlayPainter>().overlays;
     final cities = painter<CityPainter>().layer;
     final mockSweep = painter<RadarPainter>().sweep;
@@ -190,7 +192,7 @@ void _mapExtentTests() {
           ),
         ),
       );
-      await _waitFor<CityPainter>(tester);
+      await waitForMap(tester);
       T painter<T extends CustomPainter>() => tester
           .widgetList<CustomPaint>(find.byType(CustomPaint))
           .map((w) => w.painter)
@@ -310,21 +312,6 @@ Matrix4 _centreOn(double zoom, (double, double) focusKm) {
     _side / 2 - zoom * p.dy,
     0,
   )..multiply(Matrix4.diagonal3Values(zoom, zoom, zoom));
-}
-
-Future<void> _waitFor<T extends CustomPainter>(WidgetTester tester) async {
-  final painted = find.byWidgetPredicate(
-    (w) => w is CustomPaint && w.painter is T,
-  );
-  for (var i = 0; i < 800 && painted.evaluate().isEmpty; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 25)),
-    );
-    await tester.pump();
-  }
-  expect(painted, findsOneWidget, reason: '$T never appeared');
-  expect(find.byType(RadarView), findsOneWidget);
-  await tester.pump();
 }
 
 Future<ByteData> _capture(WidgetTester tester, GlobalKey key) async {

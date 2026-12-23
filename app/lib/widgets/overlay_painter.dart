@@ -197,8 +197,9 @@ class ProjectedOverlay extends ChangeNotifier {
   /// The levels held.
   final List<SegmentGrid?> _grids;
 
-  /// Levels on their way, or that failed to load (not tried again).
+  /// Levels on their way.
   final Map<int, Future<void>> _loads = {};
+  final RetryPause _retry = RetryPause();
   bool _disposed = false;
 
   /// Levels held (for tests).
@@ -209,27 +210,36 @@ class ProjectedOverlay extends ChangeNotifier {
   ];
 
   /// Loads what a view at [pxPerKm] draws, or first draws once zoomed in to
-  /// where the layer shows.
+  /// where the layer shows. A failure is logged, and tried again when the
+  /// layer is next drawn after a while.
   Future<void> prepare(double pxPerKm) =>
       _load(lodLevelFor(math.max(pxPerKm, style.minPxPerKm), tolerancesKm));
 
   Future<void> _load(int level) {
     if (_grids[level] != null) return Future.value();
-    return _loads[level] ??= _loadLevel(level).then((grid) {
-      _loads.remove(level);
-      if (_disposed) return;
-      _grids[level] = grid;
-      notifyListeners();
-    });
+    final loading = _loads[level];
+    if (loading != null) return loading;
+    if (_retry.isWaiting) return Future.value();
+    return _loads[level] = _loadLevel(level).then(
+      (grid) {
+        _loads.remove(level);
+        if (_disposed) return;
+        _grids[level] = grid;
+        notifyListeners();
+      },
+      onError: (Object error) {
+        _loads.remove(level);
+        _retry.failed();
+        debugPrint('map: ${style.asset} level $level: $error');
+      },
+    );
   }
 
   /// The level to draw where [wanted] is best: it, or until it has loaded
   /// the nearest coarser one, else the nearest finer. `null` without any.
   int? _levelFor(int wanted) {
     if (_grids[wanted] != null) return wanted;
-    _load(wanted).onError((Object error, _) {
-      debugPrint('map: ${style.asset} level $wanted: $error');
-    });
+    _load(wanted);
     for (var level = wanted + 1; level < _grids.length; level++) {
       if (_grids[level] != null) return level;
     }

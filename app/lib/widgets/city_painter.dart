@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../src/perf.dart';
 import '../src/rust/api/overlay.dart';
 import 'map_sources.dart';
 import 'overlay_painter.dart' show packCell;
@@ -166,13 +167,64 @@ class RectGrid {
 
 /// Cities projected around one radar site, plus their laid-out labels.
 ///
+/// Empty until [load]ed; listeners are told when the cities arrive.
+///
 /// Labels are laid out lazily, once per city, the first time it is visible;
 /// call [dispose] when the layer is replaced.
-class CityLayer {
-  CityLayer(this.style, this.cities);
+class CityLayer extends ChangeNotifier {
+  CityLayer(this.style, this._loadCities);
+
+  /// [style]'s cities, projected in Rust around the given site.
+  CityLayer.around(
+    CityStyle style, {
+    required double siteLat,
+    required double siteLon,
+    AssetBundle? bundle,
+  }) : this(style, () async {
+         final source = await MapSources.points(
+           style.shpAsset,
+           style.dbfAsset,
+           bundle: bundle,
+         );
+         return source.projectCities(siteLat: siteLat, siteLon: siteLon);
+       });
 
   final CityStyle style;
-  final List<CityPoint> cities;
+  final Future<List<CityPoint>> Function() _loadCities;
+
+  /// Largest first.
+  List<CityPoint> get cities => _cities ?? const [];
+  List<CityPoint>? _cities;
+
+  Future<void>? _loading;
+  final RetryPause _retry = RetryPause();
+  bool _disposed = false;
+
+  /// Loads the cities, unless they are here or on their way. A failure is
+  /// logged, and tried again when the layer is next painted after a while.
+  Future<void> load() {
+    if (_cities != null || _retry.isWaiting) return Future.value();
+    return _loading ??= Perf.span('map', 'city_layer', _loadCities).then(
+      (cities) {
+        _loading = null;
+        if (_disposed) return;
+        _cities = cities;
+        Perf.once('startup', 'map.first_cities');
+        notifyListeners();
+      },
+      onError: (Object error) {
+        _loading = null;
+        _retry.failed();
+        debugPrint('map: ${style.shpAsset}: $error');
+      },
+    );
+  }
+
+  /// Loads again after a failure.
+  void _retryIfFailed() {
+    if (_cities == null && _retry.hasFailed) load();
+  }
+
   final Map<int, TextPainter> _labels = {};
 
   TextPainter label(int index) => _labels.putIfAbsent(
@@ -184,29 +236,14 @@ class CityLayer {
     )..layout(),
   );
 
+  @override
   void dispose() {
+    _disposed = true;
     for (final painter in _labels.values) {
       painter.dispose();
     }
     _labels.clear();
-  }
-
-  static Future<CityLayer> load(
-    CityStyle style, {
-    required double siteLat,
-    required double siteLon,
-    AssetBundle? bundle,
-  }) async {
-    final source = await MapSources.points(
-      style.shpAsset,
-      style.dbfAsset,
-      bundle: bundle,
-    );
-    final cities = await source.projectCities(
-      siteLat: siteLat,
-      siteLon: siteLon,
-    );
-    return CityLayer(style, cities);
+    super.dispose();
   }
 }
 
@@ -220,7 +257,7 @@ class CityPainter extends CustomPainter {
     this.view,
     this.mapOffsetKm = Offset.zero,
     this.sites,
-  }) : super(repaint: view);
+  }) : super(repaint: Listenable.merge([view, layer]));
 
   final CityLayer layer;
   final double maxRangeKm;
@@ -237,6 +274,7 @@ class CityPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     paintCount++;
+    layer._retryIfFailed();
     final geometry = RadarGeometry.fromView(
       size,
       maxRangeKm,

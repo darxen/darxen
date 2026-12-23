@@ -512,6 +512,73 @@ void main() {
     expect(repaints, 2);
   });
 
+  test('a map loads its visible lines, then cities, then the rest', () async {
+    final asked = <String>[];
+    final gates = <String, Completer<void>>{};
+    Future<T> load<T>(String name, T value) {
+      asked.add(name);
+      return (gates[name] = Completer()).future.then((_) => value);
+    }
+
+    ProjectedOverlay lines(String name, {double minPxPerKm = 0}) =>
+        ProjectedOverlay(
+          OverlayStyle(
+            asset: name,
+            color: const Color(0xFFFFFFFF),
+            minPxPerKm: minPxPerKm,
+          ),
+          (_) => load(name, gridOf([0, 0, 1, 0])),
+        );
+    final cities = CityLayer(
+      standardCities,
+      () => load('cities', [city('Tampa', 1, 0, 0)]),
+    );
+    final site = SiteMapResource(30, -80, const [], null, [
+      lines('counties', minPxPerKm: 0.5),
+      lines('states'),
+    ], cities);
+    var told = 0;
+    cities.addListener(() => told++);
+
+    final done = site.prepare(0.2);
+    expect(asked, ['states']);
+    gates['states']!.complete();
+    await pumpEventQueue();
+    expect(asked, ['states', 'cities']);
+    expect(cities.cities, isEmpty);
+    gates['cities']!.complete();
+    await pumpEventQueue();
+    expect((told, cities.cities.length), (1, 1));
+    expect(asked, ['states', 'cities', 'counties']);
+    gates['counties']!.complete();
+    await done;
+    await site.prepare(0.2);
+    expect(asked, hasLength(3), reason: 'nothing is loaded twice');
+    site.dispose();
+  });
+
+  test('a layer that fails to load leaves the others', () async {
+    var tries = 0;
+    final broken = ProjectedOverlay(
+      const OverlayStyle(asset: 'x', color: Color(0xFFFFFFFF)),
+      (_) async {
+        tries++;
+        throw StateError('offline');
+      },
+    );
+    final cities = CityLayer(
+      standardCities,
+      () async => [city('Tampa', 1, 0, 0)],
+    );
+    final site = SiteMapResource(30, -80, const [], null, [broken], cities);
+    await site.prepare(1);
+    expect(cities.cities, hasLength(1));
+    const size = Size(400, 400);
+    expect(broken.segmentsFor(geometryAt(1), size), isEmpty);
+    expect(tries, 1, reason: 'not asked again by the next paint');
+    site.dispose();
+  });
+
   test('the last maps shown are kept for their sites', () {
     SiteMapResource map(double lat) =>
         SiteMapResource(lat, -80, const [], null, const [], null);
@@ -519,10 +586,9 @@ void main() {
         SiteMapRequest(lat, -80, overlays: const [], cities: null);
     final maps = [for (var lat = 30.0; lat < 33; lat++) map(lat)];
     maps.forEach(SiteMapResource.keep);
-    Future<SiteMapResource> take(double lat) =>
-        SiteMapResource.take(at(lat)).future;
-    expect(take(32), completion(same(maps[2])));
-    expect(take(31), completion(same(maps[1])));
+    SiteMapResource take(double lat) => SiteMapResource.take(at(lat));
+    expect(take(32), same(maps[2]));
+    expect(take(31), same(maps[1]));
     expect(SiteMapResource.isKept(at(30)), isFalse, reason: 'two at most');
     expect(SiteMapResource.isKept(at(31)), isFalse, reason: 'taken');
   });

@@ -115,9 +115,6 @@ class _RadarViewState extends State<RadarView> {
   String? _sweepPath;
   SiteMapResource? _site;
 
-  /// The map being loaded, shared by the loads that need it: a newer frame
-  /// from the same radar must not start its map over.
-  SiteMapLoad? _siteLoad;
   Object? _error;
   int _generation = 0;
 
@@ -174,67 +171,43 @@ class _RadarViewState extends State<RadarView> {
     return true;
   }
 
-  /// The scale the map will be drawn at, over a radar reaching [rangeKm].
-  double _pxPerKm(double rangeKm) {
-    final box = context.findRenderObject();
-    if (box is! RenderBox || !box.hasSize || box.size.isEmpty) {
-      return SiteMapRequest.likelyPxPerKm;
-    }
-    return SiteMapRequest._lastPxPerKm = RadarGeometry.fromView(
-      box.size,
-      widget.viewRangeKm ?? rangeKm,
-      widget.view?.value ?? Matrix4.identity(),
-    ).pxPerKm;
-  }
-
-  /// The map around (`lat`, `lon`) in the widget's styles, with what
-  /// [pxPerKm] draws: one of the last few shown, the one already
-  /// on its way ([_siteLoad], or [SiteMapResource.prefetch]ed), or a new one.
-  /// [_siteLoad] owns it until it is installed.
-  Future<SiteMapResource> _loadSite(double lat, double lon, double pxPerKm) {
-    final request = SiteMapRequest(
-      lat,
-      lon,
-      overlays: widget.overlays,
-      cities: widget.cities,
-      sites: widget.sites,
-      siteLookup: widget.siteLookup,
-      pxPerKm: pxPerKm,
-    );
-    final current = _siteLoad;
-    final SiteMapLoad load;
-    if (current != null && current.request.serves(request)) {
-      load = current;
-    } else {
-      current?.discard();
-      load = _siteLoad = SiteMapResource.take(request);
-      load.future.then<void>(
-        (_) {},
-        onError: (Object _) {
-          if (identical(_siteLoad, load)) _siteLoad = null; // may be retried
-        },
-      );
-    }
-    return load.future.then((site) async {
-      await site.prepare(pxPerKm);
-      return site;
-    });
-  }
+  SiteMapRequest _mapRequest(double lat, double lon) => SiteMapRequest(
+    lat,
+    lon,
+    overlays: widget.overlays,
+    cities: widget.cities,
+    sites: widget.sites,
+    siteLookup: widget.siteLookup,
+  );
 
   /// Puts [site] on screen in place of the last one (call in `setState`).
+  /// Its layers appear as they load.
   void _installSite(SiteMapResource site) {
-    _siteLoad = null;
     final last = _site;
+    if (identical(last, site)) return;
+    last?.cities?.removeListener(_onCities);
+    if (last != null) SiteMapResource.keep(last);
     _site = site;
-    if (last != null && !identical(last, site)) SiteMapResource.keep(last);
-    widget.onCities?.call(site.cities?.cities ?? const []);
-    // The layers a zoom will show, once nothing else is happening.
-    final pxPerKm = _pxPerKm(460);
-    SchedulerBinding.instance.scheduleTask(() {
-      if (mounted && identical(_site, site)) {
-        site.prepare(pxPerKm, hidden: true).ignore();
-      }
-    }, Priority.idle);
+    site.cities?.addListener(_onCities);
+    _onCities();
+    // Once the view is laid out around it.
+    SchedulerBinding.instance.addPostFrameCallback((_) => _prepareSite());
+  }
+
+  void _onCities() => widget.onCities?.call(_site?.cities?.cities ?? const []);
+
+  /// Loads what the map is missing, for the view as it is.
+  void _prepareSite() {
+    if (!mounted) return;
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize || box.size.isEmpty) return;
+    final pxPerKm = RadarGeometry.fromView(
+      box.size,
+      widget.viewRangeKm ?? _sweep?.frame.maxRangeKm ?? 460,
+      widget.view?.value ?? Matrix4.identity(),
+    ).pxPerKm;
+    if (widget.filePath != null) SiteMapResource.likelyPxPerKm = pxPerKm;
+    unawaited(_site?.prepare(pxPerKm));
   }
 
   /// Loads whatever the current widget needs that is not already loaded.
@@ -276,44 +249,23 @@ class _RadarViewState extends State<RadarView> {
           ? site
           : null;
 
-      // Texture upload and map projection run concurrently. If either fails,
-      // release whatever the other produced and surface the first error.
-      final RadarSweepResource? newSweep;
-      final SiteMapResource? newSite;
-      try {
-        (newSweep, newSite) = await (
-          reusedSweep == null && cachedSweep == null
-              ? RadarSweepResource.create(frame)
-              : Future<RadarSweepResource?>.value(cachedSweep),
-          reusedSite == null
-              ? _loadSite(
-                  frame.siteLat,
-                  frame.siteLon,
-                  _pxPerKm(frame.maxRangeKm),
-                )
-              : Future<SiteMapResource?>.value(),
-        ).wait;
-      } on ParallelWaitError<
-        (RadarSweepResource?, SiteMapResource?),
-        (AsyncError?, AsyncError?)
-      > catch (e) {
-        if (cachedSweep == null)
-          e.values.$1?.dispose(); // the cache owns its sweeps
-        final first = e.errors.$1 ?? e.errors.$2!;
-        Error.throwWithStackTrace(first.error, first.stackTrace);
-      }
-
+      final request = _mapRequest(frame.siteLat, frame.siteLon);
+      // The map loads while the texture uploads; neither waits for the other.
+      if (reusedSite == null) SiteMapResource.prefetch(request);
+      final newSweep = reusedSweep != null
+          ? null
+          : cachedSweep ?? await RadarSweepResource.create(frame);
       if (stale()) {
         if (cache == null) newSweep?.dispose();
         return;
       }
       if (cache == null) newSweep?.freeTexels();
       if (cachedSweep != null && !identical(cache!.ready(path), cachedSweep)) {
-        // Evicted while the map loaded: start over (it reloads on demand).
+        // Evicted in the meantime: start over (it reloads on demand).
         _load();
         return;
       }
-      Perf.instant('radar', 'view_ready', {'new_map': newSite != null});
+      Perf.instant('radar', 'view_ready', {'new_map': reusedSite == null});
       setState(() {
         if (newSweep != null) {
           if (cache == null) _sweep?.dispose();
@@ -321,7 +273,7 @@ class _RadarViewState extends State<RadarView> {
           _sweepPath = path;
           cache?.shown = path;
         }
-        if (newSite != null) _installSite(newSite);
+        _installSite(reusedSite ?? SiteMapResource.take(request));
         _error = null;
       });
       if (newSweep != null) widget.onFrame?.call(newSweep.frame);
@@ -350,10 +302,15 @@ class _RadarViewState extends State<RadarView> {
         ))
       return;
     try {
-      final loaded = await _loadSite(lat, lon, _pxPerKm(460));
+      // The viewport sets its opening zoom after its first layout. Drawn
+      // before that, the map would load layers which that zoom doesn't show.
+      final box = context.findRenderObject();
+      if (box is! RenderBox || !box.hasSize) {
+        await SchedulerBinding.instance.endOfFrame;
+      }
       if (!mounted || generation != _generation) return;
       setState(() {
-        _installSite(loaded);
+        _installSite(SiteMapResource.take(_mapRequest(lat, lon)));
         _error = null;
       });
     } catch (error) {
@@ -365,7 +322,6 @@ class _RadarViewState extends State<RadarView> {
   void dispose() {
     _generation++;
     if (widget.sweeps == null) _sweep?.dispose();
-    _siteLoad?.discard();
     _site?.dispose();
     super.dispose();
   }
@@ -554,30 +510,7 @@ class SiteMapRequest {
     required this.cities,
     this.sites,
     this.siteLookup = const FfiSiteLookup(),
-    double? pxPerKm,
-  }) : _pxPerKm = pxPerKm;
-
-  /// The scale a map was last loaded for, or to begin with the one that fits
-  /// a 460 km radar between the app's bars: a guess at the view to come, so
-  /// that the level of detail it draws is the one loaded.
-  static double get likelyPxPerKm {
-    final last = _lastPxPerKm;
-    if (last != null) return last;
-    final view = ui.PlatformDispatcher.instance.implicitView;
-    if (view == null || view.physicalSize.isEmpty) return 1;
-    final size = view.physicalSize / view.devicePixelRatio;
-    return math.max(100, math.min(size.width, size.height - _barsPx)) /
-        (2 * 460);
-  }
-
-  static double? _lastPxPerKm;
-
-  /// The toolbar and the loop controls, about.
-  static const _barsPx = 100;
-
-  /// The scale the map will first be drawn at.
-  double get pxPerKm => _pxPerKm ?? likelyPxPerKm;
-  final double? _pxPerKm;
+  });
 
   final double lat;
   final double lon;
@@ -585,41 +518,6 @@ class SiteMapRequest {
   final CityStyle? cities;
   final SiteStyle? sites;
   final SiteLookup siteLookup;
-
-  /// Whether the map this asks for also does for [other].
-  bool serves(SiteMapRequest other) =>
-      (lat - other.lat).abs() <= SiteMapResource.mapToleranceDeg &&
-      (lon - other.lon).abs() <= SiteMapResource.mapToleranceDeg &&
-      listEquals(overlays, other.overlays) &&
-      cities == other.cities &&
-      sites == other.sites &&
-      siteLookup == other.siteLookup;
-}
-
-/// A [SiteMapResource] on its way. Whoever holds this owns the result.
-class SiteMapLoad {
-  SiteMapLoad.start(this.request)
-    : future = SiteMapResource.loadAt(
-        request.lat,
-        request.lon,
-        overlays: request.overlays,
-        cities: request.cities,
-        sites: request.sites,
-        siteLookup: request.siteLookup,
-        pxPerKm: request.pxPerKm,
-      ) {
-    future.ignore(); // nobody may be waiting yet
-  }
-
-  /// A map already at hand.
-  SiteMapLoad.done(this.request, SiteMapResource site)
-    : future = SynchronousFuture(site);
-
-  final SiteMapRequest request;
-  final Future<SiteMapResource> future;
-
-  /// Frees the map once it arrives: nobody wants it.
-  void discard() => future.then((site) => site.dispose()).ignore();
 }
 
 /// Map layers projected around one radar site, independent of any sweep.
@@ -627,6 +525,9 @@ class SiteMapLoad {
 /// Kept across sweeps and products from the same site, whatever their range
 /// (the map covers the whole hemisphere), so loop playback and product
 /// switches do not re-project shapefiles or re-lay-out city labels.
+///
+/// The sites are there from the start; the lines and the cities load after
+/// ([prepare]), and each shows when it arrives.
 class SiteMapResource {
   SiteMapResource(
     this.siteLat,
@@ -648,36 +549,97 @@ class SiteMapResource {
   /// [prefetch] goes by, are within 0.0012° of the ones in the products.
   static const mapToleranceDeg = 2e-3;
 
-  static SiteMapLoad? _prefetched;
+  /// The map [request] asks for, its layers not loading yet.
+  SiteMapResource.around(SiteMapRequest request)
+    : this(
+        request.lat,
+        request.lon,
+        List.unmodifiable(request.overlays),
+        request.cities,
+        [
+          for (final style in request.overlays)
+            ProjectedOverlay.around(
+              style,
+              siteLat: request.lat,
+              siteLon: request.lon,
+            ),
+        ],
+        switch (request.cities) {
+          final style? => CityLayer.around(
+            style,
+            siteLat: request.lat,
+            siteLon: request.lon,
+          ),
+          null => null,
+        },
+        siteStyle: request.sites,
+        // Synchronous and cheap (a few hundred points).
+        sites: switch (request.sites) {
+          final style? => Perf.syncSpan(
+            'map',
+            'site_layer',
+            () => SiteLayer.load(
+              style,
+              siteLat: request.lat,
+              siteLon: request.lon,
+              lookup: request.siteLookup,
+            ),
+          ),
+          null => null,
+        },
+        siteLookup: request.siteLookup,
+      );
+
+  /// The scale a radar's map was last drawn at, or to begin with the one
+  /// that fits a 460 km radar between the app's bars: a guess at the view to
+  /// come, so that [prefetch] loads the level of detail it draws.
+  static double get likelyPxPerKm {
+    final last = _lastPxPerKm;
+    if (last != null) return last;
+    final view = ui.PlatformDispatcher.instance.implicitView;
+    if (view == null || view.physicalSize.isEmpty) return 1;
+    final size = view.physicalSize / view.devicePixelRatio;
+    return math.max(100, math.min(size.width, size.height - _barsPx)) /
+        (2 * 460);
+  }
+
+  static set likelyPxPerKm(double pxPerKm) => _lastPxPerKm = pxPerKm;
+  static double? _lastPxPerKm;
+
+  /// The toolbar and the loop controls, about.
+  static const _barsPx = 100;
+
+  static SiteMapResource? _prefetched;
 
   /// Starts loading the map around a radar about to be shown, before its
   /// first frame has arrived. The view that shows it picks it up; until then
   /// one map at most is held, the last asked for.
   static void prefetch(SiteMapRequest request) {
     final held = _prefetched;
-    if (held != null && held.request.serves(request)) return;
+    if (held != null && held._serves(request)) return;
     if (isKept(request)) return;
-    held?.discard();
-    final load = _prefetched = SiteMapLoad.start(request);
-    load.future.then<void>(
-      (_) {},
-      onError: (Object _) {
-        if (identical(_prefetched, load)) _prefetched = null;
-      },
-    );
+    held?.dispose();
+    _prefetched = null;
+    try {
+      _prefetched = SiteMapResource.around(request)
+        ..prepare(likelyPxPerKm).ignore();
+    } catch (error) {
+      // Only a head start: [take] tries again, and its caller reports it.
+      debugPrint('map: prefetch: $error');
+    }
   }
 
-  /// The map for [request]: a [keep]t one, the [prefetch]ed one, or one that
-  /// starts loading now. The caller owns it.
-  static SiteMapLoad take(SiteMapRequest request) {
+  /// The map for [request]: a [keep]t one, the [prefetch]ed one, or a new
+  /// one with nothing loaded yet. The caller owns it.
+  static SiteMapResource take(SiteMapRequest request) {
     final i = _kept.indexWhere((site) => site._serves(request));
-    if (i >= 0) return SiteMapLoad.done(request, _kept.removeAt(i));
+    if (i >= 0) return _kept.removeAt(i);
     final held = _prefetched;
-    if (held != null && held.request.serves(request)) {
+    if (held != null && held._serves(request)) {
       _prefetched = null;
       return held;
     }
-    return SiteMapLoad.start(request);
+    return SiteMapResource.around(request);
   }
 
   /// Maps no longer shown, the last one last.
@@ -713,12 +675,23 @@ class SiteMapResource {
         sites: request.sites,
       );
 
-  /// Loads the level of detail [pxPerKm] draws of each layer that shows at
-  /// that scale, or with [hidden] of the others: what each will show first.
-  Future<void> prepare(double pxPerKm, {bool hidden = false}) => Future.wait([
-    for (final overlay in overlays)
-      if (overlay.style.visibleAt(pxPerKm) != hidden) overlay.prepare(pxPerKm),
-  ]);
+  bool _disposed = false;
+
+  /// Loads what a view at [pxPerKm] draws and isn't here yet, what matters
+  /// most first: the lines that show at that scale, then the cities, then
+  /// the lines that will show once zoomed in.
+  Future<void> prepare(double pxPerKm) async {
+    Future<void> lines({required bool visible}) => Future.wait([
+      for (final overlay in overlays)
+        if (overlay.style.visibleAt(pxPerKm) == visible)
+          overlay.prepare(pxPerKm),
+    ]);
+    await lines(visible: true);
+    if (_disposed) return;
+    await cities?.load();
+    if (_disposed) return;
+    await lines(visible: false);
+  }
 
   /// Where this map's centre lies from a radar at (`lat`, `lon`), km east
   /// and north: see [RadarGeometry.shiftedKm].
@@ -769,78 +742,8 @@ class SiteMapResource {
       cities == cityStyle &&
       sites == siteStyle;
 
-  /// The map projected around (`siteLat`, `siteLon`), with the lines a view
-  /// at [pxPerKm] draws.
-  static Future<SiteMapResource> loadAt(
-    double siteLat,
-    double siteLon, {
-    required List<OverlayStyle> overlays,
-    required CityStyle? cities,
-    SiteStyle? sites,
-    SiteLookup siteLookup = const FfiSiteLookup(),
-    double pxPerKm = 1,
-  }) async {
-    final span = Perf.begin('map', 'site_map');
-    // Synchronous and cheap (a few hundred points), so it goes first: a
-    // failure here leaves nothing to release.
-    final siteLayer = sites == null
-        ? null
-        : Perf.syncSpan(
-            'map',
-            'site_layer',
-            () => SiteLayer.load(
-              sites,
-              siteLat: siteLat,
-              siteLon: siteLon,
-              lookup: siteLookup,
-            ),
-          );
-    final projected = [
-      for (final style in overlays)
-        ProjectedOverlay.around(style, siteLat: siteLat, siteLon: siteLon),
-    ];
-    try {
-      final (_, cityLayer) = await (
-        Future.wait([
-          for (final overlay in projected)
-            if (overlay.style.visibleAt(pxPerKm)) overlay.prepare(pxPerKm),
-        ]),
-        cities == null
-            ? Future<CityLayer?>.value()
-            : Perf.span(
-                'map',
-                'city_layer',
-                () =>
-                    CityLayer.load(cities, siteLat: siteLat, siteLon: siteLon),
-              ),
-      ).wait;
-      span.end();
-      return SiteMapResource(
-        siteLat,
-        siteLon,
-        List.unmodifiable(overlays),
-        cities,
-        projected,
-        cityLayer,
-        siteStyle: sites,
-        sites: siteLayer,
-        siteLookup: siteLookup,
-      );
-    } on ParallelWaitError<
-      (List<void>?, CityLayer?),
-      (AsyncError?, AsyncError?)
-    > catch (e) {
-      e.values.$2?.dispose();
-      for (final overlay in projected) {
-        overlay.dispose();
-      }
-      siteLayer?.dispose();
-      final first = e.errors.$1 ?? e.errors.$2!;
-      Error.throwWithStackTrace(first.error, first.stackTrace);
-    }
-  }
-
   void dispose() {
+    _disposed = true;
     for (final overlay in overlays) {
       overlay.dispose();
     }

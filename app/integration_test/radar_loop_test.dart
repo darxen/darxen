@@ -16,6 +16,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'map_waits.dart';
+
 /// Three distinct paths; every `mock://` path decodes to the mock sweep.
 final _frames = [
   for (var i = 0; i < 3; i++)
@@ -167,6 +169,7 @@ void main() {
         tester,
         () => has<CityPainter>() && has<OverlayPainter>() && has<SitePainter>(),
       );
+      await waitForMap(tester);
       await _waitUntil(
         tester,
         () => find.byType(RadarLegend).evaluate().isNotEmpty,

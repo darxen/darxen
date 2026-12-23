@@ -14,6 +14,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
+import 'map_waits.dart';
+
 import '../test/segment_grids.dart';
 
 const _p94Fixture = '../crates/darxen_core/tests/fixtures/p94r0-sample.sn';
@@ -303,6 +305,7 @@ void main() {
       ),
     );
     await _waitForRadar(tester);
+    await waitForMap(tester);
 
     final px = await _capture(tester, key, ui.ImageByteFormat.rawStraightRgba);
     var white = 0;
