@@ -1,5 +1,102 @@
 # Ready to implement
 
+## Storm reports
+
+**Goal.** Draw the NWS's Local Storm Reports (LSRs) over the radar: what spotters, emergency managers, weather stations and the public saw on the ground, such as wind damage, hail size, flooding and tornadoes. Radar and warnings say what's likely; a report says what happened. Each is an icon at its place, with the details on a tap or hover. A report shows in the loop from the time it happened. Example: Tallahassee's report of 2026-12-23, "Tstm Wnd Dmg, 1 W Enigma, 19:42Z: Berrien County EM reported a mobile home sliding off its blocks from wind", issued at 19:43Z.
+
+**Sources.** IEM first, `api.weather.gov` when IEM fails. Both parse to the same `StormReport`, so nothing after the parsers cares which one answered. Both send `Access-Control-Allow-Origin: *`, so the web app needs no proxy.
+
+1. **IEM:** `https://mesonet.agron.iastate.edu/geojson/lsr.geojson`
+   - **Query:** `sts=…Z&ets=…Z` (both filter on event time) plus `west`, `east`, `south`, `north`. Use a box around the radar, 6° of latitude and 8° of longitude each way, rounded outward to whole degrees. The box is documented but wasn't tried in planning; check it first. Nationwide, 9 hours was 725 reports and 350 KB, too much to poll on a phone.
+   - **Properties used:** `typetext`, `magnitude` (a string, may be empty), `unit`, `qualifier` (`M` measured, `E` estimated, `U` unknown, any case), `valid` (UTC), `lat`, `lon`, `city`, `county`, `state`, `source`, `remark`, `wfo`, `product_id` (its first 12 digits are the issue time, UTC).
+   - It also serves past events, so archive replays use it alone.
+2. **NWS API:** `https://api.weather.gov/products?type=LSR&start=…Z` lists bulletins by issue time, nationwide (3 hours was 141 bulletins, 55 KB). Then `/products/{id}` gives each one's `productText`.
+   - **Only nearby offices:** keep bulletins whose `issuingOffice` is within 700 km of the radar (13–22 offices at the sites checked). Reports lie up to about 390 km from their office, 99% within 245 km. Fetch at most 4 at a time, newest first.
+   - **An issued bulletin never changes,** so remember the ids already read and fetch only new ones.
+   - **Office positions:** a new `crates/darxen_core/data/forecast_offices.csv` (`issuingOffice`, lat, lon), from IEM's `geojson/network/WFO.geojson`. Most ids are `K` plus the three letters. The exceptions are `PAFC`, `PAFG`, `PAJK`, `PHFO`, `PGUM` and `TJSJ`; that file already lists them in the four-letter form.
+
+**When to fall back.**
+- Give an IEM request 10 seconds, then use the NWS in the same poll. During planning, IEM's requests first took 20 s and then stopped connecting for several minutes, from one machine; the cause isn't known. A stalled request must not hold up the layer.
+- After an IEM failure, stay on the NWS for 10 minutes before trying IEM again, so an outage doesn't cost 10 seconds on every poll.
+- If both fail, keep the reports already loaded and retry at the next poll. No error over the map.
+
+**The bulletin parser** (`parse_lsr_bulletin`). Plain fixed-width text, parsed by column, not by splitting on spaces. A prototype read all 81 reports in 45 bulletins. 73 were recent enough to be in IEM's data too, and every one matched it on time, type, position, place, county, state and source.
+- **Header:** the line `243 PM EST Wed Dec 23 2026` gives the time zone for every report in the bulletin. Map the abbreviation to a fixed offset: EST/EDT, CST/CDT, MST/MDT, PST/PDT, AKST/AKDT, HST, AST, ChST (UTC+10) and SST (UTC−11), any case. Reject a bulletin with an unknown zone: a wrong time is worse than no report.
+- **Reports** start at a line matching `^\d{4} [AP]M ` (`0242 PM`). Header times have no leading zero, so also require `AM`/`PM` at column 5, a position at column 53, and a date on the next line.
+
+  | Line | Columns (from 0) | Field |
+  |---|---|---|
+  | 1 | 0–11 | local time |
+  | 1 | 12–28 | event |
+  | 1 | 29–52 | place |
+  | 1 | 53– | `31.41N 83.35W` |
+  | 2 | 0–11 | date, `MM/DD/YYYY` |
+  | 2 | 12–28 | magnitude, `M0.70 inch`: qualifier, value, unit |
+  | 2 | 29–47 | county |
+  | 2 | 48–49 | state |
+  | 2 | 53– | source |
+
+- **Remarks** are the indented lines up to the next report, with line breaks joined by spaces. Stop at `&&`.
+- "Corrected" and "…Summary" bulletins have the same layout.
+
+**Merging.** Corrections and end-of-day summaries repeat reports: 73 sets of repeats in one day of IEM data. Two reports are the same when their kind, time and position (to 0.01°) match. Keep the one issued last. Leave the source feed and office out of the key, so a report read from both feeds appears once.
+
+**Kinds.** Match the event name, ignoring case. Don't use IEM's one-letter `type`: `V` is an avalanche and `v` a coastal flood, and the NWS text has no such letter.
+
+| Group | Event names | Shown at first | Stays for |
+|---|---|---|---|
+| Tornado | Tornado, Funnel Cloud, Waterspout | yes | 2 h |
+| Wind | Tstm Wnd Dmg, Tstm Wnd Gst, Marine Tstm Wind | yes | 2 h |
+| Hail | Hail, Marine Hail | yes | 2 h |
+| Flood | Flash Flood, Flood, Coastal Flood, Storm Surge, Debris Flow | yes | 2 h |
+| Winter | Snow, Heavy Snow, Sleet, Freezing Rain, Ice Storm, Blizzard | no | 12 h |
+| Other | everything else: Rain, Lightning, Non-Tstm Wnd Gst/Dmg, High Sust Winds, Dust Storm, Tropical Storm, Hurricane, names not listed | no | 2 h |
+
+Winter is off because it swamps the map: 683 of 1,024 reports nationwide on the day checked. An unknown name is kept in Other with its own text, never dropped.
+
+**Time.** A frame at scan time `t` shows the reports with `t − stay ≤ event time ≤ t`. Reports often arrive late (that day around Tallahassee: from a minute to over an hour), so a new one also appears in older frames, at the time it happened. That's intended. The details give both times.
+
+**Core** (`crates/darxen_core/src/storm_reports.rs`, modelled on `warnings.rs`):
+- `StormReport { kind: ReportKind, event_name, magnitude: Option<Magnitude>, at: DateTime<Utc>, issued: DateTime<Utc>, location: LatLon, place, county, state, source, remark, office }`. `Magnitude { value, unit: MagnitudeUnit, basis: Measured | Estimated | Unknown }`.
+- `ReportKind`, with `group() -> ReportGroup`; the group has the colour, stay and severity order.
+- `parse_iem_reports(json)`, `parse_lsr_bulletin(text, issued)`, `parse_nws_product_list(json)`, and the URL builders.
+- `ReportTimeline`: `extend` (merging as above), `active_at(t, groups)`, `prune_before(t)`.
+
+**Bridge** (`app/rust/src/api/storm_reports.rs`): an opaque `StormReportSet`, like `WarningSet`. It ingests either feed, returns the bulletin ids still to fetch near a site, gives the shapes at a time around a site (position in km, group, colour, magnitude label), and hit-tests.
+
+**App.**
+- **`app/lib/src/storm_report_feed.dart`:** a `StormReportFeed` and `StormReportLayer`, following `WarningFeed` and `WarningLayer`: `cover` with the loop's span, polling only in the foreground, a `revision`, an inherited scope, and an IEM-only mode for replays.
+  - Start the query at the oldest frame minus the longest stay among the groups switched on, so 2 hours unless Winter is on. Switching Winter on fetches further back.
+  - Poll every 2 minutes, asking again for the whole span, since late reports carry old event times. Skip fetching while the layer is off.
+  - A change of radar starts a new query and drops an answer still on its way for the old one.
+- **Drawing** (`app/lib/widgets/storm_report_painter.dart`), above the storm cells: a filled rounded square, 18 px at any zoom, with the group's colour, a dark casing and a simple white glyph. The square keeps reports apart from the storm markers, whose hail is a triangle and rotation a circle. Glyphs are drawn as paths, not font characters. Overlapping reports draw the most severe group on top.
+  - Once zoomed in enough for city labels, print the magnitude beside hail and wind gusts (`1.00"`, `62 mph`).
+- **Details:** hovering shows a tooltip on desktop and web; a tap or click opens a sheet like the warnings' one. Both have the event with magnitude and "measured" or "estimated", when it happened and when it was reported (in the overlay's time zone), the place, county and state, the source, and the remark in full. The sheet also says "Preliminary report, NWS Tallahassee". Several reports under one tap are listed in one sheet, newest first.
+- **Tap order:** radar site, then whichever of report or storm marker is nearer the tap (a tie goes to the report), then warning. In `_onTapUp` (`radar_viewport.dart`), and enable taps when only this layer is shown.
+- **Switches:** a "Storm reports (R)" menu in the product toolbar, like `StormLayersMenu`: the whole layer, then the six groups. It can't live inside `StormLayersMenu`, which is hidden at TDWRs. `R` toggles the layer, and it's unused today. The layer starts on. Save it in `app_prefs.dart` as `v1.stormReports` and `v1.stormReportGroups`.
+- **Not in this item:** the car, which shows no warnings either; the 3D view; notifications.
+
+**CLI.** `darxen-render --storm-reports FILE` (IEM GeoJSON) and `--live-storm-reports`, drawn like the app's. `--live-storm-reports` with an archived loop asks IEM for that loop's times.
+
+**Privacy policy.** Update `web/site/public/privacy.html` and `docs/store/privacy-policy.md` together, with a new date, and deploy before the release:
+- IEM: "some past warnings" becomes storm reports and some past warnings.
+- NWS API: add storm reports.
+- Say that the storm report request names the area around the radar on screen, not the device's location.
+
+Also credit IEM for the reports where the app lists its data sources (`app/lib/src/licenses.dart`).
+
+**Tests.**
+- **Parser:** real bulletins as fixtures: one report (LSRTAE 2026-12-23 19:43Z, the Enigma one), several with and without remarks, a Summary, a Corrected, one from Alaska (AKST) and one from San Juan (AST). Check the UTC times, including a local date that's the next day in UTC. An unknown zone is rejected; a truncated bulletin gives its complete reports and doesn't panic.
+- **Both feeds agree:** the Enigma report from IEM's JSON and from the bulletin are equal in every shared field, and merge to one.
+- **Timeline:** repeats keep the last issued; a report appears at its event time and leaves after its stay; a late one shows in older frames; Winter stays 12 hours.
+- **Feed** (fake HTTP client): an IEM error and an IEM timeout both use the NWS in the same poll; IEM is retried after 10 minutes, not sooner; known bulletins aren't fetched again; distant offices aren't fetched; no polling in the background or while switched off; a replay never asks the NWS.
+- **Widgets:** `R` and the menu, saved groups, the tap order, a sheet with two reports, the tooltip.
+
+**Verification.**
+- Replay Hurricane Ian at KTBW: 2022-09-28 15:00Z to 24:00Z has 115 reports nationwide, 33 from Tampa Bay. Many are of type "Hurricane" or "Tropical Storm", so switch Other on.
+- Live, on a day with severe weather: compare the reports around one radar with IEM's own map. Then block `mesonet.agron.iastate.edu` and check the same reports come from the NWS.
+- Run the web build against both feeds.
+
 # Planning
 
 ## Known issues
@@ -7,7 +104,7 @@
 Misc:
  * loading darxen.org for the first time shows a confusing blank screen before the map loads
  * site names (and other map labels) can render under the product selector toolbar when they're near the top of the map view. Treat the toolbar (and the other overlay corners) as keep-out regions in label placement, or inset the label area.
- * 
+ * internet connectivity dropping during a fetch can result in much older cached data being displayed, even when newer data is available.  when connectivity returns, reflectivity and velocity lose time synchronization when switching between them.
  * a tapped mesocyclone can show nothing useful: seen at KEVX (2026-12-14 21:39Z), a sheet titled "Mesocyclone" whose one line is also just "Mesocyclone".
    - **Cause.** The 141 MD product labels a circulation with its ID only when its strength rank is at least 5: the RPG's display filter (ICD: "Minimum Display Filter Strength Rank", default 5). At 21:45Z, the 6 labelled circulations were exactly the ones ranked 5–7; the 5 ranked 4 had no label. `md_circulations` (`crates/darxen_core/src/storms.rs`) only takes an ID from the text right after a feature, and `md_rows` joins a circulation to its table row by that ID. So a weak circulation loses its rank and storm: it lands in the nearest cell if there's one, and otherwise becomes a "lone" mesocyclone that `mesoFact` (`app/lib/widgets/storm_details.dart`) can't describe. The table itself lists **every** circulation, with its `AZRAN` and `STM ID`.
    - **What the table offers.** The MD table names a storm (`STM ID`) for every circulation, ranked 4 and below included, and gives each one's `AZRAN`. Checked on two KEVX volumes (21:45Z and 21:51Z) by placing each row at its `AZRAN`: every drawn circulation had a row at its position. So the table is enough to link every circulation to its storm and its facts, with or without a label.
