@@ -545,6 +545,7 @@ impl Http {
             if attempt > 0 {
                 thread::sleep(Duration::from_secs(1 << (attempt - 1)));
             }
+            let _span = darxen_perf::span("net", "GET").with("via", "archive").with("url", url).with("attempt", attempt);
             match self.agent.get(url).call() {
                 Ok(response) => match response.status().as_u16() {
                     200 | 206 => return Ok(Got::Ok(response)),

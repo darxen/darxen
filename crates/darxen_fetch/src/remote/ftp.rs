@@ -92,6 +92,7 @@ impl FtpRemote {
     /// `LIST` of an absolute server directory, as raw lines, e.g. the
     /// `SI.*` site directories under a product directory.
     pub fn list_dir(&self, dir: &str) -> Result<Vec<String>, FetchError> {
+        let _span = darxen_perf::span("net", "LIST").with("via", "ftp").with("url", dir);
         self.lock().transfer("LIST", |stream| stream.list(Some(dir)))
     }
 
@@ -233,12 +234,14 @@ enum Failure {
 impl RadarRemote for FtpRemote {
     fn list(&mut self, source: &SourceId, now: DateTime<Utc>) -> Result<RingListing, FetchError> {
         let dir = source.remote_dir();
+        let _span = darxen_perf::span("net", "LIST").with("via", "ftp").with("url", &dir);
         let lines = self.lock().transfer("LIST", |stream| stream.list(Some(&dir)))?;
         Ok(RingListing::from_ftp_lines(&lines, now))
     }
 
     fn retrieve(&mut self, source: &SourceId, seq: u16) -> Result<Vec<u8>, FetchError> {
         let path = format!("{}{}", source.remote_dir(), seq_file_name(seq));
+        let mut span = darxen_perf::span("net", "RETR").with("via", "ftp").with("url", &path);
         let bytes = self
             .lock()
             .transfer("RETR", |stream| {
@@ -255,6 +258,7 @@ impl RadarRemote for FtpRemote {
         if bytes.len() as u64 > MAX_FILE_BYTES {
             return Err(FetchError::Remote { op: "RETR", message: format!("{path} is over {MAX_FILE_BYTES} bytes") });
         }
+        span.arg("bytes", bytes.len());
         Ok(bytes)
     }
 

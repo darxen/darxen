@@ -102,6 +102,7 @@ pub struct StormSceneDto {
 /// one volume, told apart by their product codes) into one scene.
 /// Unreadable files are skipped; it fails only when none can be read.
 pub fn parse_storm_scene(paths: Vec<String>) -> Result<StormSceneDto, String> {
+    let _span = darxen_perf::span("storm", "parse_storm_scene").with("files", paths.len());
     let mut products: [Option<radar::Level3Product>; 4] = Default::default();
     let mut errors = Vec::new();
     for path in &paths {

@@ -203,6 +203,7 @@ impl VolumeGridHandle {
 
 /// Decodes a Level II volume and resamples its reflectivity.
 pub fn build_volume(bytes: Vec<u8>) -> Result<BuiltVolume, String> {
+    let _span = darxen_perf::span("volume", "build_volume").with("bytes", bytes.len());
     let volume = level2::decode(&bytes).map_err(|e| e.to_string())?;
     drop(bytes);
     let grid = VolumeGrid::from_volume(&volume);

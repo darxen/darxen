@@ -293,9 +293,11 @@ impl RadarMonitor {
         });
         let mut schedule = config.schedule;
         schedule.min_recheck_interval = schedule.min_recheck_interval.max(cache.config().min_recheck_interval);
+        // The source in the name tells the watches apart in a profile.
+        let name = format!("darxen-monitor {source}");
         let worker = Worker { cache, source, schedule, shared: Arc::clone(&shared), on_update, via: None };
         let thread = thread::Builder::new()
-            .name("darxen-monitor".to_owned())
+            .name(name)
             .spawn(move || worker.run())
             .expect("spawning the monitor thread");
         RadarMonitor { shared, thread: Some(thread) }
@@ -404,9 +406,13 @@ where
             // own files whether the window is complete, so list.
             let relist = state.backfill || frame_count > synced_count;
             synced_count = frame_count;
+            let mut span = darxen_perf::span("fetch", "monitor.poll").with("source", &self.source).with("relist", relist);
             let Some((update, next_state)) = self.poll(now, frame_count, relist, state) else {
                 return;
             };
+            span.arg("new_frames", update.new_frames);
+            span.arg("next_check_s", (update.next_check - now).num_seconds());
+            drop(span);
             state = next_state;
             state.resumed &= state.consecutive_errors > 0;
             let delay = (update.next_check - now).to_std().unwrap_or_default();
@@ -428,6 +434,7 @@ where
     /// The first update: whatever is cached, without touching the network.
     fn emit_cached(&mut self) -> ControlFlow<()> {
         let frame_count = self.shared.control().frame_count;
+        let _span = darxen_perf::span("fetch", "monitor.emit_cached").with("source", &self.source);
         let (frames, errors, error_kind) = match self.cache.cached_frames(&self.source) {
             Ok(frames) => (newest(frames, frame_count), Vec::new(), None),
             Err(e) => (Vec::new(), vec![e.to_string()], Some(e.kind())),

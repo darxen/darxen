@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import '../src/clock.dart';
+import '../src/perf.dart';
 import '../src/rust/api/live.dart';
 
 import '../src/rust/api/annotation.dart';
@@ -58,7 +59,12 @@ class FfiProductCatalog implements ProductCatalog {
   @override
   List<ProductChoiceInfo> availableProducts(String icao) {
     try {
-      return availableProductsFor(icao);
+      return Perf.syncSpan(
+        'catalog',
+        'available_products',
+        () => availableProductsFor(icao),
+        {'site': icao},
+      );
     } catch (_) {
       return const [];
     }
@@ -555,6 +561,7 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
   /// Turns HD on or off, switching the product shown to match. Back within
   /// [warmFor] is instant (the other resolution stays warm).
   void setHd(bool on) {
+    Perf.instant('ui', 'set_hd', {'on': on});
     if (on == _hd) return;
     _hd = on;
     _resetHdFallback();
@@ -577,6 +584,7 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
       : null;
 
   void setSmooth(bool on) {
+    Perf.instant('ui', 'set_smooth', {'on': on});
     if (on == _smooth) return;
     _smooth = on;
     notifyListeners();
@@ -698,6 +706,7 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
   /// variant; coming back from a grid restores the last elevation shown.
   /// Does nothing for a family the site does not offer.
   void selectProduct(Family family, {String? tiltId}) {
+    Perf.instant('ui', 'select_product', {'family': family.name});
     final site = selectedSite;
     final tilts = tiltsOf(family);
     if (site == null || tilts.isEmpty) return;
@@ -764,6 +773,7 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
   /// Back to the product shown before this one at this site (family, tilt
   /// and resolution), like a TV's "last channel".
   void previousProduct() {
+    Perf.instant('ui', 'previous_product');
     final uri = _previousUri;
     final site = activeSite;
     if (uri == null || site == null) return;
@@ -870,6 +880,7 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
 
   @override
   void selectSite(String icao) {
+    Perf.instant('ui', 'select_site', {'site': icao});
     final site = icao.trim().toUpperCase();
     if (site == _pendingSite && !_pendingIsProduct) return;
     if (site == activeSite && _active != null) {
@@ -971,6 +982,7 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
   /// any warm one) after a site switch. Its last sweep stays on screen
   /// until the new one is decoded.
   void _replaceActive(LiveRadarController next, String uri) {
+    Perf.instant('ui', 'source_active', {'uri': uri});
     final old = _active;
     final oldUri = _activeUri;
     final sameSite = _siteOf(uri) == _siteOf(oldUri);

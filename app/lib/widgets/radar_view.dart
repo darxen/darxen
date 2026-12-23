@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import '../src/perf.dart';
 import '../src/rust/api/live.dart' show LiveErrorKind;
 import '../src/rust/api/overlay.dart' show CityPoint;
 import '../src/rust/api/radar.dart';
@@ -191,7 +192,12 @@ class _RadarViewState extends State<RadarView> {
       final frame =
           reusedSweep?.frame ??
           cachedSweep?.frame ??
-          await parseRadarFile(path: path);
+          await Perf.span<RadarFrame>(
+            'decode',
+            'ffi',
+            () => parseRadarFile(path: path),
+            {'path': path},
+          );
       // Bail before any GPU upload or map projection for a superseded load.
       if (stale()) return;
 
@@ -248,6 +254,7 @@ class _RadarViewState extends State<RadarView> {
         _load();
         return;
       }
+      Perf.instant('radar', 'view_ready', {'new_map': newSite != null});
       setState(() {
         if (newSweep != null) {
           if (cache == null) _sweep?.dispose();
@@ -567,15 +574,20 @@ class SiteMapResource {
     SiteStyle? sites,
     SiteLookup siteLookup = const FfiSiteLookup(),
   }) async {
+    final span = Perf.begin('map', 'site_map');
     // Synchronous and cheap (a few hundred points), so it goes first: a
     // failure here leaves nothing to release.
     final siteLayer = sites == null
         ? null
-        : SiteLayer.load(
-            sites,
-            siteLat: siteLat,
-            siteLon: siteLon,
-            lookup: siteLookup,
+        : Perf.syncSpan(
+            'map',
+            'site_layer',
+            () => SiteLayer.load(
+              sites,
+              siteLat: siteLat,
+              siteLon: siteLon,
+              lookup: siteLookup,
+            ),
           );
     try {
       final (projected, cityLayer) = await (
@@ -585,8 +597,14 @@ class SiteMapResource {
         ]),
         cities == null
             ? Future<CityLayer?>.value()
-            : CityLayer.load(cities, siteLat: siteLat, siteLon: siteLon),
+            : Perf.span(
+                'map',
+                'city_layer',
+                () =>
+                    CityLayer.load(cities, siteLat: siteLat, siteLon: siteLon),
+              ),
       ).wait;
+      span.end();
       return SiteMapResource(
         siteLat,
         siteLon,
@@ -688,6 +706,9 @@ class RadarSweepResource {
   /// Uploads [frame]'s textures and binds a new shader instance. On failure,
   /// everything created so far is released before the error propagates.
   static Future<RadarSweepResource> create(RadarFrame frame) async {
+    final span = Perf.begin('gpu', 'upload', {
+      'texture': '${frame.textureWidth}x${frame.textureHeight}',
+    });
     final program = await _program;
     final (
       radialImage,
@@ -712,6 +733,8 @@ class RadarSweepResource {
     ui.FragmentShader? shader;
     try {
       shader = program.fragmentShader();
+      span.end();
+      Perf.once('startup', 'radar.first_uploaded');
       return RadarSweepResource._(
         frame,
         shader,
@@ -813,6 +836,7 @@ class RadarPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     paintCount++;
+    if (Perf.enabled) _notePaint();
     final matrix = view?.value ?? Matrix4.identity();
     final geometry = RadarGeometry.fromView(size, viewRangeKm, matrix);
     // Zoomed out, most of the canvas is beyond range: don't shade it.
@@ -825,6 +849,20 @@ class RadarPainter extends CustomPainter {
     if (area.width <= 0 || area.height <= 0) return;
     sweep.bindGeometry(geometry, smooth: smooth);
     canvas.drawRect(area, Paint()..shader = sweep.shader);
+  }
+
+  static int? _lastPainted;
+
+  /// Marks the first paint of each new sweep (and of any sweep at all).
+  void _notePaint() {
+    final id = identityHashCode(sweep);
+    if (id == _lastPainted) return;
+    _lastPainted = id;
+    Perf.once('startup', 'radar.first_paint');
+    Perf.instant('radar', 'paint_new_sweep', {
+      'product': sweep.frame.info.productCode,
+      'scan': sweep.frame.info.volumeScanEpoch,
+    });
   }
 
   @override

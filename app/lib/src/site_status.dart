@@ -6,6 +6,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show PlatformInt64Util;
 import 'package:http/http.dart' as http;
 
+import 'perf.dart';
+
 import '../widgets/site_layer.dart' show SiteNotices;
 import 'clock.dart';
 import 'rust/api/status.dart' as rust;
@@ -47,7 +49,7 @@ class NativeSiteStatusApi implements SiteStatusApi {
 /// the `api::status` helpers, as `WebLiveWatch` reads radar rings.
 class WebSiteStatusApi implements SiteStatusApi {
   WebSiteStatusApi({http.Client? client, String? base})
-    : _client = client ?? http.Client(),
+    : _client = client ?? Perf.httpClient(),
       _base = base ?? defaultHttpsBase();
 
   final http.Client _client;

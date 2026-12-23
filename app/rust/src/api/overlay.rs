@@ -39,6 +39,7 @@ impl ShapefileSource {
     /// Parses a `.shp` file as a line/polygon layer or, when `dbf_bytes` is
     /// given, as a city point layer with its attribute table.
     pub fn new(shp_bytes: Vec<u8>, dbf_bytes: Option<Vec<u8>>) -> Result<ShapefileSource, String> {
+        let _span = darxen_perf::span("map", "parse_shapefile").with("bytes", shp_bytes.len()).with("cities", dbf_bytes.is_some());
         let layer = match dbf_bytes {
             None => ParsedSource::Lines(ParsedLayer::parse_bytes(&shp_bytes).map_err(|e| e.to_string())?),
             Some(dbf) => {
@@ -64,8 +65,11 @@ impl ShapefileSource {
         let ParsedSource::Lines(layer) = &self.layer else {
             return Err("this source is a city point layer, not lines".into());
         };
+        let mut span = darxen_perf::span("map", "project_lines_lod");
         let projection = hemisphere(LatLon::new(site_lat, site_lon))?;
-        Ok(layer.project_lod(&projection, &tolerances_km).into_iter().map(|l| l.coords).collect())
+        let levels: Vec<Vec<f32>> = layer.project_lod(&projection, &tolerances_km).into_iter().map(|l| l.coords).collect();
+        span.arg("floats", levels.iter().map(Vec::len).sum::<usize>());
+        Ok(levels)
     }
 
     /// Projects the cities around a radar site, largest population first.
@@ -73,6 +77,7 @@ impl ShapefileSource {
         let ParsedSource::Cities(cities) = &self.layer else {
             return Err("this source has no .dbf attribute table".into());
         };
+        let _span = darxen_perf::span("map", "project_cities");
         let projection = hemisphere(LatLon::new(site_lat, site_lon))?;
         Ok(overlay::project_cities(cities, &projection).into_iter().map(CityPoint::from).collect())
     }

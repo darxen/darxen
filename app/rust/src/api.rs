@@ -2,6 +2,7 @@ pub mod animation;
 pub mod annotation;
 pub mod live;
 pub mod overlay;
+pub mod perf;
 pub mod products;
 pub mod radar;
 pub mod replay;

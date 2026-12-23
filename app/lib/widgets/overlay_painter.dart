@@ -1,3 +1,5 @@
+import '../src/perf.dart';
+
 import 'dart:collection';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -287,12 +289,23 @@ class ProjectedOverlay {
     AssetBundle? bundle,
   }) async {
     final source = await MapSources.lines(style.asset, bundle: bundle);
-    final levels = await source.projectLinesLod(
-      siteLat: siteLat,
-      siteLon: siteLon,
-      tolerancesKm: lodTolerancesKm,
+    final levels = await Perf.span(
+      'map',
+      'project_ffi',
+      () => source.projectLinesLod(
+        siteLat: siteLat,
+        siteLon: siteLon,
+        tolerancesKm: lodTolerancesKm,
+      ),
+      {'asset': style.asset},
     );
-    return ProjectedOverlay.levels(style, levels, lodTolerancesKm);
+    Perf.once('startup', 'map.first_overlay_projected');
+    return Perf.syncSpan(
+      'map',
+      'overlay_index',
+      () => ProjectedOverlay.levels(style, levels, lodTolerancesKm),
+      {'asset': style.asset},
+    );
   }
 }
 

@@ -37,6 +37,7 @@ pub fn fetch_warning_history(start: DateTime<Utc>, end: DateTime<Utc>) -> Result
     for _ in 0..MAX_PAGES {
         let Some(page) = url.take() else { break };
         let failed = |message: String| FetchError::Remote { op: "GET", message: format!("{page}: {message}") };
+        let _span = darxen_perf::span("net", "GET").with("via", "nws-api").with("url", &page);
         let mut response =
             agent.get(&page).header("Accept", "application/geo+json").call().map_err(|e| failed(e.to_string()))?;
         let status = response.status().as_u16();
@@ -64,6 +65,7 @@ pub fn fetch_iem_warnings(times: &[DateTime<Utc>]) -> Result<Vec<Warning>, Fetch
     for &t in times {
         let url = warnings::iem_sbw_url(t);
         let failed = |message: String| FetchError::Remote { op: "GET", message: format!("{url}: {message}") };
+        let _span = darxen_perf::span("net", "GET").with("via", "iem").with("url", &url);
         let mut response = agent.get(&url).call().map_err(|e| failed(e.to_string()))?;
         let status = response.status().as_u16();
         if status != 200 {

@@ -180,6 +180,7 @@ pub fn set_radar_cache_dir(path: String) -> Result<(), String> {
 ///   once a minute per product, and when it is unreachable the newest cached
 ///   scan is used.
 pub fn parse_radar_file(path: String) -> Result<RadarFrame, String> {
+    let _span = darxen_perf::span("decode", "parse_radar_file").with("path", &path);
     if path.starts_with(MOCK_PATH_PREFIX) {
         return Ok(mock_radar_frame());
     }
@@ -196,7 +197,10 @@ pub(crate) fn read_frame_bytes(path: &str) -> Result<Vec<u8>, String> {
         return web_frames(|frames| frames.get(path).map(|b| b.to_vec()))
             .ok_or_else(|| format!("{path}: not in the web cache (evicted?)"));
     }
-    std::fs::read(path).map_err(|e| format!("reading {path}: {e}"))
+    let mut span = darxen_perf::span("decode", "read");
+    let bytes = std::fs::read(path).map_err(|e| format!("reading {path}: {e}"))?;
+    span.arg("bytes", bytes.len());
+    Ok(bytes)
 }
 
 /// Decodes an in-memory Level III file into a [`RadarFrame`].
@@ -204,9 +208,18 @@ pub(crate) fn read_frame_bytes(path: &str) -> Result<Vec<u8>, String> {
 /// For platforms without a file system path to hand (web, Android content
 /// URIs, network downloads); [`parse_radar_file`] reads the file and calls this.
 pub fn parse_radar_bytes(bytes: Vec<u8>) -> Result<RadarFrame, String> {
+    let mut span = darxen_perf::span("decode", "parse").with("bytes", bytes.len());
     let product = radar::parse(&bytes).map_err(|e| format!("decoding: {e}"))?;
-    let raster = RadarRaster::from_product(&product).map_err(|e| e.to_string())?;
-    Ok(RadarFrame::from(raster))
+    span.arg("product", product.description.product_code);
+    drop(span);
+    let raster = {
+        let _span = darxen_perf::span("decode", "raster");
+        RadarRaster::from_product(&product).map_err(|e| e.to_string())?
+    };
+    let mut span = darxen_perf::span("decode", "texels");
+    let frame = RadarFrame::from(raster);
+    span.arg("texture", format_args!("{}x{}", frame.texture_width, frame.texture_height));
+    Ok(frame)
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -217,7 +230,10 @@ fn load_live(_uri: &str) -> Result<RadarFrame, String> {
 #[cfg(not(target_arch = "wasm32"))]
 fn load_live(uri: &str) -> Result<RadarFrame, String> {
     let source = SourceId::parse_live_uri(uri).map_err(|e| e.to_string())?;
-    let frame = live_cache().fetch_latest(&source).map_err(|e| e.to_string())?;
+    let frame = {
+        let _span = darxen_perf::span("fetch", "fetch_latest").with("source", &source);
+        live_cache().fetch_latest(&source).map_err(|e| e.to_string())?
+    };
     parse_radar_bytes(frame.read().map_err(|e| e.to_string())?)
 }
 

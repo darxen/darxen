@@ -17,6 +17,7 @@ This Cargo workspace (`resolver = "3"`, Rust 2024 edition for core crates) conta
   * *NWS server constraints*: Minimize `LIST`/`ls` calls, max 20 concurrent sessions, drop idle sessions before 5 minutes, provide a valid contact email as anonymous FTP password.
 * **`crates/darxen_render`**: Headless `wgpu` renderer (`radar.wgsl`, `lines.wgsl`) for rendering NEXRAD sweeps and map overlays to PNG (`darxen-render` CLI binary in `src/bin/darxen-render.rs`), with annotations drawn on the CPU by `annotate` (`ab_glyph`, using the app's bundled `app/assets/fonts/NotoSansMono-Regular.ttf`; keep its layout constants in sync with `app/lib/widgets/radar_info_overlay.dart`), and animated GIF export by `animation` (`render_animation`, `GifEncoder`).
 * **`crates/darxen_mapprep`**: Tooling to preprocess Census/NWS shapefiles into optimized `.dxm` map overlay assets (invoked via `tools/prepare-map-assets.sh`).
+* **`crates/darxen_perf`**: Profiling spans, instants and counters (`darxen_perf::span(cat, name)`), used by the fetch, render and bridge crates. Off by default (one atomic load per hook); its Dart counterpart is `Perf` in `app/lib/src/perf.dart`, and both write to one trace. See *Performance Work*.
 * **`app/` & `app/rust` (`darxen_bridge`)**: Flutter desktop/mobile UI (`app/lib/`) bridged to Rust via `flutter_rust_bridge` v2 (`app/rust/src/api/`). Note: `darxen_core` and `darxen_bridge` compile with `opt-level = 3` even in dev profiles because FFI buffer decoding and projection loops are hot.
 
 ## Code Style & API Design
@@ -33,6 +34,14 @@ This Cargo workspace (`resolver = "3"`, Rust 2024 edition for core crates) conta
 * **Typed config over string maps**: Prefer immutable typed config/state classes (`@immutable`) over untyped `Map<String, dynamic>` bags, except right at platform-channel boundaries.
 * **Platform profiles, not scattered platform checks**: Express UI variations (like the compact car HUD) as typed configuration options with platform-specific default profiles rather than `if (isCar)` / `if (kIsWeb)` branches inside shared widgets.
 * **No emoji or icon-like glyphs in passive UI text**: Avoid embedding emojis or control symbols (`▶`, `❚❚`, `⚠`, etc.) in non-interactive text labels and map overlays—they look clickable or redundant with actual controls, and render inconsistently across fonts/platforms. Use plain text for passive status overlays, and reserve Material `Icons` / vector icons for actual buttons and interactive controls.
+
+## Performance Work
+
+`docs/performance.md` explains the instrumentation, the event names and the 2026-12-21 baseline; open findings are under *Performance* in `ROADMAP.md`.
+
+* **Measure before and after**: Run `tools/perf.sh <label>` (add `--cold` for an empty cache) close together in time and compare with `tools/perf_compare.py before.json after.json`. Live weather and network vary, so repeat a run before trusting a small difference.
+* **Instrument new slow paths**: Wrap new requests, decodes and other heavy work in `darxen_perf::span` or `Perf.span`, reusing the existing categories, and send Dart HTTP through `Perf.httpClient` so requests are counted. Add new names to the table in `docs/performance.md`.
+* **`flutter drive` replaces the profile bundle with the test**: Run `flutter build linux --profile` again before timing the app itself. Measure idle CPU that way too, since the test harness redraws at ~30 fps.
 
 ## Reference Materials (Parent Directory & `doc/`)
 
@@ -67,4 +76,7 @@ dart format -o none --set-exit-if-changed lib/main.dart lib/widgets lib/src/*.da
 
 # Run Linux desktop GPU integration test
 flutter test integration_test/radar_render_test.dart -d linux
+
+# Run the performance scenarios (Linux profile build; trace in build/perf/)
+../tools/perf.sh <label>
 ```

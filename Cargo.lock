@@ -549,6 +549,7 @@ version = "0.1.0"
 dependencies = [
  "darxen_core",
  "darxen_fetch",
+ "darxen_perf",
  "flutter_rust_bridge",
  "log",
  "tempfile",
@@ -576,6 +577,7 @@ dependencies = [
  "chrono",
  "clap",
  "darxen_core",
+ "darxen_perf",
  "serde_json",
  "suppaftp",
  "tar",
@@ -598,6 +600,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "darxen_perf"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "web-time",
+]
+
+[[package]]
 name = "darxen_render"
 version = "0.1.0"
 dependencies = [
@@ -607,6 +617,7 @@ dependencies = [
  "color_quant",
  "darxen_core",
  "darxen_fetch",
+ "darxen_perf",
  "gif",
  "png",
  "pollster",
@@ -2772,6 +2783,16 @@ name = "web-sys"
 version = "0.3.107"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d7d179596ff5ec0f6de4db64d54011bde6289cc49603d3a6e4ce3f329207ab88"
+dependencies = [
+ "js-sys",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "web-time"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5a6580f308b1fad9207618087a65c04e7a10bc77e02c8e84e9b00dd4b12fa0bb"
 dependencies = [
  "js-sys",
  "wasm-bindgen",

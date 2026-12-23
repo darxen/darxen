@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../widgets/live_radar.dart';
 import '../widgets/radar_geometry.dart';
+import 'perf.dart';
 import 'rust/api/storms.dart';
 
 /// The storm cell products, by their aliases: storm tracking (58 STI), hail
@@ -113,6 +114,7 @@ class StormLayer extends ChangeNotifier {
   bool get visible => _visible;
 
   void toggle() {
+    Perf.instant('ui', 'toggle_storms', {'on': !_visible});
     _visible = !_visible;
     _sync();
     notifyListeners();
@@ -239,8 +241,10 @@ class StormLayer extends ChangeNotifier {
       final signature = paths.join('\n');
       if (_signatures[volume] == signature) continue;
       _signatures[volume] = signature;
+      final span = Perf.begin('storm', 'parse', {'files': paths.length});
       _parse(paths).then(
         (scene) {
+          span.end();
           // A stale parse (another site, newer files) is dropped.
           if (_watchedSite != site || _signatures[volume] != signature) return;
           _scenes[volume] = scene;

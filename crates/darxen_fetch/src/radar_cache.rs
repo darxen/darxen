@@ -222,7 +222,10 @@ impl<R: RadarRemote> RadarCache<R> {
         mut progress: impl FnMut(&[CachedFrame]),
     ) -> Result<SyncReport, FetchError> {
         let count = count.clamp(1, self.config.max_frames_per_product.max(1));
+        let mut span = darxen_perf::span("fetch", "sync").with("source", source).with("count", count).with("relist", relist);
+        let lock_wait = darxen_perf::span("fetch", "remote.lock");
         let mut remote = self.remote.lock().unwrap_or_else(PoisonError::into_inner);
+        drop(lock_wait);
         let now = (self.clock)();
         // A replay's cache can hold the event's later scans, from a run
         // that stopped later on (live, nothing is newer than now).
@@ -237,6 +240,8 @@ impl<R: RadarRemote> RadarCache<R> {
             age >= chrono::Duration::zero()
                 && age.to_std().is_ok_and(|age| age < self.config.min_recheck_interval)
         });
+        span.arg("cached", cached.len());
+        span.arg("recently_checked", recently_checked);
         if recently_checked && cached.len() >= count {
             return Ok(SyncReport { frames: newest_cached(count), ..Default::default() });
         }
@@ -283,6 +288,8 @@ impl<R: RadarRemote> RadarCache<R> {
             }
         }
         drop(remote);
+        span.arg("listed", true);
+        span.arg("downloaded", report.downloaded);
 
         if report.downloaded > 0 {
             self.disk.prune(source, self.config.max_frames_per_product)?;

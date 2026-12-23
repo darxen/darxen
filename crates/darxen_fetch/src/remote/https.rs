@@ -141,6 +141,8 @@ impl Inner {
         }
         let url = format!("{}{path}", self.config.base_url);
         let failed = |message: String| FetchError::Remote { op: "GET", message: format!("{url}: {message}") };
+        let mut span = darxen_perf::span("net", "GET").with("via", "https");
+        span.arg("url", &url);
         let result = self.agent.get(&url).call();
         let got = match result {
             Ok(mut response) => {
@@ -159,6 +161,14 @@ impl Inner {
             }
             Err(e) => Err(failed(e.to_string())),
         };
+        if span.recording() {
+            match &got {
+                Ok(Got::Body(body)) => span.arg("bytes", body.len()),
+                Ok(Got::Status(status)) => span.arg("status", status),
+                Err(e) => span.arg("error", e),
+            }
+        }
+        drop(span);
         self.last_request = Some(Instant::now());
         got
     }

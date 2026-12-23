@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../src/perf.dart';
 import '../src/rust/api/annotation.dart';
 import '../src/rust/api/live.dart';
 import '../src/rust/api/radar.dart' show RadarFrame;
@@ -164,6 +165,20 @@ class LiveRadarController extends ChangeNotifier implements LoopSource {
   }
 
   void _onUpdate(LiveUpdate update) {
+    if (Perf.enabled) {
+      final args = {
+        'uri': uri,
+        'frames': update.frames.length,
+        'new': update.newFrames,
+        'offline': update.offline,
+        'transport': update.transport,
+      };
+      Perf.instant('live', 'update', args);
+      Perf.once('startup', 'live.first_update', args);
+      if (update.frames.isNotEmpty) {
+        Perf.once('startup', 'live.first_frames', args);
+      }
+    }
     final pinned = selectedPath;
     _lastUpdate = update;
     _frames = update.frames;

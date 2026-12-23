@@ -7,6 +7,7 @@ import 'api/animation.dart';
 import 'api/annotation.dart';
 import 'api/live.dart';
 import 'api/overlay.dart';
+import 'api/perf.dart';
 import 'api/products.dart';
 import 'api/radar.dart';
 import 'api/replay.dart';
@@ -339,6 +340,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<OutageDto> dco_decode_list_outage_dto(dynamic raw);
 
   @protected
+  List<PerfArg> dco_decode_list_perf_arg(dynamic raw);
+
+  @protected
+  List<PerfEvent> dco_decode_list_perf_event(dynamic raw);
+
+  @protected
+  List<PerfThread> dco_decode_list_perf_thread(dynamic raw);
+
+  @protected
   Float32List dco_decode_list_prim_f_32_strict(dynamic raw);
 
   @protected
@@ -472,6 +482,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   OutageDto dco_decode_outage_dto(dynamic raw);
+
+  @protected
+  PerfArg dco_decode_perf_arg(dynamic raw);
+
+  @protected
+  PerfEvent dco_decode_perf_event(dynamic raw);
+
+  @protected
+  PerfThread dco_decode_perf_thread(dynamic raw);
 
   @protected
   ProductChoiceInfo dco_decode_product_choice_info(dynamic raw);
@@ -895,6 +914,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<OutageDto> sse_decode_list_outage_dto(SseDeserializer deserializer);
 
   @protected
+  List<PerfArg> sse_decode_list_perf_arg(SseDeserializer deserializer);
+
+  @protected
+  List<PerfEvent> sse_decode_list_perf_event(SseDeserializer deserializer);
+
+  @protected
+  List<PerfThread> sse_decode_list_perf_thread(SseDeserializer deserializer);
+
+  @protected
   Float32List sse_decode_list_prim_f_32_strict(SseDeserializer deserializer);
 
   @protected
@@ -1062,6 +1090,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   OutageDto sse_decode_outage_dto(SseDeserializer deserializer);
+
+  @protected
+  PerfArg sse_decode_perf_arg(SseDeserializer deserializer);
+
+  @protected
+  PerfEvent sse_decode_perf_event(SseDeserializer deserializer);
+
+  @protected
+  PerfThread sse_decode_perf_thread(SseDeserializer deserializer);
 
   @protected
   ProductChoiceInfo sse_decode_product_choice_info(
@@ -1569,6 +1606,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_perf_arg(List<PerfArg> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_perf_event(
+    List<PerfEvent> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_perf_thread(
+    List<PerfThread> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_prim_f_32_strict(
     Float32List self,
     SseSerializer serializer,
@@ -1795,6 +1847,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_outage_dto(OutageDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_perf_arg(PerfArg self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_perf_event(PerfEvent self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_perf_thread(PerfThread self, SseSerializer serializer);
 
   @protected
   void sse_encode_product_choice_info(

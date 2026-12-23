@@ -678,10 +678,15 @@ fn read_head(path: &Path) -> std::io::Result<Vec<u8>> {
 }
 
 fn load_raster(path: &Path) -> Result<RadarRaster, RenderError> {
-    let bytes = std::fs::read(path)
-        .map_err(|e| RenderError::Encode(format!("reading {}: {e}", path.display())))?;
-    let product = radar::parse(&bytes)
-        .map_err(|e| RenderError::Encode(format!("decoding {}: {e}", path.display())))?;
+    let bytes = {
+        let _span = darxen_perf::span("decode", "read");
+        std::fs::read(path).map_err(|e| RenderError::Encode(format!("reading {}: {e}", path.display())))?
+    };
+    let product = {
+        let _span = darxen_perf::span("decode", "parse").with("bytes", bytes.len());
+        radar::parse(&bytes).map_err(|e| RenderError::Encode(format!("decoding {}: {e}", path.display())))?
+    };
+    let _span = darxen_perf::span("decode", "raster");
     Ok(RadarRaster::from_product(&product)?)
 }
 
@@ -1009,12 +1014,45 @@ fn main() -> ExitCode {
         print!("{}", licenses());
         return ExitCode::SUCCESS;
     }
-    match Args::from_cli(cli).and_then(run) {
+    let result = {
+        let _span = darxen_perf::span("render", "run");
+        Args::from_cli(cli).and_then(run)
+    };
+    write_profile();
+    match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
             eprintln!("{message}");
             ExitCode::FAILURE
         }
+    }
+}
+
+/// With `DARXEN_PROFILE` set, writes the spans recorded (a Chrome trace for
+/// ui.perfetto.dev) to `DARXEN_PROFILE_OUT`, default
+/// `darxen-render-trace.json`, and a per-span summary to stderr.
+fn write_profile() {
+    if !darxen_perf::enabled() {
+        return;
+    }
+    let events = darxen_perf::take_events();
+    let mut by_name: std::collections::BTreeMap<String, Vec<i64>> = Default::default();
+    for e in &events {
+        if e.kind == darxen_perf::EventKind::Span {
+            by_name.entry(format!("{}/{}", e.cat, e.name)).or_default().push(e.dur_us);
+        }
+    }
+    eprintln!("{:<32}{:>7}{:>11}{:>11}{:>11}", "span", "count", "total ms", "p50 ms", "max ms");
+    for (name, mut durs) in by_name {
+        durs.sort_unstable();
+        let ms = |us: i64| us as f64 / 1000.0;
+        let total: i64 = durs.iter().sum();
+        eprintln!("{name:<32}{:>7}{:>11.1}{:>11.2}{:>11.2}", durs.len(), ms(total), ms(durs[durs.len() / 2]), ms(*durs.last().unwrap_or(&0)));
+    }
+    let path = std::env::var("DARXEN_PROFILE_OUT").unwrap_or_else(|_| "darxen-render-trace.json".to_owned());
+    match std::fs::write(&path, darxen_perf::chrome_trace_json(&events, std::process::id())) {
+        Ok(()) => eprintln!("profile written to {path}"),
+        Err(e) => eprintln!("writing {path}: {e}"),
     }
 }
 

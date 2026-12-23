@@ -67,11 +67,22 @@ fn ureq_agent() -> Agent {
 fn ureq_getter(agent: Arc<Mutex<Agent>>) -> Getter {
     Box::new(move |url| {
         let agent = agent.lock().unwrap_or_else(PoisonError::into_inner).clone();
-        let mut response = agent.get(url).call().map_err(|e| e.to_string())?;
-        match response.status().as_u16() {
-            200 => response.body_mut().with_config().limit(MAX_BODY_BYTES).read_to_vec().map(Got::Body).map_err(|e| e.to_string()),
-            status => Ok(Got::Status(status)),
+        let mut span = darxen_perf::span("net", "GET").with("via", "aws").with("url", url);
+        let got = (|| {
+            let mut response = agent.get(url).call().map_err(|e| e.to_string())?;
+            match response.status().as_u16() {
+                200 => response.body_mut().with_config().limit(MAX_BODY_BYTES).read_to_vec().map(Got::Body).map_err(|e| e.to_string()),
+                status => Ok(Got::Status(status)),
+            }
+        })();
+        if span.recording() {
+            match &got {
+                Ok(Got::Body(body)) => span.arg("bytes", body.len()),
+                Ok(Got::Status(status)) => span.arg("status", status),
+                Err(e) => span.arg("error", e),
+            }
         }
+        got
     })
 }
 

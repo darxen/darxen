@@ -234,9 +234,10 @@ flowchart LR
 | [`crates/darxen_fetch`](crates/darxen_fetch) | Live data from `tgftp.nws.noaa.gov`. It parses the server's `sn.0000`…`sn.0250` ring listings and fetches over HTTPS (`ureq` + rustls), falling back per request to FTP. `RadarCache` keeps validated frames on disk, and `RadarMonitor` keeps the newest scans synced about once per volume scan. `archive` downloads past events from the AWS and Google Cloud mirrors (the `darxen-archive` CLI), and `ArchiveRemote` with `replay`'s simulated clock serves them as if live. |
 | [`crates/darxen_render`](crates/darxen_render) | Headless `wgpu` renderer (WGSL shaders for sweeps and map lines), CPU-drawn annotations, and GIF export, as the `darxen-render` CLI. |
 | [`crates/darxen_mapprep`](crates/darxen_mapprep) | Offline tools that turn Census and NWS shapefiles into simplified map layers, and build the radar site and ZIP code tables. |
+| [`crates/darxen_perf`](crates/darxen_perf) | Profiling spans and counters for the other crates, off by default, exported as a Chrome trace. See [Measuring performance](#measuring-performance). |
 | [`app/`](app) | The Flutter app: map, loop bar, product toolbar, site picker and chooser. [`app/rust`](app/rust) is the `darxen_bridge` crate, and `app/android` holds the Android Auto `CarAppService`. |
 | [`web/cloudflare`](web/cloudflare) | The `app.darxen.org` Pages Function. It proxies `/tgftp/*`, because tgftp sends no CORS headers, and caches listings and frames at the edge. |
-| [`tools/`](tools) | `prepare-map-assets.sh` (regenerates the map layers) and `build-web.sh`. |
+| [`tools/`](tools) | `prepare-map-assets.sh` (regenerates the map layers), `build-web.sh`, `screenshots.py`, and `perf.sh` with `perf_compare.py` (performance scenarios). |
 | [`doc/`](doc) | The WSR-88D Interface Control Documents for the Level III formats, plus notes on the NWS server. |
 
 ### Being a good citizen on the NWS server
@@ -268,6 +269,22 @@ tools/screenshots.py --views android    # the Play Store's, from the Android app
 ```
 
 The Play Store's phone and tablet pictures (`docs/screenshots/play/`) come from the Android app's profile build on a phone connected with `adb`. One phone draws every size, since the pictures are rendered offscreen at each shot's size and density. Install the phone build first (`cd app && flutter run --flavor phone --profile`, then quit it). The script copies just the scans each shot's loop can show (the newest 14 of each product at its time) into the app's own storage, skipping files already there, and runs `flutter drive` once per event and time. Pass `--device` (or set `$ANDROID_SERIAL`) when more than one device is connected.
+
+### Measuring performance
+
+Profiling is built into the app, the bridge and the Rust crates, and is off by default. `tools/perf.sh` drives the real app on a Linux profile build through a fixed set of steps (startup, pan, zoom, loop, product and site switches, storms, 3D) and records frame times, CPU, memory, requests and the time to each new picture:
+
+```bash
+tools/perf.sh before                # with whatever the cache holds; writes app/build/perf/before.json
+tools/perf.sh before-cold --cold    # with an empty cache
+tools/perf_compare.py app/build/perf/before.json app/build/perf/after.json
+```
+
+To profile the app as you use it on the desktop, build it with `flutter build linux --profile`, start it with `DARXEN_PROFILE=1` in the environment, and press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> to write a trace to `~/.cache/darxen/perf/`. Traces open in [Perfetto](https://ui.perfetto.dev). `DARXEN_PROFILE=1` also makes `darxen-render` print a table of its timings.
+
+[`docs/performance.md`](docs/performance.md) covers the web, the event names, the limits of the scenarios, and the baseline measurements.
+
+### Bridge bindings and roadmap
 
 After changing the bridge API in `app/rust/src/api/`, regenerate the Dart bindings with `flutter_rust_bridge_codegen generate` (from `app/`).
 

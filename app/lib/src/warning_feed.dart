@@ -6,6 +6,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show PlatformInt64, PlatformInt64Util;
 import 'package:http/http.dart' as http;
 
+import 'perf.dart';
+
 import 'clock.dart';
 import 'rust/api/warnings.dart' as rust;
 import 'rust/api/warnings.dart' show WarningDetail, WarningShape;
@@ -123,7 +125,7 @@ class WarningFeed {
     this.iemOnly = false,
     this.iemSample = const Duration(minutes: 10),
     Map<String, String>? headers,
-  }) : _client = client ?? http.Client(),
+  }) : _client = client ?? Perf.httpClient(),
        _headers =
            headers ??
            {

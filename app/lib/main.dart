@@ -9,6 +9,7 @@ import 'src/car_app.dart';
 import 'src/error_handling.dart';
 import 'src/hd_policy.dart';
 import 'src/licenses.dart';
+import 'src/perf.dart';
 import 'src/location_service.dart';
 import 'src/site_directory.dart';
 import 'src/replay.dart';
@@ -72,8 +73,11 @@ const timeDisplay = String.fromEnvironment(
 const showSails = bool.fromEnvironment('SHOW_SAILS');
 
 Future<void> main() async {
+  Perf.boot();
   installErrorHandling();
-  await RustLib.init();
+  await Perf.span('startup', 'rust.init', RustLib.init);
+  // Profiling (off unless `DARXEN_PROFILE`): Rust's spans, frame timings.
+  Perf.start();
   // The About screen's license page: Darxen's, the font's, the data credits
   // and the Rust crates', read when it opens.
   registerLicenses();
@@ -113,6 +117,7 @@ Future<void> main() async {
     policy: UpdatePolicy.forPlatform(),
   );
   unawaited(updates.start());
+  Perf.instant('startup', 'run_app');
   if (event != null) {
     // The event's first radar at the default product, with choices kept in
     // memory (the real ones stay as they were), no site status, and only

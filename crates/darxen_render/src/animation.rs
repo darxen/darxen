@@ -266,15 +266,24 @@ pub fn render_animation(
     }
     let mut site: Option<PreparedSite> = None;
     let mut render = |i: usize| -> Result<Vec<u8>, RenderError> {
+        let _span = darxen_perf::span("render", "frame").with("index", i);
         let raster = load(i)?;
-        let sweep = renderer.prepare_sweep(&raster);
+        let sweep = {
+            let _span = darxen_perf::span("render", "prepare_sweep");
+            renderer.prepare_sweep(&raster)
+        };
         let detail = MapDetail::for_view(&options.view, options.width, options.height, raster.max_range_km);
         let reusable = site.as_ref().is_some_and(|s| s.matches(&sweep) && s.detail() == detail);
         if !overlays.is_empty() && !reusable {
+            let _span = darxen_perf::span("render", "prepare_site");
             site = Some(renderer.prepare_site(raster.site_lat, raster.site_lon, detail, overlays)?);
         }
         let lines = frame_lines(i, &raster);
-        let mut rgba = renderer.render_prepared_with_lines_rgba(&sweep, site.as_ref(), &lines, options)?;
+        let mut rgba = {
+            let _span = darxen_perf::span("render", "gpu_render_readback");
+            renderer.render_prepared_with_lines_rgba(&sweep, site.as_ref(), &lines, options)?
+        };
+        let _decorate = darxen_perf::span("render", "annotate");
         decorate(i, &raster, &mut rgba);
         Ok(rgba)
     };
@@ -286,7 +295,9 @@ pub fn render_animation(
     let mut encoder = encoder_for(output, options.width, options.height, &sample)?;
     drop(sample);
     for (i, delay) in delays.iter().enumerate() {
-        encoder.add_frame(&render(i)?, *delay)?;
+        let rgba = render(i)?;
+        let _span = darxen_perf::span("render", "encode_frame");
+        encoder.add_frame(&rgba, *delay)?;
     }
     let palette_len = encoder.palette_len();
     encoder.finish()?;

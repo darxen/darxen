@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 
 import '../src/rust/api/overlay.dart';
+import '../src/perf.dart';
 
 /// Process-wide cache of bundled shapefiles held in Rust.
 ///
@@ -48,11 +49,24 @@ abstract final class MapSources {
   ) async {
     Uint8List bytes(ByteData d) =>
         d.buffer.asUint8List(d.offsetInBytes, d.lengthInBytes);
-    final shpData = await bundle.load(shp);
-    final dbfData = dbf == null ? null : await bundle.load(dbf);
-    return ShapefileSource.newInstance(
-      shpBytes: bytes(shpData),
-      dbfBytes: dbfData == null ? null : bytes(dbfData),
+    final args = {'asset': shp};
+    final (shpData, dbfData) = await Perf.span(
+      'map',
+      'asset_load',
+      () async =>
+          (await bundle.load(shp), dbf == null ? null : await bundle.load(dbf)),
+      args,
     );
+    final source = await Perf.span(
+      'map',
+      'shapefile_ffi',
+      () => ShapefileSource.newInstance(
+        shpBytes: bytes(shpData),
+        dbfBytes: dbfData == null ? null : bytes(dbfData),
+      ),
+      args,
+    );
+    Perf.once('startup', 'map.first_asset_parsed', args);
+    return source;
   }
 }

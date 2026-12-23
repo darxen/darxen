@@ -15,6 +15,7 @@ clap = { version = "4.6", features = ["derive"] }
 color_quant = "1.1"
 darxen_core = { path = "../darxen_core" }
 darxen_fetch = { version = "0.1.0", path = "../darxen_fetch", default-features = false }
+darxen_perf = { version = "0.1.0", path = "../darxen_perf" }
 gif = "0.14.2"
 png = "0.18.1"
 pollster = "1.0.1"

@@ -11,6 +11,7 @@ homepage.workspace = true
 [dependencies]
 chrono = { version = "0.4.45", default-features = false, features = ["std", "clock"] }
 darxen_core = { version = "0.1.0", path = "../darxen_core" }
+darxen_perf = { version = "0.1.0", path = "../darxen_perf" }
 thiserror = "2.0.21"
 # `darxen-archive`'s command line: the `cli` feature (on by default; the app
 # leaves it off).

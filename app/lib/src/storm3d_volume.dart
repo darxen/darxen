@@ -7,6 +7,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show PlatformInt64Util;
 import 'package:http/http.dart' as http;
 
+import 'perf.dart';
+
 import '../widgets/radar_view.dart';
 import 'rust/api/volume.dart' as rust;
 
@@ -79,7 +81,7 @@ typedef Level2Build = ({
 /// the Rust decoder.
 class BucketLevel2Api implements Level2Api {
   BucketLevel2Api({http.Client? client, String? base})
-    : _client = client ?? http.Client(),
+    : _client = client ?? Perf.httpClient(),
       _base = base ?? (level2BaseOverride.isEmpty ? null : level2BaseOverride);
 
   final http.Client _client;
@@ -120,7 +122,12 @@ class BucketLevel2Api implements Level2Api {
 
   @override
   Future<Level2Build> build(Uint8List bytes) async {
-    final built = await rust.buildVolume(bytes: bytes);
+    final built = await Perf.span(
+      'volume',
+      'build_ffi',
+      () => rust.buildVolume(bytes: bytes),
+      {'bytes': bytes.length},
+    );
     final grid = built.grid;
     return (
       grid: built.dto,

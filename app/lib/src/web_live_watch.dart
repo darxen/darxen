@@ -5,6 +5,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show PlatformInt64Util;
 import 'package:http/http.dart' as http;
 
+import 'perf.dart';
+
 import 'browser_frame_store.dart';
 import 'clock.dart';
 import 'rust/api/live.dart';
@@ -254,7 +256,7 @@ class WebLiveWatch {
     String? awsBaseUrl,
   }) : _frameCount = frameCount.clamp(1, _maxFramesPerProduct),
        _syncedCount = frameCount.clamp(1, _maxFramesPerProduct),
-       _client = client ?? http.Client(),
+       _client = client ?? Perf.httpClient(),
        _ownsClient = client == null,
        _store = store ?? BrowserFrameStore.platform(),
        _base = baseUrl ?? defaultHttpsBase() {
