@@ -1,6 +1,7 @@
 //! [`RadarCache`]: the disk cache in front of a [`RadarRemote`].
 
 use std::{
+    collections::HashMap,
     path::PathBuf,
     sync::{Arc, Mutex, PoisonError},
     time::Duration,
@@ -10,7 +11,8 @@ use chrono::{DateTime, Utc};
 
 use crate::{
     cache::{default_cache_dir, CachedFrame, DiskCache},
-    remote::{ArchiveRemote, AwsLevel3Remote, NwsRemote, RadarRemote, RoutedRemote, Via},
+    lane::{Lane, Priority},
+    remote::{ArchiveRemote, AwsLevel3Remote, NwsRemote, RadarRemote, Via},
     replay,
     FetchError, SourceId,
 };
@@ -70,12 +72,18 @@ pub struct SyncReport {
 
 /// Level III frames from a remote ring, kept on disk.
 ///
-/// All methods take `&self`; syncs are serialised, so one cache never makes
-/// parallel requests.
+/// All methods take `&self`. Requests to one server are serialised, one at a
+/// time across every source, with listings and newest scans before older
+/// ones; syncs of one source are serialised whole, so nothing is downloaded
+/// twice.
 pub struct RadarCache<R: RadarRemote = NwsRemote> {
     disk: DiskCache,
     config: CacheConfig,
-    remote: Mutex<R>,
+    /// tgftp (or the only remote), then the super-resolution server when it
+    /// is another one ([`RadarCache::routed`]).
+    lanes: Vec<Lane<R>>,
+    /// Held through a source's sync, one lock per source.
+    syncing: Mutex<HashMap<SourceId, Arc<Mutex<()>>>>,
     clock: Clock,
     /// [`RadarCache::forgetting_future`].
     forgets_future: bool,
@@ -94,25 +102,15 @@ impl RadarCache<AnyRemote> {
                 let root = config.root.join("archive").join(&event.slug);
                 Self::new(CacheConfig { root, ..config }, Box::new(ArchiveRemote::new(event.clone()))).forgetting_future()
             }
-            None => Self::new(config, Box::new(live_remote())),
+            None => Self::live(config),
         }
     }
-}
 
-/// The live remote: super resolution from the AWS bucket
-/// ([`AwsLevel3Remote`], or `DARXEN_AWS_L3_BASE`), everything else from
-/// tgftp ([`NwsRemote::shared`]).
-pub type LiveRemote = RoutedRemote<NwsRemote, AwsLevel3Remote>;
-
-fn live_remote() -> LiveRemote {
-    RoutedRemote { nws: NwsRemote::shared(), aws: AwsLevel3Remote::from_env() }
-}
-
-impl RadarCache<LiveRemote> {
-    /// A cache in front of the live servers: tgftp, and the AWS bucket for
-    /// super resolution (see [`LiveRemote`]).
+    /// A cache in front of the live servers: super resolution from the AWS
+    /// bucket ([`AwsLevel3Remote`], or `DARXEN_AWS_L3_BASE`), everything else
+    /// from tgftp ([`NwsRemote::shared`]).
     pub fn live(config: CacheConfig) -> Self {
-        Self::new(config, live_remote())
+        Self::routed(config, Box::new(NwsRemote::shared()), Box::new(AwsLevel3Remote::from_env()))
     }
 }
 
@@ -126,10 +124,23 @@ impl RadarCache<NwsRemote> {
 
 impl<R: RadarRemote> RadarCache<R> {
     pub fn new(config: CacheConfig, remote: R) -> Self {
+        Self::over(config, vec![Lane::new(remote)])
+    }
+
+    /// Super resolution ([`crate::ProductSpec::is_high_res`]) from
+    /// `high_res`, everything else from `standard`. The two don't wait for
+    /// each other. One cache in front of both keeps each source apart, so HD
+    /// and standard frames never mix.
+    pub fn routed(config: CacheConfig, standard: R, high_res: R) -> Self {
+        Self::over(config, vec![Lane::new(standard), Lane::new(high_res)])
+    }
+
+    fn over(config: CacheConfig, lanes: Vec<Lane<R>>) -> Self {
         RadarCache {
             disk: DiskCache::new(&config.root),
             config,
-            remote: Mutex::new(remote),
+            lanes,
+            syncing: Mutex::default(),
             clock: Arc::new(replay::now),
             forgets_future: false,
         }
@@ -161,10 +172,24 @@ impl<R: RadarRemote> RadarCache<R> {
         (self.clock)()
     }
 
-    /// Closes the remote's connection (see [`RadarRemote::release`]). Waits
-    /// for a sync in progress to finish first.
+    /// Closes the servers' connections (see [`RadarRemote::release`]), but
+    /// not one another source's sync is using.
     pub fn release_remote(&self) {
-        self.remote.lock().unwrap_or_else(PoisonError::into_inner).release();
+        for lane in &self.lanes {
+            lane.release();
+        }
+    }
+
+    fn lane(&self, source: &SourceId) -> &Lane<R> {
+        match self.lanes.get(1) {
+            Some(high_res) if source.product().is_high_res() => high_res,
+            _ => &self.lanes[0],
+        }
+    }
+
+    fn sync_lock(&self, source: &SourceId) -> Arc<Mutex<()>> {
+        let mut syncing = self.syncing.lock().unwrap_or_else(PoisonError::into_inner);
+        Arc::clone(syncing.entry(source.clone()).or_default())
     }
 
     /// The newest cached frame, without touching the network.
@@ -223,9 +248,8 @@ impl<R: RadarRemote> RadarCache<R> {
     ) -> Result<SyncReport, FetchError> {
         let count = count.clamp(1, self.config.max_frames_per_product.max(1));
         let mut span = darxen_perf::span("fetch", "sync").with("source", source).with("count", count).with("relist", relist);
-        let lock_wait = darxen_perf::span("fetch", "remote.lock");
-        let mut remote = self.remote.lock().unwrap_or_else(PoisonError::into_inner);
-        drop(lock_wait);
+        let sync_lock = self.sync_lock(source);
+        let _syncing = sync_lock.lock().unwrap_or_else(PoisonError::into_inner);
         let now = (self.clock)();
         // A replay's cache can hold the event's later scans, from a run
         // that stopped later on (live, nothing is newer than now).
@@ -246,7 +270,14 @@ impl<R: RadarRemote> RadarCache<R> {
             return Ok(SyncReport { frames: newest_cached(count), ..Default::default() });
         }
 
-        let listing = match remote.list(source, now) {
+        let lane = self.lane(source);
+        let _in_use = lane.enter();
+        let (listing, via) = {
+            let mut remote = lane.acquire(Priority::Newest);
+            let listing = remote.list(source, now);
+            (listing, remote.transport(source))
+        };
+        let listing = match listing {
             Ok(listing) => listing,
             Err(e) if !cached.is_empty() => {
                 return Ok(SyncReport { frames: newest_cached(count), errors: vec![e], ..Default::default() });
@@ -255,7 +286,7 @@ impl<R: RadarRemote> RadarCache<R> {
         };
         self.disk.mark_checked(source, now)?;
 
-        let mut report = SyncReport { listed: true, via: remote.transport(source), ..Default::default() };
+        let mut report = SyncReport { listed: true, via, ..Default::default() };
         let mut attempts = 0;
         for entry in listing.newest_first.iter().take(count) {
             if let Some(frame) = cached.iter().find(|f| f.is_download_of(entry)) {
@@ -273,7 +304,11 @@ impl<R: RadarRemote> RadarCache<R> {
                 progress(&so_far);
             }
             attempts += 1;
-            match remote.retrieve(source, entry.seq) {
+            // Only the ring's newest scan, not cached yet, is worth holding
+            // another source's backfill up for.
+            let priority = if report.frames.is_empty() && attempts == 1 { Priority::Newest } else { Priority::Backfill };
+            let retrieved = lane.acquire(priority).retrieve(source, entry.seq);
+            match retrieved {
                 Ok(bytes) => match self.disk.store(source, entry, &bytes) {
                     Ok(frame) => {
                         report.downloaded += 1;
@@ -287,7 +322,6 @@ impl<R: RadarRemote> RadarCache<R> {
                 }
             }
         }
-        drop(remote);
         span.arg("listed", true);
         span.arg("downloaded", report.downloaded);
 

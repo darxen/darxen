@@ -258,6 +258,7 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
     bool hd = false,
     bool smooth = false,
     this.hdRetryAfter = const Duration(minutes: 15),
+    this.onSiteOpening,
   }) : _hd = hd,
        _smooth = smooth,
        _open =
@@ -270,6 +271,8 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
     if (isLiveUri(initial)) {
       final uri = _withHd(initial);
       _activeUri = uri;
+      final site = _siteOf(uri);
+      if (site != null) onSiteOpening?.call(site);
       try {
         _setActive(_openWatch(uri, defaultFrameCount));
         _activeGate = _startGate(uri, () {
@@ -283,6 +286,10 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
   }
 
   final LiveControllerFactory _open;
+
+  /// Called with a site's id when its watch is about to open and another
+  /// site (or none) is shown: its map can load while its frames do.
+  final void Function(String icao)? onSiteOpening;
 
   bool _foreground = true;
 
@@ -922,6 +929,7 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
     _pendingSite = site;
     _pendingUri = uri;
     _pendingIsProduct = site == activeSite && _active != null;
+    if (!_pendingIsProduct) onSiteOpening?.call(site);
     try {
       final controller = _openWatch(
         uri,

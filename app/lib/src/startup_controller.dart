@@ -3,6 +3,10 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../widgets/radar_source_controller.dart';
+import '../widgets/radar_view.dart' show SiteMapRequest, SiteMapResource;
+import '../widgets/radar_viewport.dart'
+    show standardCities, standardMapOverlays;
+import '../widgets/site_layer.dart' show standardSites;
 import 'app_prefs.dart';
 import 'clock.dart';
 import 'hd_policy.dart';
@@ -175,6 +179,22 @@ class StartupController extends ChangeNotifier {
   SiteSuggestion? get suggestion => _suggestion;
   AutoSwitch? get autoSwitched => _autoSwitched;
 
+  /// Starts on a radar's map while its first frame is still to be found and
+  /// decoded.
+  void _prefetchMap(String icao) {
+    final site = directory.byIcao(icao);
+    if (site == null) return;
+    SiteMapResource.prefetch(
+      SiteMapRequest(
+        site.latDeg,
+        site.lonDeg,
+        overlays: standardMapOverlays,
+        cities: standardCities,
+        sites: standardSites,
+      ),
+    );
+  }
+
   RadarSourceController _makeSources(String initial) {
     final sources = RadarSourceController(
       initial,
@@ -183,6 +203,7 @@ class StartupController extends ChangeNotifier {
       catalog: catalog,
       hd: hdPolicy.isOn(prefs.hd),
       smooth: prefs.smooth,
+      onSiteOpening: _prefetchMap,
     );
     sources.addListener(_onSources);
     return sources;
@@ -197,6 +218,7 @@ class StartupController extends ChangeNotifier {
         open: open,
         uriForSite: uriForSite,
         catalog: catalog,
+        onSiteOpening: _prefetchMap,
       );
       _phase = StartupPhase.radar;
       notifyListeners();

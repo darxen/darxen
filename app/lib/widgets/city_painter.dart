@@ -218,12 +218,16 @@ class CityPainter extends CustomPainter {
     required this.layer,
     required this.maxRangeKm,
     this.view,
+    this.mapOffsetKm = Offset.zero,
     this.sites,
   }) : super(repaint: view);
 
   final CityLayer layer;
   final double maxRangeKm;
   final ValueListenable<Matrix4>? view;
+
+  /// See [RadarGeometry.shiftedKm].
+  final Offset mapOffsetKm;
   final SiteLayer? sites;
 
   /// Paint calls so far, for tests that check which layers repaint.
@@ -237,7 +241,7 @@ class CityPainter extends CustomPainter {
       size,
       maxRangeKm,
       view?.value ?? Matrix4.identity(),
-    );
+    ).shiftedKm(mapOffsetKm);
     final style = layer.style;
     final placements = placeCities(
       cities: layer.cities,
@@ -284,5 +288,6 @@ class CityPainter extends CustomPainter {
       !identical(oldDelegate.layer, layer) ||
       oldDelegate.maxRangeKm != maxRangeKm ||
       oldDelegate.view != view ||
+      oldDelegate.mapOffsetKm != mapOffsetKm ||
       !identical(oldDelegate.sites, sites);
 }

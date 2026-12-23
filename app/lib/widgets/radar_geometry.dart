@@ -72,6 +72,20 @@ class RadarGeometry {
   (double, double) screenToKm(Offset p) =>
       ((p.dx - origin.dx) / pxPerKm, (origin.dy - p.dy) / pxPerKm);
 
+  /// The same view for a map whose (0, 0) lies [offsetKm] (x east, y north)
+  /// from the radar: a map projected around the site table's position of a
+  /// radar, up to ~120 m from the one its products give. Over so short a
+  /// distance the two projections differ by this shift alone, to within a
+  /// few metres.
+  RadarGeometry shiftedKm(Offset offsetKm) => offsetKm == Offset.zero
+      ? this
+      : RadarGeometry(
+          origin: kmToScreen(offsetKm.dx, offsetKm.dy),
+          pxPerKm: pxPerKm,
+          maxRangeKm: maxRangeKm,
+          zoom: zoom,
+        );
+
   /// Makes subsequent drawing on [canvas] use km coordinates (y north).
   /// Stroke widths drawn after this are in km; divide by [pxPerKm] for pixels.
   void applyKmTransform(Canvas canvas) {

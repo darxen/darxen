@@ -1,6 +1,28 @@
 
 # Completed
 
+## Performance: map lines, startup and the connection lock
+
+**Goal.** The first three findings of the 2026-12-21 baseline (`docs/performance.md`, which also has the before and after numbers).
+
+**Map lines as meshes** (`line_mesh.dart`, `overlay_painter.dart`)
+- A probe with one layer at a time put nearly all of the raster time (43 ms of 43 at full range) in the line layers. They were already culled to the view: the cost was `drawRawPoints`, which Impeller strokes one segment at a time.
+- Each layer is now a `LineMesh`: triangles in km, drawn with `drawVertices`. A segment is a strip four vertices wide whose edges fade over one device pixel, so it is antialiased by any renderer, the web's too. The area across a line is always its width, so hairlines get fainter, not wider.
+- The mesh is reused while the view pans within the same grid cells, and across zooms within 1/16 octave (widths within 2.2 %).
+
+**Startup**
+- **The map starts when the site is chosen** (`RadarSourceController.onSiteOpening` → `SiteMapResource.prefetch`), from the site table's position, not when the first frame is decoded. The table is up to 0.0011° (~120 m) from the position in the products, so the map is drawn shifted by the difference (`RadarGeometry.shiftedKm`).
+- A newer frame arriving while the map loads shares that load rather than starting it over (`SiteMapLoad`).
+- **Preloads queue** (`SweepCache`): the frame on screen loads alone first, then three at a time. A frame a view asks for skips the queue, and one that leaves the loop is dropped from it.
+- **Grids on demand**: the level on screen is indexed when first drawn, the others 4096 segments at a time while idle.
+- The ~150 ms first hoped for was not reached: ~340 ms, most of it projecting all eight detail levels (on the roadmap).
+
+**The connection lock** (`lane.rs`, `radar_cache.rs`)
+- `RadarCache` takes a server's connection (a `Lane`) for one request, not a whole sync. Listings and a source's newest scan go before backfill. tgftp still gets one request at a time.
+- The AWS bucket has its own lane (`RadarCache::routed`, replacing `RoutedRemote`).
+- A lock per source still covers the whole sync, so nothing is downloaded twice.
+- A connection another sync is using is not closed.
+
 ## Precipitation: rate, 1-hour, 3-hour, 24-hour and storm total
 
 **Goal.** Add the dual-pol precipitation estimates as a "Precipitation" group under More. There are two families:

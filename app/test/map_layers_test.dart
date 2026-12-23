@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:darxen/src/rust/api/overlay.dart';
 import 'package:darxen/widgets/city_painter.dart';
+import 'package:darxen/widgets/line_mesh.dart';
 import 'package:darxen/widgets/overlay_painter.dart';
 import 'package:darxen/widgets/radar_geometry.dart';
 import 'package:darxen/widgets/radar_view.dart';
@@ -29,11 +30,11 @@ CityPoint city(String name, int population, double x, double y) =>
 
 /// Records `drawRawPoints` calls; every other canvas call is a no-op.
 class RecordingCanvas implements Canvas {
-  final strokes = <(Float32List, Paint)>[];
+  int meshes = 0;
 
   @override
-  void drawRawPoints(ui.PointMode pointMode, Float32List points, Paint paint) =>
-      strokes.add((points, paint));
+  void drawVertices(ui.Vertices vertices, BlendMode blendMode, Paint paint) =>
+      meshes++;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
@@ -446,6 +447,65 @@ void main() {
     );
   });
 
+  test("a map centred on the site table's position is drawn shifted", () {
+    const size = Size(400, 400);
+    // TJFK: the table is 0.0011° from the position in its products.
+    final site = SiteMapResource(
+      40.5901,
+      -73.8811,
+      const [],
+      null,
+      const [],
+      null,
+    );
+    bool matches(double lat, double lon) =>
+        site.matchesAt(lat, lon, overlays: const [], cities: null);
+    expect(matches(40.589, -73.880), isTrue);
+    expect(matches(40.593, -73.880), isFalse);
+
+    final offset = site.offsetKmFrom(40.589, -73.880);
+    expect(offset.dx, closeTo(-0.0929, 1e-3), reason: 'the map is west');
+    expect(offset.dy, closeTo(0.1223, 1e-3), reason: 'and north');
+    final geometry = RadarGeometry.fromView(size, 1, Matrix4.identity());
+    // The map's own (0, 0) lands where it is from the radar.
+    expect(
+      geometry.shiftedKm(offset).origin,
+      geometry.kmToScreen(offset.dx, offset.dy),
+    );
+  });
+
+  test('a grid filled in slices is the one filled at once', () {
+    final random = math.Random(1);
+    final segments = Float32List.fromList([
+      for (var i = 0; i < 4 * 500; i++) random.nextDouble() * 400 - 200,
+    ]);
+    final whole = SegmentGrid(segments);
+    final sliced = SegmentGrid.filling(segments);
+    var slices = 0;
+    while (!sliced.isFilled) {
+      sliced.fill(64);
+      slices++;
+    }
+    expect(slices, 8);
+    expect(sliced.bounds, whole.bounds);
+    final cells = whole.cellsIn(whole.bounds).toSet();
+    expect(sliced.cellsIn(sliced.bounds).toSet(), cells);
+    for (final cell in cells) {
+      expect(sliced.segmentsIn(cell), whole.segmentsIn(cell));
+    }
+  });
+
+  test('a stroke covers its width, whatever its feather', () {
+    for (final width in [0.3, 0.75, 1.0, 1.5, 3.25]) {
+      for (final feather in [1.0, 0.4]) {
+        final p = StrokeProfile(width, feather: feather);
+        // The area of the trapezoid across the line.
+        expect(p.opacity * (p.inner + p.outer), closeTo(width, 1e-9));
+        expect(p.opacity, lessThanOrEqualTo(1));
+      }
+    }
+  });
+
   test('Float32Builder grows without losing data', () {
     final b = Float32Builder(4);
     for (var i = 0; i < 100; i++) {
@@ -607,35 +667,24 @@ void main() {
       },
     );
 
-    test('a cased layer strokes its outline first, wider, then the line', () {
+    test('a cased layer draws its outline first, wider, then the line', () {
       final segments = Float32List.fromList([-50, 0, 50, 0]);
-      final cased = ProjectedOverlay(byAsset['highways.shp']!, segments);
-      final plain = ProjectedOverlay(
-        const OverlayStyle(asset: 'x', color: Color(0xFFFFFFFF)),
-        segments,
-      );
+      final overlay = ProjectedOverlay(byAsset['highways.shp']!, segments);
       final canvas = RecordingCanvas();
-      // 400 × 400 over 200 km: 1 px/km, so stroke widths are in pixels.
+      // 400 × 400 over 200 km: 1 px/km.
       OverlayPainter(
-        overlays: [cased, plain],
+        overlays: [overlay],
         maxRangeKm: 200,
       ).paint(canvas, const Size(400, 400));
+      expect(canvas.meshes, 2, reason: 'one call for the casing, one the line');
 
-      expect(canvas.strokes, hasLength(3));
-      final [(casingPts, casing), (linePts, line), (plainPts, plainPaint)] =
-          canvas.strokes;
-      expect(casing.color.toARGB32(), 0x99101418);
-      expect(casing.strokeWidth, closeTo(1.25 + 2 * 1.0, 1e-9));
-      expect(line.color.toARGB32(), 0xE6D0B128);
-      expect(line.strokeWidth, closeTo(1.25, 1e-9));
-      expect(casing.strokeCap, line.strokeCap);
-      expect(
-        identical(casingPts, linePts),
-        isTrue,
-        reason: 'one segmentsFor result for both passes',
-      );
-      expect(plainPaint.color.toARGB32(), 0xFFFFFFFF);
-      expect(totalLength(plainPts), closeTo(100, 1e-3));
+      // Panned within the same cells: the same mesh.
+      const size = Size(400, 400);
+      final mesh = overlay.meshFor(geometryAt(1), size);
+      expect(overlay.meshFor(geometryAt(1), size), same(mesh));
+      expect(overlay.meshFor(geometryAt(1.01), size), same(mesh));
+      expect(overlay.meshFor(geometryAt(1.2), size), isNot(same(mesh)));
+      overlay.dispose();
     });
   });
 }

@@ -1,8 +1,7 @@
 //! Where frames come from: the [`RadarRemote`] transport trait, the
 //! [`HttpsRemote`] and [`FtpRemote`] for the NWS server, [`NwsRemote`] (HTTPS
 //! falling back to FTP), [`AwsLevel3Remote`] for super resolution from the
-//! AWS bucket, [`RoutedRemote`] choosing between them, and an in-memory
-//! [`FakeRemote`] for tests.
+//! AWS bucket, and an in-memory [`FakeRemote`] for tests.
 
 #[cfg(not(target_arch = "wasm32"))]
 mod archive;
@@ -25,7 +24,7 @@ use chrono::{DateTime, Utc};
 #[cfg(not(target_arch = "wasm32"))]
 pub use archive::{equivalent_alias, ArchiveRemote};
 #[cfg(not(target_arch = "wasm32"))]
-pub use aws::{AwsLevel3Remote, Got, Getter, RoutedRemote};
+pub use aws::{AwsLevel3Remote, Got, Getter};
 #[cfg(not(target_arch = "wasm32"))]
 pub use fallback::{Backend, FallbackConfig, FallbackRemote, NwsRemote, TransportMode};
 #[cfg(not(target_arch = "wasm32"))]

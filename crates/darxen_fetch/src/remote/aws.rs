@@ -189,48 +189,6 @@ impl RadarRemote for AwsLevel3Remote {
     }
 }
 
-/// The live remote: super resolution ([`crate::ProductSpec::is_high_res`])
-/// from AWS, everything else from tgftp. One cache in front of it keeps
-/// each source apart, so HD and standard frames never mix.
-pub struct RoutedRemote<N: RadarRemote, A: RadarRemote> {
-    pub nws: N,
-    pub aws: A,
-}
-
-impl<N: RadarRemote, A: RadarRemote> RoutedRemote<N, A> {
-    fn pick(&mut self, source: &SourceId) -> &mut dyn RadarRemote {
-        if source.product().is_high_res() { &mut self.aws } else { &mut self.nws }
-    }
-}
-
-impl<N: RadarRemote, A: RadarRemote> RadarRemote for RoutedRemote<N, A> {
-    fn list(&mut self, source: &SourceId, now: DateTime<Utc>) -> Result<RingListing, FetchError> {
-        self.pick(source).list(source, now)
-    }
-
-    fn retrieve(&mut self, source: &SourceId, seq: u16) -> Result<Vec<u8>, FetchError> {
-        self.pick(source).retrieve(source, seq)
-    }
-
-    /// The outage index is tgftp's.
-    fn list_sites(
-        &mut self,
-        product: &crate::ProductSpec,
-        now: DateTime<Utc>,
-    ) -> Result<Vec<crate::listing::SiteDir>, FetchError> {
-        self.nws.list_sites(product, now)
-    }
-
-    fn release(&mut self) {
-        self.nws.release();
-        self.aws.release();
-    }
-
-    fn transport(&self, source: &SourceId) -> Option<Via> {
-        if source.product().is_high_res() { self.aws.transport(source) } else { self.nws.transport(source) }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use std::sync::{Arc, Mutex};
@@ -340,16 +298,16 @@ mod tests {
     fn routing_sends_super_resolution_to_aws() {
         let nws = FakeRemote::new();
         let aws = FakeRemote::new();
-        let mut routed = RoutedRemote { nws: nws.clone(), aws: aws.clone() };
-        let now = at("2026-12-19T03:01:00Z");
+        let dir = tempfile::tempdir().unwrap();
+        let cache = RadarCache::routed(CacheConfig::new(dir.path()), nws.clone(), aws.clone());
         for product in ["N0B", "00n0b", "N1G", "NAB"] {
-            routed.list(&SourceId::new("KTBW", product).unwrap(), now).unwrap();
+            assert!(matches!(cache.sync(&SourceId::new("KTBW", product).unwrap(), 1), Err(FetchError::NoFrames(_))));
         }
         for product in ["p94r0", "N0Q", "N0U", "TZL", "NCR"] {
-            routed.list(&SourceId::new("KTBW", product).unwrap(), now).unwrap();
+            assert!(matches!(cache.sync(&SourceId::new("KTBW", product).unwrap(), 1), Err(FetchError::NoFrames(_))));
         }
         assert_eq!((aws.list_count(), nws.list_count()), (4, 5));
-        routed.release();
+        cache.release_remote();
         assert_eq!((aws.release_count(), nws.release_count()), (1, 1));
     }
 }

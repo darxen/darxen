@@ -37,11 +37,11 @@ This Cargo workspace (`resolver = "3"`, Rust 2024 edition for core crates) conta
 
 ## Performance Work
 
-`docs/performance.md` explains the instrumentation, the event names and the 2026-12-21 baseline; open findings are under *Performance* in `ROADMAP.md`.
+`docs/performance.md` explains the instrumentation, the event names, the 2026-12-21 baseline and the runs since; open findings are under *Performance* in `ROADMAP.md`.
 
 * **Measure before and after**: Run `tools/perf.sh <label>` (add `--cold` for an empty cache) close together in time and compare with `tools/perf_compare.py before.json after.json`. Live weather and network vary, so repeat a run before trusting a small difference.
 * **Instrument new slow paths**: Wrap new requests, decodes and other heavy work in `darxen_perf::span` or `Perf.span`, reusing the existing categories, and send Dart HTTP through `Perf.httpClient` so requests are counted. Add new names to the table in `docs/performance.md`.
-* **`flutter drive` replaces the profile bundle with the test**: Run `flutter build linux --profile` again before timing the app itself. Measure idle CPU that way too, since the test harness redraws at ~30 fps.
+* **`flutter drive` replaces the profile bundle with the test**: Run `flutter build linux --profile` again before timing the app itself. Measure idle CPU that way too, since the test harness redraws continuously.
 
 ## Reference Materials (Parent Directory & `doc/`)
 

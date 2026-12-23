@@ -299,3 +299,37 @@ fn a_slot_rewritten_on_the_next_lap_is_downloaded_again() {
     assert_eq!((old.seq, new.seq), (7, 7));
     assert!(new.scan_time > old.scan_time);
 }
+
+#[test]
+fn another_source_syncs_in_the_middle_of_a_backfill() {
+    let mut env = Env::new();
+    env.push(6);
+    let other = SourceId::new("KMLB", "N0Q").unwrap();
+    let scan = at("2026-12-31T23:30:00Z");
+    env.remote.push(&other, sweep_at(scan), scan + TimeDelta::minutes(1));
+    let cache = env.cache(env.config());
+
+    let mut during = None;
+    let report = cache
+        .sync_with_progress(&env.source, 6, false, |_| {
+            // One file into the first source's sync, with five to go. A lock
+            // held for the whole sync would deadlock here.
+            during = Some((env.remote.retr_count(), cache.sync(&other, 1).unwrap().downloaded));
+        })
+        .unwrap();
+    assert_eq!(during, Some((1, 1)));
+    assert_eq!(report.downloaded, 6);
+}
+
+#[test]
+fn concurrent_syncs_of_one_source_download_each_frame_once() {
+    let mut env = Env::new();
+    env.push(6);
+    let cache = env.cache(env.config());
+    std::thread::scope(|s| {
+        for _ in 0..4 {
+            s.spawn(|| assert_eq!(cache.sync(&env.source, 6).unwrap().frames.len(), 6));
+        }
+    });
+    assert_eq!((env.remote.list_count(), env.remote.retr_count()), (1, 6));
+}

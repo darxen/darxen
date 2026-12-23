@@ -26,6 +26,9 @@ abstract interface class FramePreloader {
 /// The GPU sweeps of one viewport's frames, keyed by file path.
 ///
 /// * [obtain] loads a frame once, however many callers ask at the same time.
+/// * [preload]s wait their turn: the focused frame alone first (what the
+///   user is waiting for gets the whole machine), then the window's, in the
+///   order asked, at most [maxParallelLoads] at a time.
 /// * [ready] looks one up synchronously, so a preloaded frame can be swapped
 ///   in within the same frame.
 /// * [retainOnly] releases frames that left the loop.
@@ -47,6 +50,10 @@ class SweepCache<T extends Object> implements FramePreloader {
   /// 60 super-resolution frames (720 × 1840 RGBA texels each) would use
   /// about 320 MB; this keeps the newest ~48 of them.
   static const defaultBudgetBytes = 256 << 20;
+
+  /// Loads in flight at once, beyond which preloads wait. Twelve at once
+  /// each took four times as long to decode, and ten times to upload.
+  static const maxParallelLoads = 3;
 
   /// Bytes counted per sweep beyond its texture: the palette and shader.
   static const overheadBytes = 2048;
@@ -77,6 +84,9 @@ class SweepCache<T extends Object> implements FramePreloader {
 
   final _ready = <String, T>{};
   final _loading = <String, Future<T>>{};
+
+  /// Preloads not started yet, in the order asked.
+  final _queued = <String, Completer<T>>{};
   List<String> _window = const [];
   String? _focus;
   String? _shown;
@@ -102,15 +112,21 @@ class SweepCache<T extends Object> implements FramePreloader {
   /// The resource for [path], loading it if needed. A frame loaded for
   /// [obtain] is not evicted by its own arrival (its caller is about to draw
   /// it); one loaded for [preload] competes for the budget like the rest.
-  Future<T> obtain(String path) => _obtain(path, protect: true);
-
-  Future<T> _obtain(String path, {required bool protect}) {
+  Future<T> obtain(String path) {
     if (_disposed) return Future.error(StateError('SweepCache is disposed'));
     final ready = _ready[path];
     if (ready != null) return Future.value(ready);
-    return _loading[path] ??= load(path).then(
+    final queued = _queued.remove(path);
+    final loading = _loading[path] ?? _start(path, protect: true);
+    queued?.complete(loading);
+    return loading;
+  }
+
+  Future<T> _start(String path, {required bool protect}) {
+    return _loading[path] = load(path).then(
       (resource) {
         _loading.remove(path);
+        _pump();
         if (_disposed) {
           release(resource);
           throw StateError('SweepCache is disposed');
@@ -121,13 +137,41 @@ class SweepCache<T extends Object> implements FramePreloader {
       },
       onError: (Object error, StackTrace stack) {
         _loading.remove(path);
+        _pump();
         Error.throwWithStackTrace(error, stack);
       },
     );
   }
 
   @override
-  Future<void> preload(String path) => _obtain(path, protect: false);
+  Future<void> preload(String path) {
+    if (_disposed) return Future.error(StateError('SweepCache is disposed'));
+    final ready = _ready[path];
+    if (ready != null) return Future.value();
+    final loading = _loading[path] ?? _queued[path]?.future;
+    if (loading != null) return loading;
+    final queued = _queued[path] = Completer<T>();
+    queued.future.ignore(); // the caller may not be listening
+    // Once the caller has asked for the rest of its window and set [focus].
+    scheduleMicrotask(_pump);
+    return queued.future;
+  }
+
+  /// Starts queued preloads while there is room.
+  void _pump() {
+    while (!_disposed &&
+        _queued.isNotEmpty &&
+        _loading.length < maxParallelLoads &&
+        !_loading.containsKey(_focus)) {
+      final path = _queued.containsKey(_focus)
+          ? _focus!
+          : _queued.keys.firstWhere(
+              _window.contains,
+              orElse: () => _queued.keys.first,
+            );
+      _queued.remove(path)!.complete(_start(path, protect: false));
+    }
+  }
 
   @override
   void retainOnly(List<String> window) {
@@ -135,6 +179,9 @@ class SweepCache<T extends Object> implements FramePreloader {
     final keep = {...window, ..._warm, ?_shown, ?_focus};
     for (final path in _ready.keys.where((p) => !keep.contains(p)).toList()) {
       release(_ready.remove(path)!);
+    }
+    for (final path in _queued.keys.where((p) => !keep.contains(p)).toList()) {
+      _queued.remove(path)!.completeError(StateError('$path left the loop'));
     }
     _enforceBudget();
   }
@@ -217,6 +264,10 @@ class SweepCache<T extends Object> implements FramePreloader {
   /// Releases everything; loads still in flight are released on arrival.
   void dispose() {
     _disposed = true;
+    for (final queued in _queued.values) {
+      queued.completeError(StateError('SweepCache is disposed'));
+    }
+    _queued.clear();
     for (final resource in _ready.values) {
       release(resource);
     }

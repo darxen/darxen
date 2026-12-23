@@ -26,6 +26,8 @@ void main() {
 
   /// Finishes the load of [path] and lets the cache store it.
   Future<void> finish(String path) async {
+    // A preload starts once its caller is done asking.
+    await Future<void>.delayed(Duration.zero);
     pending[path]!.complete(Res(path));
     await Future<void>.delayed(Duration.zero);
   }
@@ -160,6 +162,57 @@ void main() {
     expect(released, [
       'b',
     ], reason: 'the farthest unprotected frame went instead');
+  });
+
+  test('preloads load the focused frame alone, then a few at a time', () async {
+    final c = cache();
+    final window = ['a', 'b', 'c', 'd', 'e', 'f'];
+    c.retainOnly(window);
+    for (final p in window.reversed) {
+      unawaited(c.preload(p));
+    }
+    c.focus = 'c'; // set after, as the player does
+    expect(loads, isEmpty);
+    await Future<void>.delayed(Duration.zero);
+    expect(loads, ['c']);
+    await finish('c');
+    expect(loads, ['c', 'f', 'e', 'd'], reason: 'three at once');
+    await finish('e');
+    expect(loads, ['c', 'f', 'e', 'd', 'b']);
+
+    // A failure makes room too.
+    pending['f']!.completeError(StateError('bad file'));
+    await Future<void>.delayed(Duration.zero);
+    expect(loads.last, 'a');
+  });
+
+  test('a queued preload starts at once when a view needs it', () async {
+    final c = cache();
+    c.retainOnly(['a', 'b', 'c']);
+    c.focus = 'c';
+    final preload = c.preload('a');
+    unawaited(c.preload('c'));
+    await Future<void>.delayed(Duration.zero);
+    expect(loads, ['c']);
+    final drawn = c.obtain('a');
+    expect(loads, ['c', 'a']);
+    await finish('a');
+    await preload;
+    expect(c.ready('a'), same(await drawn));
+    expect(loads, ['c', 'a'], reason: 'loaded once for both');
+  });
+
+  test('queued preloads that leave the window are never loaded', () async {
+    final c = cache();
+    c.retainOnly(['a', 'b']);
+    c.focus = 'b';
+    unawaited(c.preload('b'));
+    final left = c.preload('a');
+    await Future<void>.delayed(Duration.zero);
+    c.retainOnly(['b', 'c']);
+    await expectLater(left, throwsStateError);
+    await finish('b');
+    expect(loads, ['b']);
   });
 
   test('eviction never takes the shown or focused frame', () async {

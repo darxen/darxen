@@ -1,8 +1,8 @@
 # Performance: how to measure, and the baseline
 
-How to profile Darxen, and what it measured on 2026-12-21, before any
-optimisation. Findings that look wrong are on the roadmap
-(`ROADMAP.md`, *Performance*).
+How to profile Darxen, what it measured on 2026-12-21, before any
+optimisation, and what changed [after the first fixes](#after-the-first-fixes-2026-12-23).
+Findings that look wrong are on the roadmap (`ROADMAP.md`, *Performance*).
 
 ## Switching it on
 
@@ -53,10 +53,10 @@ and memory) with a `summary` beside the events. Compare runs with
 | --- | --- | --- |
 | `startup` | `main.start`, `rust.init`, `run_app`, `live.first_update`, `live.first_frames`, `first_frame_rasterized`, `radar.first_uploaded`, `map.first_asset_parsed`, `map.first_overlay_projected`, `radar.first_paint` | milestones, each once |
 | `net` | `GET`, `LIST`, `RETR` (args `via`: `https`, `ftp`, `aws`, `nws-api`, `iem`, `archive`, `dart`) | one request |
-| `fetch` | `sync` (a cache sync: listed? downloaded?), `remote.lock` (waiting for the shared connection), `monitor.poll`, `monitor.emit_cached`, `fetch_latest` | Rust, per watched source thread (`darxen-monitor <site>/<product>`) |
+| `fetch` | `sync` (a cache sync: listed? downloaded?), `remote.lock` (one request waiting for its server's connection; `priority`: `newest` or `backfill`), `monitor.poll`, `monitor.emit_cached`, `fetch_latest` | Rust, per watched source thread (`darxen-monitor <site>/<product>`) |
 | `decode` | `ffi` (Dart: the bridge call), `parse_radar_file` (Rust, whole), `read`, `parse`, `raster`, `texels` | one frame |
 | `gpu` | `upload` | `ui.Image`s and shader for one frame |
-| `map` | `asset_load`, `shapefile_ffi`, `parse_shapefile`, `project_ffi`, `project_lines_lod`, `project_cities` | overlays |
+| `map` | `asset_load`, `shapefile_ffi`, `parse_shapefile`, `project_ffi`, `project_lines_lod`, `project_cities`, `overlay_index` (a detail level's grid, when it is needed before the idle slices reach it) | overlays |
 | `catalog` | `available_products` | |
 | `storm`, `volume` | `parse`, `parse_storm_scene`; `build_ffi`, `build_volume` | |
 | `radar` | `paint_new_sweep` | a sweep painted for the first time |
@@ -104,8 +104,9 @@ shader cache and fontconfig's cache start cold too, not only the radar data.
 
 ### Limits of the scenarios
 
-* The test harness redraws about 30 frames a second while the app is idle
-  (`idle`, `idle_end`: 93 frames in 3 s, no ticker running), where the app
+* The test harness redraws continuously while the app is idle (`idle`,
+  `idle_end`: 93 frames in 3 s in the baseline, 188 now that a frame takes
+  under 16 ms; no ticker running), where the app
   itself redraws once a second. So a scenario's CPU % carries about one
   core of harness redrawing, and its frame counts in quiet phases mean
   little. Per-frame costs (build and raster ms) are still the app's. Measure
@@ -275,17 +276,67 @@ connection (section 4).
   bzip2 dominated); `darxen-render` decodes the same files in 15 ms each
   on one thread (`render/frame` p50 23 ms, GIF encoding 35 ms a frame).
 
+## After the first fixes, 2026-12-23
+
+The first three findings below are fixed: map lines are drawn as meshes, the
+map loads from the moment a site is chosen while decodes queue with the
+shown frame first, and a server's connection is held for one request rather
+than a whole sync. How: `ROADMAPPED.md`, *Performance: map lines, startup and
+the connection lock*. Same machine, window and scenarios as the baseline;
+`after-warm` is the finished code, `after-cold` was measured just before grid
+indexing was sliced.
+
+Slower of build and raster per frame, p50 / p90 ms, warm:
+
+| Phase | Before | After | Over 16.7 ms |
+| --- | --- | --- | --- |
+| `pan_2d` | 39 / 48 (57 frames) | 10 / 12 (167 frames) | 57 → 0 |
+| `zoom_2d` | 17 / 22 | 9 / 12 | 62 → 1 (44 ms) |
+| `loop_2d` | 28 / 31 | 5 / 11 | 208 → 0 |
+| `storms.pan` | 35 / 45 | 11 / 12 | 61 → 0 |
+| `site.second_pan` | 41 / 48 | 11 / 14 | 55 → 1 |
+| `3d.rotate` | 33 / 35 | 16 / 17 | 67 → 17 of 139 |
+
+One layer at a time (panning at full range, raster p50): all layers 43 → 11
+ms, the four line layers alone 43 → 5 ms. The GPU's clock follows its load, so
+light frames vary between about 5 and 12 ms from run to run.
+
+| ms | Warm: before → after | Cold: before → after |
+| --- | --- | --- |
+| First radar painted | 801 → 333 | 1157 → 594 |
+| Another site, new picture | 600 → 249 | 994 → 502 |
+| Back to the first site | 611 → 244 | 615 → 251 |
+| HD off, new picture | 61 → 35 | 442 → 188 |
+| `remote.lock` p90 / max | 727 / 985 → 236 / 291 | 2053 / 3018 → 255 / 438 |
+
+* The app on its own reached the first radar paint in 342 and 389 ms (844–889
+  before, though with another product). A third launch waited for the network,
+  2.1 s, as it should: its newest cached 3-hour precipitation frame was too
+  old to show.
+* On a cold start the whole loop took a little longer (1535 → 1702 ms) in the
+  one run compared: backfill now gives way to other sources' newest scans.
+* Sources still wait their turn at tgftp, one request at a time as the
+  server asks. A wait is now for a request or two, not a dozen files.
+* 3D on took 3.8 s warm (2.3 before) and 3.9 s cold (3.3). That is the Level
+  II download on the UI isolate, which takes that long with nothing else
+  going on: see the roadmap.
+* CPU over a whole run: 145 → 103 % warm. Peak RSS: 734 → 697 MB warm, 879 →
+  822 MB cold. It still does not come back down.
+* The web build was checked by eye only, not timed.
+
 ## Findings on the roadmap
 
-`ROADMAP.md`, *Performance*, has an item for each of these:
+`ROADMAP.md`, *Performance*, has an item for each of these not fixed yet:
 
-1. Raster cost: every frame over 16.7 ms, panning at ~25 fps.
-2. The startup critical path: map work waits on the first decode, and all
-   12 decodes and uploads run at once.
-3. One lock for every source: backfills hold up the next switch.
+1. *Fixed:* raster cost, every frame over 16.7 ms, panning at ~25 fps.
+2. *Fixed, but for the map projection (6):* the startup critical path: map
+   work waited on the first decode, and all 12 decodes and uploads ran at
+   once.
+3. *Fixed:* one lock for every source: backfills held up the next switch.
 4. Storm scenes re-parsed on every toggle.
 5. Memory grows with sites and the 3D view and does not come back.
 6. Map projection and line indexing on every site switch, partly on the UI
    isolate, and nothing kept for a site seen before.
 7. The web: bridge calls cost 15–30× the Rust work, and the map takes 1.2 s.
-8. The idle repaint each second costs a full frame.
+8. *Settled by 1:* the idle repaint each second costs a full frame, now ~5 ms
+   of raster rather than ~32.

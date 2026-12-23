@@ -2,11 +2,11 @@ import '../src/perf.dart';
 
 import 'dart:collection';
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import 'line_mesh.dart';
 import 'map_sources.dart';
 import 'radar_geometry.dart';
 
@@ -123,14 +123,16 @@ int lodLevelFor(double pxPerKm, [List<double> tolerancesKm = lodTolerancesKm]) {
 /// An overlay projected around one radar site, at one or more levels of
 /// detail.
 ///
-/// Each level's segments are bucketed into a [SegmentGrid] once (coarser
-/// levels in larger cells: [lodCellKm]), so each frame strokes only the
+/// Each level's segments are bucketed into a [SegmentGrid] the first time the
+/// level is drawn, or ahead of it by [indexMore] (coarser levels in
+/// larger cells: [lodCellKm]), so each frame strokes only the
 /// cells near the visible area, at the coarsest level that still looks
 /// exact ([lodLevelFor]). Dashed styles are dashed lazily per cell, level and
 /// zoom octave, and stroked solid below [minDashPxPerKm].
 ///
-/// The buffer handed to the canvas is rebuilt only when the level, visible
-/// cell range or dash octave changes, not on every paint.
+/// The buffer to draw is rebuilt only when the level, visible cell range or
+/// dash octave changes, and its [LineMesh] also when the scale does, not on
+/// every paint.
 class ProjectedOverlay {
   /// One full-detail level.
   ProjectedOverlay(OverlayStyle style, Float32List segments)
@@ -141,10 +143,7 @@ class ProjectedOverlay {
     : assert(
         levelSegments.length == tolerancesKm.length && levelSegments.isNotEmpty,
       ),
-      grids = [
-        for (var i = 0; i < levelSegments.length; i++)
-          SegmentGrid(levelSegments[i], cellKm: lodCellKm(tolerancesKm[i])),
-      ];
+      _grids = List.filled(levelSegments.length, null);
 
   final OverlayStyle style;
 
@@ -154,14 +153,52 @@ class ProjectedOverlay {
   /// Simplification tolerance of each level, km.
   final List<double> tolerancesKm;
 
-  /// [levelSegments] bucketed by location, per level.
-  final List<SegmentGrid> grids;
+  final List<SegmentGrid?> _grids;
+
+  SegmentGrid _gridOf(int level) => _grids[level] ??= SegmentGrid.filling(
+    levelSegments[level],
+    cellKm: lodCellKm(tolerancesKm[level]),
+  );
+
+  /// [levelSegments] at [level], bucketed by location.
+  SegmentGrid gridAt(int level) {
+    final grid = _gridOf(level);
+    if (!grid.isFilled) {
+      Perf.syncSpan('map', 'overlay_index', grid.fill, {
+        'asset': style.asset,
+        'level': level,
+      });
+    }
+    return grid;
+  }
+
+  /// [gridAt] of every level.
+  @visibleForTesting
+  List<SegmentGrid> get grids => [
+    for (var i = 0; i < levelSegments.length; i++) gridAt(i),
+  ];
+
+  /// Segments bucketed by one [indexMore]: 2–4 ms.
+  static const indexSliceSegments = 4096;
+
+  /// Buckets a few more segments of the levels not drawn yet, coarsest
+  /// level first, so that a zoom finds them ready. Returns whether any were
+  /// left.
+  bool indexMore() {
+    for (var level = _grids.length - 1; level >= 0; level--) {
+      final grid = _gridOf(level);
+      if (grid.isFilled) continue;
+      grid.fill(indexSliceSegments);
+      return true;
+    }
+    return false;
+  }
 
   /// Full-detail segments.
   Float32List get segments => levelSegments.first;
 
   /// Full-detail grid.
-  SegmentGrid get grid => grids.first;
+  SegmentGrid get grid => gridAt(0);
 
   /// Level of detail chosen by the last [segmentsFor] call.
   int get lastLevel => _visibleLevel ?? 0;
@@ -208,7 +245,7 @@ class ProjectedOverlay {
   /// unchanged, so painting at frame rate allocates nothing.
   Float32List segmentsFor(RadarGeometry geometry, Size canvasSize) {
     final level = lodLevelFor(geometry.pxPerKm, tolerancesKm);
-    final grid = grids[level];
+    final grid = gridAt(level);
     final (x0, y0) = geometry.screenToKm(Offset.zero);
     final (x1, y1) = geometry.screenToKm(canvasSize.bottomRight(Offset.zero));
     final range = grid.cellRangeFor(
@@ -268,6 +305,59 @@ class ProjectedOverlay {
     return visible;
   }
 
+  /// The mesh from the last [meshFor], and what it was built for.
+  LineMesh? _mesh;
+  Float32List? _meshSegments;
+  int? _meshScaleStep;
+  double? _meshDevicePixelRatio;
+
+  /// Scales within the same 1/16 octave share a mesh: line widths then stay
+  /// within 2.2 % of nominal (a few hundredths of a pixel), and a zoom
+  /// gesture rebuilds fewer meshes.
+  static const meshStepsPerOctave = 16;
+
+  /// [segmentsFor] as a mesh in km, casing first.
+  LineMesh meshFor(
+    RadarGeometry geometry,
+    Size canvasSize, {
+    double devicePixelRatio = 1,
+  }) {
+    final segments = segmentsFor(geometry, canvasSize);
+    final step = (math.log(geometry.pxPerKm) / math.ln2 * meshStepsPerOctave)
+        .round();
+    final cached = _mesh;
+    if (cached != null &&
+        identical(segments, _meshSegments) &&
+        step == _meshScaleStep &&
+        devicePixelRatio == _meshDevicePixelRatio) {
+      return cached;
+    }
+    // A picture already recorded keeps the vertices it drew.
+    cached?.dispose();
+    final casing = style.casing;
+    _meshSegments = segments;
+    _meshScaleStep = step;
+    _meshDevicePixelRatio = devicePixelRatio;
+    return _mesh = LineMesh.build(
+      segments,
+      strokes: [
+        if (casing != null)
+          LineStroke(casing, style.strokeWidth + 2 * style.casingWidth),
+        LineStroke(style.color, style.strokeWidth),
+      ],
+      unitsPerPx: 1 / math.pow(2, step / meshStepsPerOctave),
+      devicePixelRatio: devicePixelRatio,
+      // Square ends would bleed into dash gaps.
+      squareCaps: !isDashedAt(geometry.pxPerKm),
+    );
+  }
+
+  /// Frees the mesh (it is built again if the overlay is drawn again).
+  void dispose() {
+    _mesh?.dispose();
+    _mesh = null;
+  }
+
   /// The dash cache for [key] (level and octave), marked most recently used;
   /// evicts the least recently used beyond [maxCachedDashOctaves].
   Map<int, Float32List> _dashCacheFor(int key) {
@@ -300,12 +390,7 @@ class ProjectedOverlay {
       {'asset': style.asset},
     );
     Perf.once('startup', 'map.first_overlay_projected');
-    return Perf.syncSpan(
-      'map',
-      'overlay_index',
-      () => ProjectedOverlay.levels(style, levels, lodTolerancesKm),
-      {'asset': style.asset},
-    );
+    return ProjectedOverlay.levels(style, levels, lodTolerancesKm);
   }
 }
 
@@ -362,10 +447,34 @@ class CellRange {
 /// midpoint. Every point of a piece is therefore within half a cell of that
 /// cell, so a query only needs to widen the visible rectangle by half a cell.
 class SegmentGrid {
-  SegmentGrid(Float32List segments, {this.cellKm = 20.0}) {
-    final buckets = <int, Float32Builder>{};
-    var bounds = CellRange.empty;
-    for (var i = 0; i + 3 < segments.length; i += 4) {
+  SegmentGrid(Float32List segments, {double cellKm = 20.0})
+    : this._(segments, cellKm, fillNow: true);
+
+  /// A grid still empty: [fill] it before use.
+  SegmentGrid.filling(Float32List segments, {double cellKm = 20.0})
+    : this._(segments, cellKm, fillNow: false);
+
+  SegmentGrid._(this._segments, this.cellKm, {required bool fillNow}) {
+    if (fillNow) fill();
+  }
+
+  final Float32List _segments;
+
+  /// Index into [_segments] of the next segment to file.
+  int _next = 0;
+
+  /// Whether every segment is filed.
+  bool get isFilled => _next + 3 >= _segments.length;
+
+  /// Files the next [count] segments, or all that are left.
+  void fill([int? count]) {
+    final segments = _segments;
+    final end = count == null
+        ? segments.length
+        : math.min(segments.length, _next + 4 * count);
+    var bounds = _bounds;
+    var i = _next;
+    for (; i + 3 < end; i += 4) {
       final x1 = segments[i], y1 = segments[i + 1];
       final x2 = segments[i + 2], y2 = segments[i + 3];
       final length = math.sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1));
@@ -376,28 +485,37 @@ class SegmentGrid {
         final bx = x1 + (x2 - x1) * (p + 1) / pieces,
             by = y1 + (y2 - y1) * (p + 1) / pieces;
         final ix = _cell((ax + bx) / 2), iy = _cell((ay + by) / 2);
-        bounds = bounds.isEmpty
-            ? CellRange(ix, iy, ix, iy)
-            : CellRange(
-                math.min(bounds.ix0, ix),
-                math.min(bounds.iy0, iy),
-                math.max(bounds.ix1, ix),
-                math.max(bounds.iy1, iy),
-              );
-        (buckets[packCell(ix, iy)] ??= Float32Builder(16)).add4(ax, ay, bx, by);
+        if (bounds.isEmpty) {
+          bounds = CellRange(ix, iy, ix, iy);
+        } else if (!bounds.contains(ix, iy)) {
+          bounds = CellRange(
+            math.min(bounds.ix0, ix),
+            math.min(bounds.iy0, iy),
+            math.max(bounds.ix1, ix),
+            math.max(bounds.iy1, iy),
+          );
+        }
+        (_filling[packCell(ix, iy)] ??= Float32Builder(
+          16,
+        )).add4(ax, ay, bx, by);
       }
     }
-    for (final MapEntry(:key, :value) in buckets.entries) {
-      _cells[key] = value.build();
-    }
-    this.bounds = bounds;
+    _next = i;
+    _bounds = bounds;
   }
 
   final double cellKm;
+
+  /// Cells as filled, each moved to [_cells] (right-sized) when first read.
+  final Map<int, Float32Builder> _filling = {};
   final Map<int, Float32List> _cells = {};
 
+  bool _hasCell(int key) =>
+      _cells.containsKey(key) || _filling.containsKey(key);
+
   /// Smallest cell range holding every populated cell.
-  late final CellRange bounds;
+  CellRange get bounds => _bounds;
+  CellRange _bounds = CellRange.empty;
 
   static final Float32List _empty = Float32List(0);
 
@@ -423,16 +541,16 @@ class SegmentGrid {
   List<int> cellsIn(CellRange range) {
     if (range.isEmpty) return const [];
     // Querying more cells than exist: just walk the populated ones.
-    if (range.cellCount > _cells.length) {
+    if (range.cellCount > _cells.length + _filling.length) {
       return [
-        for (final key in _cells.keys)
+        for (final key in _cells.keys.followedBy(_filling.keys))
           if (range.contains(cellColumn(key), cellRow(key))) key,
       ];
     }
     return [
       for (var ix = range.ix0; ix <= range.ix1; ix++)
         for (var iy = range.iy0; iy <= range.iy1; iy++)
-          if (_cells.containsKey(packCell(ix, iy))) packCell(ix, iy),
+          if (_hasCell(packCell(ix, iy))) packCell(ix, iy),
     ];
   }
 
@@ -440,7 +558,12 @@ class SegmentGrid {
   List<int> cellsOverlapping(Rect km) => cellsIn(cellRangeFor(km));
 
   /// The (split) segments filed under [cell].
-  Float32List segmentsIn(int cell) => _cells[cell] ?? _empty;
+  Float32List segmentsIn(int cell) {
+    assert(isFilled);
+    final filled = _filling.remove(cell);
+    if (filled != null) return _cells[cell] = filled.build();
+    return _cells[cell] ?? _empty;
+  }
 
   /// Concatenates `buffer(cell)` for every cell in [cells].
   Float32List concat(List<int> cells, Float32List Function(int cell) buffer) {
@@ -533,19 +656,28 @@ Float32List dashSegments(Float32List segments, double on, double off) {
 /// (the map is not clipped to the radar's range).
 ///
 /// The km → pixel transform comes from [RadarGeometry], the same mapping that
-/// feeds the radar shader, and is applied to the canvas, so the segment
-/// buffers go to the GPU untouched in one `drawRawPoints` call per layer
-/// (two for a layer with a [OverlayStyle.casing]: the wider outline first).
-/// Stroke widths are divided by the current scale, so lines keep a constant
-/// on-screen width at every zoom. Layers below their
+/// feeds the radar shader, and is applied to the canvas; each layer is a
+/// [LineMesh] in km, reused while the view pans within the same grid cells.
+/// Lines keep a constant on-screen width at every zoom. Layers below their
 /// [OverlayStyle.minPxPerKm] are skipped.
 class OverlayPainter extends CustomPainter {
-  OverlayPainter({required this.overlays, required this.maxRangeKm, this.view})
-    : super(repaint: view);
+  OverlayPainter({
+    required this.overlays,
+    required this.maxRangeKm,
+    this.view,
+    this.devicePixelRatio = 1,
+    this.mapOffsetKm = Offset.zero,
+  }) : super(repaint: view);
 
   final List<ProjectedOverlay> overlays;
   final double maxRangeKm;
   final ValueListenable<Matrix4>? view;
+
+  /// Device pixels per logical one: how finely line edges fade.
+  final double devicePixelRatio;
+
+  /// See [RadarGeometry.shiftedKm].
+  final Offset mapOffsetKm;
 
   /// Paint calls so far, for tests that check which layers repaint.
   @visibleForTesting
@@ -558,7 +690,9 @@ class OverlayPainter extends CustomPainter {
       size,
       maxRangeKm,
       view?.value ?? Matrix4.identity(),
-    );
+    ).shiftedKm(mapOffsetKm);
+    // A view squeezed to nothing has no scale to draw at.
+    if (!(geometry.pxPerKm > 0 && geometry.pxPerKm.isFinite)) return;
     final pxPerKm = geometry.pxPerKm;
 
     canvas.save();
@@ -567,31 +701,9 @@ class OverlayPainter extends CustomPainter {
 
     for (final overlay in overlays) {
       if (!overlay.style.visibleAt(pxPerKm)) continue;
-      final style = overlay.style;
-      final dashed = overlay.isDashedAt(pxPerKm);
-      // Round caps would bleed into dash gaps.
-      final cap = dashed ? StrokeCap.butt : StrokeCap.round;
-      final segments = overlay.segmentsFor(geometry, size);
-      // The canvas scale also scales strokes; divide it back out.
-      Paint stroke(Color color, double widthPx) => Paint()
-        ..color = color
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = widthPx / pxPerKm
-        ..strokeCap = cap
-        ..isAntiAlias = true;
-      final casing = style.casing;
-      if (casing != null) {
-        canvas.drawRawPoints(
-          ui.PointMode.lines,
-          segments,
-          stroke(casing, style.strokeWidth + 2 * style.casingWidth),
-        );
-      }
-      canvas.drawRawPoints(
-        ui.PointMode.lines,
-        segments,
-        stroke(style.color, style.strokeWidth),
-      );
+      overlay
+          .meshFor(geometry, size, devicePixelRatio: devicePixelRatio)
+          .draw(canvas);
     }
     canvas.restore();
   }
@@ -600,5 +712,7 @@ class OverlayPainter extends CustomPainter {
   bool shouldRepaint(OverlayPainter oldDelegate) =>
       !identical(oldDelegate.overlays, overlays) ||
       oldDelegate.maxRangeKm != maxRangeKm ||
-      oldDelegate.view != view;
+      oldDelegate.view != view ||
+      oldDelegate.devicePixelRatio != devicePixelRatio ||
+      oldDelegate.mapOffsetKm != mapOffsetKm;
 }

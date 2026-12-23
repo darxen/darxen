@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -113,6 +114,10 @@ class _RadarViewState extends State<RadarView> {
   RadarSweepResource? _sweep;
   String? _sweepPath;
   SiteMapResource? _site;
+
+  /// The map being loaded, shared by the loads that need it: a newer frame
+  /// from the same radar must not start its map over.
+  SiteMapLoad? _siteLoad;
   Object? _error;
   int _generation = 0;
 
@@ -169,6 +174,52 @@ class _RadarViewState extends State<RadarView> {
     return true;
   }
 
+  /// The map around (`lat`, `lon`) in the widget's styles: the one already
+  /// on its way ([_siteLoad], or [SiteMapResource.prefetch]ed), or a new one.
+  /// [_siteLoad] owns it until it is installed.
+  Future<SiteMapResource> _loadSite(double lat, double lon) {
+    final request = SiteMapRequest(
+      lat,
+      lon,
+      overlays: widget.overlays,
+      cities: widget.cities,
+      sites: widget.sites,
+      siteLookup: widget.siteLookup,
+    );
+    final current = _siteLoad;
+    if (current != null && current.request.serves(request)) {
+      return current.future;
+    }
+    current?.discard();
+    final load =
+        SiteMapResource.takePrefetched(request) ?? SiteMapLoad.start(request);
+    _siteLoad = load;
+    load.future.then<void>(
+      (_) {},
+      onError: (Object _) {
+        if (identical(_siteLoad, load)) _siteLoad = null; // may be retried
+      },
+    );
+    return load.future;
+  }
+
+  /// Puts [site] on screen in place of the last one (call in `setState`).
+  void _installSite(SiteMapResource site) {
+    _siteLoad = null;
+    _site?.dispose();
+    _site = site;
+    widget.onCities?.call(site.cities?.cities ?? const []);
+    // The levels a zoom will want, a slice at a time while nothing happens.
+    void indexMore() {
+      if (!mounted || !identical(_site, site)) return;
+      if (site.overlays.any((o) => o.indexMore())) {
+        SchedulerBinding.instance.scheduleTask(indexMore, Priority.idle);
+      }
+    }
+
+    SchedulerBinding.instance.scheduleTask(indexMore, Priority.idle);
+  }
+
   /// Loads whatever the current widget needs that is not already loaded.
   ///
   /// A new sweep from the same radar site (and range) keeps the projected map
@@ -223,13 +274,7 @@ class _RadarViewState extends State<RadarView> {
               ? RadarSweepResource.create(frame)
               : Future<RadarSweepResource?>.value(cachedSweep),
           reusedSite == null
-              ? SiteMapResource.load(
-                  frame,
-                  overlays: overlays,
-                  cities: cities,
-                  sites: sites,
-                  siteLookup: widget.siteLookup,
-                )
+              ? _loadSite(frame.siteLat, frame.siteLon)
               : Future<SiteMapResource?>.value(),
         ).wait;
       } on ParallelWaitError<
@@ -238,19 +283,16 @@ class _RadarViewState extends State<RadarView> {
       > catch (e) {
         if (cachedSweep == null)
           e.values.$1?.dispose(); // the cache owns its sweeps
-        e.values.$2?.dispose();
         final first = e.errors.$1 ?? e.errors.$2!;
         Error.throwWithStackTrace(first.error, first.stackTrace);
       }
 
       if (stale()) {
         if (cache == null) newSweep?.dispose();
-        newSite?.dispose();
         return;
       }
       if (cachedSweep != null && !identical(cache!.ready(path), cachedSweep)) {
         // Evicted while the map loaded: start over (it reloads on demand).
-        newSite?.dispose();
         _load();
         return;
       }
@@ -262,11 +304,7 @@ class _RadarViewState extends State<RadarView> {
           _sweepPath = path;
           cache?.shown = path;
         }
-        if (newSite != null) {
-          _site?.dispose();
-          _site = newSite;
-          widget.onCities?.call(newSite.cities?.cities ?? const []);
-        }
+        if (newSite != null) _installSite(newSite);
         _error = null;
       });
       if (newSweep != null) widget.onFrame?.call(newSweep.frame);
@@ -295,22 +333,10 @@ class _RadarViewState extends State<RadarView> {
         ))
       return;
     try {
-      final loaded = await SiteMapResource.loadAt(
-        lat,
-        lon,
-        overlays: overlays,
-        cities: cities,
-        sites: sites,
-        siteLookup: widget.siteLookup,
-      );
-      if (!mounted || generation != _generation) {
-        loaded.dispose();
-        return;
-      }
+      final loaded = await _loadSite(lat, lon);
+      if (!mounted || generation != _generation) return;
       setState(() {
-        _site?.dispose();
-        _site = loaded;
-        widget.onCities?.call(loaded.cities?.cities ?? const []);
+        _installSite(loaded);
         _error = null;
       });
     } catch (error) {
@@ -322,6 +348,7 @@ class _RadarViewState extends State<RadarView> {
   void dispose() {
     _generation++;
     if (widget.sweeps == null) _sweep?.dispose();
+    _siteLoad?.discard();
     _site?.dispose();
     super.dispose();
   }
@@ -395,6 +422,9 @@ class _RadarViewState extends State<RadarView> {
     final location = widget.location;
     final cities = site.cities;
     final sites = widget.showSites ? site.sites : null;
+    final mapOffsetKm = sweep == null
+        ? Offset.zero
+        : site.offsetKmFrom(sweep.frame.siteLat, sweep.frame.siteLon);
     return Stack(
       fit: StackFit.expand,
       alignment: Alignment.topLeft,
@@ -413,7 +443,7 @@ class _RadarViewState extends State<RadarView> {
           size: Size.infinite,
         ),
         // The map lines in their own layer: a new sweep repaints only the
-        // radar beneath them, and the rasterised map is reused from the GPU
+        // radar beneath them, and the lines' recorded picture is reused
         // until the view or site changes.
         RepaintBoundary(
           child: site.overlays.isEmpty
@@ -423,6 +453,9 @@ class _RadarViewState extends State<RadarView> {
                     overlays: site.overlays,
                     maxRangeKm: maxRangeKm,
                     view: widget.view,
+                    devicePixelRatio:
+                        MediaQuery.maybeDevicePixelRatioOf(context) ?? 1,
+                    mapOffsetKm: mapOffsetKm,
                   ),
                   size: Size.infinite,
                 ),
@@ -453,6 +486,7 @@ class _RadarViewState extends State<RadarView> {
                     layer: cities,
                     maxRangeKm: maxRangeKm,
                     view: widget.view,
+                    mapOffsetKm: mapOffsetKm,
                     sites: sites,
                   ),
                   size: Size.infinite,
@@ -480,6 +514,7 @@ class _RadarViewState extends State<RadarView> {
                 layer: sites,
                 maxRangeKm: maxRangeKm,
                 view: widget.view,
+                mapOffsetKm: mapOffsetKm,
                 interaction: widget.siteInteraction,
                 // No dependency: the painter repaints when the feed changes.
                 notices: SiteStatusScope.read(context),
@@ -490,6 +525,56 @@ class _RadarViewState extends State<RadarView> {
       ],
     );
   }
+}
+
+/// A map to load: where it is centred, and in what styles.
+@immutable
+class SiteMapRequest {
+  const SiteMapRequest(
+    this.lat,
+    this.lon, {
+    required this.overlays,
+    required this.cities,
+    this.sites,
+    this.siteLookup = const FfiSiteLookup(),
+  });
+
+  final double lat;
+  final double lon;
+  final List<OverlayStyle> overlays;
+  final CityStyle? cities;
+  final SiteStyle? sites;
+  final SiteLookup siteLookup;
+
+  /// Whether the map this asks for also does for [other].
+  bool serves(SiteMapRequest other) =>
+      (lat - other.lat).abs() <= SiteMapResource.mapToleranceDeg &&
+      (lon - other.lon).abs() <= SiteMapResource.mapToleranceDeg &&
+      listEquals(overlays, other.overlays) &&
+      cities == other.cities &&
+      sites == other.sites &&
+      siteLookup == other.siteLookup;
+}
+
+/// A [SiteMapResource] on its way. Whoever holds this owns the result.
+class SiteMapLoad {
+  SiteMapLoad.start(this.request)
+    : future = SiteMapResource.loadAt(
+        request.lat,
+        request.lon,
+        overlays: request.overlays,
+        cities: request.cities,
+        sites: request.sites,
+        siteLookup: request.siteLookup,
+      ) {
+    future.ignore(); // nobody may be waiting yet
+  }
+
+  final SiteMapRequest request;
+  final Future<SiteMapResource> future;
+
+  /// Frees the map once it arrives: nobody wants it.
+  void discard() => future.then((site) => site.dispose()).ignore();
 }
 
 /// Map layers projected around one radar site, independent of any sweep.
@@ -511,6 +596,47 @@ class SiteMapResource {
 
   /// Site coordinates closer than this (degrees, ≈ 11 m) are the same site.
   static const siteToleranceDeg = 1e-4;
+
+  /// A map centred closer than this (degrees, ≈ 220 m) to a radar does for
+  /// it, drawn shifted by [offsetKmFrom]. The site table's positions, which
+  /// [prefetch] goes by, are within 0.0012° of the ones in the products.
+  static const mapToleranceDeg = 2e-3;
+
+  static SiteMapLoad? _prefetched;
+
+  /// Starts loading the map around a radar about to be shown, before its
+  /// first frame has arrived. The view that shows it picks it up; until then
+  /// one map at most is held, the last asked for.
+  static void prefetch(SiteMapRequest request) {
+    final held = _prefetched;
+    if (held != null && held.request.serves(request)) return;
+    held?.discard();
+    final load = _prefetched = SiteMapLoad.start(request);
+    load.future.then<void>(
+      (_) {},
+      onError: (Object _) {
+        if (identical(_prefetched, load)) _prefetched = null;
+      },
+    );
+  }
+
+  /// The [prefetch]ed map, if it does for [request]; the caller owns it.
+  static SiteMapLoad? takePrefetched(SiteMapRequest request) {
+    final held = _prefetched;
+    if (held == null || !held.request.serves(request)) return null;
+    _prefetched = null;
+    return held;
+  }
+
+  /// Where this map's centre lies from a radar at (`lat`, `lon`), km east
+  /// and north: see [RadarGeometry.shiftedKm].
+  Offset offsetKmFrom(double lat, double lon) {
+    const kmPerDeg = 6371 * math.pi / 180;
+    return Offset(
+      (siteLon - lon) * math.cos(lat * math.pi / 180) * kmPerDeg,
+      (siteLat - lat) * kmPerDeg,
+    );
+  }
 
   final double siteLat;
   final double siteLon;
@@ -544,26 +670,11 @@ class SiteMapResource {
     required CityStyle? cities,
     SiteStyle? sites,
   }) =>
-      (lat - siteLat).abs() <= siteToleranceDeg &&
-      (lon - siteLon).abs() <= siteToleranceDeg &&
+      (lat - siteLat).abs() <= mapToleranceDeg &&
+      (lon - siteLon).abs() <= mapToleranceDeg &&
       listEquals(overlays, overlayStyles) &&
       cities == cityStyle &&
       sites == siteStyle;
-
-  static Future<SiteMapResource> load(
-    RadarFrame frame, {
-    required List<OverlayStyle> overlays,
-    required CityStyle? cities,
-    SiteStyle? sites,
-    SiteLookup siteLookup = const FfiSiteLookup(),
-  }) => loadAt(
-    frame.siteLat,
-    frame.siteLon,
-    overlays: overlays,
-    cities: cities,
-    sites: sites,
-    siteLookup: siteLookup,
-  );
 
   /// The map projected around (`siteLat`, `siteLon`).
   static Future<SiteMapResource> loadAt(
@@ -627,6 +738,9 @@ class SiteMapResource {
   }
 
   void dispose() {
+    for (final overlay in overlays) {
+      overlay.dispose();
+    }
     cities?.dispose();
     sites?.dispose();
   }

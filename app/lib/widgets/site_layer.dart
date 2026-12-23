@@ -468,6 +468,7 @@ class SitePainter extends CustomPainter {
     required this.layer,
     required this.maxRangeKm,
     this.view,
+    this.mapOffsetKm = Offset.zero,
     this.interaction,
     this.notices,
   }) : super(repaint: Listenable.merge([view, interaction, notices]));
@@ -475,6 +476,9 @@ class SitePainter extends CustomPainter {
   final SiteLayer layer;
   final double maxRangeKm;
   final ValueListenable<Matrix4>? view;
+
+  /// See [RadarGeometry.shiftedKm].
+  final Offset mapOffsetKm;
   final SiteInteraction? interaction;
   final SiteNotices? notices;
 
@@ -495,7 +499,7 @@ class SitePainter extends CustomPainter {
       size,
       maxRangeKm,
       view?.value ?? Matrix4.identity(),
-    );
+    ).shiftedKm(mapOffsetKm);
     final placements = layer.place(geometry, size);
     interaction
       ?..layer = layer
@@ -592,6 +596,7 @@ class SitePainter extends CustomPainter {
       !identical(oldDelegate.layer, layer) ||
       oldDelegate.maxRangeKm != maxRangeKm ||
       oldDelegate.view != view ||
+      oldDelegate.mapOffsetKm != mapOffsetKm ||
       oldDelegate.interaction != interaction ||
       oldDelegate.notices != notices;
 }
