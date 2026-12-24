@@ -1,0 +1,5 @@
+• Precipitation under More: rate, and 1-hour, 3-hour, 24-hour and storm-total accumulation (NEXRAD sites).
+• Faster startup: the radar shows first, in about half the time.
+• Performance improvements.
+• Downloads on slow connections finish instead of timing out.
+• Links to app.darxen.org open in the app at that radar and product.
