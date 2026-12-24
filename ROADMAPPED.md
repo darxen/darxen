@@ -1,6 +1,23 @@
 
 # Completed
 
+## Performance: smooth panning, and lighter loop steps
+
+**Goal.** On a 90 Hz phone about one pan frame in eight came late, so did most steps of a loop, and turning the storms on parsed every volume again, up to four times. Numbers: `docs/performance.md`.
+
+- **A pan builds only what it uncovers** (`LineTiles`). Each layer is one mesh of what the view showed at first, then a mesh per tile of cells around it. Most tiles are built after a frame has been handed over (2.5 ms a frame at most, or one tile). Zooming, where every scale is new, still builds just what shows. The grid (`segment_grid.dart`) and the tiles (`line_tiles.dart`) are out of the painter, which picks the detail level, dashes and draws.
+- **Tried and left out**, for gaining too little for their code: one mesh with a margin around the view (as many frames missed, in fewer, longer hitches), and placing labels again only after a pan has gone some way (no difference).
+- **A loop step leaves alone what doesn't change.** The control bar rebuilds when something in it does (`SelectedBuilder`), and the timeline has its own layer. Each frame's text, warnings and block widths are kept, so later passes don't ask Rust for them again.
+- **Storm volumes are parsed when their files change.** Until all four products have reported (2 s at most), a volume with a scene keeps it; files that arrive during a parse go into one more. Shown again with nothing new, nothing is parsed.
+- **The countdown repaints only the info blocks**, not what is around them. The GPU still composes the whole screen for it, once a second.
+- **The app doesn't get stuck redrawing.** The 60–90 frames a second seen while idle are Flutter's integration test binding, which asks for another after each one. The app's only idle frame is the countdown's.
+
+## Performance: the web's map comes compressed
+
+**Goal.** app.darxen.org sent the shapefiles and `NOTICES` as they are, 18.2 MB for the whole map: Cloudflare compresses by content type, and theirs isn't on its list.
+
+- **A Compression Rule matches their paths instead** and has them sent as gzip (`web/cloudflare/compression_rule.json`, applied to the zone on 2026-12-24; deploying doesn't touch it). The state lines went from 2.6 to 2.0 MB, `NOTICES` from 1.4 to 0.1. gzip rather than Brotli: at the levels the edge uses it is the smaller of the two here, and as quick to decode.
+
 ## Performance: large lists cross the bridge whole
 
 **Goal.** A frame's texture took longer to reach Dart than to decode: flutter_rust_bridge's SSE codec writes every message a number at a time, 5.3 million of them for an HD frame. Numbers: `docs/performance.md`.

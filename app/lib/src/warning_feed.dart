@@ -303,7 +303,7 @@ class WarningFeed {
 }
 
 /// The warning layer: the [feed], whether it is shown (`W`), and the
-/// polygons at a frame's time, cached until the feed changes.
+/// polygons at each frame's time, kept until the feed changes.
 class WarningLayer extends ChangeNotifier {
   WarningLayer(this.feed) {
     feed.revision.addListener(_onRevision);
@@ -321,23 +321,27 @@ class WarningLayer extends ChangeNotifier {
   }
 
   void _onRevision() {
-    _cacheKey = null;
+    _shapes.clear();
     notifyListeners();
   }
 
-  Object? _cacheKey;
-  List<WarningShape> _cache = const [];
+  /// [shapesAt], for the frames of a loop.
+  final Map<(int, double, double), List<WarningShape>> _shapes = {};
+
+  /// More than the longest loop.
+  static const _maxShapes = 100;
 
   /// The polygons in effect at [epoch] around a radar.
   List<WarningShape> shapesAt(int epoch, double siteLat, double siteLon) {
     final key = (epoch, siteLat, siteLon);
-    if (key == _cacheKey) return _cache;
-    _cacheKey = key;
+    final known = _shapes[key];
+    if (known != null) return known;
+    if (_shapes.length >= _maxShapes) _shapes.remove(_shapes.keys.first);
     try {
-      return _cache = store.activeAt(epoch, siteLat, siteLon);
+      return _shapes[key] = store.activeAt(epoch, siteLat, siteLon);
     } catch (error) {
       debugPrint('warnings: $error');
-      return _cache = const [];
+      return const []; // not kept: it may work the next time
     }
   }
 

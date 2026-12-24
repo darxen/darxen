@@ -51,7 +51,11 @@ abstract interface class ProductCatalog {
 
 /// [ProductCatalog] over `api/products.rs`.
 class FfiProductCatalog implements ProductCatalog {
-  const FfiProductCatalog();
+  FfiProductCatalog();
+
+  /// Products by URI. The app asks on every step of a loop, and only ever
+  /// sees a few hundred.
+  final Map<String, ProductRef?> _products = {};
 
   @override
   List<FamilyInfo> families() => productFamilies();
@@ -75,7 +79,8 @@ class FfiProductCatalog implements ProductCatalog {
       liveUriFor(icao: icao, family: family, tiltId: tiltId, hd: hd);
 
   @override
-  ProductRef? productOf(String uri) => productOfUri(uri: uri);
+  ProductRef? productOf(String uri) =>
+      _products.putIfAbsent(uri, () => productOfUri(uri: uri));
 }
 
 /// `availableProducts` from the bridge (named apart from the interface's).
@@ -266,7 +271,7 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
        _uriForSite =
            uriForSite ??
            ((icao, p) => liveUriForSite(icao: icao, currentProduct: p)),
-       catalog = catalog ?? const FfiProductCatalog(),
+       catalog = catalog ?? FfiProductCatalog(),
        filePath = isLiveUri(initial) || initial.isEmpty ? null : initial {
     if (isLiveUri(initial)) {
       final uri = _withHd(initial);

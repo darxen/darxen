@@ -118,8 +118,8 @@ shader cache and fontconfig's cache start cold too, not only the radar data.
 
 * The test harness redraws continuously while the app is idle (`idle`,
   `idle_end`: 93 frames in 3 s in the baseline, 188 now that a frame takes
-  under 16 ms; no ticker running), where the app
-  itself redraws once a second. So a scenario's CPU % carries about one
+  under 16 ms): `LiveTestWidgetsFlutterBinding` asks for another frame after
+  every one. The app itself redraws once a second, for the countdown. So a scenario's CPU % carries about one
   core of harness redrawing, and its frame counts in quiet phases mean
   little. Per-frame costs (build and raster ms) are still the app's. Measure
   idle with the app itself (`DARXEN_PROFILE_EXIT_AFTER`, after a fresh
@@ -527,6 +527,47 @@ Medians of 6–25 calls, ms:
   code) got one HD frame to 20 and 31 ms, but 12 at once only to 106 and 143.
 * Not measured on a phone.
 
+## Panning and loop steps on a phone, 2026-12-24
+
+`ROADMAPPED.md`, *Performance: smooth panning, and lighter loop steps*. The
+Pixel 6 again, two runs each way with `PERF_SKIP=3d,smooth,hd`. A 90 Hz frame
+has 11 ms; times are of building on the UI thread. "Missed" is how many
+frames' worth of time the slow ones ran over by.
+
+| | Before | After |
+| --- | --- | --- |
+| `pan_2d`, missed | 20, 21 of ~170 | 0, 1 of ~190 |
+| `pan_2d`, slowest frame (ms) | 35, 18 | 8, 14 |
+| `site.second_pan`, missed | 20, 29 | 0, 1 |
+| `zoom_2d`, missed | 10, 2 | 4, 4 |
+| `loop_2d`, median step (ms) | 16.8, 16.2 | 10.9, 10.1 |
+| `loop_2d`, steps over 11 ms, of 18 | 16, 16 | 8, 4 |
+| `storms.on_hot`, volumes parsed | 23, 48 | 0, 0 |
+
+Runs: `pan-before-1`, `-2`; `fix-ahead-1`, `-2`, which also skipped `storms`
+(that row is from `final-1`, `-2`: the same storm code).
+
+What each part of the map tiles is worth, missed frames in two runs:
+
+| | `pan_2d` | `zoom_2d` |
+| --- | --- | --- |
+| One mesh, built again at each new grid cell | 20, 16 | 7, 5 |
+| One mesh with a margin of a quarter of the view | 17, 17 | 7, 4 |
+| Tiles as they come into view | 4, 6 | 5, 7 |
+| The same, in tiles of 128 px | 4, 2 | 7, 4 |
+| Tiles built ahead, without the first mesh | 0, 0 | 12, 13 |
+| Tiles built ahead (what it does) | 0, 1 | 4, 4 |
+
+* The margin only gathered the work into fewer, longer frames (up to 47 ms).
+  Tiles as they come into view had one such frame, on leaving the first mesh.
+* The first, second and fifth rows also kept labels placed
+  across frames while panning. With tiles built ahead that made no difference
+  (1, 1 missed with it; 2, 1 without), so it is gone.
+* Building ahead happens after a frame is handed over, so these times leave
+  it out: up to 2.5 ms a frame, or one tile.
+* The GPU's side is unchanged: ~8 ms a frame, whatever was repainted. So the
+  countdown's own layer saves UI work only.
+
 ## Findings on the roadmap
 
 `ROADMAP.md`, *Performance*, has an item for each of these not fixed yet:
@@ -535,14 +576,14 @@ Medians of 6–25 calls, ms:
 2. *Fixed:* the startup critical path: map work
    waited on the first decode, and all 12 decodes and uploads ran at once.
 3. *Fixed:* one lock for every source: backfills held up the next switch.
-4. Storm scenes re-parsed on every toggle.
+4. *Fixed:* storm scenes re-parsed on every toggle.
 5. *Fixed:* memory grew with sites and the 3D view and did not come back.
 6. *Fixed:* map projection and line indexing on every site switch, partly on
    the UI isolate, and nothing kept for a site seen before.
-7. The web: *fixed:* bridge calls cost 15–30× the Rust work. Its shapefiles
-   are sent uncompressed.
+7. *Fixed:* on the web, bridge calls cost 15–30× the Rust work, and the
+   shapefiles were sent uncompressed.
 8. *Settled by 1:* the idle repaint each second costs a full frame, now ~5 ms
    of raster rather than ~32.
-9. On a phone: 3D echo tops draw at full resolution, and panning and loop
-   steps drop frames. *Fixed:* the radar waited behind the outage notices at
-   startup.
+9. On a phone: 3D echo tops draw at full resolution, and a loop step still
+   takes about a frame. *Fixed:* panning dropped frames, and the radar waited
+   behind the outage notices at startup.

@@ -15,9 +15,10 @@ import 'dart:ui' as ui;
 /// square, half a width past the end points, to close the joints of a
 /// polyline.
 class LineMesh {
-  LineMesh._(this._batches);
+  LineMesh._(this._strokes);
 
-  final List<ui.Vertices> _batches;
+  /// The batches of each stroke, the bottom one first.
+  final List<List<ui.Vertices>> _strokes;
 
   /// 8 vertices a segment, with 16-bit indices.
   static const maxSegmentsPerBatch = 0x10000 ~/ 8;
@@ -38,9 +39,11 @@ class LineMesh {
     double devicePixelRatio = 1,
     bool squareCaps = true,
   }) {
-    final batches = <ui.Vertices>[];
     final count = segments.length ~/ 4;
+    final built = <List<ui.Vertices>>[];
     for (final stroke in strokes) {
+      final batches = <ui.Vertices>[];
+      built.add(batches);
       for (var from = 0; from < count; from += maxSegmentsPerBatch) {
         final to = math.min(count, from + maxSegmentsPerBatch);
         batches.add(
@@ -54,7 +57,7 @@ class LineMesh {
         );
       }
     }
-    return LineMesh._(batches);
+    return LineMesh._(built);
   }
 
   static ui.Vertices _batch(
@@ -122,19 +125,23 @@ class LineMesh {
     );
   }
 
-  /// Draws the mesh in the canvas's current coordinates.
-  void draw(ui.Canvas canvas) {
-    for (final batch in _batches) {
+  /// Draws stroke [stroke] in the canvas's current coordinates. Meshes that
+  /// make up one layer draw stroke by stroke, so that no outline covers a
+  /// neighbour's line.
+  void draw(ui.Canvas canvas, int stroke) {
+    for (final batch in _strokes[stroke]) {
       // `dst`: the vertex colours alone, not blended with the paint's.
       canvas.drawVertices(batch, ui.BlendMode.dst, _paint);
     }
   }
 
   void dispose() {
-    for (final batch in _batches) {
-      batch.dispose();
+    for (final batches in _strokes) {
+      for (final batch in batches) {
+        batch.dispose();
+      }
+      batches.clear();
     }
-    _batches.clear();
   }
 }
 

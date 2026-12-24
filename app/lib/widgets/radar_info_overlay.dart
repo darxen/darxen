@@ -217,19 +217,38 @@ String scanClock(
 /// The width of an [InfoBlock] showing [lines] at [textScaler], box
 /// included: its longest line, or with [wrapped], its widest part between
 /// ` · `s ([InfoBlock.breakOnlyAtSeparators]), the narrowest it can be
-/// without breaking inside one.
+/// without breaking inside one. Kept for the lines last asked about: a loop
+/// shows the same ones over and over.
 double infoBlockWidth(
   List<String> lines, {
   bool wrapped = false,
   TextScaler textScaler = TextScaler.noScaling,
 }) {
+  final text = (wrapped ? lines.map(InfoBlock.breakOnlyAtSeparators) : lines)
+      .join('\n');
+  final key = (text, wrapped, textScaler);
+  if (_blockWidths.isEmpty) {
+    // Another font, other widths.
+    PaintingBinding.instance.systemFonts
+      ..removeListener(_blockWidths.clear)
+      ..addListener(_blockWidths.clear);
+  }
+  final known = _blockWidths.remove(key);
+  final width = known ?? _measureBlock(text, wrapped, textScaler);
+  _blockWidths[key] = width;
+  // Three a frame, for the longest loop.
+  if (_blockWidths.length > 3 * RadarLoopPlayer.maxFrameCount) {
+    _blockWidths.remove(_blockWidths.keys.first);
+  }
+  return width;
+}
+
+/// [infoBlockWidth]s, the one asked for longest ago first.
+final Map<(String, bool, TextScaler), double> _blockWidths = {};
+
+double _measureBlock(String text, bool wrapped, TextScaler textScaler) {
   final painter = TextPainter(
-    text: TextSpan(
-      text: (wrapped ? lines.map(InfoBlock.breakOnlyAtSeparators) : lines).join(
-        '\n',
-      ),
-      style: infoTextStyle,
-    ),
+    text: TextSpan(text: text, style: infoTextStyle),
     textDirection: TextDirection.ltr,
     textScaler: textScaler,
   )..layout();
@@ -385,22 +404,26 @@ class _AnnotatedRadarViewportState extends State<AnnotatedRadarViewport> {
             widget.onFrame?.call(frame);
           },
         ),
+        // A layer of its own: the countdown in it changes every second, and
+        // nothing around it need be painted again for that.
         if (frame != null)
-          ValueListenableBuilder(
-            valueListenable: widget.config,
-            builder: (context, config, _) => RadarInfoOverlay(
-              frame: frame,
-              config: config,
-              insets: InfoInsets.of(context),
-              siteIcao: widget.siteIcao,
-              bottomRight: widget.bottomRight,
-              annotate: widget.annotate,
-              localZone: widget.localZone,
-              cleared: !widget.showSweep,
-              cut: shown?.cut ?? FrameCut.unknown,
-              sailsIndex: shown?.sailsIndex ?? 0,
-              reserveSailsIndex: reserve,
-              warnings: _warnings,
+          RepaintBoundary(
+            child: ValueListenableBuilder(
+              valueListenable: widget.config,
+              builder: (context, config, _) => RadarInfoOverlay(
+                frame: frame,
+                config: config,
+                insets: InfoInsets.of(context),
+                siteIcao: widget.siteIcao,
+                bottomRight: widget.bottomRight,
+                annotate: widget.annotate,
+                localZone: widget.localZone,
+                cleared: !widget.showSweep,
+                cut: shown?.cut ?? FrameCut.unknown,
+                sailsIndex: shown?.sailsIndex ?? 0,
+                reserveSailsIndex: reserve,
+                warnings: _warnings,
+              ),
             ),
           ),
       ],
@@ -447,7 +470,7 @@ class InfoInsets extends InheritedWidget {
 /// colour legend under the site, and an optional [bottomRight] widget.
 ///
 /// The text comes from Rust ([annotateFrame], shared with `darxen-render`)
-/// and is recomputed only when the frame, [config] or [siteIcao] changes.
+/// and is kept with each frame until [config] or [siteIcao] changes.
 /// The overlay ignores pointer events, so gestures reach the map beneath.
 class RadarInfoOverlay extends StatefulWidget {
   const RadarInfoOverlay({
@@ -498,33 +521,35 @@ class RadarInfoOverlay extends StatefulWidget {
   State<RadarInfoOverlay> createState() => _RadarInfoOverlayState();
 }
 
-class _RadarInfoOverlayState extends State<RadarInfoOverlay> {
-  RadarFrame? _frame;
-  AnnotationConfig? _config;
-  String? _siteIcao;
-  (FrameCut, int, int)? _cut;
-  Annotations? _annotations;
+/// A frame's text, and what it was made for.
+class _Annotated {
+  const _Annotated(this.key, this.annotations, this.reserve);
+
+  final Object key;
+  final Annotations annotations;
 
   /// The product line as a SAILS repeat would show it, for sizing.
-  List<String>? _reserve;
+  final List<String>? reserve;
+}
 
-  Annotations get _current {
-    final cached = _annotations;
-    final cut = (widget.cut, widget.sailsIndex, widget.reserveSailsIndex);
-    if (cached != null &&
-        identical(_frame, widget.frame) &&
-        _config == widget.config &&
-        _siteIcao == widget.siteIcao &&
-        _cut == cut) {
-      return cached;
-    }
+class _RadarInfoOverlayState extends State<RadarInfoOverlay> {
+  /// Each frame's text, for as long as the frame is kept: a loop shows it
+  /// again on every pass.
+  final Expando<_Annotated> _annotated = Expando();
+
+  _Annotated get _current {
     final config = widget.config;
+    final key = (
+      config,
+      widget.siteIcao,
+      widget.cut,
+      widget.sailsIndex,
+      widget.reserveSailsIndex,
+    );
+    final cached = _annotated[widget.frame];
+    if (cached != null && cached.key == key) return cached;
     final info = widget.frame.info;
     final (offset, abbrev) = widget.localZone(info.volumeScanEpoch.toInt());
-    _frame = widget.frame;
-    _config = config;
-    _siteIcao = widget.siteIcao;
-    _cut = cut;
     Annotations annotate(
       FrameCut cut,
       int sailsIndex, {
@@ -542,18 +567,22 @@ class _RadarInfoOverlayState extends State<RadarInfoOverlay> {
       sailsIndex: sailsIndex,
     );
     final reserve = widget.reserveSailsIndex;
-    _reserve = reserve > 0 && config.showProduct && config.showSails
-        ? annotate(FrameCut.supplemental, reserve, legend: false).blocks
-              .where((b) => b.corner == Corner.bottomLeft)
-              .firstOrNull
-              ?.lines
-        : null;
-    return _annotations = annotate(widget.cut, widget.sailsIndex, legend: true);
+    return _annotated[widget.frame] = _Annotated(
+      key,
+      annotate(widget.cut, widget.sailsIndex, legend: true),
+      reserve > 0 && config.showProduct && config.showSails
+          ? annotate(FrameCut.supplemental, reserve, legend: false).blocks
+                .where((b) => b.corner == Corner.bottomLeft)
+                .firstOrNull
+                ?.lines
+          : null,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final annotations = _current;
+    final current = _current;
+    final annotations = current.annotations;
     List<String>? lines(Corner corner) =>
         annotations.blocks.where((b) => b.corner == corner).firstOrNull?.lines;
     final cleared = widget.cleared;
@@ -565,7 +594,7 @@ class _RadarInfoOverlayState extends State<RadarInfoOverlay> {
     final textScaler =
         MediaQuery.maybeTextScalerOf(context) ?? TextScaler.noScaling;
     final bottomLeft = cleared ? null : lines(Corner.bottomLeft);
-    final reserve = cleared ? null : _reserve;
+    final reserve = cleared ? null : current.reserve;
     final legend = cleared ? null : annotations.legend;
     final bottomRight = widget.bottomRight;
 

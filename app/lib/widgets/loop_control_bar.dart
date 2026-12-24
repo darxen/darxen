@@ -9,6 +9,7 @@ import '../src/rust/api/live.dart';
 import 'live_radar.dart';
 import 'radar_info_overlay.dart';
 import 'radar_loop.dart';
+import 'selected_builder.dart';
 
 const kLoopBarHeight = 56.0;
 const kLoopBarColor = Color(0xFF181C20);
@@ -170,9 +171,25 @@ class LoopControlBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
+    // A step of a playing loop changes only the timeline, which listens for
+    // itself.
+    return SelectedBuilder(
       listenable: player,
-      builder: (context, _) {
+      select: () => (
+        player.frames,
+        player.index <= 0,
+        player.index >= player.length - 1,
+        player.playing,
+        player.buffering,
+        player.speed,
+        player.frameCount,
+        LiveBadge.isLive(player),
+        switch (player.source) {
+          final LiveRadarController live => live.lastUpdate,
+          _ => null,
+        },
+      ),
+      builder: (context) {
         // Always docked, so the map never changes size: controls that can do
         // nothing right now (a single frame, or already at an end) are
         // disabled instead.
@@ -582,34 +599,47 @@ class _LoopTimelineState extends State<LoopTimeline>
   Widget build(BuildContext context) {
     return ValueListenableBuilder<AnnotationConfig>(
       valueListenable: widget.config,
-      builder: (context, config, _) {
-        final frames = player.frames;
-        _syncPulse();
-        final display = config.time;
-        String clock(int i) => formatScanClock(
-          frames[i].scanTimeEpoch.toInt(),
-          display,
-          zoneAt: widget.zoneAt,
-        );
-        return Row(
-          children: [
-            if (widget.showLabels) Text(clock(0), style: _labelStyle),
-            Expanded(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minWidth: LoopTimeline.minTrackWidth,
-                ),
-                child: LayoutBuilder(
-                  builder: (context, constraints) =>
-                      _track(constraints.maxWidth, config, clock),
+      builder: (context, config, _) => SelectedBuilder(
+        listenable: player,
+        select: () => (
+          player.frames,
+          player.rangeStartIndex,
+          player.rangeEndIndex,
+          player.trimStart,
+          player.trimEnd,
+          switch (_hovered) {
+            final i? when i < player.length => player.frameState(i),
+            _ => null,
+          },
+        ),
+        builder: (context) {
+          final frames = player.frames;
+          final display = config.time;
+          String clock(int i) => formatScanClock(
+            frames[i].scanTimeEpoch.toInt(),
+            display,
+            zoneAt: widget.zoneAt,
+          );
+          return Row(
+            children: [
+              if (widget.showLabels) Text(clock(0), style: _labelStyle),
+              Expanded(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: LoopTimeline.minTrackWidth,
+                  ),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) =>
+                        _track(constraints.maxWidth, config, clock),
+                  ),
                 ),
               ),
-            ),
-            if (widget.showLabels)
-              Text(clock(frames.length - 1), style: _labelStyle),
-          ],
-        );
-      },
+              if (widget.showLabels)
+                Text(clock(frames.length - 1), style: _labelStyle),
+            ],
+          );
+        },
+      ),
     );
   }
 
@@ -651,22 +681,32 @@ class _LoopTimelineState extends State<LoopTimeline>
               behavior: HitTestBehavior.opaque,
               onPointerDown: (e) => _scrub(e, width),
               onPointerMove: (e) => _scrub(e, width),
-              child: Semantics(
-                slider: true,
-                label: 'Loop frame',
-                value: frameValue(player.index),
-                increasedValue: frameValue(player.index + 1),
-                decreasedValue: frameValue(player.index - 1),
-                onIncrease: () => player.step(1),
-                onDecrease: () => player.step(-1),
-                child: CustomPaint(
-                  key: LoopTimeline.trackKey,
-                  painter: _TimelinePainter(
-                    player: player,
-                    pulse: _pulse,
-                    showSails: config.showSails,
-                  ),
-                ),
+              child: ListenableBuilder(
+                listenable: player,
+                builder: (context, _) {
+                  _syncPulse();
+                  return Semantics(
+                    slider: true,
+                    label: 'Loop frame',
+                    value: frameValue(player.index),
+                    increasedValue: frameValue(player.index + 1),
+                    decreasedValue: frameValue(player.index - 1),
+                    onIncrease: () => player.step(1),
+                    onDecrease: () => player.step(-1),
+                    // Its own layer, or a step would paint the bar and the
+                    // toolbar again too.
+                    child: RepaintBoundary(
+                      child: CustomPaint(
+                        key: LoopTimeline.trackKey,
+                        painter: _TimelinePainter(
+                          player: player,
+                          pulse: _pulse,
+                          showSails: config.showSails,
+                        ),
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
           ),

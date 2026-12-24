@@ -765,6 +765,9 @@ class RadarLoopViewState extends State<RadarLoopView> {
 
   @override
   Widget build(BuildContext context) {
+    // The same widget for every frame: it listens for what it shows.
+    final bottomRight =
+        widget.bottomRight?.call(player) ?? LoopStatusLine(player: player);
     return RadarLoopShortcuts(
       player: player,
       child: RadarInfoShortcuts(
@@ -793,9 +796,7 @@ class RadarLoopViewState extends State<RadarLoopView> {
                       showSweep: widget.showSweep,
                       smooth: widget.smooth,
                       siteIcao: widget.siteIcao?.call(),
-                      bottomRight:
-                          widget.bottomRight?.call(player) ??
-                          LoopStatusLine(player: player),
+                      bottomRight: bottomRight,
                     );
                   },
                 ),

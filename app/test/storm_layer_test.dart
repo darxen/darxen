@@ -208,6 +208,97 @@ void main() {
       expect(layer.sceneFor(1000), isNull);
     });
 
+    test('shown again, parses only what is new', () async {
+      final watches = FakeWatches();
+      final parsed = <List<String>>[];
+      final layer = StormLayer(
+        visible: true,
+        open: watches.open,
+        parse: (paths) async {
+          parsed.add(paths);
+          return scene([cell('C${paths.length}')]);
+        },
+      );
+      addTearDown(layer.dispose);
+      layer.follow(site: 'KTLX');
+      Future<void> report(List<int> volumes) async {
+        for (final product in stormProducts) {
+          watches.send('KTLX', product, volumes);
+          await pumpEventQueue();
+        }
+      }
+
+      await report([1000, 1300]);
+      expect(
+        parsed.where((p) => p.first.endsWith('1000')).map((p) => p.length),
+        [1, 4],
+        reason: 'at once with what there is, then with everything',
+      );
+      expect(layer.sceneFor(1000)!.cells.single.id, 'C4');
+
+      parsed.clear();
+      layer.toggle();
+      layer.toggle();
+      await report([1000, 1300]);
+      expect(parsed, isEmpty);
+      expect(layer.sceneFor(1000)!.cells.single.id, 'C4');
+
+      layer.toggle();
+      layer.toggle();
+      await report([1300, 1600]);
+      expect(parsed.map((p) => p.first), everyElement(endsWith('1600')));
+      expect(layer.volumes, [1300, 1600]);
+    });
+
+    testWidgets('a watch that says nothing holds the others up only so long', (
+      tester,
+    ) async {
+      final watches = FakeWatches();
+      final layer = StormLayer(
+        visible: true,
+        open: watches.open,
+        parse: (paths) async => scene([cell('C${paths.length}')]),
+      );
+      layer.follow(site: 'KTLX');
+      watches.send('KTLX', 'NST', [1000]);
+      await tester.pump();
+      watches.send('KTLX', 'NHI', [1000]);
+      await tester.pump();
+      expect(layer.sceneFor(1000)!.cells.single.id, 'C1');
+      await tester.pump(StormLayer.settleTime);
+      expect(layer.sceneFor(1000)!.cells.single.id, 'C2');
+      layer.dispose();
+    });
+
+    test('files that come during a parse go into one more', () async {
+      final watches = FakeWatches();
+      final gates = <Completer<StormSceneDto>>[];
+      final sizes = <int>[];
+      final layer = StormLayer(
+        visible: true,
+        open: watches.open,
+        parse: (paths) {
+          sizes.add(paths.length);
+          gates.add(Completer());
+          return gates.last.future;
+        },
+      );
+      addTearDown(layer.dispose);
+      layer.follow(site: 'KTLX');
+      for (final product in stormProducts) {
+        watches.send('KTLX', product, [1000]);
+        await pumpEventQueue();
+      }
+      expect(sizes, [1]);
+      gates[0].complete(scene([cell('C1')]));
+      await pumpEventQueue();
+      expect(sizes, [1, 4]);
+      gates[1].complete(scene([cell('C4')]));
+      await pumpEventQueue();
+      expect(sizes, [1, 4]);
+      expect(layer.sceneFor(1000)!.cells.single.id, 'C4');
+    });
+
     test('hit tests cells within 12 px, nearest first', () async {
       final watches = FakeWatches();
       final layer = StormLayer(

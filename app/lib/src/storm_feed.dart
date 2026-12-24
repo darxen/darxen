@@ -147,8 +147,11 @@ class StormLayer extends ChangeNotifier {
     _tdwr = tdwr;
     _frameCount = frameCount;
     if (changed) {
+      _generation++;
       _scenes.clear();
       _signatures.clear();
+      _parsing.clear();
+      _failed.clear();
       notifyListeners();
     }
     _sync();
@@ -169,6 +172,15 @@ class StormLayer extends ChangeNotifier {
 
   String? _watchedSite;
 
+  /// How long to wait for every new watch to say what it has before parsing
+  /// volumes again with only some of their files.
+  static const settleTime = Duration(seconds: 2);
+  Timer? _settling;
+
+  /// Whether the files known are all there are, as far as can be told.
+  bool get _settled =>
+      _settling == null || _watches.every((w) => w.lastUpdate != null);
+
   /// Starts, resizes or stops the watches to match what is wanted.
   void _sync() {
     final want = _visible && available ? _site : null;
@@ -187,6 +199,10 @@ class StormLayer extends ChangeNotifier {
           debugPrint('storms: $want $product: $error');
         }
       }
+      _settling = Timer(settleTime, () {
+        _settling = null;
+        _onWindow();
+      });
       _onWindow();
       return;
     }
@@ -196,28 +212,46 @@ class StormLayer extends ChangeNotifier {
   }
 
   void _stopWatches() {
+    _settling?.cancel();
+    _settling = null;
     for (final w in _watches) {
       w.removeListener(_onWindow);
       w.dispose();
     }
     _watches.clear();
-    // Parses still running are dropped: their volumes parse again.
-    _signatures.removeWhere((v, _) => !_scenes.containsKey(v));
+    _failed.clear();
   }
 
   /// Scenes by volume start.
   final SplayTreeMap<int, StormSceneDto> _scenes = SplayTreeMap();
 
-  /// Each volume's files, as last parsed or being parsed.
+  /// The files each scene was made from.
   final Map<int, String> _signatures = {};
+
+  /// The volumes being parsed. Files that arrive meanwhile wait for the
+  /// parse to end, then go into one more.
+  final Set<int> _parsing = {};
+
+  /// Files that couldn't be parsed: not tried again until shown anew.
+  final Map<int, String> _failed = {};
+
+  /// Tells parses of an earlier site from the current ones.
+  int _generation = 0;
 
   /// The volumes with a scene, oldest first.
   @visibleForTesting
   List<int> get volumes => _scenes.keys.toList();
 
   /// Groups the watches' files by volume and parses what is new.
+  ///
+  /// New watches report one after the other. Until all have, a volume is
+  /// parsed only if it has no scene to show yet: another watch is about to
+  /// add to its files, or to complete the set a kept scene was made from.
   void _onWindow() {
     final site = _watchedSite;
+    if (site == null) return;
+    final settled = _settled;
+    final generation = _generation;
     final byVolume = <int, List<String>>{};
     for (final w in _watches) {
       for (final f in w.frames) {
@@ -234,23 +268,32 @@ class StormLayer extends ChangeNotifier {
         dropped = true;
       }
       _signatures.removeWhere((v, _) => !byVolume.containsKey(v));
+      _failed.removeWhere((v, _) => !byVolume.containsKey(v));
       if (dropped) notifyListeners();
     }
     for (final MapEntry(key: volume, value: paths) in byVolume.entries) {
       paths.sort();
       final signature = paths.join('\n');
-      if (_signatures[volume] == signature) continue;
-      _signatures[volume] = signature;
+      if (_signatures[volume] == signature || _failed[volume] == signature)
+        continue;
+      if (!settled && _scenes.containsKey(volume)) continue;
+      if (!_parsing.add(volume)) continue;
       final span = Perf.begin('storm', 'parse', {'files': paths.length});
       _parse(paths).then(
         (scene) {
           span.end();
-          // A stale parse (another site, newer files) is dropped.
-          if (_watchedSite != site || _signatures[volume] != signature) return;
+          if (generation != _generation) return; // another site's
+          _parsing.remove(volume);
           _scenes[volume] = scene;
+          _signatures[volume] = signature;
           notifyListeners();
+          _onWindow(); // files that came meanwhile
         },
         onError: (Object error) {
+          span.end();
+          if (generation != _generation) return;
+          _parsing.remove(volume);
+          _failed[volume] = signature;
           debugPrint(
             'storms: $site ${DateTime.fromMillisecondsSinceEpoch(volume * 1000, isUtc: true)}: $error',
           );
@@ -304,6 +347,7 @@ class StormLayer extends ChangeNotifier {
 
   @override
   void dispose() {
+    _generation++;
     _stopWatches();
     _watchedSite = null;
     super.dispose();

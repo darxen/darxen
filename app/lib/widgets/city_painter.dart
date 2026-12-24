@@ -6,8 +6,8 @@ import 'package:flutter/widgets.dart';
 import '../src/perf.dart';
 import '../src/rust/api/overlay.dart';
 import 'map_sources.dart';
-import 'overlay_painter.dart' show packCell;
 import 'radar_geometry.dart';
+import 'segment_grid.dart' show packCell;
 import 'site_layer.dart';
 
 /// Bundled city point layer (`.shp` + `.dbf`) and how to draw it.

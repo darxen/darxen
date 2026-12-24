@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:darxen/widgets/overlay_painter.dart';
+import 'package:darxen/widgets/segment_grid.dart';
 
 /// `darxen_core`'s `SegmentGrid::new` in Dart, for tests without the bridge.
 SegmentGrid gridOf(List<double> segments, {double cellKm = 20}) {

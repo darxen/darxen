@@ -6,10 +6,12 @@ import 'dart:ui' as ui;
 import 'package:darxen/src/rust/api/overlay.dart';
 import 'package:darxen/widgets/city_painter.dart';
 import 'package:darxen/widgets/line_mesh.dart';
+import 'package:darxen/widgets/line_tiles.dart';
 import 'package:darxen/widgets/overlay_painter.dart';
 import 'package:darxen/widgets/radar_geometry.dart';
 import 'package:darxen/widgets/radar_view.dart';
 import 'package:darxen/widgets/radar_viewport.dart';
+import 'package:darxen/widgets/segment_grid.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -251,26 +253,145 @@ void main() {
       for (var i = -150; i < 150; i += 10) ...[i.toDouble(), 0, i + 10.0, 0],
     ]);
 
-    test('repaints with an unchanged view reuse the same buffer', () {
+    test('a pan within the same cells builds nothing', () {
       final overlay = overlayOf(
         const OverlayStyle(asset: 'x', color: Color(0xFFFFFFFF)),
         segments,
       );
-      final a = overlay.segmentsFor(geometryAt(1), const Size(400, 400));
-      // A sub-cell pan keeps the visible cell range: no new buffer.
+      const size = Size(400, 400);
+      final a = overlay.meshesFor(geometryAt(1), size);
       final panned = RadarGeometry.fromView(
         const Size(400, 400),
         200,
         view(1, 3, -2),
       );
+      expect(overlay.meshesFor(panned, size), [for (final m in a) same(m)]);
+      // Zooming in leaves fewer cells to draw.
       expect(
-        identical(overlay.segmentsFor(panned, const Size(400, 400)), a),
-        isTrue,
+        overlay.segmentsFor(geometryAt(8), size).length,
+        lessThan(overlay.segmentsFor(geometryAt(1), size).length),
       );
-      // Zooming in to a few cells builds a smaller one.
-      final zoomed = overlay.segmentsFor(geometryAt(8), const Size(400, 400));
-      expect(identical(zoomed, a), isFalse);
-      expect(zoomed.length, lessThan(a.length));
+    });
+
+    test('a pan adds tiles around the first mesh, once each', () {
+      // A line through each cell of 200 × 200, at 1 px/km: tiles of 16 cells,
+      // 320 px.
+      final overlay = overlayOf(
+        const OverlayStyle(asset: 'x', color: Color(0xFFFFFFFF)),
+        Float32List.fromList([
+          for (var x = -100; x < 100; x++)
+            for (var y = -100; y < 100; y++) ...[
+              x * 20.0 + 5,
+              y * 20.0 + 5,
+              x * 20.0 + 15,
+              y * 20.0 + 5,
+            ],
+        ]),
+      );
+      const size = Size(400, 400);
+      RadarGeometry at(double dx) =>
+          RadarGeometry.fromView(size, 200, view(1, dx, 0));
+      final still = overlay.meshesFor(at(0), size);
+      expect(still, hasLength(1), reason: 'one mesh of just what shows');
+
+      final panned = overlay.meshesFor(at(200), size);
+      expect(panned.first, same(still.single), reason: 'kept');
+      expect(panned.length, greaterThan(1));
+      final back = overlay.meshesFor(at(190), size);
+      expect(back, [for (final m in panned) same(m)], reason: 'all kept');
+
+      // Far away, those left behind go.
+      final far = overlay.meshesFor(at(1500), size);
+      expect(overlay.tiles.tileCount, far.length - 1);
+      overlay.dispose();
+      expect(overlay.tiles.tileCount, 0);
+    });
+
+    test('a view of no lines draws nothing', () {
+      for (final dash in [null, const DashPattern(4, 3)]) {
+        final overlay = overlayOf(
+          OverlayStyle(asset: 'x', color: const Color(0xFFFFFFFF), dash: dash),
+          segments,
+        );
+        const size = Size(400, 400);
+        RadarGeometry at(double dx) =>
+            RadarGeometry.fromView(size, 200, view(1, dx, 0));
+        final away = at(5000);
+        expect(overlay.segmentsFor(away, size), isEmpty);
+        overlay
+          ..meshesFor(away, size)
+          ..meshesFor(at(0), size)
+          ..meshesFor(away, size);
+        overlay.dispose();
+      }
+    });
+
+    testWidgets('a pan builds the tiles next to the view between frames', (
+      tester,
+    ) async {
+      final tiles = LineTiles();
+      addTearDown(tiles.clear);
+      var built = 0;
+      LineMesh build(CellRange range, CellRange except) {
+        built++;
+        return LineMesh.build(Float32List(0), strokes: [], unitsPerPx: 1);
+      }
+
+      void show(CellRange visible, {Object builtFor = 1}) =>
+          tiles.show(visible, cellPx: 64, builtFor: builtFor, build: build);
+      Future<void> frames() async {
+        // Each builds at least one.
+        for (var i = 0; i < 30; i++) {
+          LineTiles.buildAhead([tiles]);
+          tester.binding.scheduleFrame();
+          await tester.pump();
+        }
+      }
+
+      show(const CellRange(0, 0, 3, 3)); // one tile of 4 × 4 cells
+      await frames();
+      expect(built, 1, reason: 'nothing pans yet');
+      show(const CellRange(0, 0, 3, 3));
+      await frames();
+      expect(tiles.tileCount, 9);
+
+      final before = built;
+      show(const CellRange(2, 0, 5, 3));
+      expect(built, before, reason: 'already there');
+
+      // A zoom before the callback runs: nothing is built for the old scale.
+      LineTiles.buildAhead([tiles]);
+      show(const CellRange(0, 0, 3, 3), builtFor: 2);
+      tester.binding.scheduleFrame();
+      await tester.pump();
+      expect(tiles.tileCount, 0);
+    });
+
+    test('the first mesh and its tiles hold each cell in view once', () {
+      final tiles = LineTiles();
+      addTearDown(tiles.clear);
+      final cells = <(int, int)>[];
+      LineMesh build(CellRange range, CellRange except) {
+        for (var x = range.ix0; x <= range.ix1; x++) {
+          for (var y = range.iy0; y <= range.iy1; y++) {
+            if (!except.contains(x, y)) cells.add((x, y));
+          }
+        }
+        return LineMesh.build(Float32List(0), strokes: [], unitsPerPx: 1);
+      }
+
+      void show(CellRange visible) =>
+          tiles.show(visible, cellPx: 64, builtFor: 1, build: build);
+      show(const CellRange(-3, -3, 2, 2));
+      expect(cells, hasLength(36));
+      const panned = CellRange(-6, -2, -1, 3);
+      show(panned);
+      expect(cells.toSet(), hasLength(cells.length), reason: 'none twice');
+      for (var x = panned.ix0; x <= panned.ix1; x++) {
+        for (var y = panned.iy0; y <= panned.iy1; y++) {
+          expect(cells, contains((x, y)));
+        }
+      }
     });
 
     test('dash cache keeps only the two most recent octaves', () {
@@ -778,10 +899,12 @@ void main() {
 
       // Panned within the same cells: the same mesh.
       const size = Size(400, 400);
-      final mesh = overlay.meshFor(geometryAt(1), size);
-      expect(overlay.meshFor(geometryAt(1), size), same(mesh));
-      expect(overlay.meshFor(geometryAt(1.01), size), same(mesh));
-      expect(overlay.meshFor(geometryAt(1.2), size), isNot(same(mesh)));
+      LineMesh mesh(double zoom) =>
+          overlay.meshesFor(geometryAt(zoom), size).first;
+      final first = mesh(1);
+      expect(mesh(1), same(first));
+      expect(mesh(1.01), same(first));
+      expect(mesh(1.2), isNot(same(first)));
       overlay.dispose();
     });
   });

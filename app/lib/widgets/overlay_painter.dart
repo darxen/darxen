@@ -7,8 +7,10 @@ import 'package:flutter/widgets.dart';
 
 import '../src/perf.dart';
 import 'line_mesh.dart';
+import 'line_tiles.dart';
 import 'map_sources.dart';
 import 'radar_geometry.dart';
+import 'segment_grid.dart';
 
 /// On/off dash lengths in logical pixels.
 @immutable
@@ -134,9 +136,7 @@ int lodLevelFor(double pxPerKm, [List<double> tolerancesKm = lodTolerancesKm]) {
 /// exact ([lodLevelFor]). Dashed styles are dashed lazily per cell, level and
 /// zoom octave, and stroked solid below [minDashPxPerKm].
 ///
-/// The buffer to draw is rebuilt only when the level, visible cell range or
-/// dash octave changes, and its [LineMesh] also when the scale does, not on
-/// every paint.
+/// What is drawn are [LineMesh]es of those cells, kept in [LineTiles].
 class ProjectedOverlay extends ChangeNotifier {
   /// One level per tolerance (km, ascending, the first 0), each loaded by
   /// [loadLevel] when needed.
@@ -258,25 +258,17 @@ class ProjectedOverlay extends ChangeNotifier {
       }
     }
     _dashed.clear();
-    _visible = null;
-    _meshSegments = null;
-    _mesh?.dispose();
-    _mesh = null;
+    tiles.clear();
   }
 
-  /// Level of detail drawn by the last [segmentsFor] call.
+  /// Level of detail last drawn.
   int get lastLevel => _visibleLevel ?? 0;
+  int? _visibleLevel;
 
   /// Dashed cells per zoom octave (octave → cell key → dashes), least
   /// recently used octave first. Holds at most [maxCachedDashOctaves].
   final LinkedHashMap<int, Map<int, Float32List>> _dashed = LinkedHashMap();
   double? _dashedBasePxPerKm;
-
-  /// Visible buffer from the last call, and what it was built for.
-  Float32List? _visible;
-  CellRange? _visibleRange;
-  int? _visibleOctave;
-  int? _visibleLevel;
 
   /// Coarsest and finest zoom octaves that get their own dash lengths. Beyond
   /// the finest, dashes grow with zoom, which bounds work per cell.
@@ -300,20 +292,15 @@ class ProjectedOverlay extends ChangeNotifier {
   static int _dashKey(int level, int octave) => (octave + 64) * 16 + level;
   static int _octaveOf(int key) => key ~/ 16 - 64;
 
-  /// The segments to stroke for a [canvasSize] canvas under [geometry]: those
-  /// in grid cells overlapping the visible area, dashed for the current zoom
-  /// octave when the style is dashed (dashes stay within 1–2× of nominal
-  /// on-screen length).
-  ///
-  /// Returns the same buffer while the visible cell range and octave are
-  /// unchanged, so painting at frame rate allocates nothing.
-  Float32List segmentsFor(RadarGeometry geometry, Size canvasSize) {
-    final level = _levelFor(lodLevelFor(geometry.pxPerKm, tolerancesKm));
-    if (level == null) return SegmentGrid._empty; // nothing yet
-    final grid = _grids[level]!;
+  /// The grid cells that can hold lines on a [canvasSize] canvas.
+  static CellRange _visibleCells(
+    SegmentGrid grid,
+    RadarGeometry geometry,
+    Size canvasSize,
+  ) {
     final (x0, y0) = geometry.screenToKm(Offset.zero);
     final (x1, y1) = geometry.screenToKm(canvasSize.bottomRight(Offset.zero));
-    final range = grid.cellRangeFor(
+    return grid.cellRangeFor(
       Rect.fromLTRB(
         math.min(x0, x1),
         math.min(y0, y1),
@@ -321,107 +308,119 @@ class ProjectedOverlay extends ChangeNotifier {
         math.max(y0, y1),
       ),
     );
-
-    final dash = isDashedAt(geometry.pxPerKm) ? style.dash : null;
-    int? octave;
-    if (dash != null) {
-      if (_dashedBasePxPerKm != geometry.basePxPerKm) {
-        _dashed.clear(); // canvas resized: octave scales changed
-        _dashedBasePxPerKm = geometry.basePxPerKm;
-        _visible = null;
-      }
-      octave = (math.log(geometry.zoom) / math.ln2).floor().clamp(
-        minDashOctave,
-        maxDashOctave,
-      );
-    }
-
-    final cached = _visible;
-    if (cached != null &&
-        level == _visibleLevel &&
-        range == _visibleRange &&
-        octave == _visibleOctave) {
-      return cached;
-    }
-
-    final cells = grid.cellsIn(range);
-    final Float32List visible;
-    if (dash == null || octave == null) {
-      visible = grid.concat(cells, grid.segmentsIn);
-    } else {
-      final pxPerKm = geometry.basePxPerKm * math.pow(2, octave);
-      final perCell = _dashCacheFor(_dashKey(level, octave));
-      visible = grid.concat(
-        cells,
-        (cell) => perCell.putIfAbsent(
-          cell,
-          () => dashSegments(
-            grid.segmentsIn(cell),
-            dash.onPx / pxPerKm,
-            dash.offPx / pxPerKm,
-          ),
-        ),
-      );
-    }
-    _visible = visible;
-    _visibleRange = range;
-    _visibleOctave = octave;
-    _visibleLevel = level;
-    return visible;
   }
 
-  /// The mesh from the last [meshFor], and what it was built for.
-  LineMesh? _mesh;
-  Float32List? _meshSegments;
-  int? _meshScaleStep;
-  double? _meshDevicePixelRatio;
+  /// The zoom octave whose dash lengths [geometry] uses; `null` for solid.
+  int? _dashOctaveFor(RadarGeometry geometry) {
+    if (!isDashedAt(geometry.pxPerKm)) return null;
+    return (math.log(geometry.zoom) / math.ln2).floor().clamp(
+      minDashOctave,
+      maxDashOctave,
+    );
+  }
+
+  /// The segments of [level]'s cells in [range], dashed for [octave] (dashes
+  /// stay within 1–2× of nominal on-screen length).
+  Float32List _segmentsIn(
+    int level,
+    CellRange range,
+    int? octave,
+    double basePxPerKm, {
+    CellRange except = CellRange.empty,
+  }) {
+    final grid = _grids[level]!;
+    final cells = [
+      for (final cell in grid.cellsIn(range))
+        if (!except.contains(cellColumn(cell), cellRow(cell))) cell,
+    ];
+    final dash = style.dash;
+    if (dash == null || octave == null) {
+      return grid.concat(cells, grid.segmentsIn);
+    }
+    if (_dashedBasePxPerKm != basePxPerKm) {
+      _dashed.clear(); // canvas resized: octave scales changed
+      _dashedBasePxPerKm = basePxPerKm;
+    }
+    final pxPerKm = basePxPerKm * math.pow(2, octave);
+    final perCell = _dashCacheFor(_dashKey(level, octave));
+    return grid.concat(
+      cells,
+      (cell) => perCell.putIfAbsent(
+        cell,
+        () => dashSegments(
+          grid.segmentsIn(cell),
+          dash.onPx / pxPerKm,
+          dash.offPx / pxPerKm,
+        ),
+      ),
+    );
+  }
+
+  /// The segments of the cells a [canvasSize] canvas shows under [geometry]:
+  /// what [meshesFor] strokes, without the rest of their tiles.
+  @visibleForTesting
+  Float32List segmentsFor(RadarGeometry geometry, Size canvasSize) {
+    final level = _levelFor(lodLevelFor(geometry.pxPerKm, tolerancesKm));
+    if (level == null) return SegmentGrid.none; // nothing yet
+    _visibleLevel = level;
+    return _segmentsIn(
+      level,
+      _visibleCells(_grids[level]!, geometry, canvasSize),
+      _dashOctaveFor(geometry),
+      geometry.basePxPerKm,
+    );
+  }
+
+  /// The meshes drawn.
+  final LineTiles tiles = LineTiles();
 
   /// Scales within the same 1/16 octave share a mesh: line widths then stay
   /// within 2.2 % of nominal (a few hundredths of a pixel), and a zoom
   /// gesture rebuilds fewer meshes.
   static const meshStepsPerOctave = 16;
 
-  /// [segmentsFor] as a mesh in km, casing first.
-  LineMesh meshFor(
+  /// The strokes of a mesh: the casing, if any, below the line.
+  late final List<LineStroke> strokes = [
+    if (style.casing case final casing?)
+      LineStroke(casing, style.strokeWidth + 2 * style.casingWidth),
+    LineStroke(style.color, style.strokeWidth),
+  ];
+
+  /// Meshes in km that hold the lines a [canvasSize] canvas shows under
+  /// [geometry]; none before any have loaded.
+  List<LineMesh> meshesFor(
     RadarGeometry geometry,
     Size canvasSize, {
     double devicePixelRatio = 1,
   }) {
-    final segments = segmentsFor(geometry, canvasSize);
+    final level = _levelFor(lodLevelFor(geometry.pxPerKm, tolerancesKm));
+    if (level == null) return const []; // nothing yet
+    _visibleLevel = level;
+    final grid = _grids[level]!;
+    final octave = _dashOctaveFor(geometry);
     final step = (math.log(geometry.pxPerKm) / math.ln2 * meshStepsPerOctave)
         .round();
-    final cached = _mesh;
-    if (cached != null &&
-        identical(segments, _meshSegments) &&
-        step == _meshScaleStep &&
-        devicePixelRatio == _meshDevicePixelRatio) {
-      return cached;
-    }
-    // A picture already recorded keeps the vertices it drew.
-    cached?.dispose();
-    final casing = style.casing;
-    _meshSegments = segments;
-    _meshScaleStep = step;
-    _meshDevicePixelRatio = devicePixelRatio;
-    return _mesh = LineMesh.build(
-      segments,
-      strokes: [
-        if (casing != null)
-          LineStroke(casing, style.strokeWidth + 2 * style.casingWidth),
-        LineStroke(style.color, style.strokeWidth),
-      ],
-      unitsPerPx: 1 / math.pow(2, step / meshStepsPerOctave),
-      devicePixelRatio: devicePixelRatio,
-      // Square ends would bleed into dash gaps.
-      squareCaps: !isDashedAt(geometry.pxPerKm),
+    final pxPerKm = math.pow(2, step / meshStepsPerOctave).toDouble();
+    final basePxPerKm = geometry.basePxPerKm;
+    return tiles.show(
+      _visibleCells(grid, geometry, canvasSize),
+      cellPx: grid.cellKm * pxPerKm,
+      builtFor: (level, octave, step, basePxPerKm, devicePixelRatio),
+      build: (cells, except) => LineMesh.build(
+        _segmentsIn(level, cells, octave, basePxPerKm, except: except),
+        strokes: strokes,
+        unitsPerPx: 1 / pxPerKm,
+        devicePixelRatio: devicePixelRatio,
+        // Square ends would bleed into dash gaps.
+        squareCaps: octave == null,
+      ),
     );
   }
 
   @override
   void dispose() {
     _disposed = true;
-    _mesh?.dispose();
-    _mesh = null;
+    tiles.clear();
     super.dispose();
   }
 
@@ -434,156 +433,6 @@ class ProjectedOverlay extends ChangeNotifier {
       _dashed.remove(_dashed.keys.first);
     }
     return cache;
-  }
-}
-
-/// Packs grid cell indices in `[-32768, 32767]` into one non-negative map key.
-///
-/// The key fits in 32 bits and is unpacked with unsigned shifts only, so it
-/// round-trips identically on the VM (64-bit ints) and on the web, where
-/// bitwise operators work on 32-bit values.
-int packCell(int ix, int iy) =>
-    (((ix + 0x8000) & 0xFFFF) << 16) | ((iy + 0x8000) & 0xFFFF);
-
-/// Column index of a [packCell] key.
-int cellColumn(int key) => (key >>> 16) - 0x8000;
-
-/// Row index of a [packCell] key.
-int cellRow(int key) => (key & 0xFFFF) - 0x8000;
-
-/// Inclusive rectangle of grid cell indices.
-@immutable
-class CellRange {
-  const CellRange(this.ix0, this.iy0, this.ix1, this.iy1);
-
-  static const empty = CellRange(0, 0, -1, -1);
-
-  final int ix0, iy0, ix1, iy1;
-
-  bool get isEmpty => ix1 < ix0 || iy1 < iy0;
-  int get cellCount => isEmpty ? 0 : (ix1 - ix0 + 1) * (iy1 - iy0 + 1);
-
-  bool contains(int ix, int iy) =>
-      ix >= ix0 && ix <= ix1 && iy >= iy0 && iy <= iy1;
-
-  @override
-  bool operator ==(Object other) =>
-      other is CellRange &&
-      (isEmpty && other.isEmpty ||
-          other.ix0 == ix0 &&
-              other.iy0 == iy0 &&
-              other.ix1 == ix1 &&
-              other.iy1 == iy1);
-
-  @override
-  int get hashCode => isEmpty ? 0 : Object.hash(ix0, iy0, ix1, iy1);
-
-  @override
-  String toString() =>
-      isEmpty ? 'CellRange.empty' : 'CellRange([$ix0, $iy0]..[$ix1, $iy1])';
-}
-
-/// Uniform grid of km-space segments, for drawing only what is on screen.
-///
-/// Built in Rust (`darxen_core`'s `SegmentGrid`): segments are split to at
-/// most a cell's length and filed under the cell holding their midpoint, so
-/// a query only needs to widen the visible rectangle by half a cell.
-class SegmentGrid {
-  /// Cell `cells[i]` ([packCell]) holds `coords` from `starts[i]` up to
-  /// `starts[i + 1]`: `[x1, y1, x2, y2, …]`, km.
-  SegmentGrid({
-    required Uint32List cells,
-    required Uint32List starts,
-    required this.coords,
-    required this.cellKm,
-  }) : assert(starts.length == cells.length + 1),
-       _starts = starts,
-       _indexOf = {for (var i = 0; i < cells.length; i++) cells[i]: i},
-       bounds = _boundsOf(cells);
-
-  final Uint32List _starts;
-  final Map<int, int> _indexOf;
-
-  /// Every segment, cell by cell.
-  final Float32List coords;
-  final double cellKm;
-
-  /// Smallest cell range holding every populated cell.
-  final CellRange bounds;
-
-  static CellRange _boundsOf(Uint32List cells) {
-    if (cells.isEmpty) return CellRange.empty;
-    var ix0 = cellColumn(cells.first), ix1 = ix0;
-    var iy0 = cellRow(cells.first), iy1 = iy0;
-    for (final cell in cells) {
-      final ix = cellColumn(cell), iy = cellRow(cell);
-      ix0 = math.min(ix0, ix);
-      ix1 = math.max(ix1, ix);
-      iy0 = math.min(iy0, iy);
-      iy1 = math.max(iy1, iy);
-    }
-    return CellRange(ix0, iy0, ix1, iy1);
-  }
-
-  static final Float32List _empty = Float32List(0);
-
-  int _cell(double km) => (km / cellKm).floor();
-
-  /// Cells that can hold segments intersecting [km], clipped to [bounds] so
-  /// that views larger than the data map to one stable range. None for a
-  /// [km] that isn't finite: a view squeezed to 0×0 has no scale, so its
-  /// corners project to infinity or NaN (which `floor` can't take).
-  CellRange cellRangeFor(Rect km) {
-    if (bounds.isEmpty || !km.isFinite) return CellRange.empty;
-    final margin = cellKm / 2;
-    final range = CellRange(
-      math.max(_cell(km.left - margin), bounds.ix0),
-      math.max(_cell(km.top - margin), bounds.iy0),
-      math.min(_cell(km.right + margin), bounds.ix1),
-      math.min(_cell(km.bottom + margin), bounds.iy1),
-    );
-    return range.isEmpty ? CellRange.empty : range;
-  }
-
-  /// Keys of the non-empty cells in [range].
-  List<int> cellsIn(CellRange range) {
-    if (range.isEmpty) return const [];
-    // Querying more cells than exist: just walk the populated ones.
-    if (range.cellCount > _indexOf.length) {
-      return [
-        for (final key in _indexOf.keys)
-          if (range.contains(cellColumn(key), cellRow(key))) key,
-      ];
-    }
-    return [
-      for (var ix = range.ix0; ix <= range.ix1; ix++)
-        for (var iy = range.iy0; iy <= range.iy1; iy++)
-          if (_indexOf.containsKey(packCell(ix, iy))) packCell(ix, iy),
-    ];
-  }
-
-  /// Keys of non-empty cells that can hold segments intersecting [km].
-  List<int> cellsOverlapping(Rect km) => cellsIn(cellRangeFor(km));
-
-  /// The (split) segments filed under [cell].
-  Float32List segmentsIn(int cell) {
-    final i = _indexOf[cell];
-    if (i == null) return _empty;
-    return Float32List.sublistView(coords, _starts[i], _starts[i + 1]);
-  }
-
-  /// Concatenates `buffer(cell)` for every cell in [cells].
-  Float32List concat(List<int> cells, Float32List Function(int cell) buffer) {
-    if (cells.isEmpty) return _empty;
-    if (cells.length == 1) return buffer(cells.single);
-    final parts = [for (final c in cells) buffer(c)];
-    final out = Float32List(parts.fold(0, (n, p) => n + p.length));
-    var offset = 0;
-    for (final part in parts) {
-      out.setRange(offset, offset + part.length, part);
-      offset += part.length;
-    }
-    return out;
   }
 }
 
@@ -708,11 +557,23 @@ class OverlayPainter extends CustomPainter {
 
     for (final overlay in overlays) {
       if (!overlay.style.visibleAt(pxPerKm)) continue;
-      overlay
-          .meshFor(geometry, size, devicePixelRatio: devicePixelRatio)
-          .draw(canvas);
+      final meshes = overlay.meshesFor(
+        geometry,
+        size,
+        devicePixelRatio: devicePixelRatio,
+      );
+      // Stroke by stroke, so that no casing covers a neighbour's line.
+      for (var stroke = 0; stroke < overlay.strokes.length; stroke++) {
+        for (final mesh in meshes) {
+          mesh.draw(canvas, stroke);
+        }
+      }
     }
     canvas.restore();
+    LineTiles.buildAhead([
+      for (final overlay in overlays)
+        if (overlay.style.visibleAt(pxPerKm)) overlay.tiles,
+    ]);
   }
 
   @override

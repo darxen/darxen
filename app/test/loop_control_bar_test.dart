@@ -101,6 +101,40 @@ void main() {
     expect(player.index, 5);
   });
 
+  testWidgets('a step moves the timeline and builds no control again', (
+    tester,
+  ) async {
+    final player = playerFor(StaticLoopSource(window(0, 5)));
+    await pumpBar(tester, player);
+    player.seek(1);
+    await tester.pump();
+    final semantics = find.descendant(
+      of: find.byType(LoopTimeline),
+      matching: find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.label == 'Loop frame',
+      ),
+    );
+    List<Widget> controls() => [
+      ...tester.widgetList(find.byType(IconButton)),
+      ...tester.widgetList(find.byType(SpeedMenu)),
+      ...tester.widgetList(find.byType(FrameCountMenu)),
+    ];
+    final before = controls();
+    expect(before, hasLength(7));
+    player.step(1);
+    await tester.pump();
+    expect(controls(), [for (final w in before) same(w)]);
+    expect(
+      tester.widget<Semantics>(semantics).properties.value,
+      startsWith('frame 3 of 6'),
+    );
+
+    // At the end, the forward buttons are disabled.
+    player.last();
+    await tester.pump();
+    expect(controls(), isNot([for (final w in before) same(w)]));
+  });
+
   testWidgets('dragging across the timeline scrubs slot by slot', (
     tester,
   ) async {
