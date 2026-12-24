@@ -1,6 +1,25 @@
 
 # Completed
 
+## Web: links to a radar and product, and a Back button that works
+
+**Goal.** On app.darxen.org the address never changed, and Back on About left for the previous website (Firefox) or couldn't be undone with Forward (Chromium). Now the address names what's on screen (`/KTLX/N0Q`), and Back and Forward move within the app.
+
+- **Addresses** (`app_location.dart`): `/`, `/KTLX`, `/KTLX/N0Q`, `/about`, `/about/licenses`, in any case. The product is always the standard name, so HD never changes the address, nor an address HD. An unknown radar shows the national map and says so; a product the radar doesn't have opens its default. Both are corrected in place. The page title follows.
+- **History** (`app_navigation.dart`, a `RouterDelegate` on every platform). A radar the user picks, About, the licenses, and each sheet or dialog add an entry. Products, tilts and what the app does by itself (Undo of an automatic switch included) replace it.
+  - It reports each change to the route information provider itself, not through `Router.navigate`/`neglect`: those wait for the frame's end and can't add and replace in the same one.
+  - **Each entry's state holds its place and where Back goes from it.** A sheet closed by a tap, or About by its arrow, leaves an entry marked as standing for the one below. The next new entry replaces it, and Back steps past both.
+  - A `NavigatorObserver` finds the sheets and dialogs, so new ones need nothing. Popup menus get no entry; Back closes them and goes back.
+- **A link is a visit** (`StartupController.openLocation`). A radar other than the remembered one isn't saved, and location doesn't switch it or suggest another, until the user picks one. Going Back to a radar that is no longer the remembered one counts as a visit too.
+- **Copy link** is in the app menu on every platform.
+- **Ctrl, Alt and Cmd combinations are left to the browser** (`shortcut_keys.dart`). `L` took Ctrl+L, so with the map focused an address couldn't be typed.
+- **A mouse's Back and Forward buttons no longer drag the map** (`pan_zoom_detector.dart`), in 2D or 3D. Flutter's scale gesture takes any button, so holding Back panned, and letting go went back as well.
+- **Privacy:** Cloudflare Web Analytics counts each new address in a single-page app, so its totals now include radars and products. Both copies of the policy say so.
+
+**Verified** in Firefox 161 and Chromium 158 with their own Back and Forward buttons, starting from another website: two radars, About and the licenses, back out to that website and forward again; a storm's sheet closed by Back; the chooser tapped away, then Back; links typed in lower case, with an HD name and with an unknown radar; a link in a private window, reloaded; Copy link. Deep addresses are cross-origin isolated.
+
+**Not yet seen:** the deployed site, Safari, and Android's back gesture on a device (a test drives it through the router).
+
 ## Performance: smooth panning, and lighter loop steps
 
 **Goal.** On a 90 Hz phone about one pan frame in eight came late, so did most steps of a loop, and turning the storms on parsed every volume again, up to four times. Numbers: `docs/performance.md`.

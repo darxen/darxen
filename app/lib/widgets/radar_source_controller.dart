@@ -445,7 +445,10 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
   /// The active product as given in its URI (`N0Q`), or empty for none.
   String get activeProduct {
     final uri = _activeUri;
-    if (uri == null) return '';
+    return uri == null ? '' : _productOf(uri);
+  }
+
+  static String _productOf(String uri) {
     final parts = liveSourceLabel(uri).split(' ');
     return parts.length > 1 ? parts[1] : '';
   }
@@ -683,6 +686,23 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
   /// Whether [selectedSite] is a TDWR.
   bool get selectedIsTdwr => selectedProduct?.tdwr ?? false;
 
+  /// [p]'s name in standard resolution, as addresses give it: `N0Q`, also
+  /// for `N0B`. `null` where the site doesn't offer it.
+  String? standardName(ProductRef p) {
+    if (p == _named?.$1) return _named!.$2;
+    String? name;
+    try {
+      name = _productOf(catalog.uriFor(p.site, p.family, p.tiltId));
+    } catch (_) {
+      // Not offered.
+    }
+    _named = (p, name);
+    return name;
+  }
+
+  /// The last [standardName] asked for: it is, on every notification.
+  (ProductRef, String?)? _named;
+
   String _key(String site, Family family, String tiltId) =>
       '$site/${family.name}/$tiltId';
 
@@ -912,6 +932,16 @@ class RadarSourceController extends ChangeNotifier implements SitePicker {
       return;
     }
     _switchTo(uri, site);
+  }
+
+  /// Shows [product] (a standard catalogue name the site offers: `N0Q`) at
+  /// site [icao], in HD if the switch is on: an address's radar and product
+  /// at once.
+  void showProduct(String icao, String product) {
+    final site = icao.toUpperCase();
+    Perf.instant('ui', 'show_product', {'site': site, 'product': product});
+    _resetHdFallback();
+    _switchTo(_withHd('live://$site/$product'), site);
   }
 
   void _switchTo(String uri, String site) {

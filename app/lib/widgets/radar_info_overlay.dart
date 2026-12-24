@@ -9,6 +9,7 @@ import '../src/clock.dart';
 import '../src/rust/api/annotation.dart';
 import '../src/rust/api/live.dart';
 import '../src/rust/api/radar.dart';
+import '../src/shortcut_keys.dart';
 import '../src/storm3d_feed.dart';
 import '../src/storm_feed.dart';
 import '../src/warning_feed.dart';
@@ -1287,7 +1288,8 @@ class RadarInfoShortcuts extends StatelessWidget {
     return Focus(
       autofocus: true,
       onKeyEvent: (node, event) {
-        if (event is! KeyDownEvent) return KeyEventResult.ignored;
+        if (event is! KeyDownEvent || isChordPressed)
+          return KeyEventResult.ignored;
         final key = event.logicalKey;
         if (key == LogicalKeyboardKey.keyT) {
           config.value = config.value.withNextTimeDisplay();

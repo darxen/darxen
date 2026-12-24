@@ -4,13 +4,17 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'src/app_location.dart';
+import 'src/app_navigation.dart';
 import 'src/app_prefs.dart';
+import 'src/browser_address.dart';
 import 'src/car_app.dart';
 import 'src/error_handling.dart';
 import 'src/hd_policy.dart';
 import 'src/licenses.dart';
 import 'src/perf.dart';
 import 'src/location_service.dart';
+import 'src/shortcut_keys.dart';
 import 'src/site_directory.dart';
 import 'src/replay.dart';
 import 'src/site_status.dart';
@@ -75,6 +79,7 @@ const showSails = bool.fromEnvironment('SHOW_SAILS');
 Future<void> main() async {
   Perf.boot();
   installErrorHandling();
+  usePathAddresses();
   await Perf.span('startup', 'rust.init', RustLib.init);
   // Profiling (off unless `DARXEN_PROFILE`): Rust's spans, frame timings.
   Perf.start();
@@ -178,7 +183,7 @@ Future<void> carMain() async {
   await car.start();
 }
 
-class DarxenApp extends StatelessWidget {
+class DarxenApp extends StatefulWidget {
   const DarxenApp({
     super.key,
     required this.config,
@@ -212,27 +217,61 @@ class DarxenApp extends StatelessWidget {
   final HdPolicy hdPolicy;
 
   @override
+  State<DarxenApp> createState() => _DarxenAppState();
+}
+
+class _DarxenAppState extends State<DarxenApp> {
+  final _navigation = AppNavigation();
+
+  @override
+  void initState() {
+    super.initState();
+    _navigation.radar = _radar();
+  }
+
+  Widget _radar() => AppFrame(
+    child: RadarHome(
+      source: radarFile,
+      config: widget.config,
+      warnings: widget.warnings,
+      storms: widget.storms,
+      storm3d: widget.storm3d,
+      siteStatus: widget.siteStatus,
+      prefs: widget.prefs,
+      siteLookup: widget.siteLookup,
+      hdPolicy: widget.hdPolicy,
+      navigation: _navigation,
+    ),
+  );
+
+  @override
+  void didUpdateWidget(DarxenApp oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _navigation.radar = _radar();
+  }
+
+  @override
+  void dispose() {
+    _navigation.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final updates = this.updates;
-    final app = MaterialApp(
-      title: 'Darxen',
-      theme: darxenTheme,
-      builder: updates == null
-          ? null
-          : (context, child) =>
-                UpdateNotices(controller: updates, child: child!),
-      home: AppFrame(
-        child: RadarHome(
-          source: radarFile,
-          config: config,
-          warnings: warnings,
-          storms: storms,
-          storm3d: storm3d,
-          siteStatus: siteStatus,
-          prefs: prefs,
-          siteLookup: siteLookup,
-          hdPolicy: hdPolicy,
-        ),
+    final updates = widget.updates;
+    final app = ValueListenableBuilder(
+      valueListenable: _navigation.title,
+      builder: (context, title, _) => MaterialApp.router(
+        // A browser's tab; elsewhere it names the app (Android's recents).
+        title: kIsWeb ? title : 'Darxen',
+        theme: darxenTheme,
+        builder: updates == null
+            ? null
+            : (context, child) =>
+                  UpdateNotices(controller: updates, child: child!),
+        routeInformationProvider: _navigation.provider,
+        routeInformationParser: const HistoryEntryParser(),
+        routerDelegate: _navigation,
       ),
     );
     return updates == null ? app : UpdateScope(controller: updates, child: app);
@@ -301,7 +340,12 @@ class RadarHome extends StatefulWidget {
     this.storms,
     this.storm3d,
     this.siteStatus,
+    this.navigation,
   });
+
+  /// Keeps the address in step, and says what it asked for; `null` for
+  /// none (tests).
+  final AppNavigation? navigation;
 
   /// Warning polygons over the radar; `null` for none (tests).
   final WarningLayer? warnings;
@@ -383,7 +427,8 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
     startup.addListener(_followSources);
     if (widget.siteStatus != null)
       _statusHold = Timer(_statusHoldFor, _startStatus);
-    startup.start();
+    startup.start(opening: widget.navigation?.opening ?? AppLocation.national);
+    widget.navigation?.attach(startup);
   }
 
   /// The radar's own requests go first: its status and the outage notices
@@ -415,6 +460,8 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
   /// knows the selected site.
   void _followSources() {
     _checkStatusHold();
+    final problem = startup.takeLinkProblem();
+    if (problem != null) _say(problem);
     final sources = startup.sources;
     if (identical(sources, _followed)) return;
     // The preferences are read by the time the sources exist.
@@ -483,6 +530,7 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _statusHold?.cancel();
+    widget.navigation?.detach();
     startup.removeListener(_followSources);
     _followed?.removeListener(_onSelectedSite);
     startup.dispose();
@@ -519,6 +567,15 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
     _explain(await startup.locateMe());
   }
 
+  void _say(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(key: const Key('linkProblem'), content: Text(message)),
+      );
+  }
+
   /// Says why there is no location, when only the user can change that.
   /// (The welcome card shows its own message for a missing fix.)
   void _explain(LocateResult result, {bool welcome = false}) {
@@ -549,7 +606,7 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
     canRequestFocus: false,
     skipTraversal: true,
     onKeyEvent: (node, event) {
-      if (event is! KeyDownEvent || HardwareKeyboard.instance.isControlPressed)
+      if (event is! KeyDownEvent || isChordPressed)
         return KeyEventResult.ignored;
       if (event.logicalKey == LogicalKeyboardKey.slash) {
         openChooser();

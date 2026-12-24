@@ -1,4 +1,5 @@
 import 'package:darxen/main.dart';
+import 'package:darxen/src/app_navigation.dart';
 import 'package:darxen/src/app_prefs.dart';
 import 'package:darxen/src/location_service.dart';
 import 'package:darxen/src/rust/api/annotation.dart';
@@ -17,6 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../test/app_navigation_test.dart' show FakeBrowser;
 import '../test/fake_startup.dart';
 import '../test/site_status_test.dart' show FakeStatusApi;
 import '../test/site_switch_test.dart' show FakeSources;
@@ -279,4 +281,63 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     feed.dispose();
   });
+
+  testWidgets(
+    'Back to the national map and Forward again; an unknown radar is explained',
+    (tester) async {
+      final fakes = FakeSources();
+      final browser = FakeBrowser('/KXYZ/N0Q');
+      final navigation = AppNavigation(provider: browser, go: browser.go);
+      navigation.radar = AppFrame(
+        child: RadarHome(
+          config: ValueNotifier(defaultAnnotationConfig()),
+          open: fakes.open,
+          prefs: AppPrefs(MemoryStore({'v1.site': 'KJAX'})),
+          location: FakeLocationService(statusValue: LocationStatus.denied),
+          navigation: navigation,
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp.router(
+          routeInformationProvider: browser,
+          routeInformationParser: const HistoryEntryParser(),
+          routerDelegate: navigation,
+        ),
+      );
+      final national = find.byKey(const Key('nationalMap'));
+      final welcome = find.byKey(const Key('welcomeCard'));
+      final radar = find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.painter is RadarPainter,
+      );
+      await _waitUntil(tester, () => welcome.evaluate().isNotEmpty);
+      expect(find.text("There's no radar called KXYZ"), findsOneWidget);
+      expect(browser.addresses, ['/']);
+
+      final home = tester.state<RadarHomeState>(find.byType(RadarHome));
+      final frames = [
+        for (var i = 0; i < 2; i++)
+          LiveFrameInfo(
+            path: 'mock://t$i',
+            scanTimeEpoch: 1794931200 + 300 * i,
+            seq: i,
+            cut: FrameCut.unknown,
+            sailsIndex: 0,
+          ),
+      ];
+      for (var visit = 0; visit < 2; visit++) {
+        visit == 0 ? home.startup.chooseSite('KTBW') : browser.go(1);
+        await tester.pump();
+        expect(browser.addresses, ['/', '/KTBW/N0Q']);
+        await fakes.send(tester, 'live://KTBW/N0Q', frames);
+        await _waitUntil(tester, () => radar.evaluate().isNotEmpty);
+        expect(national, findsNothing);
+        browser.go(-1);
+        await _waitUntil(tester, () => welcome.evaluate().isNotEmpty);
+        expect(national, findsOneWidget);
+        expect(radar, findsNothing);
+      }
+      await tester.pumpWidget(const SizedBox());
+      navigation.dispose();
+    },
+  );
 }

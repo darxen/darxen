@@ -18,6 +18,7 @@ import '../src/warning_feed.dart';
 import 'city_painter.dart';
 import 'location_layer.dart';
 import 'overlay_painter.dart';
+import 'pan_zoom_detector.dart';
 import 'radar_geometry.dart';
 import 'radar_view.dart';
 import 'site_layer.dart';
@@ -1211,9 +1212,6 @@ class RadarViewportState extends State<RadarViewport>
         onExit: (_) => _setHover(null, null),
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onScaleStart: _onScaleStart,
-          onScaleUpdate: _onScaleUpdate,
-          onScaleEnd: _onScaleEnd,
           onDoubleTap: _resetView,
           // Only with a site picker, warnings or storms to tell: a tap
           // handler delays single taps by the double-tap timeout.
@@ -1221,27 +1219,32 @@ class RadarViewportState extends State<RadarViewport>
               (picker != null && sitesShown) || warningsShown || stormsShown
               ? _onTapUp
               : null,
-          // Pan/zoom repaints stay inside the radar's own layer. In 3D, it
-          // is also the ground image ([_capture]).
-          child: RepaintBoundary(
-            key: _groundKey,
-            child: RadarView(
-              widget.filePath,
-              overlays: widget.overlays,
-              cities: widget.cities,
-              sites: widget.sites,
-              showSites: sitesShown,
-              siteInteraction: _sites,
-              siteLookup: widget.siteLookup,
-              view: _controller,
-              viewRangeKm: _viewRangeKm,
-              onFrame: _onFrame,
-              onCities: (cities) => _cities = cities,
-              sweeps: widget.sweeps,
-              showSweep: widget.showSweep,
-              smooth: widget.smooth,
-              mapCenter: widget.mapCenter,
-              location: _locationMarker(),
+          child: PanZoomDetector(
+            onStart: _onScaleStart,
+            onUpdate: _onScaleUpdate,
+            onEnd: _onScaleEnd,
+            // Pan/zoom repaints stay inside the radar's own layer. In 3D, it
+            // is also the ground image ([_capture]).
+            child: RepaintBoundary(
+              key: _groundKey,
+              child: RadarView(
+                widget.filePath,
+                overlays: widget.overlays,
+                cities: widget.cities,
+                sites: widget.sites,
+                showSites: sitesShown,
+                siteInteraction: _sites,
+                siteLookup: widget.siteLookup,
+                view: _controller,
+                viewRangeKm: _viewRangeKm,
+                onFrame: _onFrame,
+                onCities: (cities) => _cities = cities,
+                sweeps: widget.sweeps,
+                showSweep: widget.showSweep,
+                smooth: widget.smooth,
+                mapCenter: widget.mapCenter,
+                location: _locationMarker(),
+              ),
             ),
           ),
         ),

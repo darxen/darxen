@@ -120,6 +120,29 @@ void main() {
       expect(t.y, greaterThan(15));
     });
 
+    testWidgets('only the Back and Forward mouse buttons don\'t pan', (
+      tester,
+    ) async {
+      final controller = await _pumpViewport(tester);
+      for (final button in [kBackMouseButton, kForwardMouseButton]) {
+        await tester.drag(
+          find.byType(RadarViewport),
+          const Offset(80, 40),
+          kind: PointerDeviceKind.mouse,
+          buttons: button,
+        );
+        await tester.pump();
+        expect(controller.value, Matrix4.identity(), reason: 'button $button');
+      }
+      await tester.drag(
+        find.byType(RadarViewport),
+        const Offset(80, 40),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump();
+      expect(controller.value, isNot(Matrix4.identity()));
+    });
+
     testWidgets('pinch zooms and is clamped to [6000 km across, 100]', (
       tester,
     ) async {

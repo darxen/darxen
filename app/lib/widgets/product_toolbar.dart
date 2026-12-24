@@ -3,7 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../src/app_navigation.dart';
 import '../src/rust/api/products.dart';
+import '../src/shortcut_keys.dart';
 import '../src/storm3d_feed.dart';
 import 'about_page.dart';
 import 'loop_control_bar.dart'
@@ -271,9 +273,9 @@ class ProductToolbar extends StatelessWidget {
 }
 
 /// What an [AppMenu] item does.
-enum _AppItem { view3d, about }
+enum _AppItem { view3d, copyLink, about }
 
-/// The toolbar's overflow menu, last on the bar: About Darxen.
+/// The toolbar's overflow menu, last on the bar: Copy link and About Darxen.
 class AppMenu extends StatelessWidget {
   const AppMenu({super.key, this.storm3d = false});
 
@@ -290,9 +292,8 @@ class AppMenu extends StatelessWidget {
       icon: const Icon(Icons.more_vert, size: 20, color: _textColor),
       onSelected: (item) => switch (item) {
         _AppItem.view3d => layer?.toggle(),
-        _AppItem.about => Navigator.of(
-          context,
-        ).push(MaterialPageRoute<void>(builder: (_) => const AboutPage())),
+        _AppItem.copyLink => _copyLink(context),
+        _AppItem.about => openAbout(context),
       },
       itemBuilder: (context) => [
         if (layer != null && layer.site != null)
@@ -303,10 +304,39 @@ class AppMenu extends StatelessWidget {
             enabled: layer.unavailableReason == null,
             child: Text(layer.unavailableReason ?? '3D view'),
           ),
+        if (AppNavigation.maybeOf(context)?.link != null)
+          const PopupMenuItem(
+            key: Key('copyLink'),
+            value: _AppItem.copyLink,
+            child: Text('Copy link'),
+          ),
         const PopupMenuItem(value: _AppItem.about, child: Text('About Darxen')),
       ],
     );
   }
+}
+
+/// Copies the web app's address for the radar and product shown.
+Future<void> _copyLink(BuildContext context) async {
+  final link = AppNavigation.maybeOf(context)?.link;
+  if (link == null) return;
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  String said;
+  try {
+    await Clipboard.setData(ClipboardData(text: '${link.toLink()}'));
+    said = 'Link copied';
+  } on PlatformException {
+    said = "Couldn't copy the link"; // the browser refused
+  }
+  messenger
+    ?..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        key: const Key('linkCopied'),
+        content: Text(said),
+        duration: const Duration(seconds: 2),
+      ),
+    );
 }
 
 /// The screen under a [toolbar] docked at the top: an optional [banner]
@@ -738,10 +768,8 @@ class ProductShortcuts extends StatelessWidget {
       canRequestFocus: false,
       skipTraversal: true,
       onKeyEvent: (node, event) {
-        if (event is! KeyDownEvent ||
-            HardwareKeyboard.instance.isControlPressed) {
+        if (event is! KeyDownEvent || isChordPressed)
           return KeyEventResult.ignored;
-        }
         final key = event.logicalKey;
         final digit = _digits.indexOf(key);
         if (digit >= 0) {

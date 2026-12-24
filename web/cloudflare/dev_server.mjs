@@ -100,6 +100,9 @@ createServer(async (req, res) => {
     let file = normalize(join(root, decodeURIComponent(url.pathname)));
     if (!file.startsWith(root + sep) && file !== root) throw Object.assign(new Error('outside'), { status: 403 });
     if ((await stat(file).catch(() => null))?.isDirectory()) file = join(file, 'index.html');
+    // Pages answers any other path with the app (there's no 404.html), which
+    // reads the address itself: `/KTLX/N0Q`. A missing file is still a 404.
+    if (!(await stat(file).catch(() => null))?.isFile() && !extname(url.pathname)) file = join(root, 'index.html');
     if (!(await stat(file).catch(() => null))?.isFile()) throw Object.assign(new Error('not found'), { status: 404 });
     const headers = { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream' };
     for (const rule of rules) {

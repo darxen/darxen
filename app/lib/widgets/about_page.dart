@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../src/app_navigation.dart';
 import '../src/licenses.dart' show appIconAsset;
 import '../src/updates.dart';
 
@@ -146,20 +147,7 @@ class _AboutPageState extends State<AboutPage> {
                         Icons.chevron_right,
                         color: _dimColor,
                       ),
-                      onTap: () => showLicensePage(
-                        context: context,
-                        applicationName: 'Darxen',
-                        applicationVersion: version,
-                        applicationIcon: Padding(
-                          padding: const EdgeInsets.all(8),
-                          child: Image.asset(
-                            appIconAsset,
-                            width: 48,
-                            height: 48,
-                          ),
-                        ),
-                        applicationLegalese: aboutLegalese,
-                      ),
+                      onTap: () => openLicenses(context),
                     ),
                   ],
                 ),
@@ -177,6 +165,59 @@ class _AboutPageState extends State<AboutPage> {
     subtitle: Text(url, style: const TextStyle(color: _dimColor)),
     trailing: const Icon(Icons.open_in_new, size: 18, color: _dimColor),
     onTap: () => _open(url),
+  );
+}
+
+/// Opens [AboutPage], at its own address where the app has them.
+void openAbout(BuildContext context) => _openPage(
+  context,
+  (navigation) => navigation.openAbout(),
+  const AboutPage(),
+);
+
+/// Opens [LicensesPage], likewise.
+void openLicenses(BuildContext context) => _openPage(
+  context,
+  (navigation) => navigation.openLicenses(),
+  const LicensesPage(),
+);
+
+void _openPage(
+  BuildContext context,
+  void Function(AppNavigation) open,
+  Widget page,
+) {
+  final navigation = AppNavigation.maybeOf(context);
+  if (navigation != null) return open(navigation);
+  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+}
+
+/// The open-source licenses, under Darxen's name, version and copyright.
+class LicensesPage extends StatefulWidget {
+  const LicensesPage({super.key});
+
+  @override
+  State<LicensesPage> createState() => _LicensesPageState();
+}
+
+class _LicensesPageState extends State<LicensesPage> {
+  late final Future<PackageInfo> _info = PackageInfo.fromPlatform();
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<PackageInfo>(
+    future: _info,
+    builder: (context, snapshot) {
+      final info = snapshot.data;
+      return LicensePage(
+        applicationName: 'Darxen',
+        applicationVersion: info == null ? '' : versionLine(info),
+        applicationIcon: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Image.asset(appIconAsset, width: 48, height: 48),
+        ),
+        applicationLegalese: aboutLegalese,
+      );
+    },
   );
 }
 

@@ -8,7 +8,7 @@ in-app crash reporting), or the analytics on darxen.org and app.darxen.org.
 
 # Darxen privacy policy
 
-Last updated: Dec 19, 2026
+Last updated: Dec 24, 2026
 
 Darxen is a free, open-source weather radar viewer, made by Katie Wells.
 This policy covers:
@@ -106,7 +106,10 @@ version. The servers Darxen uses are:
 - **Websites.** darxen.org and app.darxen.org use Cloudflare Web Analytics.
   It counts page views, where visitors came from, and how fast pages load.
   It uses no cookies, doesn't fingerprint your browser, and doesn't track you
-  across sites. We only see totals, never individual visitors.
+  across sites. We only see totals, never individual visitors. The web app's
+  address names the radar and product on screen (`/KTLX/N0Q`), so the totals
+  include how often each is viewed. It doesn't contain your location, though
+  the radar may be the one nearest you.
 - **Android app.** The app contains no analytics or crash-reporting code.
   Google Play gives us crash and "app not responding" reports, without your
   identity. It only does so if you've allowed Android to share usage and

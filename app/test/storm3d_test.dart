@@ -628,6 +628,17 @@ void main() {
     );
     expect(state.camera.yawDeg, isNot(0), reason: 'a right drag orbits');
 
+    final orbited = state.camera;
+    for (final button in [kBackMouseButton, kForwardMouseButton]) {
+      await tester.drag(
+        find.byType(Storm3DView),
+        const Offset(60, 0),
+        kind: PointerDeviceKind.mouse,
+        buttons: button,
+      );
+      expect(state.camera, orbited, reason: 'button $button is not a drag');
+    }
+
     // The mode switch: echo tops lit, reflectivity asks.
     final modes = <Storm3DMode>[];
     await tester.pumpWidget(

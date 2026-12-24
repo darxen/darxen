@@ -7,10 +7,12 @@ import '../widgets/radar_view.dart' show SiteMapRequest, SiteMapResource;
 import '../widgets/radar_viewport.dart'
     show standardCities, standardMapOverlays;
 import '../widgets/site_layer.dart' show standardSites;
+import 'app_location.dart';
 import 'app_prefs.dart';
 import 'clock.dart';
 import 'hd_policy.dart';
 import 'location_service.dart';
+import 'rust/api/sites.dart' show liveUriForSite;
 import 'site_directory.dart';
 
 /// What the app shows at launch.
@@ -78,6 +80,11 @@ typedef AutoSwitch = ({String to, String from});
 /// dismissed suggestion stays quiet until the user has moved [dismissMovedKm].
 ///
 /// Every site or product shown is remembered, with who chose it.
+///
+/// **Links** ([start]'s opening location, [openLocation]): an address naming
+/// a radar other than the remembered one is only a visit. It isn't
+/// remembered, and the moved rule leaves it alone, until the user picks a
+/// radar themselves.
 class StartupController extends ChangeNotifier {
   StartupController({
     required this.prefs,
@@ -149,6 +156,13 @@ class StartupController extends ChangeNotifier {
   LatLon? _nextChosenAt;
   String? _shownUri;
 
+  /// The radar a link opened, while it isn't the remembered one.
+  String? _visiting;
+  String? _linkProblem;
+  bool _switchingByItself = false;
+
+  late final ProductCatalog _catalog = catalog ?? FfiProductCatalog();
+
   /// The user's location, for the map's dot; `null` without a fix.
   final fix = ValueNotifier<({double lat, double lon, double accuracyM})?>(
     null,
@@ -169,6 +183,17 @@ class StartupController extends ChangeNotifier {
 
   /// Why "Use my location" did not work: `Couldn't get your location`.
   String? get welcomeMessage => _welcomeMessage;
+
+  /// A radar is being switched to (or back from) by the moved rule, not
+  /// picked by the user: true while the sources say so.
+  bool get switchingByItself => _switchingByItself;
+
+  /// What was wrong with a link, once: `There's no radar called KXYZ`.
+  String? takeLinkProblem() {
+    final problem = _linkProblem;
+    _linkProblem = null;
+    return problem;
+  }
 
   /// The welcome card shows on the national map until a radar opens (or one
   /// is being switched to).
@@ -200,7 +225,7 @@ class StartupController extends ChangeNotifier {
       initial,
       open: open,
       uriForSite: uriForSite,
-      catalog: catalog,
+      catalog: _catalog,
       hd: hdPolicy.isOn(prefs.hd),
       smooth: prefs.smooth,
       onSiteOpening: _prefetchMap,
@@ -209,8 +234,82 @@ class StartupController extends ChangeNotifier {
     return sources;
   }
 
-  /// Reads the remembered choices and decides what to show.
-  Future<void> start() async {
+  /// The product to show at [site] for an address asking for [product], or
+  /// for none: the remembered one. The site's default where it doesn't
+  /// offer that. Always the standard name, so an HD one leaves the HD
+  /// switch alone.
+  String _linkedProduct(String site, String? product) {
+    String? offered(String? name) {
+      if (name == null) return null;
+      final p = _catalog.productOf('live://$site/$name');
+      if (p == null) return null;
+      final tilt = _catalog
+          .availableProducts(site)
+          .where((c) => c.family == p.family)
+          .firstOrNull
+          ?.tilts
+          .where((t) => t.id == p.tiltId)
+          .firstOrNull;
+      if (tilt == null) return null;
+      String named({bool hd = false}) =>
+          _catalog.uriFor(site, p.family, p.tiltId, hd: hd).split('/').last;
+      // Another network's name for it doesn't count (N0Q at a TDWR).
+      final standard = named();
+      return name == standard || (tilt.hdAvailable && name == named(hd: true))
+          ? standard
+          : null;
+    }
+
+    return offered(product ?? prefs.product) ??
+        (uriForSite?.call(site, '') ??
+                liveUriForSite(icao: site, currentProduct: ''))
+            .split('/')
+            .last;
+  }
+
+  /// Shows what an address asks for, after Back or Forward (or another
+  /// address): its radar, or the national map.
+  void openLocation(AppLocation location) {
+    final sources = _sources;
+    if (sources == null || (sourceOverride?.isNotEmpty ?? false)) return;
+    _nextChosenBy = null;
+    _nextChosenAt = null;
+    _suggestion = null;
+    _autoSwitched = null;
+    final site = location.site;
+    if (site == null || directory.byIcao(site) == null) {
+      if (site != null) _linkProblem = _noRadar(site);
+      _showNational();
+      return;
+    }
+    _visiting = site == prefs.site ? null : site;
+    sources.showProduct(site, _linkedProduct(site, location.product));
+    notifyListeners();
+  }
+
+  static String _noRadar(String site) => "There's no radar called $site";
+
+  /// Back to the national map and its welcome card, as before a radar was
+  /// first picked. What is remembered stays.
+  void _showNational() {
+    final old = _sources;
+    _visiting = null;
+    if (old != null && old.isEmpty && old.switchingTo == null) {
+      notifyListeners(); // already there
+      return;
+    }
+    old?.removeListener(_onSources);
+    _sources = _makeSources('');
+    _phase = StartupPhase.national;
+    _welcomeMessage = null;
+    _shownUri = null;
+    notifyListeners();
+    old?.dispose();
+  }
+
+  /// Reads the remembered choices and decides what to show: the radar
+  /// [opening] names, if it does.
+  Future<void> start({AppLocation opening = AppLocation.national}) async {
     final override = sourceOverride;
     if (override != null && override.isNotEmpty) {
       _sources = RadarSourceController(
@@ -227,10 +326,14 @@ class StartupController extends ChangeNotifier {
     await prefs.load();
     _status = await location.status();
     if (_disposed) return;
-    final site = prefs.site;
-    if (site != null && directory.byIcao(site) != null) {
+    final linked = opening.site;
+    final unknown = linked != null && directory.byIcao(linked) == null;
+    if (unknown) _linkProblem = _noRadar(linked);
+    final site = linked ?? prefs.site;
+    if (site != null && !unknown && directory.byIcao(site) != null) {
+      if (site != prefs.site) _visiting = site;
       _sources = _makeSources(
-        'live://$site/${prefs.product ?? defaultProduct}',
+        'live://$site/${linked != null ? _linkedProduct(site, opening.product) : prefs.product ?? defaultProduct}',
       );
       _phase = StartupPhase.radar;
       _onSources();
@@ -293,6 +396,9 @@ class StartupController extends ChangeNotifier {
   /// Remembers what is shown whenever the active source changes.
   void _onSources() {
     final sources = _sources;
+    // A radar other than the link's: the user picked one.
+    final selected = sources?.selectedSite;
+    if (selected != null && selected != _visiting) _visiting = null;
     // The HD switch, once the user has turned it (the default isn't
     // saved, so a later default can change it).
     if (sources != null &&
@@ -311,6 +417,9 @@ class StartupController extends ChangeNotifier {
         sources.active == null ||
         uri == null ||
         site == null ||
+        site == _visiting ||
+        // Leaving a link's radar, which is on screen until the next is ready.
+        selected != site ||
         uri == _shownUri)
       return;
     _shownUri = uri;
@@ -335,11 +444,20 @@ class StartupController extends ChangeNotifier {
     final sources = _sources;
     if (sources == null) return;
     icao = icao.toUpperCase();
+    final visited = icao == _visiting;
+    _visiting = null;
     final f = fix.value;
     final at = by == SiteChosenBy.location && f != null
         ? (lat: f.lat, lon: f.lon)
         : null;
     if (icao == sources.activeSite && sources.active != null) {
+      if (visited) {
+        // The link's radar, now the user's own choice.
+        _nextChosenBy = by;
+        _nextChosenAt = at;
+        sources.selectSite(icao);
+        return;
+      }
       // Already shown: who chose it changes, nothing else.
       unawaited(prefs.setChosenBy(by, at: at));
       sources.selectSite(icao); // cancels a switch in flight
@@ -348,6 +466,15 @@ class StartupController extends ChangeNotifier {
     _nextChosenBy = by;
     _nextChosenAt = at;
     sources.selectSite(icao);
+  }
+
+  void _chooseByItself(String icao, SiteChosenBy by) {
+    _switchingByItself = true;
+    try {
+      chooseSite(icao, by: by);
+    } finally {
+      _switchingByItself = false;
+    }
   }
 
   /// "Use my location" on the welcome card: asks for permission (the OS
@@ -544,6 +671,7 @@ class StartupController extends ChangeNotifier {
     final sources = _sources;
     final shown = sources?.activeSite;
     if (sources == null || shown == null || sources.switchingTo != null) return;
+    if (_visiting != null) return; // someone's link
     final current = directory.byIcao(shown);
     final candidate = directory.nearestPreferring(f.lat, f.lon);
     if (current == null || candidate == null || candidate.icao == current.icao)
@@ -559,7 +687,7 @@ class StartupController extends ChangeNotifier {
     if (prefs.siteChosenBy == SiteChosenBy.location) {
       _autoSwitched = (to: candidate.icao, from: current.icao);
       _suggestion = null;
-      chooseSite(candidate.icao, by: SiteChosenBy.location);
+      _chooseByItself(candidate.icao, SiteChosenBy.location);
     } else {
       final dismissed = prefs.dismissedSuggestion;
       if (dismissed != null &&
@@ -579,7 +707,8 @@ class StartupController extends ChangeNotifier {
     final switched = _autoSwitched;
     if (switched == null) return;
     _autoSwitched = null;
-    chooseSite(switched.from);
+    // The switch left no history entry, so neither does undoing it.
+    _chooseByItself(switched.from, SiteChosenBy.manual);
     notifyListeners();
   }
 

@@ -54,6 +54,7 @@
   - states, counties, rivers, highways and cities, with level-of-detail geometry, from a single site out to the whole country;
   - every radar site drawn as a clickable pip.
   - Click a pip to re-project and switch to that site.
+- **Links:** on the web, the address names the radar and product (`app.darxen.org/KTLX/N0Q`), and Back and Forward move between radars. Copy link in the menu gives the same address from the desktop and Android apps.
 - **Storm-based warnings:**
   - tornado, severe thunderstorm, flash flood, extreme wind, snow squall and special marine warning polygons from the NWS API;
   - each loop frame shows the warnings in effect at its scan time, so polygons appear, shrink and disappear as the loop plays;

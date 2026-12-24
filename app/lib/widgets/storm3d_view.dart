@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 
 import '../src/rust/api/volume.dart' show CrossSectionDto;
 import '../src/storm3d_feed.dart';
+import 'pan_zoom_detector.dart';
 import 'radar_info_overlay.dart';
 import 'radar_view.dart';
 
@@ -587,9 +588,6 @@ class Storm3DViewState extends State<Storm3DView> {
           onPointerSignal: _onPointerSignal,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onScaleStart: (d) => _onScaleStart(d, size),
-            onScaleUpdate: (d) => _onScaleUpdate(d, size),
-            onScaleEnd: (_) => _dragEnd = null,
             // While picking the cross-section's ends, taps pick (with no
             // wait for a second tap); otherwise a double tap resets.
             onDoubleTap: _picking
@@ -598,35 +596,42 @@ class Storm3DViewState extends State<Storm3DView> {
             onTapUp: _picking ? (d) => _onTapUp(d, size) : null,
             // Swallow the context menu's right click.
             onSecondaryTapUp: (_) {},
-            child: CustomPaint(
-              key: const Key('storm3dCanvas'),
-              size: Size.infinite,
-              painter: shader == null || volumeShader == null || blank == null
-                  ? null
-                  : reflectivity
-                  ? Storm3DVolumePainter(
-                      shader: volumeShader,
-                      blank: blank,
-                      camera: _camera,
-                      volume: widget.volume,
-                      surfaces: widget.mode == Storm3DMode.surfaces
-                          ? widget.surfaces
-                          : null,
-                      section: section ?? _pickedA,
-                      exaggeration: widget.exaggeration,
-                      ground: widget.ground,
-                      background: widget.background,
-                      devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
-                    )
-                  : Storm3DPainter(
-                      shader: shader,
-                      blank: blank,
-                      camera: _camera,
-                      heights: widget.heights,
-                      exaggeration: widget.exaggeration,
-                      ground: widget.ground,
-                      background: widget.background,
-                    ),
+            child: PanZoomDetector(
+              onStart: (d) => _onScaleStart(d, size),
+              onUpdate: (d) => _onScaleUpdate(d, size),
+              onEnd: (_) => _dragEnd = null,
+              child: CustomPaint(
+                key: const Key('storm3dCanvas'),
+                size: Size.infinite,
+                painter: shader == null || volumeShader == null || blank == null
+                    ? null
+                    : reflectivity
+                    ? Storm3DVolumePainter(
+                        shader: volumeShader,
+                        blank: blank,
+                        camera: _camera,
+                        volume: widget.volume,
+                        surfaces: widget.mode == Storm3DMode.surfaces
+                            ? widget.surfaces
+                            : null,
+                        section: section ?? _pickedA,
+                        exaggeration: widget.exaggeration,
+                        ground: widget.ground,
+                        background: widget.background,
+                        devicePixelRatio: MediaQuery.devicePixelRatioOf(
+                          context,
+                        ),
+                      )
+                    : Storm3DPainter(
+                        shader: shader,
+                        blank: blank,
+                        camera: _camera,
+                        heights: widget.heights,
+                        exaggeration: widget.exaggeration,
+                        ground: widget.ground,
+                        background: widget.background,
+                      ),
+              ),
             ),
           ),
         );

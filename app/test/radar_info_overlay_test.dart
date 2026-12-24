@@ -877,6 +877,19 @@ void main() {
 
       await tester.sendKeyEvent(LogicalKeyboardKey.keyX);
       expect(config.value, baseConfig, reason: 'other keys are ignored');
+
+      // The browser's: Ctrl+L and Cmd+L go to the address bar.
+      for (final modifier in [
+        LogicalKeyboardKey.controlLeft,
+        LogicalKeyboardKey.metaLeft,
+        LogicalKeyboardKey.altLeft,
+      ]) {
+        await tester.sendKeyDownEvent(modifier);
+        final handled = await tester.sendKeyEvent(LogicalKeyboardKey.keyL);
+        await tester.sendKeyUpEvent(modifier);
+        expect(handled, isFalse);
+        expect(config.value, baseConfig, reason: modifier.debugName);
+      }
     });
 
     test('legend labels are evenly spaced from zero', () {
