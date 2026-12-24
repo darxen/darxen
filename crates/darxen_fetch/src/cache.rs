@@ -27,7 +27,10 @@ use std::{
 use chrono::{DateTime, Utc};
 use darxen_core::radar::{parse_headers, wmo};
 
-use crate::{listing::RingEntry, SourceId};
+use crate::{
+    listing::{RingEntry, RING_SIZE},
+    SourceId,
+};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::FetchError;
 
@@ -53,9 +56,11 @@ pub struct CachedFrame {
 }
 
 impl CachedFrame {
-    /// Whether this is the download of `entry`, as currently listed.
+    /// Whether this is the download of `entry`, as currently listed. Frames
+    /// from the AWS bucket cached while its rings had [`RING_SIZE`] slots
+    /// ([`crate::s3::RING_SLOTS`] now) carry the slot within that.
     pub fn is_download_of(&self, entry: &RingEntry) -> bool {
-        self.seq == entry.seq && self.ftp_mtime == entry.mtime && entry.size.is_none_or(|s| s == self.size_bytes)
+        (self.seq == entry.seq || self.seq == entry.seq % RING_SIZE) && self.ftp_mtime == entry.mtime && entry.size.is_none_or(|s| s == self.size_bytes)
     }
 
     /// Reads the file.

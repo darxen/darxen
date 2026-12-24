@@ -13,7 +13,7 @@
 
 use std::collections::BTreeMap;
 
-use chrono::{DateTime, Duration, NaiveDate, TimeZone, Timelike, Utc};
+use chrono::{DateTime, Duration, NaiveDate, TimeZone, Utc};
 
 use crate::listing::{FileName, ListEntry, RingEntry, RingListing, RING_SIZE};
 
@@ -187,38 +187,43 @@ impl AwsKey {
     }
 }
 
-/// The key prefix of `product` at site `icao` in the hour holding `t`:
-/// `TBW_N0B_2026_12_18_21`.
-pub fn hour_prefix(icao: &str, product: &str, t: DateTime<Utc>) -> String {
-    let hour = t.with_minute(0).and_then(|t| t.with_second(0)).unwrap_or(t);
-    format!("{}_{}_{}", site3(icao), product.to_ascii_uppercase(), hour.format("%Y_%m_%d_%H"))
+/// The key prefix of `product` at site `icao`: `TBW_N0B_`. Key order below
+/// it is time order.
+pub fn key_prefix(icao: &str, product: &str) -> String {
+    format!("{}_{}_", site3(icao), product.to_ascii_uppercase())
 }
 
 // -- Keys as a ring ----------------------------------------------------------
 
 /// A key's ring slot is its time in steps of this many seconds: scans are
-/// further apart, and [`RING_SIZE`] steps (2 h 5 min) hold [`KEEP`].
+/// further apart, and [`RING_SLOTS`] steps (12 h 33 min) hold [`KEEP`].
 pub const RING_STEP_SECS: i64 = 30;
 
-/// How far back a source's keys are kept and listed.
-pub const KEEP: Duration = Duration::hours(2);
+/// Slots in a bucket ring. A multiple of tgftp's [`RING_SIZE`]: frames cached
+/// when these rings had that many are still recognised
+/// ([`crate::CachedFrame::is_download_of`]).
+pub const RING_SLOTS: u16 = 6 * RING_SIZE;
+
+/// How far back a source's keys are kept and listed: a full loop of 60
+/// scans in clear air, ten minutes apart, and some missed ones.
+pub const KEEP: Duration = Duration::hours(12);
 
 /// The ring slot of a key sent at `t`: the same on every poll and after a
 /// restart, so cached frames keep their slot.
 pub fn ring_seq(t: DateTime<Utc>) -> u16 {
-    (t.timestamp().div_euclid(RING_STEP_SECS) % i64::from(RING_SIZE)) as u16
+    (t.timestamp().div_euclid(RING_STEP_SECS) % i64::from(RING_SLOTS)) as u16
 }
 
 /// One listing request: a key prefix, and the key it starts after.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct HourQuery {
+pub struct KeyQuery {
     pub prefix: String,
-    pub start_after: Option<String>,
+    pub start_after: String,
 }
 
-impl HourQuery {
+impl KeyQuery {
     pub fn query(&self) -> ListQuery<'_> {
-        ListQuery { prefix: &self.prefix, delimiter: None, start_after: self.start_after.as_deref() }
+        ListQuery { prefix: &self.prefix, delimiter: None, start_after: Some(&self.start_after) }
     }
 }
 
@@ -231,29 +236,17 @@ pub struct AwsRing {
 }
 
 impl AwsRing {
-    /// The listings a poll at `now` needs for `product` (`N0B`) at site
-    /// `icao`: with no keys yet, each hour of the last [`KEEP`]; then the
-    /// hours from the newest key's to now's (one, or two across an hour),
-    /// starting after the newest key, so a poll costs one small request.
-    pub fn queries(&self, icao: &str, product: &str, now: DateTime<Utc>) -> Vec<HourQuery> {
-        let newest = self.keys.last_key_value().filter(|(t, _)| **t > now - KEEP);
-        let (from, start_after) = match newest {
-            Some((t, object)) => (*t, Some(object.key.clone())),
-            None => (now - KEEP, None),
+    /// The listing a poll at `now` needs for `product` (`N0B`) at site
+    /// `icao`: everything after the newest key, or with none yet, the last
+    /// [`KEEP`] (some 250 keys, 80 KB, in rain). One request either way, and
+    /// under the 1000 keys of a page.
+    pub fn query(&self, icao: &str, product: &str, now: DateTime<Utc>) -> KeyQuery {
+        let prefix = key_prefix(icao, product);
+        let start_after = match self.keys.last_key_value().filter(|(t, _)| **t > now - KEEP) {
+            Some((_, object)) => object.key.clone(),
+            None => format!("{prefix}{}", (now - KEEP).format("%Y_%m_%d_%H_%M_%S")),
         };
-        let mut out = Vec::new();
-        let mut hour = from;
-        loop {
-            let prefix = hour_prefix(icao, product, hour);
-            if out.last().is_none_or(|q: &HourQuery| q.prefix != prefix) {
-                out.push(HourQuery { prefix, start_after: start_after.clone() });
-            }
-            if hour >= now {
-                break;
-            }
-            hour = (hour + Duration::hours(1)).min(now);
-        }
-        out
+        KeyQuery { prefix, start_after }
     }
 
     /// Adds the listed `objects` that are `product`'s at site `icao`, and
@@ -390,7 +383,7 @@ mod tests {
         assert_eq!(AwsKey::parse("TBW_N0B_2026_12_18"), None);
         assert_eq!(AwsKey::parse("TBW_N0BX_2026_12_18_21_23_19"), None);
         assert_eq!(AwsKey::parse("TBW_N0B_2026_13_18_21_23_19"), None);
-        assert_eq!(hour_prefix("KTBW", "n0b", at("2026-12-18T21:59:59Z")), "TBW_N0B_2026_12_18_21");
+        assert_eq!(key_prefix("KTBW", "n0b"), "TBW_N0B_");
     }
 
     const LIVE_HOUR: &str = include_str!("../tests/data/aws/tbw_n0b_hour.xml");
@@ -408,7 +401,7 @@ mod tests {
         let newest = listing.newest_first[0];
         let t = at("2026-12-19T02:58:56Z");
         assert_eq!(newest.seq, ring_seq(t));
-        assert_eq!(newest.seq, ((t.timestamp() / 30) % 251) as u16);
+        assert_eq!(newest.seq, ((t.timestamp() / 30) % 1506) as u16);
         assert_eq!(newest.size, Some(hour.keys[20].size_bytes));
         assert_eq!(Some(newest.mtime), hour.keys[20].last_modified);
         assert_eq!(listing.last.unwrap().mtime, newest.mtime, "sn.last is the newest");
@@ -425,25 +418,20 @@ mod tests {
     fn listings_across_an_hour_keep_their_seqs() {
         let mut ring = AwsRing::default();
         let first = at("2026-12-19T03:00:30Z");
+        let cold = ring.query("KTBW", "N0B", first);
         assert_eq!(
-            ring.queries("KTBW", "N0B", first).iter().map(|q| q.prefix.as_str()).collect::<Vec<_>>(),
-            ["TBW_N0B_2026_12_19_01", "TBW_N0B_2026_12_19_02", "TBW_N0B_2026_12_19_03"],
-            "the last two hours, cold"
+            (cold.prefix.as_str(), cold.start_after.as_str()),
+            ("TBW_N0B_", "TBW_N0B_2026_12_18_15_00_30"),
+            "the last twelve hours, cold"
         );
-        assert!(ring.queries("KTBW", "N0B", first).iter().all(|q| q.start_after.is_none()));
         ring.merge("KTBW", "N0B", S3Page::parse(LIVE_HOUR).unwrap().keys, first);
         let before: Vec<_> = ring.listing().newest_first.iter().map(|e| (e.seq, e.mtime)).collect();
 
-        // The next hour, polled after the newest key: two prefixes at the
-        // hour's turn, starting after it.
+        // The next hour, polled after the newest key.
         let later = at("2026-12-19T03:53:00Z");
-        let queries = ring.queries("KTBW", "N0B", later);
         assert_eq!(
-            queries,
-            [
-                HourQuery { prefix: "TBW_N0B_2026_12_19_02".into(), start_after: Some("TBW_N0B_2026_12_19_02_58_56".into()) },
-                HourQuery { prefix: "TBW_N0B_2026_12_19_03".into(), start_after: Some("TBW_N0B_2026_12_19_02_58_56".into()) },
-            ]
+            ring.query("KTBW", "N0B", later),
+            KeyQuery { prefix: "TBW_N0B_".into(), start_after: "TBW_N0B_2026_12_19_02_58_56".into() }
         );
         let page = S3Page::parse(LIVE_START_AFTER).unwrap();
         assert_eq!(page.keys.len(), 8);
@@ -454,27 +442,28 @@ mod tests {
         for (seq, mtime) in before {
             assert!(after.newest_first.iter().any(|e| e.seq == seq && e.mtime == mtime), "slot {seq} kept");
         }
-        // Then one small request.
-        let steady = ring.queries("KTBW", "N0B", at("2026-12-19T03:55:00Z"));
-        assert_eq!(steady.len(), 1);
-        assert_eq!(steady[0].start_after.as_deref(), Some("TBW_N0B_2026_12_19_03_51_58"));
-        assert!(steady[0].query().url(AWS_BASE, None).ends_with("&start-after=TBW_N0B_2026_12_19_03_51_58"));
+        let steady = ring.query("KTBW", "N0B", at("2026-12-19T03:55:00Z"));
+        assert_eq!(
+            steady.query().url(AWS_BASE, None),
+            format!("{AWS_BASE}/?list-type=2&prefix=TBW_N0B_&start-after=TBW_N0B_2026_12_19_03_51_58")
+        );
     }
 
     #[test]
-    fn two_hours_of_keys_do_not_wrap_onto_themselves() {
+    fn twelve_hours_of_keys_do_not_wrap_onto_themselves() {
         let now = at("2026-12-19T04:00:00Z");
-        let objects = (0..240).map(|i| {
+        let objects = (0..1440).map(|i| {
             let t = now - Duration::seconds(30 * i);
             S3Object { key: format!("TBW_N0B_{}", t.format("%Y_%m_%d_%H_%M_%S")), size_bytes: 1, last_modified: Some(t) }
         });
         let mut ring = AwsRing::default();
         ring.merge("KTBW", "N0B", objects, now);
         let listing = ring.listing();
-        assert_eq!(listing.newest_first.len(), 240, "every key has a slot of its own");
-        // Keys older than two hours go.
+        assert_eq!(listing.newest_first.len(), 1440, "every key has a slot of its own");
+        // Keys older than twelve hours go.
         ring.merge("KTBW", "N0B", [], now + Duration::minutes(30));
-        assert_eq!(ring.listing().newest_first.len(), 180);
-        assert!(ring.queries("KTBW", "N0B", now + Duration::hours(3))[0].start_after.is_none(), "all gone: cold again");
+        assert_eq!(ring.listing().newest_first.len(), 1380);
+        let cold = ring.query("KTBW", "N0B", now + Duration::hours(13));
+        assert_eq!(cold.start_after, "TBW_N0B_2026_12_19_05_00_00", "all gone: cold again");
     }
 }

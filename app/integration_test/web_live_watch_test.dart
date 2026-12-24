@@ -130,7 +130,7 @@ void main() {
       bucket.add(request.url);
       if (request.url.host != 'bucket.test') return http.Response('', 404);
       final prefix = request.url.queryParameters['prefix'];
-      if (prefix == 'TBW_N0B_2026_12_19_02') return http.Response(hour, 200);
+      if (prefix == 'TBW_N0B_') return http.Response(hour, 200);
       if (prefix != null) return http.Response(empty, 200);
       if (request.url.path == '/TBW_N0B_2026_12_19_02_58_56')
         return http.Response.bytes(n0b, 200);
@@ -168,13 +168,8 @@ void main() {
       reason: 'no tgftp',
     );
     expect(
-      [for (final u in bucket) u.queryParameters['prefix'] ?? u.path],
-      [
-        'TBW_N0B_2026_12_19_01',
-        'TBW_N0B_2026_12_19_02',
-        'TBW_N0B_2026_12_19_03',
-        '/TBW_N0B_2026_12_19_02_58_56',
-      ],
+      [for (final u in bucket) u.queryParameters['start-after'] ?? u.path],
+      ['TBW_N0B_2026_12_18_15_01_00', '/TBW_N0B_2026_12_19_02_58_56'],
     );
     final frame = await tester.runAsync(
       () => parseRadarFile(path: last.frames.single.path),

@@ -138,6 +138,10 @@ class RadarLoopPlayer extends ChangeNotifier {
   static const minFrameCount = 2;
   static const maxFrameCount = 60;
 
+  /// Frames loaded ahead while playing, when the loop is larger than the
+  /// preloader holds.
+  static const readAhead = 4;
+
   final LoopSource source;
   final FramePreloader preloader;
   final FrameDurations durations;
@@ -162,6 +166,9 @@ class RadarLoopPlayer extends ChangeNotifier {
   String? _trimEnd;
   List<Duration> _rangeDurations = const [];
   final _failed = <String>{};
+
+  /// Frames asked of [preloader] that have neither come nor failed.
+  final _asked = <String>{};
 
   List<LiveFrameInfo> get frames => source.frames;
   int get length => source.frames.length;
@@ -284,11 +291,13 @@ class RadarLoopPlayer extends ChangeNotifier {
   }
 
   void _preload(String path) {
+    _asked.add(path);
     unawaited(
       preloader
           .preload(path)
           .then(
             (_) {
+              _asked.remove(path);
               // A switch to another source may have retired this player.
               if (_disposed) return;
               _failed.remove(path);
@@ -297,6 +306,7 @@ class RadarLoopPlayer extends ChangeNotifier {
               notifyListeners();
             },
             onError: (Object _) {
+              _asked.remove(path);
               if (_disposed) return;
               _failed.add(path);
               // Holding for this frame: it will not come, go on past it.
@@ -316,8 +326,10 @@ class RadarLoopPlayer extends ChangeNotifier {
       _select(rangeStartIndex);
     }
     _playing = true;
+    preloader.playing = true;
     _frameStart = clock.now().subtract(_resumeCredit());
     _schedule();
+    _preloadAhead();
     notifyListeners();
   }
 
@@ -334,6 +346,7 @@ class RadarLoopPlayer extends ChangeNotifier {
   void pause() {
     if (!_playing) return;
     _playing = false;
+    preloader.playing = false;
     _buffering = false;
     _timer?.cancel();
     _timer = null;
@@ -407,7 +420,7 @@ class RadarLoopPlayer extends ChangeNotifier {
     if (!preloader.isReady(path)) {
       if (!_buffering) {
         _buffering = true;
-        _preload(path);
+        if (!_asked.contains(path)) _preload(path);
         notifyListeners();
       }
       return;
@@ -416,6 +429,22 @@ class RadarLoopPlayer extends ChangeNotifier {
     _select(next);
     _frameStart = clock.now();
     _schedule();
+    _preloadAhead();
+  }
+
+  /// Asks for the next [readAhead] frames playback comes to that are not
+  /// held: ones a full preloader let go since the last time round.
+  void _preloadAhead() {
+    final start = rangeStartIndex;
+    final count = rangeEndIndex - start + 1;
+    for (var n = 1; n <= readAhead && n < count; n++) {
+      final path = frames[start + (index - start + n) % count].path;
+      if (!preloader.isReady(path) &&
+          !_asked.contains(path) &&
+          !_failed.contains(path)) {
+        _preload(path);
+      }
+    }
   }
 
   /// The frame after the current one in the range (wrapping), skipping
@@ -666,7 +695,7 @@ class RadarLoopView extends StatefulWidget {
     this.siteIcao,
     this.bottomRight,
     this.durations = uniformFrameDurations,
-    this.budgetBytes = SweepCache.defaultBudgetBytes,
+    this.budgetBytes,
     this.warm,
     this.onFrame,
     this.showSweep = true,
@@ -701,7 +730,7 @@ class RadarLoopView extends StatefulWidget {
   /// The bottom-right block for the player; [LoopStatusLine] by default.
   final Widget Function(RadarLoopPlayer player)? bottomRight;
   final FrameDurations durations;
-  final int budgetBytes;
+  final int? budgetBytes;
 
   @override
   State<RadarLoopView> createState() => RadarLoopViewState();

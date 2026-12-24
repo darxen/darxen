@@ -68,6 +68,11 @@ class FakePreloader implements FramePreloader {
 
   @override
   set priority(Set<String> paths) => prioritized = paths;
+
+  bool isPlaying = false;
+
+  @override
+  set playing(bool playing) => isPlaying = playing;
 }
 
 void main() {
@@ -245,6 +250,90 @@ void main() {
     await wait(tester, 1);
     expect(player.index, 1);
     player.pause();
+  });
+
+  testWidgets('a loop larger than the cache keeps playing round', (
+    tester,
+  ) async {
+    // Each frame counts 10: six of the ten fit.
+    final loads = <String>[];
+    final cache = SweepCache<String>(
+      load: (path) async {
+        loads.add(path);
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+        return path;
+      },
+      sizeOf: (_) => 10,
+      release: (_) {},
+      budgetBytes: 60,
+    );
+    addTearDown(cache.dispose);
+    final source = StaticLoopSource(window(0, 9));
+    final player = RadarLoopPlayer(
+      source: source,
+      preloader: cache,
+      durations: testDurations,
+    );
+    addTearDown(player.dispose);
+    for (var i = 0; i < 20; i++) {
+      await wait(tester, 50);
+    }
+    expect(cache.length, 6);
+    expect(player.index, 9);
+    expect(player.frameState(0), FrameLoadState.loading, reason: 'let go');
+
+    loads.clear();
+    player.play();
+    final shown = <int>[];
+    var held = 0;
+    for (var ms = 0; ms < 15000; ms += 10) {
+      await wait(tester, 10);
+      if (shown.isEmpty || shown.last != player.index) shown.add(player.index);
+      if (player.buffering) held++;
+      expect(cache.length, lessThanOrEqualTo(6));
+    }
+    // Several times round, every frame in turn.
+    expect(shown.length, greaterThan(25));
+    for (var i = 1; i < shown.length; i++) {
+      expect(shown[i], (shown[i - 1] + 1) % 10);
+    }
+    expect(held, lessThan(10), reason: 'frames are read ahead');
+    player.pause();
+    await wait(tester, 500);
+  });
+
+  testWidgets('playback holds for a frame with room for only two', (
+    tester,
+  ) async {
+    final cache = SweepCache<String>(
+      load: (path) async => path,
+      sizeOf: (_) => 10,
+      release: (_) {},
+      budgetBytes: 20,
+    );
+    addTearDown(cache.dispose);
+    final source = StaticLoopSource(window(0, 5));
+    final player = RadarLoopPlayer(
+      source: source,
+      preloader: cache,
+      durations: testDurations,
+    );
+    addTearDown(player.dispose);
+    player
+      ..setTrimStart(1)
+      ..setTrimEnd(4)
+      ..play();
+    final shown = <int>{};
+    var steps = 0;
+    for (var ms = 0, last = -1; ms < 8000; ms += 50) {
+      await wait(tester, 50);
+      if (player.index != last) steps++;
+      shown.add(last = player.index);
+    }
+    expect(shown.containsAll({1, 2, 3, 4}), isTrue);
+    expect(steps, greaterThan(8), reason: 'the loop never sticks');
+    player.pause();
+    await wait(tester, 500);
   });
 
   testWidgets('skips a frame that fails to load', (tester) async {

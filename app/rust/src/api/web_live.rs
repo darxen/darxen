@@ -103,8 +103,8 @@ pub fn parse_ring_index_html(html: String) -> Result<Vec<RingSlotDto>, String> {
 /// native `AwsLevel3Remote` keeps them: the same listings, and the same
 /// slot for each key (`darxen_fetch::s3::ring_seq`).
 ///
-/// A poll lists [`list_urls`](Self::list_urls) (the last two hours cold,
-/// then only the keys after the newest), hands the bodies to
+/// A poll lists [`list_urls`](Self::list_urls) (the last twelve hours
+/// cold, then only the keys after the newest), hands the bodies to
 /// [`ingest`](Self::ingest), and downloads slots from
 /// [`object_url`](Self::object_url).
 #[frb(opaque)]
@@ -137,7 +137,7 @@ impl HdRing {
     #[frb(sync)]
     pub fn list_urls(&self, now_epoch: i64) -> Vec<String> {
         let Some(now) = DateTime::from_timestamp(now_epoch, 0) else { return Vec::new() };
-        self.ring.queries(&self.site, &self.product, now).iter().map(|q| q.query().url(&self.base, None)).collect()
+        vec![self.ring.query(&self.site, &self.product, now).query().url(&self.base, None)]
     }
 
     /// Adds the listings' keys (the bodies of [`list_urls`](Self::list_urls))
@@ -411,16 +411,15 @@ mod tests {
         let mut ring = HdRing::new("live://KTBW/N0B".into(), format!("{base}/")).unwrap();
         let now = DateTime::parse_from_rfc3339("2026-12-19T03:01:00Z").unwrap().timestamp();
         let cold = ring.list_urls(now);
-        assert_eq!(cold.len(), 3);
-        assert_eq!(cold[1], format!("{base}/?list-type=2&prefix=TBW_N0B_2026_12_19_02"));
+        assert_eq!(cold, [format!("{base}/?list-type=2&prefix=TBW_N0B_&start-after=TBW_N0B_2026_12_18_15_01_00")]);
         let slots = ring.ingest(vec![read_text("tbw_n0b_hour.xml")], now).unwrap();
         assert_eq!(slots.len(), 21);
         let newest = DateTime::parse_from_rfc3339("2026-12-19T02:58:56Z").unwrap().with_timezone(&darxen_fetch::chrono::Utc);
         assert_eq!(slots[0].seq, darxen_fetch::s3::ring_seq(newest));
         assert_eq!(ring.object_url(slots[0].seq).unwrap(), format!("{base}/TBW_N0B_2026_12_19_02_58_56"));
-        assert_eq!(ring.object_url((slots[0].seq + 1) % 251), None);
+        assert_eq!(ring.object_url((slots[0].seq + 1) % 1506), None);
         let polls = ring.list_urls(now + 60);
-        assert!(polls.iter().all(|u| u.ends_with("&start-after=TBW_N0B_2026_12_19_02_58_56")), "{polls:?}");
+        assert_eq!(polls, [format!("{base}/?list-type=2&prefix=TBW_N0B_&start-after=TBW_N0B_2026_12_19_02_58_56")]);
         assert!(ring.ingest(vec!["<html/>".into()], now).is_err());
         assert_eq!(ring.slots().len(), 21, "a bad body keeps the ring");
 

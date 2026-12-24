@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+
 import 'radar_view.dart';
 
 /// What a loop player needs from a cache of decoded frames.
@@ -19,6 +21,10 @@ abstract interface class FramePreloader {
 
   /// Frames to keep longest (a loop's trim range): others are evicted first.
   set priority(Set<String> paths);
+
+  /// Whether the window is playing as a loop: the frame shown after its last
+  /// is its first, so eviction starts with the one longest from coming up.
+  set playing(bool playing);
 }
 
 /// The GPU sweeps of one viewport's frames, keyed by file path.
@@ -31,7 +37,8 @@ abstract interface class FramePreloader {
 ///   in within the same frame.
 /// * [retainOnly] releases frames that left the loop.
 /// * A byte budget evicts the frames farthest (in loop order) from [focus]
-///   first; they reload on demand.
+///   first, or while [playing], the ones that come up last, never the next;
+///   they reload on demand.
 ///
 /// The frame on screen ([shown]) and [focus] are never released, so a
 /// [RadarView] can keep drawing its sweep while the window changes. Generic
@@ -42,12 +49,17 @@ class SweepCache<T extends Object> implements FramePreloader {
     required this.load,
     required this.sizeOf,
     required this.release,
-    this.budgetBytes = defaultBudgetBytes,
-  });
+    int? budgetBytes,
+  }) : budgetBytes = budgetBytes ?? defaultBudgetBytes();
 
-  /// 60 super-resolution frames (720 × 1840 RGBA texels each) would use
-  /// about 320 MB; this keeps the newest ~48 of them.
-  static const defaultBudgetBytes = 256 << 20;
+  /// 60 super-resolution frames (720 × 1840 RGBA texels each) use 303 MiB,
+  /// and fit. A phone, with less memory, keeps 48 of them, and a longer loop
+  /// reloads the rest as it plays.
+  static int defaultBudgetBytes([TargetPlatform? platform]) =>
+      switch (platform ?? defaultTargetPlatform) {
+        TargetPlatform.android || TargetPlatform.iOS when !kIsWeb => 256 << 20,
+        _ => 320 << 20,
+      };
 
   /// Loads in flight at once, beyond which preloads wait. Twelve at once
   /// each took four times as long to decode, and ten times to upload.
@@ -57,14 +69,13 @@ class SweepCache<T extends Object> implements FramePreloader {
   static const overheadBytes = 2048;
 
   /// Decodes files with Rust and uploads them as [RadarSweepResource]s.
-  static SweepCache<RadarSweepResource> gpu({
-    int budgetBytes = defaultBudgetBytes,
-  }) => SweepCache<RadarSweepResource>(
-    load: RadarSweepResource.load,
-    sizeOf: (sweep) => sweep.textureBytes + overheadBytes,
-    release: (sweep) => sweep.dispose(),
-    budgetBytes: budgetBytes,
-  );
+  static SweepCache<RadarSweepResource> gpu({int? budgetBytes}) =>
+      SweepCache<RadarSweepResource>(
+        load: RadarSweepResource.load,
+        sizeOf: (sweep) => sweep.textureBytes + overheadBytes,
+        release: (sweep) => sweep.dispose(),
+        budgetBytes: budgetBytes,
+      );
 
   /// Loads one frame.
   final Future<T> Function(String path) load;
@@ -86,6 +97,7 @@ class SweepCache<T extends Object> implements FramePreloader {
   String? _shown;
   Set<String> _priority = const {};
   Set<String> _warm = const {};
+  bool _playing = false;
   bool _disposed = false;
 
   /// Frames loaded and held.
@@ -207,6 +219,11 @@ class SweepCache<T extends Object> implements FramePreloader {
     _priority = Set.unmodifiable(paths);
   }
 
+  @override
+  set playing(bool playing) {
+    _playing = playing;
+  }
+
   /// The frame a view is drawing: never released while shown. A previously
   /// shown frame that is no longer in the window is released.
   set shown(String? path) {
@@ -226,7 +243,8 @@ class SweepCache<T extends Object> implements FramePreloader {
   String? get shown => _shown;
 
   /// Releases the frames farthest from [focus] until under budget, never the
-  /// shown or focused frame, nor [keep] (just obtained by a caller).
+  /// shown or focused frame, nor [keep] (just obtained by a caller), nor
+  /// while playing the next one: the player may be holding for it.
   void _enforceBudget({String? keep}) {
     var total = bytes;
     if (total <= budgetBytes) return;
@@ -236,15 +254,19 @@ class SweepCache<T extends Object> implements FramePreloader {
     };
     int distance(String path) {
       final i = _window.indexOf(path);
-      return i < 0 ? 1 << 30 : (i - focusIndex).abs();
+      if (i < 0) return 1 << 30;
+      return _playing
+          ? (i - focusIndex) % _window.length
+          : (i - focusIndex).abs();
     }
 
     // Outside the priority set first, then farthest from the focus first.
     int rank(String path) =>
         (_priority.contains(path) ? 0 : 1 << 31) + distance(path);
+    final next = _playing ? _nextUp(focusIndex) : null;
     final candidates =
         _ready.keys
-            .where((p) => p != _shown && p != _focus && p != keep)
+            .where((p) => p != _shown && p != _focus && p != keep && p != next)
             .toList()
           ..sort((a, b) => rank(b).compareTo(rank(a)));
     for (final path in candidates) {
@@ -253,6 +275,16 @@ class SweepCache<T extends Object> implements FramePreloader {
       total -= sizeOf(resource);
       release(resource);
     }
+  }
+
+  /// The frame playback shows after the one at [index]: the next in the
+  /// window that is in [priority] (when set), around the end.
+  String? _nextUp(int index) {
+    for (var n = 1; n < _window.length; n++) {
+      final path = _window[(index + n) % _window.length];
+      if (_priority.isEmpty || _priority.contains(path)) return path;
+    }
+    return null;
   }
 
   /// Releases everything; loads still in flight are released on arrival.

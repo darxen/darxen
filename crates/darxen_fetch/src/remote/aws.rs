@@ -5,9 +5,9 @@
 //! hold a handful of sites, nothing newer than 2024–25); the bucket gets
 //! every product NOAAPort carries within a minute, one N0B per 0.5° scan.
 //!
-//! * A source's keys (`TBW_N0B_2026_12_18_21_23_19`) are listed by hour
-//!   prefix and remembered ([`AwsRing`]): the first listing reads the last
-//!   two hours, each poll after it only the keys after the newest seen.
+//! * A source's keys (`TBW_N0B_2026_12_18_21_23_19`) sort by time, and are
+//!   remembered ([`AwsRing`]): the first listing reads the last twelve
+//!   hours, each poll after it only the keys after the newest seen.
 //! * Each key becomes ring slot [`ring_seq`] of its time, so a cached frame
 //!   keeps its slot across polls and restarts; `sn.last` is the newest.
 //! * A slot is retrieved by the key it had in the last listing; the objects
@@ -15,8 +15,8 @@
 //! * Clones share the keys and the connections, so several can fetch at
 //!   once.
 //! * Errors: an HTTP failure is [`FetchError::Remote`] (unreachable); a
-//!   missing object is [`FetchError::Missing`]; nothing in two hours is an
-//!   empty listing (no frames).
+//!   missing object is [`FetchError::Missing`]; nothing in twelve hours is
+//!   an empty listing (no frames).
 
 use std::{
     collections::HashMap,
@@ -37,7 +37,7 @@ use crate::{
 /// Largest response accepted (an N0B in a hurricane is about 400 KB).
 const MAX_BODY_BYTES: u64 = 16 << 20;
 
-/// Listing pages followed per prefix (an hour has about 25 keys).
+/// Listing pages followed per prefix (twelve hours have about 250 keys).
 const MAX_PAGES: usize = 4;
 
 /// What a GET came back with.
@@ -180,12 +180,8 @@ impl RadarRemote for AwsLevel3Remote {
     fn list(&mut self, source: &SourceId, now: DateTime<Utc>) -> Result<RingListing, FetchError> {
         let product = Self::product(source)?;
         let site = source.site().to_owned();
-        let queries = self.rings().entry(source.clone()).or_default().queries(&site, product, now);
-        let mut objects = Vec::new();
-        for q in &queries {
-            let page = q.query().list_all(&self.inner.base, MAX_PAGES, |url| self.get_text(url))?;
-            objects.extend(page.keys);
-        }
+        let query = self.rings().entry(source.clone()).or_default().query(&site, product, now);
+        let objects = query.query().list_all(&self.inner.base, MAX_PAGES, |url| self.get_text(url))?.keys;
         let mut rings = self.rings();
         let ring = rings.entry(source.clone()).or_default();
         ring.merge(&site, product, objects, now);
@@ -251,7 +247,7 @@ mod tests {
         let n0b = std::fs::read(format!("{DATA}/TBW_N0B_2026_12_19_02_58_56")).unwrap();
         Box::new(move |url| {
             requests.lock().unwrap().push(url.to_owned());
-            if url.contains("prefix=TBW_N0B_2026_12_19_02") {
+            if url.contains("prefix=TBW_N0B_&start-after=TBW_N0B_2026_12_18_15") {
                 Ok(Got::Body(HOUR.as_bytes().to_vec()))
             } else if url.contains("list-type=2") {
                 let empty = r#"<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><IsTruncated>false</IsTruncated></ListBucketResult>"#;
@@ -274,7 +270,7 @@ mod tests {
         assert_eq!(listing.newest_first.len(), 21);
         let newest = listing.newest_first[0];
         assert_eq!(newest.seq, ring_seq(at("2026-12-19T02:58:56Z")));
-        assert_eq!(requests.lock().unwrap().len(), 3, "a cold listing reads the last two hours: {requests:?}");
+        assert_eq!(requests.lock().unwrap().len(), 1, "a cold listing is one request: {requests:?}");
 
         // By a clone, which has the keys too.
         let bytes = remote.clone().retrieve(&source, newest.seq).unwrap();
@@ -283,14 +279,14 @@ mod tests {
         let scan = validate_frame_bytes(&source, &bytes).unwrap();
         assert!(scan <= at("2026-12-19T02:58:56Z") && scan > at("2026-12-19T02:50:00Z"), "{scan}");
         // A slot the listing didn't have, and an object gone since.
-        assert!(matches!(remote.retrieve(&source, (newest.seq + 1) % 251), Err(FetchError::Missing { .. })));
+        assert!(matches!(remote.retrieve(&source, (newest.seq + 1) % 1506), Err(FetchError::Missing { .. })));
         assert!(matches!(remote.retrieve(&source, listing.newest_first[1].seq), Err(FetchError::Missing { .. })));
 
         // The next poll asks only for what came after the newest key.
         requests.lock().unwrap().clear();
         remote.list(&source, now + chrono::Duration::minutes(1)).unwrap();
         let polled = requests.lock().unwrap().clone();
-        assert_eq!(polled.len(), 2, "this hour and the last, at the turn: {polled:?}");
+        assert_eq!(polled.len(), 1, "{polled:?}");
         assert!(polled.iter().all(|u| u.contains("&start-after=TBW_N0B_2026_12_19_02_58_56")), "{polled:?}");
         assert_eq!(remote.transport(&source).unwrap().transport.to_string(), "AWS");
     }
@@ -307,7 +303,7 @@ mod tests {
         let mut portal = AwsLevel3Remote::with_getter("http://bucket", Box::new(|_| Ok(Got::Body(b"<html/>".to_vec()))));
         assert!(matches!(portal.list(&source, now), Err(FetchError::Remote { .. })));
 
-        // Nothing for two hours: an empty ring, which the cache reports as
+        // Nothing for twelve hours: an empty ring, which the cache reports as
         // no frames.
         let empty = Arc::new(Mutex::new(Vec::new()));
         let remote = AwsLevel3Remote::with_getter("http://bucket", bucket(empty));
@@ -329,6 +325,44 @@ mod tests {
         assert_eq!((report.downloaded, report.frames.len()), (1, 1));
         assert_eq!(report.via.unwrap().transport, Transport::Aws);
         assert!(report.frames[0].path.starts_with(dir.path().join("level3").join("ktbw").join("DS.00n0b")));
+    }
+
+    #[test]
+    fn a_long_loop_fills_in_clear_air() {
+        // 100 scans seven minutes apart: 60 of them reach back seven hours.
+        let n0b = std::fs::read(format!("{DATA}/TBW_N0B_2026_12_19_02_58_56")).unwrap();
+        let now = at("2026-12-19T03:01:00Z");
+        let sent = |i: i64| at("2026-12-19T02:58:56Z") - chrono::Duration::minutes(7 * i);
+        let contents: String = (0..100)
+            .rev()
+            .map(|i| {
+                let key = sent(i).format("TBW_N0B_%Y_%m_%d_%H_%M_%S");
+                let modified = sent(i).format("%Y-%m-%dT%H:%M:%S.000Z");
+                format!("<Contents><Key>{key}</Key><LastModified>{modified}</LastModified><Size>{}</Size></Contents>", n0b.len())
+            })
+            .collect();
+        let xml = format!("<ListBucketResult><IsTruncated>false</IsTruncated>{contents}</ListBucketResult>");
+        let body = n0b.clone();
+        let remote = AwsLevel3Remote::with_getter(
+            "http://bucket",
+            Box::new(move |url| Ok(Got::Body(if url.contains("list-type=2") { xml.clone().into_bytes() } else { body.clone() }))),
+        );
+        let dir = tempfile::tempdir().unwrap();
+        let config = CacheConfig { max_files_per_sync: 60, ..CacheConfig::new(dir.path()) };
+        let cache = RadarCache::new(config, remote).with_clock(Arc::new(move || now));
+        let source = SourceId::new("KTBW", "N0B").unwrap();
+
+        // One frame is cached under the slot it had when these rings had 251.
+        let old = crate::listing::RingEntry {
+            seq: ring_seq(sent(30)) % crate::listing::RING_SIZE,
+            size: Some(n0b.len() as u64),
+            mtime: sent(30),
+        };
+        assert_ne!(old.seq, ring_seq(sent(30)));
+        crate::DiskCache::new(dir.path()).store(&source, &old, &n0b).unwrap();
+
+        let report = cache.sync(&source, 60).unwrap();
+        assert_eq!((report.frames.len(), report.downloaded), (60, 59), "{:?}", report.errors);
     }
 
     #[test]

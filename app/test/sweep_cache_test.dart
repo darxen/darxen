@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:darxen/widgets/sweep_cache.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// A stand-in GPU resource.
@@ -132,6 +133,30 @@ void main() {
       expect(c.paths.toSet(), {'u0', 'u1', 'u2'});
     },
   );
+
+  test('sixty HD frames fit on the desktop', () {
+    const hdFrame = 720 * 1840 * 4 + SweepCache.overheadBytes;
+    int fits(TargetPlatform p) => SweepCache.defaultBudgetBytes(p) ~/ hdFrame;
+    expect(fits(TargetPlatform.linux), greaterThanOrEqualTo(60));
+    expect(fits(TargetPlatform.android), 50);
+  });
+
+  test('while playing, the frames that come up last go first', () async {
+    final c = cache(budget: 30);
+    c.retainOnly(['a', 'b', 'c', 'd', 'e']);
+    for (final p in ['e', 'd', 'c']) {
+      unawaited(c.preload(p));
+      await finish(p);
+    }
+    c
+      ..focus = 'e'
+      ..playing = true;
+    // The loop comes round to a: d was just shown, so it is the last back.
+    unawaited(c.preload('a'));
+    await finish('a');
+    expect(c.isReady('a'), isTrue);
+    expect(released, ['d']);
+  });
 
   test('frames outside the priority set are evicted first', () async {
     final c = cache(budget: 30);

@@ -200,6 +200,12 @@ class _Stored {
   final int seq;
   rust.WebFrameMeta? meta;
 
+  /// Whether this is the download of ring slot [slot], listed at [listed]:
+  /// the native `CachedFrame::is_download_of`. HD frames stored while their
+  /// rings had 251 slots carry the slot within that.
+  bool isDownloadOf(int slot, int listed) =>
+      (seq == slot || seq == slot % 251) && mtime == listed;
+
   /// `webcache://…/<scan>_<mtime>_<seq>.sn` → its three numbers.
   static _Stored? parse(String path) {
     final name = path.substring(path.lastIndexOf('/') + 1);
@@ -534,7 +540,7 @@ class WebLiveWatch {
       if (_stopped) return sync;
       final mtime = slot.mtimeEpoch.toInt();
       final have = cached
-          .where((f) => f.seq == slot.seq && f.mtime == mtime)
+          .where((f) => f.isDownloadOf(slot.seq, mtime))
           .firstOrNull;
       if (have != null) {
         sync.frames.add(have);
