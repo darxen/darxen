@@ -63,6 +63,13 @@ class FakeBrowser extends RouteInformationProvider with ChangeNotifier {
     }
   }
 
+  /// Android gives the running app a link.
+  void open(String link) {
+    entries.removeRange(++position, entries.length);
+    entries.add((link, null));
+    notifyListeners();
+  }
+
   void go(int delta) {
     final to = position + delta;
     if (to < 0) left = true;
@@ -607,6 +614,54 @@ void main() {
       await settle(tester);
       expect(copied, 'https://app.darxen.org/KTLX/N0Q');
       expect(find.text('Link copied'), findsOneWidget);
+    });
+  });
+
+  group('Android gives the running app a link', () {
+    Future<void> open(WidgetTester tester, String path) async {
+      browser.open('https://app.darxen.org$path');
+      await settle(tester);
+    }
+
+    testWidgets('its radar shows, as a visit', (tester) async {
+      await boot(tester, '/', saved: ktbw);
+      await open(tester, '/ktlx/n0q');
+      expect(shown(tester), 'KTLX');
+      expect(navigation.link.toString(), 'AppLocation(/KTLX/N0Q)');
+      expect(store.values['v1.site'], 'KTBW');
+      await open(tester, '/KTBW');
+      expect(shown(tester), 'KTBW');
+    });
+
+    testWidgets('over an open sheet, or About', (tester) async {
+      await boot(tester, '/', saved: ktbw);
+      await sheet(tester);
+      await open(tester, '/KTLX');
+      expect(find.text('sheet'), findsNothing);
+      expect(shown(tester), 'KTLX');
+      await about(tester);
+      await open(tester, '/KTBW');
+      expect(find.text('About Darxen'), findsNothing);
+      expect(shown(tester), 'KTBW');
+      await about(tester);
+      await open(tester, '/about');
+      expect(find.text('About Darxen'), findsOneWidget);
+    });
+
+    testWidgets('one without a radar leaves the radar', (tester) async {
+      await boot(tester, '/', saved: ktbw);
+      await about(tester);
+      await open(tester, '/');
+      expect(find.text('About Darxen'), findsNothing);
+      expect(shown(tester), 'KTBW');
+      await open(tester, '');
+      expect(shown(tester), 'KTBW');
+    });
+
+    testWidgets('that started it', (tester) async {
+      await boot(tester, 'https://app.darxen.org/KTLX/N0Q', saved: ktbw);
+      expect(shown(tester), 'KTLX');
+      expect(store.values['v1.site'], 'KTBW');
     });
   });
 

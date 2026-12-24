@@ -11,7 +11,9 @@
 # 2. `flutter build web --release` compiles the Dart and copies app/web/
 #    (pkg/ included) and the assets into app/build/web/.
 # 3. web/cloudflare/_headers (cross-origin isolation, asset caching) is
-#    copied in: app/build/web is the Cloudflare Pages output directory.
+#    copied in: app/build/web is the Cloudflare Pages output directory. So
+#    is assetlinks.json, which lets the Android app open the site's links
+#    (app/README.md "Links").
 #    The /tgftp/* proxy is a Pages Function, deployed from web/cloudflare
 #    (Wrangler reads functions/ from its working directory, and a copy in
 #    the output would be published as static files):
@@ -53,7 +55,9 @@ flutter build web --release \
 
 out="$app/build/web"
 cp "$root/web/cloudflare/_headers" "$out/_headers"
-for f in _headers pkg/darxen_bridge_bg.wasm pkg/darxen_bridge.js main.dart.js flutter_bootstrap.js \
+mkdir -p "$out/.well-known"
+cp "$root/web/cloudflare/assetlinks.json" "$out/.well-known/assetlinks.json"
+for f in _headers .well-known/assetlinks.json pkg/darxen_bridge_bg.wasm pkg/darxen_bridge.js main.dart.js flutter_bootstrap.js \
   assets/AssetManifest.bin assets/assets/shapefiles; do
   if [[ ! -e "$out/$f" ]]; then
     echo "build-web: missing $out/$f" >&2

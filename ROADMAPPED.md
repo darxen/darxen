@@ -1,6 +1,21 @@
 
 # Completed
 
+## Android: links to app.darxen.org open in the app
+
+**Goal.** Someone with the app who taps `https://app.darxen.org/KTLX/N0Q` gets the app, at that radar and product, rather than the website.
+
+- **An App Link** (`AndroidManifest.xml`, both flavours), so Android asks nothing. The site vouches for the app in `/.well-known/assetlinks.json` (`web/cloudflare/assetlinks.json`, put there by `tools/build-web.sh`). Until Android has seen it, links go to the browser as before.
+- **A link to the running app** (`AppNavigation`) closes any sheet, and About, and is a visit as on the web: the remembered radar stays. A link to `/` leaves the radar as it is.
+- **One copy of the app.** `MainActivity` is `singleTask`: with `singleTop`, an app opening a link without a task of its own would start a second one.
+- **Recents:** a task a link started keeps the link, so reopening it after Android stopped the app would show that radar again. `MainActivity` drops it, and the remembered radar shows.
+
+**Verified** on the Android 16 emulator, with the debug build allowed by hand: a link starting the app, and links to a radar, About and `/` while it runs; then the app killed and reopened from Recents.
+
+**Fingerprints:** Play signs with three keys, one for Android up to 16 and a classical and post-quantum pair from 17 on. The file lists all three, and the upload key's for builds installed from here.
+
+**Still to do:** deploy the web app, then release a build. Android's own check against the live site hasn't been seen to pass.
+
 ## Web: links to a radar and product, and a Back button that works
 
 **Goal.** On app.darxen.org the address never changed, and Back on About left for the previous website (Firefox) or couldn't be undone with Forward (Chromium). Now the address names what's on screen (`/KTLX/N0Q`), and Back and Forward move within the app.

@@ -382,7 +382,7 @@ class AppNavigation extends RouterDelegate<RouteInformation>
   Future<void> setInitialRoutePath(RouteInformation configuration) =>
       SynchronousFuture(null); // the constructor read it
 
-  /// Back or Forward, or an address typed into the running page.
+  /// Back or Forward, or a link that Android gives the running app.
   @override
   Future<void> setNewRoutePath(RouteInformation configuration) {
     _arrive(configuration);
@@ -392,7 +392,9 @@ class AppNavigation extends RouterDelegate<RouteInformation>
   void _arrive(RouteInformation route) {
     final from = _current;
     final browsers = HistoryEntry.of(route, index: from.index + 1);
-    var entry = _entries[browsers.index] ?? browsers;
+    // A link: a new entry over whatever is open.
+    final link = route.state is! Map;
+    var entry = link ? browsers : _entries[browsers.index] ?? browsers;
     if (entry.index == from.index && entry.location == from.location) return;
     final navigator = navigatorKey.currentState;
     // An open menu closes, whatever else Back does.
@@ -420,9 +422,9 @@ class AppNavigation extends RouterDelegate<RouteInformation>
     // Off the list first, so that closing them doesn't count as a tap.
     final closing = [
       for (final (index, sheet) in _sheets)
-        if (index > entry.index) sheet,
+        if (link || index > entry.index) sheet,
     ];
-    _sheets.removeWhere((s) => s.$1 > entry.index);
+    _sheets.removeWhere((s) => link || s.$1 > entry.index);
     for (final sheet in closing.reversed) {
       if (sheet.isCurrent) {
         navigator?.pop();
@@ -436,7 +438,9 @@ class AppNavigation extends RouterDelegate<RouteInformation>
     _remember(entry);
     final page = entry.location.page;
     if (page == AppPage.radar) {
-      if (entry.location != _shown) _open(entry.location);
+      // A link to `/` only asks for the app, at whatever radar it shows.
+      final any = link && entry.location == AppLocation.national;
+      if (!any && entry.location != _shown) _open(entry.location);
       final sources = _follow();
       // Corrected, if it asked for something there isn't.
       if (_deferred == null && sources != null)
@@ -445,7 +449,7 @@ class AppNavigation extends RouterDelegate<RouteInformation>
     if (entry.location.toUri() != route.uri ||
         entry.sheet != browsers.sheet ||
         entry.at != browsers.at ||
-        route.state is! Map)
+        link)
       _report(entry, add: false);
     final changed = page != _page;
     _page = page;

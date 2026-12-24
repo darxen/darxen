@@ -107,6 +107,37 @@ Unzip it into `$ANDROID_HOME/system-images/android-36/google_apis_playstore/`
 "Use my location" didn't find a position on the emulator, even after
 `adb emu geo fix <lon> <lat>`; use **Choose a radar** there.
 
+## Links
+
+`https://app.darxen.org/KTLX/N0Q` opens in the Android app, if it's
+installed. Android checks on install and on update that the site vouches for
+the app: `web/cloudflare/assetlinks.json`, which `tools/build-web.sh` puts at
+`/.well-known/assetlinks.json`, lists the certificates of the builds that may
+take the links, in this order:
+
+- **Play's three**, for installs from Play: `deployment_cert.der` (up to
+  Android 16), then `hybrid_classical_cert.der` and `hybrid_pqc_cert.der`
+  (Android 17 on). Download `certificates.zip` from Play Console's app
+  signing page: its fingerprint buttons leave out the first one.
+- **The upload key's**, for release builds installed from here.
+
+`openssl x509 -inform DER -in <file> -noout -fingerprint -sha256` prints a
+certificate's fingerprint.
+
+Deploy the web app before releasing an app build that needs a change there.
+Debug builds aren't listed; to have one take the links on an emulator:
+
+```bash
+adb -s emulator-5554 shell pm set-app-links-user-selection \
+  --user 0 --package org.darxen.darxen true app.darxen.org
+adb -s emulator-5554 shell am start -a android.intent.action.VIEW \
+  -c android.intent.category.BROWSABLE -d https://app.darxen.org/KTLX/N0Q
+```
+
+`pm get-app-links org.darxen.darxen` shows what Android made of the site
+(`verified`, or an error code), and `pm verify-app-links --re-verify
+org.darxen.darxen` has it look again.
+
 ## Android Auto
 
 On Android Auto, Darxen is a weather app (`androidx.car.app.category.WEATHER`,
