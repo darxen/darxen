@@ -381,8 +381,32 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     startup.addListener(_followSources);
-    widget.siteStatus?.start();
+    if (widget.siteStatus != null)
+      _statusHold = Timer(_statusHoldFor, _startStatus);
     startup.start();
+  }
+
+  /// The radar's own requests go first: its status and the outage notices
+  /// wait until it is on screen, at most this long.
+  static const _statusHoldFor = Duration(seconds: 5);
+  Timer? _statusHold;
+
+  void _startStatus() {
+    _statusHold?.cancel();
+    _statusHold = null;
+    widget.siteStatus?.start();
+  }
+
+  /// Ends the hold once a radar is shown, or the national map is (whose
+  /// pips carry the notices, and which has no radar to wait for).
+  void _checkStatusHold() {
+    if (_statusHold == null) return;
+    final sources = startup.sources;
+    final shown =
+        sources != null &&
+        !sources.radarCleared &&
+        (sources.active?.frames.isNotEmpty ?? false);
+    if (shown || startup.showWelcome) _startStatus();
   }
 
   RadarSourceController? _followed;
@@ -390,6 +414,7 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
   /// Follows the sources once startup creates them, so the status feed
   /// knows the selected site.
   void _followSources() {
+    _checkStatusHold();
     final sources = startup.sources;
     if (identical(sources, _followed)) return;
     // The preferences are read by the time the sources exist.
@@ -424,6 +449,7 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
   }
 
   void _onSelectedSite() {
+    _checkStatusHold();
     final sources = _followed;
     widget.siteStatus?.select(sources?.selectedSite);
     widget.storms?.follow(
@@ -456,6 +482,7 @@ class RadarHomeState extends State<RadarHome> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _statusHold?.cancel();
     startup.removeListener(_followSources);
     _followed?.removeListener(_onSelectedSite);
     startup.dispose();

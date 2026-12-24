@@ -244,7 +244,7 @@ flowchart LR
 
 The NWS Telecommunications Gateway is a shared public service. Its access notice asks clients not to poll more often than the data changes, not to open many sessions at once, and not to list directories constantly. `darxen_fetch` is built around that:
 - it lists a directory only when a new scan is due;
-- it uses a single connection, one request at a time;
+- it has at most 8 requests out at once over HTTPS (usually 1 to 3), and one session over FTP;
 - it never downloads a frame it has already cached.
 
 The web build goes through an edge cache, so however many browsers watch a site, the server sees about two listings a minute per directory.

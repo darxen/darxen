@@ -170,7 +170,9 @@ pub fn fetch_outage_index() -> Result<Vec<OutageDto>, String> {
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        let sites = source().outage_index(darxen_fetch::replay::now()).map_err(|e| e.to_string())?;
+        // Not through `source()`: a slow index must not hold up a site's status.
+        let mut index = Source::new(darxen_fetch::remote::NwsRemote::shared());
+        let sites = index.outage_index(darxen_fetch::replay::now()).map_err(|e| e.to_string())?;
         Ok(outage_dtos(sites))
     }
 }

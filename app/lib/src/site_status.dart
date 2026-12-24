@@ -126,6 +126,8 @@ class WebSiteStatusApi implements SiteStatusApi {
 /// Which sites have sent a notice when (the outage index), and the status
 /// of the sites asked about.
 ///
+/// * Nothing is fetched for the selected site before [start], which the app
+///   calls once the radar is on screen, or is taking its time.
 /// * The index is fetched by [start], then every [interval] while the app
 ///   is in the foreground.
 /// * The selected site's status is fetched when it is selected
@@ -170,11 +172,14 @@ class SiteStatusFeed extends ChangeNotifier implements SiteNotices {
   @visibleForTesting
   bool get polling => _timer != null;
 
-  /// Fetches the index now and starts the periodic refresh.
+  /// Fetches the index and the selected site's status now, and starts the
+  /// periodic refresh. Does nothing the second time.
   void start() {
     if (_started || _disposed) return;
     _started = true;
     unawaited(refreshIndex());
+    final site = _selected;
+    if (site != null) unawaited(fetch(site));
     _schedule();
   }
 
@@ -199,12 +204,12 @@ class SiteStatusFeed extends ChangeNotifier implements SiteNotices {
     if (foreground && _started) _tick();
   }
 
-  /// Follows [site] (upper case), fetching its status now.
+  /// Follows [site] (upper case), fetching its status now, or on [start].
   void select(String? site) {
     site = site?.toUpperCase();
     if (site == _selected) return;
     _selected = site;
-    if (site != null) unawaited(fetch(site));
+    if (site != null && _started) unawaited(fetch(site));
   }
 
   String? _quietSite;

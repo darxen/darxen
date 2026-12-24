@@ -5,6 +5,7 @@ import 'package:darxen/src/rust/api/annotation.dart';
 import 'package:darxen/src/rust/api/live.dart';
 import 'package:darxen/src/rust/api/sites.dart';
 import 'package:darxen/src/rust/frb_generated.dart';
+import 'package:darxen/src/site_status.dart';
 import 'package:darxen/widgets/national_map_view.dart';
 import 'package:darxen/widgets/radar_geometry.dart';
 import 'package:darxen/widgets/radar_info_overlay.dart';
@@ -17,6 +18,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../test/fake_startup.dart';
+import '../test/site_status_test.dart' show FakeStatusApi;
 import '../test/site_switch_test.dart' show FakeSources;
 
 Future<void> _waitUntil(WidgetTester tester, bool Function() condition) async {
@@ -237,4 +239,44 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
+
+  testWidgets('the outage notices are asked for once the radar has a scan', (
+    tester,
+  ) async {
+    final fakes = FakeSources();
+    final api = FakeStatusApi();
+    final feed = SiteStatusFeed(api: api);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RadarHome(
+          config: ValueNotifier(defaultAnnotationConfig()),
+          open: fakes.open,
+          prefs: AppPrefs(
+            MemoryStore({'v1.site': 'KTBW', 'v1.siteChosenBy': 'manual'}),
+          ),
+          location: FakeLocationService(statusValue: LocationStatus.denied),
+          siteStatus: feed,
+        ),
+      ),
+    );
+    await _waitUntil(tester, () => fakes.opened.isNotEmpty);
+    final uri = fakes.opened.single.$1;
+    await fakes.send(tester, uri, const [], listed: false);
+    expect(api.indexCalls, 0);
+    expect(api.asked, isEmpty);
+
+    await fakes.send(tester, uri, [
+      LiveFrameInfo(
+        path: 'mock://t0',
+        scanTimeEpoch: DateTime.now().millisecondsSinceEpoch ~/ 1000 - 60,
+        seq: 0,
+        cut: FrameCut.unknown,
+        sailsIndex: 0,
+      ),
+    ]);
+    expect(api.indexCalls, 1);
+    expect(api.asked, ['KTBW']);
+    await tester.pumpWidget(const SizedBox());
+    feed.dispose();
+  });
 }

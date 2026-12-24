@@ -246,6 +246,44 @@ fn a_primary_download_failure_is_retried_on_the_backup_but_missing_is_not() {
 }
 
 #[test]
+fn one_failure_while_others_are_answered_is_not_an_outage() {
+    let s = Setup::new("2026-11-25T18:00:00Z", "2026-11-25T18:02:00Z");
+    // The same fallback, whose primary makes another request while a
+    // listing of `slow` is out, then fails that listing.
+    #[derive(Clone)]
+    struct Primary(Counting, SourceId, Arc<Mutex<Option<FallbackRemote<Primary, Counting>>>>);
+    impl RadarRemote for Primary {
+        fn list(&mut self, source: &SourceId, now: DateTime<Utc>) -> Result<RingListing, FetchError> {
+            if *source != self.1 {
+                return self.0.list(source, now);
+            }
+            let beside = self.2.lock().unwrap().take();
+            if let Some(mut beside) = beside {
+                beside.list(&SourceId::new("KTBW", "N0Q").unwrap(), now)?;
+            }
+            Err(FetchError::Remote { op: "LIST", message: "timed out".into() })
+        }
+        fn retrieve(&mut self, source: &SourceId, seq: u16) -> Result<Vec<u8>, FetchError> {
+            self.0.retrieve(source, seq)
+        }
+        fn release(&mut self) {}
+    }
+    let slow = SourceId::new("KTBW", "N0S").unwrap();
+    s.backup.inner.push(&slow, vec![7], s.now());
+    let beside = Arc::new(Mutex::new(None));
+    let primary = Primary(s.primary.clone(), slow.clone(), Arc::clone(&beside));
+    let now = s.now();
+    let mut remote = FallbackRemote::new(primary, s.backup.clone(), FallbackConfig::default()).with_clock(Arc::new(move || now));
+
+    *beside.lock().unwrap() = Some(remote.clone());
+    assert_eq!(remote.list(&slow, now).unwrap().newest_first.len(), 1, "from the backup");
+    assert_eq!(remote.active_backend(), Backend::Primary, "it answered the other one");
+
+    remote.list(&slow, now).unwrap();
+    assert_eq!(remote.active_backend(), Backend::Backup, "nothing answered: down");
+}
+
+#[test]
 fn frames_cached_over_ftp_match_https_listings() {
     let frame = CachedFrame {
         path: "x".into(),

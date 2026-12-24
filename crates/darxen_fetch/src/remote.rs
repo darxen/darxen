@@ -90,6 +90,12 @@ pub trait RadarRemote: Send {
         Err(FetchError::Remote { op: "LIST", message: format!("{}: listing sites is not supported", product.dir()) })
     }
 
+    /// How many requests its clones can usefully make at once, now: one,
+    /// unless the transport has several connections.
+    fn max_requests(&self) -> usize {
+        1
+    }
+
     /// Gives up any open connection before a long idle period (the NWS
     /// server drops sessions idle for 5 minutes). The next request reconnects.
     fn release(&mut self);
@@ -111,6 +117,10 @@ impl<R: RadarRemote + ?Sized> RadarRemote for Box<R> {
 
     fn list_sites(&mut self, product: &ProductSpec, now: DateTime<Utc>) -> Result<Vec<SiteDir>, FetchError> {
         (**self).list_sites(product, now)
+    }
+
+    fn max_requests(&self) -> usize {
+        (**self).max_requests()
     }
 
     fn release(&mut self) {
@@ -140,6 +150,8 @@ struct FakeState {
     retr_count: usize,
     release_count: usize,
     offline: bool,
+    /// 0 for the default, 1.
+    max_requests: usize,
 }
 
 #[derive(Debug, Default)]
@@ -242,6 +254,11 @@ impl FakeRemote {
     pub fn set_offline(&self, offline: bool) {
         self.state().offline = offline;
     }
+
+    /// What [`RadarRemote::max_requests`] answers (1 by default).
+    pub fn set_max_requests(&self, n: usize) {
+        self.state().max_requests = n;
+    }
 }
 
 impl RadarRemote for FakeRemote {
@@ -275,6 +292,10 @@ impl RadarRemote for FakeRemote {
         }
         state.list_count += 1;
         Ok(state.sites.get(product).cloned().unwrap_or_default())
+    }
+
+    fn max_requests(&self) -> usize {
+        self.state().max_requests.max(1)
     }
 
     fn release(&mut self) {

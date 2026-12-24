@@ -445,6 +445,38 @@ For a CPU profile on a phone, start the app with `adb shell am start -n
 org.darxen.darxen/.MainActivity --ez enable-dart-profiling true`; without it
 the VM service answers "Profiler is disabled".
 
+## The radar ahead of the notices, 2026-12-23
+
+`ROADMAPPED.md`, *Performance: the radar first, and several requests at once*.
+Checked on Linux with a cold cache at TTPA (a TDWR, so everything comes from
+tgftp) through a local proxy that held the nationwide notice listing for 10 s
+(`DARXEN_HTTPS_BASE`), one run:
+
+* First radar painted at 1.05 s, and the whole loop at 5.5 s, both while that
+  listing was still out. With one request at a time it would have held up
+  whatever came after it.
+* The notices were asked for 0.1 s after the first scan had arrived.
+* At most 3 requests were out at once: the loop's backfill, the listing, and
+  the radar's status.
+* The proxy opens a new connection per request, so each took ~0.4 s, more
+  than the app's own kept-alive ones.
+
+The Pixel 6 again, over Wi-Fi: `pixel-after-cold`, `pixel-after-cold2` and
+`pixel-after-warm`, against one run each before.
+
+| ms | Cold: before → after | Warm: before → after |
+| --- | --- | --- |
+| First radar ready | 1591 → 785, 730 | 195 → 190 |
+| Whole loop | 2873 → 1794, 1818 | 268 → 285 |
+| Newest scan downloaded | 1561 → 746, 664 | 16841 → 529 |
+
+* The warm run before had the notice listing hang for 15 s; it didn't hang in
+  any of these (0.3–0.4 s), so that gain is the hang not mattering, shown by
+  the proxy run above, more than a typical one.
+* What is left of a cold start is mostly the first listing, ~0.5 s with the
+  connection's setup.
+* Nothing fell back to FTP, and there were no errors.
+
 ## Findings on the roadmap
 
 `ROADMAP.md`, *Performance*, has an item for each of these not fixed yet:
@@ -461,5 +493,6 @@ the VM service answers "Profiler is disabled".
    Its shapefiles are sent uncompressed.
 8. *Settled by 1:* the idle repaint each second costs a full frame, now ~5 ms
    of raster rather than ~32.
-9. On a phone: the radar waits behind the outage notices at startup, 3D echo
-   tops draw at full resolution, and panning and loop steps drop frames.
+9. On a phone: 3D echo tops draw at full resolution, and panning and loop
+   steps drop frames. *Fixed:* the radar waited behind the outage notices at
+   startup.

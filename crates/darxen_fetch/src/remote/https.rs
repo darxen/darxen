@@ -2,8 +2,12 @@
 //! as FTP, listed as Apache index pages.
 //!
 //! * One [`ureq::Agent`] per [`HttpsRemote`] (and one process-wide remote
-//!   from [`HttpsRemote::shared`]), so requests reuse one kept-alive
-//!   connection: a file costs one GET, not a new data connection.
+//!   from [`HttpsRemote::shared`]), so requests reuse its kept-alive
+//!   connections: a file costs one GET, not a new data connection.
+//! * At most [`HttpsConfig::max_requests`] at once, so a slow one doesn't
+//!   hold up the rest. The server's notice (`/readme.txt`, written for FTP)
+//!   allows 20 sessions and asks clients not to open many: callers make no
+//!   more requests than before, they only stop queueing behind each other.
 //! * Redirects are not followed: the server answers a missing file with a
 //!   301, which here means [`FetchError::Missing`].
 //! * `Accept-Encoding: gzip` (the index shrinks from 30 KB to 3 KB), no
@@ -13,9 +17,8 @@
 //!   [`FetchError::Remote`]: the fallback treats it as HTTPS being down.
 
 use std::{
-    sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError},
-    thread,
-    time::{Duration, Instant},
+    sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError},
+    time::Duration,
 };
 
 use chrono::{DateTime, Utc};
@@ -37,38 +40,55 @@ pub struct HttpsConfig {
     pub base_url: String,
     /// Short, so that a dead endpoint falls back to FTP quickly.
     pub connect_timeout: Duration,
-    /// Whole request, connect to last byte.
+    /// Whole request, connect to last byte. Generous: a poor connection must
+    /// get its answer in the end, and giving up early only asks again.
     pub timeout: Duration,
     pub user_agent: String,
-    /// Minimum time from the end of one request to the start of the next.
-    pub min_request_interval: Duration,
+    /// Requests, and so connections, at once.
+    pub max_requests: usize,
 }
 
 impl Default for HttpsConfig {
     /// `https://tgftp.nws.noaa.gov`, 5 s connect, 15 s per request,
-    /// `darxen/<version>`, no spacing (requests are serialised already).
+    /// `darxen/<version>`, 8 requests at once.
     fn default() -> Self {
         HttpsConfig {
             base_url: "https://tgftp.nws.noaa.gov".to_owned(),
             connect_timeout: Duration::from_secs(5),
             timeout: Duration::from_secs(15),
             user_agent: concat!("darxen/", env!("CARGO_PKG_VERSION")).to_owned(),
-            min_request_interval: Duration::ZERO,
+            max_requests: 8,
         }
     }
 }
 
-/// A serialised HTTPS client for the NWS server. Clones share the agent and
-/// its connection.
+/// An HTTPS client for the NWS server. Clones share the agent, its
+/// connections and the limit on requests at once.
 #[derive(Clone)]
 pub struct HttpsRemote {
-    inner: Arc<Mutex<Inner>>,
+    inner: Arc<Inner>,
 }
 
 struct Inner {
     config: HttpsConfig,
+    state: Mutex<State>,
+    /// Signalled when a request ends.
+    ended: Condvar,
+}
+
+struct State {
     agent: Agent,
-    last_request: Option<Instant>,
+    in_flight: usize,
+}
+
+/// A request under way, counted until dropped.
+struct InFlight<'a>(&'a Inner);
+
+impl Drop for InFlight<'_> {
+    fn drop(&mut self) {
+        self.0.state().in_flight -= 1;
+        self.0.ended.notify_one();
+    }
 }
 
 fn agent(config: &HttpsConfig) -> Agent {
@@ -79,8 +99,8 @@ fn agent(config: &HttpsConfig) -> Agent {
         .timeout_connect(Some(config.connect_timeout))
         .timeout_global(Some(config.timeout))
         .user_agent(config.user_agent.as_str())
-        .max_idle_connections(1)
-        .max_idle_connections_per_host(1)
+        .max_idle_connections(config.max_requests)
+        .max_idle_connections_per_host(config.max_requests)
         .build()
         .into()
 }
@@ -88,7 +108,8 @@ fn agent(config: &HttpsConfig) -> Agent {
 impl HttpsRemote {
     pub fn new(config: HttpsConfig) -> Self {
         let agent = agent(&config);
-        HttpsRemote { inner: Arc::new(Mutex::new(Inner { config, agent, last_request: None })) }
+        let state = Mutex::new(State { agent, in_flight: 0 });
+        HttpsRemote { inner: Arc::new(Inner { config, state, ended: Condvar::new() }) }
     }
 
     /// The process-wide client with the default [`HttpsConfig`], or
@@ -109,17 +130,13 @@ impl HttpsRemote {
     }
 
     pub fn config(&self) -> HttpsConfig {
-        self.lock().config.clone()
+        self.inner.config.clone()
     }
 
-    /// Drops the pooled connection (the next request reconnects).
+    /// Drops the pooled connections (the next request reconnects). Requests
+    /// under way finish on theirs.
     pub fn disconnect(&self) {
-        let mut inner = self.lock();
-        inner.agent = agent(&inner.config);
-    }
-
-    fn lock(&self) -> MutexGuard<'_, Inner> {
-        self.inner.lock().unwrap_or_else(PoisonError::into_inner)
+        self.inner.state().agent = agent(&self.inner.config);
     }
 }
 
@@ -131,19 +148,25 @@ enum Got {
 }
 
 impl Inner {
-    fn get(&mut self, path: &str) -> Result<Got, FetchError> {
-        if let Some(last) = self.last_request {
-            let ready = last + self.config.min_request_interval;
-            let now = Instant::now();
-            if ready > now {
-                thread::sleep(ready - now);
-            }
-        }
+    fn state(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Waits for its turn, then the agent to make one request with.
+    fn begin(&self) -> (Agent, InFlight<'_>) {
+        let limit = self.config.max_requests.max(1);
+        let mut state = self.ended.wait_while(self.state(), |s| s.in_flight >= limit).unwrap_or_else(PoisonError::into_inner);
+        state.in_flight += 1;
+        (state.agent.clone(), InFlight(self))
+    }
+
+    fn get(&self, path: &str) -> Result<Got, FetchError> {
+        let (agent, _in_flight) = self.begin();
         let url = format!("{}{path}", self.config.base_url);
         let failed = |message: String| FetchError::Remote { op: "GET", message: format!("{url}: {message}") };
         let mut span = darxen_perf::span("net", "GET").with("via", "https");
         span.arg("url", &url);
-        let result = self.agent.get(&url).call();
+        let result = agent.get(&url).call();
         let got = match result {
             Ok(mut response) => {
                 let status = response.status().as_u16();
@@ -168,8 +191,6 @@ impl Inner {
                 Err(e) => span.arg("error", e),
             }
         }
-        drop(span);
-        self.last_request = Some(Instant::now());
         got
     }
 }
@@ -177,7 +198,7 @@ impl Inner {
 impl RadarRemote for HttpsRemote {
     fn list(&mut self, source: &SourceId, _now: DateTime<Utc>) -> Result<RingListing, FetchError> {
         let dir = source.remote_dir();
-        match self.lock().get(&dir)? {
+        match self.inner.get(&dir)? {
             Got::Body(body) => {
                 RingListing::from_index_html(&String::from_utf8_lossy(&body)).ok_or_else(|| FetchError::Remote {
                     op: "GET",
@@ -193,7 +214,7 @@ impl RadarRemote for HttpsRemote {
 
     fn retrieve(&mut self, source: &SourceId, seq: u16) -> Result<Vec<u8>, FetchError> {
         let path = format!("{}{}", source.remote_dir(), seq_file_name(seq));
-        match self.lock().get(&path)? {
+        match self.inner.get(&path)? {
             Got::Body(bytes) => Ok(bytes),
             // A missing file answers 301 (to the directory).
             Got::Status(301 | 302 | 404) => Err(FetchError::Missing { op: "GET", file: path }),
@@ -203,7 +224,7 @@ impl RadarRemote for HttpsRemote {
 
     fn list_sites(&mut self, product: &ProductSpec, _now: DateTime<Utc>) -> Result<Vec<SiteDir>, FetchError> {
         let dir = product.remote_dir();
-        match self.lock().get(&dir)? {
+        match self.inner.get(&dir)? {
             Got::Body(body) => {
                 SiteDir::from_index_html(&String::from_utf8_lossy(&body)).ok_or_else(|| FetchError::Remote {
                     op: "GET",
@@ -215,6 +236,10 @@ impl RadarRemote for HttpsRemote {
         }
     }
 
+    fn max_requests(&self) -> usize {
+        self.inner.config.max_requests.max(1)
+    }
+
     /// Same as [`HttpsRemote::disconnect`].
     fn release(&mut self) {
         self.disconnect();
@@ -222,5 +247,72 @@ impl RadarRemote for HttpsRemote {
 
     fn transport(&self, _source: &SourceId) -> Option<Via> {
         Some(Via { transport: Transport::Https, fallback: false })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{
+        io::{BufRead, BufReader, Write},
+        net::TcpListener,
+        sync::mpsc,
+        thread,
+    };
+
+    use super::*;
+
+    /// Whether slow answers may go, and its signal.
+    type Gate = Arc<(Mutex<bool>, Condvar)>;
+
+    /// A server that holds every request for `/slow/…` until `release`d and
+    /// answers the others at once.
+    fn server() -> (String, mpsc::Receiver<()>, Gate) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let (arrived_tx, arrived) = mpsc::channel();
+        let release = Arc::new((Mutex::new(false), Condvar::new()));
+        let gate = Arc::clone(&release);
+        thread::spawn(move || {
+            for stream in listener.incoming().flatten() {
+                let (gate, arrived) = (Arc::clone(&gate), arrived_tx.clone());
+                thread::spawn(move || {
+                    let mut lines = BufReader::new(stream.try_clone().unwrap()).lines();
+                    let first = lines.next().unwrap().unwrap();
+                    while lines.next().is_some_and(|l| !l.unwrap().is_empty()) {}
+                    if first.contains("/slow/") {
+                        let _ = arrived.send(());
+                        let open = gate.0.lock().unwrap();
+                        drop(gate.1.wait_while(open, |open| !*open).unwrap());
+                    }
+                    let mut stream = stream;
+                    let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok");
+                });
+            }
+        });
+        (base, arrived, release)
+    }
+
+    #[test]
+    fn a_slow_request_holds_up_no_other_until_the_limit() {
+        let (base_url, arrived, release) = server();
+        let remote = HttpsRemote::new(HttpsConfig { base_url, max_requests: 2, ..HttpsConfig::default() });
+        let slow = |remote: &HttpsRemote| {
+            let remote = remote.clone();
+            thread::spawn(move || matches!(remote.inner.get("/slow/"), Ok(Got::Body(_))))
+        };
+        let first = slow(&remote);
+        arrived.recv().unwrap();
+        assert!(matches!(remote.inner.get("/quick/"), Ok(Got::Body(b)) if b == b"ok"), "beside the slow one");
+
+        let second = slow(&remote);
+        arrived.recv().unwrap();
+        let (tx, third) = mpsc::channel();
+        let waiting = remote.clone();
+        thread::spawn(move || tx.send(waiting.inner.get("/quick/").is_ok()));
+        assert!(third.recv_timeout(Duration::from_millis(100)).is_err(), "two are out: the third waits");
+        *release.0.lock().unwrap() = true;
+        release.1.notify_all();
+        assert!(third.recv().unwrap() && first.join().unwrap() && second.join().unwrap());
+        assert_eq!(remote.inner.state().in_flight, 0);
     }
 }

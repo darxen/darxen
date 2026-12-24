@@ -1,6 +1,17 @@
 
 # Completed
 
+## Performance: the radar first, and several requests at once
+
+**Goal.** At startup the radar waited behind the nationwide outage-notice listing, since tgftp got one request at a time: 1.2 s of a phone's 1.6 s cold start, and 17 s when that listing hung. Numbers: `docs/performance.md`.
+
+- **Up to 8 requests at once over HTTPS** (`HttpsConfig::max_requests`), so a slow one holds up only its own source. The server's notice (`/readme.txt`, written for FTP) allows 20 sessions and asks clients not to open many. What is polled, and how often, hasn't changed.
+- **Room kept for the newest scan** (`lane.rs`). A `Lane` is now a pool of handles on the remote, 6 for tgftp; backfill leaves 2 of them free. The other 2 of the 8 are for the notices and the radar's status, which don't go through the lane.
+- **FTP stays at one session.** `RadarRemote::max_requests` says how many the active transport can use, so during a fallback the lane goes back to one at a time with priorities.
+- **One slow request is not an outage** (`FallbackRemote`). A failed HTTPS request marks HTTPS down only if nothing else was answered while it was out; otherwise FTP serves that one alone. Several failing together count as one outage, not one doubling of the backoff each.
+- **The notices follow the radar** (`main.dart`). `SiteStatusFeed.start` waits for the first scan on screen, 5 s at most, and not at all on the national map. The nationwide listing no longer holds up one site's status either.
+- **Timeouts are as they were**: a poor connection needs them.
+
 ## Performance: map layers appear as they arrive
 
 **Goal.** The first map of a run waited for all its layers, the cities (the slowest) included, and the radar waited for the map. On the web's first load the national map stayed empty until 12 MB of shapefiles had arrived. Numbers: `docs/performance.md`.

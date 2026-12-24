@@ -72,10 +72,10 @@ pub struct SyncReport {
 
 /// Level III frames from a remote ring, kept on disk.
 ///
-/// All methods take `&self`. Requests to one server are serialised, one at a
-/// time across every source, with listings and newest scans before older
-/// ones; syncs of one source are serialised whole, so nothing is downloaded
-/// twice.
+/// All methods take `&self`. Sources sync beside each other, up to
+/// [`NWS_REQUESTS`] requests at once to tgftp and one to the others, with
+/// room kept for listings and newest scans before older ones; syncs of one
+/// source are serialised whole, so nothing is downloaded twice.
 pub struct RadarCache<R: RadarRemote = NwsRemote> {
     disk: DiskCache,
     config: CacheConfig,
@@ -88,6 +88,11 @@ pub struct RadarCache<R: RadarRemote = NwsRemote> {
     /// [`RadarCache::forgetting_future`].
     forgets_future: bool,
 }
+
+/// Requests a cache makes at once to tgftp over HTTPS: fewer than
+/// [`crate::remote::HttpsConfig::max_requests`], which leaves the rest for
+/// the outage notices and radar status.
+const NWS_REQUESTS: usize = 6;
 
 /// Any remote, chosen at run time ([`RadarCache::auto`]).
 pub type AnyRemote = Box<dyn RadarRemote>;
@@ -110,7 +115,8 @@ impl RadarCache<AnyRemote> {
     /// bucket ([`AwsLevel3Remote`], or `DARXEN_AWS_L3_BASE`), everything else
     /// from tgftp ([`NwsRemote::shared`]).
     pub fn live(config: CacheConfig) -> Self {
-        Self::routed(config, Box::new(NwsRemote::shared()), Box::new(AwsLevel3Remote::from_env()))
+        let nws = (0..NWS_REQUESTS).map(|_| Box::new(NwsRemote::shared()) as AnyRemote).collect();
+        Self::over(config, vec![Lane::pool(nws), Lane::new(Box::new(AwsLevel3Remote::from_env()))])
     }
 }
 
@@ -118,7 +124,7 @@ impl RadarCache<NwsRemote> {
     /// A cache in front of `tgftp.nws.noaa.gov`, over HTTPS with FTP as the
     /// fallback, sharing the process-wide remote ([`NwsRemote::shared`]).
     pub fn nws(config: CacheConfig) -> Self {
-        Self::new(config, NwsRemote::shared())
+        Self::over(config, vec![Lane::pool(vec![NwsRemote::shared(); NWS_REQUESTS])])
     }
 }
 

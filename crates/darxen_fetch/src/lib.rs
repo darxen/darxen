@@ -5,7 +5,7 @@
 //!   on the server (`/SL.us008001/DF.of/DC.radar/DS.p94r0/SI.ktbw/`).
 //! * [`listing`]: parsing the server's `sn.0000` … `sn.0250` ring buffers.
 //! * [`remote`]: the transport. [`remote::NwsRemote`] (the default) fetches
-//!   over HTTPS ([`remote::HttpsRemote`], one kept-alive connection) and
+//!   over HTTPS ([`remote::HttpsRemote`], a few kept-alive connections) and
 //!   falls back to FTP ([`remote::FtpRemote`], one paced session) when HTTPS
 //!   fails or its listing lags; `DARXEN_TRANSPORT=https|ftp` picks one.
 //!   Super resolution comes from the AWS bucket instead

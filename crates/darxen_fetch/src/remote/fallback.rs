@@ -107,6 +107,10 @@ impl Default for FallbackConfig {
 ///   are identified by slot and minute on both). [`FetchError::Missing`] is
 ///   returned as is.
 ///
+/// * **One slow request is not an outage**: requests run beside each other,
+///   so a primary error only marks it down when it answered nothing else
+///   while that request was out. Otherwise the backup serves that one.
+///
 /// Clones share their state (and, for the NWS remotes, their connections).
 #[derive(Clone)]
 pub struct FallbackRemote<P, B> {
@@ -124,6 +128,8 @@ struct State {
     backoff: Option<Duration>,
     /// The last primary error, while it is down.
     last_error: Option<String>,
+    /// Requests the primary has answered.
+    answers: u64,
     sources: HashMap<SourceId, SourceState>,
 }
 
@@ -172,8 +178,28 @@ impl<P: RadarRemote, B: RadarRemote> FallbackRemote<P, B> {
         self.state().down_until.is_some_and(|t| t > now)
     }
 
+    /// The primary's answers so far, for [`Self::failed`].
+    fn answers(&self) -> u64 {
+        self.state().answers
+    }
+
+    fn answered(&self) {
+        self.state().answers += 1;
+    }
+
+    /// A primary request, begun at `answers`, failed: marks it down unless
+    /// it answered others meanwhile.
+    fn failed(&self, answers: u64, now: DateTime<Utc>, why: &str) {
+        if self.answers() == answers {
+            self.mark_down(now, why);
+        }
+    }
+
     fn mark_down(&self, now: DateTime<Utc>, why: &str) {
         let mut state = self.state();
+        if state.down_until.is_some_and(|t| t > now) {
+            return; // several requests failed together: one outage
+        }
         let backoff = state.backoff.unwrap_or(self.config.initial_backoff);
         if state.down_until.is_none_or(|t| t <= now) && state.last_error.is_none() {
             eprintln!("darxen_fetch: HTTPS unavailable, using FTP for {} min: {why}", backoff.as_secs() / 60);
@@ -232,10 +258,14 @@ impl<P: RadarRemote, B: RadarRemote> RadarRemote for FallbackRemote<P, B> {
         if self.primary_down(clock_now) {
             return self.list_backup(source, now);
         }
+        let answers = self.answers();
         let listing = match self.primary.list(source, now) {
-            Ok(listing) => listing,
+            Ok(listing) => {
+                self.answered();
+                listing
+            }
             Err(e) => {
-                self.mark_down(clock_now, &e.to_string());
+                self.failed(answers, clock_now, &e.to_string());
                 return self.list_backup(source, now);
             }
         };
@@ -277,14 +307,17 @@ impl<P: RadarRemote, B: RadarRemote> RadarRemote for FallbackRemote<P, B> {
         if backend == Backend::Backup {
             return self.backup.retrieve(source, seq);
         }
+        let answers = self.answers();
         match self.primary.retrieve(source, seq) {
-            Err(FetchError::Remote { op, message }) => {
-                let error = FetchError::Remote { op, message };
-                self.mark_down((self.clock)(), &error.to_string());
+            Err(error @ FetchError::Remote { .. }) => {
+                self.failed(answers, (self.clock)(), &error.to_string());
                 self.listed(source, Backend::Backup);
                 self.backup.retrieve(source, seq)
             }
-            other => other,
+            other => {
+                self.answered();
+                other
+            }
         }
     }
 
@@ -298,12 +331,24 @@ impl<P: RadarRemote, B: RadarRemote> RadarRemote for FallbackRemote<P, B> {
         if self.primary_down(clock_now) {
             return self.backup.list_sites(product, now);
         }
+        let answers = self.answers();
         match self.primary.list_sites(product, now) {
             Err(e @ FetchError::Remote { .. }) => {
-                self.mark_down(clock_now, &e.to_string());
+                self.failed(answers, clock_now, &e.to_string());
                 self.backup.list_sites(product, now)
             }
-            other => other,
+            other => {
+                self.answered();
+                other
+            }
+        }
+    }
+
+    /// The active backend's: FTP has one session for everyone.
+    fn max_requests(&self) -> usize {
+        match self.active_backend() {
+            Backend::Primary => self.primary.max_requests(),
+            Backend::Backup => self.backup.max_requests(),
         }
     }
 
