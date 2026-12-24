@@ -96,6 +96,17 @@ tools/perf.sh baseline-cold --cold  # an empty cache: everything fetched
 tools/perf_compare.py app/build/perf/baseline.json app/build/perf/after.json
 ```
 
+On an Android phone (`adb devices` for its serial), screen on and unlocked:
+
+```bash
+tools/perf.sh pixel-cold --cold --android <serial>  # uninstalls Darxen first
+tools/perf.sh pixel-warm --android <serial>         # the cache the last run left
+adb -s <serial> uninstall org.darxen.darxen         # when done
+```
+
+It takes the place of the Darxen installed there and stays afterwards (opened
+by hand, it runs the scenarios again). Then install the real app again.
+
 Network conditions and the weather at the radars change between runs:
 compare runs made close together, and repeat a run before trusting a small
 difference.
@@ -117,6 +128,9 @@ shader cache and fontconfig's cache start cold too, not only the radar data.
   storm scene, or a 3D volume); `loop_ready_ms` to every frame of the
   12-frame loop decoded. A hot switch shows its kept frames at once.
 * Live data: the weather and the servers differ between runs.
+* HD starts off on a phone, so `hd.off` has nothing to switch and waits out
+  its 30 s: leave it out with `--dart-define=PERF_SKIP=hd.off`.
+* `3d.*` shows echo tops, the default, not the Level II volume.
 
 ## Baseline, 2026-12-21
 
@@ -383,6 +397,54 @@ Linux, `map-*` against `layers-*`:
 * Another site 116 → 110 and 114 ms, and back 79 → 72, 71 and 80 ms: as
   before. (`layers-warm` had to download the second site's frames.)
 
+## On a phone, 2026-12-23
+
+A Pixel 6 (Android 17, 1080 × 2400, 90 Hz, so 11 ms a frame) on Wi-Fi, one
+run each, HD off (the phone's default): `pixel-cold` and `pixel-warm`.
+
+| ms | Cold | Warm |
+| --- | --- | --- |
+| First radar ready | 1591 | 195 |
+| Whole loop | 2873 | 268 |
+| Velocity, new picture | 3886 | 64 |
+| Correlation coefficient, new picture | 5244 | 125 |
+| Another site, new picture | 578 | 152 |
+| Back to the first site | 135 | 123 |
+
+| Frames | Build p50 / p90 / max (ms) | Raster p50 (ms) | Over 16 ms |
+| --- | --- | --- | --- |
+| `pan_2d`, warm | 2.3 / 10.6 / 36 | 7.2 | 6 of 176 |
+| `loop_2d`, warm | 0.5 / 0.9 / 28 | 8.0 | 12 of 492 |
+| `3d.rotate`, cold (no echo tops drawn yet) | 2.4 / 4.0 / 7.7 | 9.3 | 0 of 194 |
+| `3d.loop`, warm | p90 16.7 | 40.5 | 117 of 117 |
+
+* With its data cached the phone is as quick as the desktop.
+* The bottlenecks are not the desktop's. There, line drawing, parallel decodes
+  and the shared lock came first, and are fixed; what is left on the phone is
+  its slower CPU building frames (pan, loop steps) and 2.6× the pixels (echo
+  tops). The wait behind the notices is in the desktop build too, but HD, on
+  by default there, comes from another server and hides it. The web's own
+  costs (the bridge copying, uncompressed map files) don't appear here.
+* Cold, it waits for the network. 1.2 s of the first 1.6 is the outage
+  notices' listing, ahead of the radar's on the one connection. In the warm
+  run that listing timed out after 15 s, and the newest scan waited with it.
+  The products took longer because tgftp itself was slow (a listing took
+  0.1–4.6 s).
+* 3D is smooth until the echo tops arrive, then ~22 frames a second.
+* Resident memory peaked at 595 and 614 MB, and ended at 495 and 482.
+
+The app itself (a profile build of `main.dart`, KMLB):
+
+* It opens in 380–450 ms (`am start -W`), 741 ms the first time after
+  installing.
+* Idle, it uses 5 % of one core. After a pan and a loop it goes just as
+  quiet, unlike the scenarios.
+* It holds 300–320 MB (PSS): ~110 of graphics, 65–90 of native heap.
+
+For a CPU profile on a phone, start the app with `adb shell am start -n
+org.darxen.darxen/.MainActivity --ez enable-dart-profiling true`; without it
+the VM service answers "Profiler is disabled".
+
 ## Findings on the roadmap
 
 `ROADMAP.md`, *Performance*, has an item for each of these not fixed yet:
@@ -399,3 +461,5 @@ Linux, `map-*` against `layers-*`:
    Its shapefiles are sent uncompressed.
 8. *Settled by 1:* the idle repaint each second costs a full frame, now ~5 ms
    of raster rather than ~32.
+9. On a phone: the radar waits behind the outage notices at startup, 3D echo
+   tops draw at full resolution, and panning and loop steps drop frames.

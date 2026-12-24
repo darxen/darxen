@@ -1,14 +1,18 @@
 #!/usr/bin/env bash
 # Runs the performance scenarios (app/integration_test/perf_scenarios_test.dart)
-# on a Linux profile build and writes the trace to app/build/perf/<label>.json.
+# on a profile build (Linux, or an Android phone) and writes the trace to app/build/perf/<label>.json.
 # See docs/performance.md.
 #
-#   tools/perf.sh [label] [--cold] [extra `flutter drive` args…]
+#   tools/perf.sh [label] [--cold] [--android <serial>] [extra `flutter drive` args…]
 #
 # * label: names the run (default: the commit and the time).
 # * --cold: an empty data cache (XDG_CACHE_HOME in a fresh temp directory),
 #   so every frame is fetched; otherwise the normal cache is used, and
 #   whatever it holds is warm.
+# * --android <serial>: on that phone (`adb devices`), screen on and unlocked.
+#   This replaces the app installed there, and leaves the test app behind so
+#   that its cache is warm for the next run: `adb uninstall org.darxen.darxen`
+#   when done. --cold uninstalls it first, with its data.
 # * Extra args go to `flutter drive`, e.g.
 #   --dart-define=PERF_SITE=KLOT --dart-define=PERF_SKIP=3d,storms
 #
@@ -28,13 +32,43 @@ if [[ $# -gt 0 && $1 != --* ]]; then
   shift
 fi
 cold=0
+android=
 args=()
-for a in "$@"; do
-  if [[ $a == --cold ]]; then cold=1; else args+=("$a"); fi
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --cold) cold=1 ;;
+    --android)
+      android="${2:?--android needs a device serial}"
+      shift
+      ;;
+    *) args+=("$1") ;;
+  esac
+  shift
 done
 
 out="$root/app/build/perf/$label.json"
 mkdir -p "$(dirname "$out")"
+
+if [[ -n $android ]]; then
+  package=org.darxen.darxen
+  if [[ $cold == 1 ]] && adb -s "$android" shell pm path "$package" >/dev/null; then
+    adb -s "$android" uninstall "$package"
+  fi
+  # The phone can't write here: the driver gets the whole trace instead.
+  cd "$root/app"
+  PERF_DRIVER_OUT="$out" flutter drive --profile -d "$android" --flavor phone \
+    --keep-app-running \
+    --driver=test_driver/perf_driver.dart \
+    --target=integration_test/perf_scenarios_test.dart \
+    --dart-define=DARXEN_PROFILE=true \
+    --dart-define=PERF_LABEL="$label" \
+    "${args[@]}"
+  adb -s "$android" shell am force-stop "$package"
+  echo "perf: trace $out"
+  python3 "$root/tools/perf_compare.py" "$out"
+  exit
+fi
+
 if [[ $cold == 1 ]]; then
   XDG_CACHE_HOME="$(mktemp -d)"
   export XDG_CACHE_HOME
