@@ -161,10 +161,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  RustStreamSink<LiveUpdate> dco_decode_StreamSink_live_update_Sse(dynamic raw);
+  RustStreamSink<LiveUpdate> dco_decode_StreamSink_live_update_Dco(dynamic raw);
 
   @protected
-  RustStreamSink<UpdateStatus> dco_decode_StreamSink_update_status_Sse(
+  RustStreamSink<UpdateStatus> dco_decode_StreamSink_update_status_Dco(
     dynamic raw,
   );
 
@@ -706,12 +706,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  RustStreamSink<LiveUpdate> sse_decode_StreamSink_live_update_Sse(
+  RustStreamSink<LiveUpdate> sse_decode_StreamSink_live_update_Dco(
     SseDeserializer deserializer,
   );
 
   @protected
-  RustStreamSink<UpdateStatus> sse_decode_StreamSink_update_status_Sse(
+  RustStreamSink<UpdateStatus> sse_decode_StreamSink_update_status_Dco(
     SseDeserializer deserializer,
   );
 
@@ -1206,6 +1206,1639 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   WebFrameMeta sse_decode_web_frame_meta(SseDeserializer deserializer);
 
   @protected
+  ffi.Pointer<wire_cst_list_prim_u_8_strict> cst_encode_AnyhowException(
+    AnyhowException raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    throw UnimplementedError();
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_list_prim_u_8_strict>
+  cst_encode_StreamSink_live_update_Dco(RustStreamSink<LiveUpdate> raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return cst_encode_String(
+      raw.setupAndSerialize(
+        codec: DcoCodec(
+          decodeSuccessData: dco_decode_live_update,
+          decodeErrorData: dco_decode_AnyhowException,
+        ),
+      ),
+    );
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_list_prim_u_8_strict>
+  cst_encode_StreamSink_update_status_Dco(RustStreamSink<UpdateStatus> raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return cst_encode_String(
+      raw.setupAndSerialize(
+        codec: DcoCodec(
+          decodeSuccessData: dco_decode_update_status,
+          decodeErrorData: dco_decode_AnyhowException,
+        ),
+      ),
+    );
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_list_prim_u_8_strict> cst_encode_String(String raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return cst_encode_list_prim_u_8_strict(utf8.encoder.convert(raw));
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_annotation_config>
+  cst_encode_box_autoadd_annotation_config(AnnotationConfig raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ptr = wire.cst_new_box_autoadd_annotation_config();
+    cst_api_fill_to_wire_annotation_config(raw, ptr.ref);
+    return ptr;
+  }
+
+  @protected
+  ffi.Pointer<ffi.Float> cst_encode_box_autoadd_f_32(double raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return wire.cst_new_box_autoadd_f_32(cst_encode_f_32(raw));
+  }
+
+  @protected
+  ffi.Pointer<ffi.Double> cst_encode_box_autoadd_f_64(double raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return wire.cst_new_box_autoadd_f_64(cst_encode_f_64(raw));
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_frame_info> cst_encode_box_autoadd_frame_info(
+    FrameInfo raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ptr = wire.cst_new_box_autoadd_frame_info();
+    cst_api_fill_to_wire_frame_info(raw, ptr.ref);
+    return ptr;
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_free_text_dto> cst_encode_box_autoadd_free_text_dto(
+    FreeTextDto raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ptr = wire.cst_new_box_autoadd_free_text_dto();
+    cst_api_fill_to_wire_free_text_dto(raw, ptr.ref);
+    return ptr;
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_general_status_dto>
+  cst_encode_box_autoadd_general_status_dto(GeneralStatusDto raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ptr = wire.cst_new_box_autoadd_general_status_dto();
+    cst_api_fill_to_wire_general_status_dto(raw, ptr.ref);
+    return ptr;
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_geo_point> cst_encode_box_autoadd_geo_point(
+    GeoPoint raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ptr = wire.cst_new_box_autoadd_geo_point();
+    cst_api_fill_to_wire_geo_point(raw, ptr.ref);
+    return ptr;
+  }
+
+  @protected
+  ffi.Pointer<ffi.Int16> cst_encode_box_autoadd_i_16(int raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return wire.cst_new_box_autoadd_i_16(cst_encode_i_16(raw));
+  }
+
+  @protected
+  ffi.Pointer<ffi.Int32> cst_encode_box_autoadd_i_32(int raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return wire.cst_new_box_autoadd_i_32(cst_encode_i_32(raw));
+  }
+
+  @protected
+  ffi.Pointer<ffi.Int64> cst_encode_box_autoadd_i_64(PlatformInt64 raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return wire.cst_new_box_autoadd_i_64(cst_encode_i_64(raw));
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_legend> cst_encode_box_autoadd_legend(Legend raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ptr = wire.cst_new_box_autoadd_legend();
+    cst_api_fill_to_wire_legend(raw, ptr.ref);
+    return ptr;
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_level_2_volume_key>
+  cst_encode_box_autoadd_level_2_volume_key(Level2VolumeKey raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ptr = wire.cst_new_box_autoadd_level_2_volume_key();
+    cst_api_fill_to_wire_level_2_volume_key(raw, ptr.ref);
+    return ptr;
+  }
+
+  @protected
+  ffi.Pointer<ffi.Int32> cst_encode_box_autoadd_live_error_kind(
+    LiveErrorKind raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return wire.cst_new_box_autoadd_live_error_kind(
+      cst_encode_live_error_kind(raw),
+    );
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_product_ref> cst_encode_box_autoadd_product_ref(
+    ProductRef raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ptr = wire.cst_new_box_autoadd_product_ref();
+    cst_api_fill_to_wire_product_ref(raw, ptr.ref);
+    return ptr;
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_replay_info> cst_encode_box_autoadd_replay_info(
+    ReplayInfo raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ptr = wire.cst_new_box_autoadd_replay_info();
+    cst_api_fill_to_wire_replay_info(raw, ptr.ref);
+    return ptr;
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_ring_slot_dto> cst_encode_box_autoadd_ring_slot_dto(
+    RingSlotDto raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ptr = wire.cst_new_box_autoadd_ring_slot_dto();
+    cst_api_fill_to_wire_ring_slot_dto(raw, ptr.ref);
+    return ptr;
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_sim_clock_info> cst_encode_box_autoadd_sim_clock_info(
+    SimClockInfo raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ptr = wire.cst_new_box_autoadd_sim_clock_info();
+    cst_api_fill_to_wire_sim_clock_info(raw, ptr.ref);
+    return ptr;
+  }
+
+  @protected
+  ffi.Pointer<ffi.Uint16> cst_encode_box_autoadd_u_16(int raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return wire.cst_new_box_autoadd_u_16(cst_encode_u_16(raw));
+  }
+
+  @protected
+  ffi.Pointer<ffi.Uint32> cst_encode_box_autoadd_u_32(int raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return wire.cst_new_box_autoadd_u_32(cst_encode_u_32(raw));
+  }
+
+  @protected
+  ffi.Pointer<ffi.Uint8> cst_encode_box_autoadd_u_8(int raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return wire.cst_new_box_autoadd_u_8(cst_encode_u_8(raw));
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_warning_detail> cst_encode_box_autoadd_warning_detail(
+    WarningDetail raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ptr = wire.cst_new_box_autoadd_warning_detail();
+    cst_api_fill_to_wire_warning_detail(raw, ptr.ref);
+    return ptr;
+  }
+
+  @protected
+  int cst_encode_i_64(PlatformInt64 raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw.toInt();
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_list_String> cst_encode_list_String(List<String> raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ans = wire.cst_new_list_String(raw.length);
+    for (var i = 0; i < raw.length; ++i) {
+      ans.ref.ptr[i] = cst_encode_String(raw[i]);
+    }
+    return ans;
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_list_annotation_block> cst_encode_list_annotation_block(
+    List<AnnotationBlock> raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ans = wire.cst_new_list_annotation_block(raw.length);
+    for (var i = 0; i < raw.length; ++i) {
+      cst_api_fill_to_wire_annotation_block(raw[i], ans.ref.ptr[i]);
+    }
+    return ans;
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_list_city_match> cst_encode_list_city_match(
+    List<CityMatch> raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ans = wire.cst_new_list_city_match(raw.length);
+    for (var i = 0; i < raw.length; ++i) {
+      cst_api_fill_to_wire_city_match(raw[i], ans.ref.ptr[i]);
+    }
+    return ans;
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_list_family_info> cst_encode_list_family_info(
+    List<FamilyInfo> raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ans = wire.cst_new_list_family_info(raw.length);
+    for (var i = 0; i < raw.length; ++i) {
+      cst_api_fill_to_wire_family_info(raw[i], ans.ref.ptr[i]);
+    }
+    return ans;
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_list_legend_category> cst_encode_list_legend_category(
+    List<LegendCategory> raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ans = wire.cst_new_list_legend_category(raw.length);
+    for (var i = 0; i < raw.length; ++i) {
+      cst_api_fill_to_wire_legend_category(raw[i], ans.ref.ptr[i]);
+    }
+    return ans;
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_list_legend_tick> cst_encode_list_legend_tick(
+    List<LegendTick> raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ans = wire.cst_new_list_legend_tick(raw.length);
+    for (var i = 0; i < raw.length; ++i) {
+      cst_api_fill_to_wire_legend_tick(raw[i], ans.ref.ptr[i]);
+    }
+    return ans;
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_list_live_frame_info> cst_encode_list_live_frame_info(
+    List<LiveFrameInfo> raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ans = wire.cst_new_list_live_frame_info(raw.length);
+    for (var i = 0; i < raw.length; ++i) {
+      cst_api_fill_to_wire_live_frame_info(raw[i], ans.ref.ptr[i]);
+    }
+    return ans;
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_list_outage_dto> cst_encode_list_outage_dto(
+    List<OutageDto> raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ans = wire.cst_new_list_outage_dto(raw.length);
+    for (var i = 0; i < raw.length; ++i) {
+      cst_api_fill_to_wire_outage_dto(raw[i], ans.ref.ptr[i]);
+    }
+    return ans;
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_list_perf_arg> cst_encode_list_perf_arg(
+    List<PerfArg> raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ans = wire.cst_new_list_perf_arg(raw.length);
+    for (var i = 0; i < raw.length; ++i) {
+      cst_api_fill_to_wire_perf_arg(raw[i], ans.ref.ptr[i]);
+    }
+    return ans;
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_list_perf_event> cst_encode_list_perf_event(
+    List<PerfEvent> raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ans = wire.cst_new_list_perf_event(raw.length);
+    for (var i = 0; i < raw.length; ++i) {
+      cst_api_fill_to_wire_perf_event(raw[i], ans.ref.ptr[i]);
+    }
+    return ans;
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_list_perf_thread> cst_encode_list_perf_thread(
+    List<PerfThread> raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ans = wire.cst_new_list_perf_thread(raw.length);
+    for (var i = 0; i < raw.length; ++i) {
+      cst_api_fill_to_wire_perf_thread(raw[i], ans.ref.ptr[i]);
+    }
+    return ans;
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_list_prim_f_32_strict> cst_encode_list_prim_f_32_strict(
+    Float32List raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ans = wire.cst_new_list_prim_f_32_strict(raw.length);
+    ans.ref.ptr.asTypedList(raw.length).setAll(0, raw);
+    return ans;
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_list_prim_f_64_strict> cst_encode_list_prim_f_64_strict(
+    Float64List raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ans = wire.cst_new_list_prim_f_64_strict(raw.length);
+    ans.ref.ptr.asTypedList(raw.length).setAll(0, raw);
+    return ans;
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_list_prim_i_64_strict> cst_encode_list_prim_i_64_strict(
+    Int64List raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ans = wire.cst_new_list_prim_i_64_strict(raw.length);
+    ans.ref.ptr.asTypedList(raw.length).setAll(0, raw.inner);
+    return ans;
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_list_prim_u_16_strict> cst_encode_list_prim_u_16_strict(
+    Uint16List raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ans = wire.cst_new_list_prim_u_16_strict(raw.length);
+    ans.ref.ptr.asTypedList(raw.length).setAll(0, raw);
+    return ans;
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_list_prim_u_32_strict> cst_encode_list_prim_u_32_strict(
+    Uint32List raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ans = wire.cst_new_list_prim_u_32_strict(raw.length);
+    ans.ref.ptr.asTypedList(raw.length).setAll(0, raw);
+    return ans;
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_list_prim_u_8_loose> cst_encode_list_prim_u_8_loose(
+    List<int> raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ans = wire.cst_new_list_prim_u_8_loose(raw.length);
+    ans.ref.ptr.asTypedList(raw.length).setAll(0, raw);
+    return ans;
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_list_prim_u_8_strict> cst_encode_list_prim_u_8_strict(
+    Uint8List raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ans = wire.cst_new_list_prim_u_8_strict(raw.length);
+    ans.ref.ptr.asTypedList(raw.length).setAll(0, raw);
+    return ans;
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_list_product_choice_info>
+  cst_encode_list_product_choice_info(List<ProductChoiceInfo> raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ans = wire.cst_new_list_product_choice_info(raw.length);
+    for (var i = 0; i < raw.length; ++i) {
+      cst_api_fill_to_wire_product_choice_info(raw[i], ans.ref.ptr[i]);
+    }
+    return ans;
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_list_radar_site_info> cst_encode_list_radar_site_info(
+    List<RadarSiteInfo> raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ans = wire.cst_new_list_radar_site_info(raw.length);
+    for (var i = 0; i < raw.length; ++i) {
+      cst_api_fill_to_wire_radar_site_info(raw[i], ans.ref.ptr[i]);
+    }
+    return ans;
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_list_ring_slot_dto> cst_encode_list_ring_slot_dto(
+    List<RingSlotDto> raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ans = wire.cst_new_list_ring_slot_dto(raw.length);
+    for (var i = 0; i < raw.length; ++i) {
+      cst_api_fill_to_wire_ring_slot_dto(raw[i], ans.ref.ptr[i]);
+    }
+    return ans;
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_list_site_match_info> cst_encode_list_site_match_info(
+    List<SiteMatchInfo> raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ans = wire.cst_new_list_site_match_info(raw.length);
+    for (var i = 0; i < raw.length; ++i) {
+      cst_api_fill_to_wire_site_match_info(raw[i], ans.ref.ptr[i]);
+    }
+    return ans;
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_list_storm_cell_dto> cst_encode_list_storm_cell_dto(
+    List<StormCellDto> raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ans = wire.cst_new_list_storm_cell_dto(raw.length);
+    for (var i = 0; i < raw.length; ++i) {
+      cst_api_fill_to_wire_storm_cell_dto(raw[i], ans.ref.ptr[i]);
+    }
+    return ans;
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_list_storm_meso_dto> cst_encode_list_storm_meso_dto(
+    List<StormMesoDto> raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ans = wire.cst_new_list_storm_meso_dto(raw.length);
+    for (var i = 0; i < raw.length; ++i) {
+      cst_api_fill_to_wire_storm_meso_dto(raw[i], ans.ref.ptr[i]);
+    }
+    return ans;
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_list_storm_table_dto> cst_encode_list_storm_table_dto(
+    List<StormTableDto> raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ans = wire.cst_new_list_storm_table_dto(raw.length);
+    for (var i = 0; i < raw.length; ++i) {
+      cst_api_fill_to_wire_storm_table_dto(raw[i], ans.ref.ptr[i]);
+    }
+    return ans;
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_list_storm_tvs_dto> cst_encode_list_storm_tvs_dto(
+    List<StormTvsDto> raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ans = wire.cst_new_list_storm_tvs_dto(raw.length);
+    for (var i = 0; i < raw.length; ++i) {
+      cst_api_fill_to_wire_storm_tvs_dto(raw[i], ans.ref.ptr[i]);
+    }
+    return ans;
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_list_tilt_info> cst_encode_list_tilt_info(
+    List<TiltInfo> raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ans = wire.cst_new_list_tilt_info(raw.length);
+    for (var i = 0; i < raw.length; ++i) {
+      cst_api_fill_to_wire_tilt_info(raw[i], ans.ref.ptr[i]);
+    }
+    return ans;
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_list_warning_shape> cst_encode_list_warning_shape(
+    List<WarningShape> raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ans = wire.cst_new_list_warning_shape(raw.length);
+    for (var i = 0; i < raw.length; ++i) {
+      cst_api_fill_to_wire_warning_shape(raw[i], ans.ref.ptr[i]);
+    }
+    return ans;
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_list_web_frame_meta> cst_encode_list_web_frame_meta(
+    List<WebFrameMeta> raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    final ans = wire.cst_new_list_web_frame_meta(raw.length);
+    for (var i = 0; i < raw.length; ++i) {
+      cst_api_fill_to_wire_web_frame_meta(raw[i], ans.ref.ptr[i]);
+    }
+    return ans;
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_list_prim_u_8_strict> cst_encode_opt_String(
+    String? raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null ? ffi.nullptr : cst_encode_String(raw);
+  }
+
+  @protected
+  ffi.Pointer<ffi.Float> cst_encode_opt_box_autoadd_f_32(double? raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null ? ffi.nullptr : cst_encode_box_autoadd_f_32(raw);
+  }
+
+  @protected
+  ffi.Pointer<ffi.Double> cst_encode_opt_box_autoadd_f_64(double? raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null ? ffi.nullptr : cst_encode_box_autoadd_f_64(raw);
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_free_text_dto> cst_encode_opt_box_autoadd_free_text_dto(
+    FreeTextDto? raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null
+        ? ffi.nullptr
+        : cst_encode_box_autoadd_free_text_dto(raw);
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_general_status_dto>
+  cst_encode_opt_box_autoadd_general_status_dto(GeneralStatusDto? raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null
+        ? ffi.nullptr
+        : cst_encode_box_autoadd_general_status_dto(raw);
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_geo_point> cst_encode_opt_box_autoadd_geo_point(
+    GeoPoint? raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null ? ffi.nullptr : cst_encode_box_autoadd_geo_point(raw);
+  }
+
+  @protected
+  ffi.Pointer<ffi.Int16> cst_encode_opt_box_autoadd_i_16(int? raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null ? ffi.nullptr : cst_encode_box_autoadd_i_16(raw);
+  }
+
+  @protected
+  ffi.Pointer<ffi.Int32> cst_encode_opt_box_autoadd_i_32(int? raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null ? ffi.nullptr : cst_encode_box_autoadd_i_32(raw);
+  }
+
+  @protected
+  ffi.Pointer<ffi.Int64> cst_encode_opt_box_autoadd_i_64(PlatformInt64? raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null ? ffi.nullptr : cst_encode_box_autoadd_i_64(raw);
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_legend> cst_encode_opt_box_autoadd_legend(Legend? raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null ? ffi.nullptr : cst_encode_box_autoadd_legend(raw);
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_level_2_volume_key>
+  cst_encode_opt_box_autoadd_level_2_volume_key(Level2VolumeKey? raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null
+        ? ffi.nullptr
+        : cst_encode_box_autoadd_level_2_volume_key(raw);
+  }
+
+  @protected
+  ffi.Pointer<ffi.Int32> cst_encode_opt_box_autoadd_live_error_kind(
+    LiveErrorKind? raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null
+        ? ffi.nullptr
+        : cst_encode_box_autoadd_live_error_kind(raw);
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_product_ref> cst_encode_opt_box_autoadd_product_ref(
+    ProductRef? raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null ? ffi.nullptr : cst_encode_box_autoadd_product_ref(raw);
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_replay_info> cst_encode_opt_box_autoadd_replay_info(
+    ReplayInfo? raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null ? ffi.nullptr : cst_encode_box_autoadd_replay_info(raw);
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_ring_slot_dto> cst_encode_opt_box_autoadd_ring_slot_dto(
+    RingSlotDto? raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null
+        ? ffi.nullptr
+        : cst_encode_box_autoadd_ring_slot_dto(raw);
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_sim_clock_info>
+  cst_encode_opt_box_autoadd_sim_clock_info(SimClockInfo? raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null
+        ? ffi.nullptr
+        : cst_encode_box_autoadd_sim_clock_info(raw);
+  }
+
+  @protected
+  ffi.Pointer<ffi.Uint16> cst_encode_opt_box_autoadd_u_16(int? raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null ? ffi.nullptr : cst_encode_box_autoadd_u_16(raw);
+  }
+
+  @protected
+  ffi.Pointer<ffi.Uint32> cst_encode_opt_box_autoadd_u_32(int? raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null ? ffi.nullptr : cst_encode_box_autoadd_u_32(raw);
+  }
+
+  @protected
+  ffi.Pointer<ffi.Uint8> cst_encode_opt_box_autoadd_u_8(int? raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null ? ffi.nullptr : cst_encode_box_autoadd_u_8(raw);
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_warning_detail>
+  cst_encode_opt_box_autoadd_warning_detail(WarningDetail? raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null
+        ? ffi.nullptr
+        : cst_encode_box_autoadd_warning_detail(raw);
+  }
+
+  @protected
+  ffi.Pointer<wire_cst_list_prim_u_8_strict>
+  cst_encode_opt_list_prim_u_8_strict(Uint8List? raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null ? ffi.nullptr : cst_encode_list_prim_u_8_strict(raw);
+  }
+
+  @protected
+  int cst_encode_u_64(BigInt raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw.toSigned(64).toInt();
+  }
+
+  @protected
+  int cst_encode_usize(BigInt raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw.toSigned(64).toInt();
+  }
+
+  @protected
+  void cst_api_fill_to_wire_annotation_block(
+    AnnotationBlock apiObj,
+    wire_cst_annotation_block wireObj,
+  ) {
+    wireObj.corner = cst_encode_corner(apiObj.corner);
+    wireObj.lines = cst_encode_list_String(apiObj.lines);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_annotation_config(
+    AnnotationConfig apiObj,
+    wire_cst_annotation_config wireObj,
+  ) {
+    wireObj.time = cst_encode_time_display(apiObj.time);
+    wireObj.velocity_units = cst_encode_velocity_units(apiObj.velocityUnits);
+    wireObj.show_site = cst_encode_bool(apiObj.showSite);
+    wireObj.show_times = cst_encode_bool(apiObj.showTimes);
+    wireObj.show_product = cst_encode_bool(apiObj.showProduct);
+    wireObj.show_legend = cst_encode_bool(apiObj.showLegend);
+    wireObj.show_sails = cst_encode_bool(apiObj.showSails);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_annotations(
+    Annotations apiObj,
+    wire_cst_annotations wireObj,
+  ) {
+    wireObj.blocks = cst_encode_list_annotation_block(apiObj.blocks);
+    wireObj.legend = cst_encode_opt_box_autoadd_legend(apiObj.legend);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_box_autoadd_annotation_config(
+    AnnotationConfig apiObj,
+    ffi.Pointer<wire_cst_annotation_config> wireObj,
+  ) {
+    cst_api_fill_to_wire_annotation_config(apiObj, wireObj.ref);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_box_autoadd_frame_info(
+    FrameInfo apiObj,
+    ffi.Pointer<wire_cst_frame_info> wireObj,
+  ) {
+    cst_api_fill_to_wire_frame_info(apiObj, wireObj.ref);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_box_autoadd_free_text_dto(
+    FreeTextDto apiObj,
+    ffi.Pointer<wire_cst_free_text_dto> wireObj,
+  ) {
+    cst_api_fill_to_wire_free_text_dto(apiObj, wireObj.ref);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_box_autoadd_general_status_dto(
+    GeneralStatusDto apiObj,
+    ffi.Pointer<wire_cst_general_status_dto> wireObj,
+  ) {
+    cst_api_fill_to_wire_general_status_dto(apiObj, wireObj.ref);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_box_autoadd_geo_point(
+    GeoPoint apiObj,
+    ffi.Pointer<wire_cst_geo_point> wireObj,
+  ) {
+    cst_api_fill_to_wire_geo_point(apiObj, wireObj.ref);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_box_autoadd_legend(
+    Legend apiObj,
+    ffi.Pointer<wire_cst_legend> wireObj,
+  ) {
+    cst_api_fill_to_wire_legend(apiObj, wireObj.ref);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_box_autoadd_level_2_volume_key(
+    Level2VolumeKey apiObj,
+    ffi.Pointer<wire_cst_level_2_volume_key> wireObj,
+  ) {
+    cst_api_fill_to_wire_level_2_volume_key(apiObj, wireObj.ref);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_box_autoadd_product_ref(
+    ProductRef apiObj,
+    ffi.Pointer<wire_cst_product_ref> wireObj,
+  ) {
+    cst_api_fill_to_wire_product_ref(apiObj, wireObj.ref);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_box_autoadd_replay_info(
+    ReplayInfo apiObj,
+    ffi.Pointer<wire_cst_replay_info> wireObj,
+  ) {
+    cst_api_fill_to_wire_replay_info(apiObj, wireObj.ref);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_box_autoadd_ring_slot_dto(
+    RingSlotDto apiObj,
+    ffi.Pointer<wire_cst_ring_slot_dto> wireObj,
+  ) {
+    cst_api_fill_to_wire_ring_slot_dto(apiObj, wireObj.ref);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_box_autoadd_sim_clock_info(
+    SimClockInfo apiObj,
+    ffi.Pointer<wire_cst_sim_clock_info> wireObj,
+  ) {
+    cst_api_fill_to_wire_sim_clock_info(apiObj, wireObj.ref);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_box_autoadd_warning_detail(
+    WarningDetail apiObj,
+    ffi.Pointer<wire_cst_warning_detail> wireObj,
+  ) {
+    cst_api_fill_to_wire_warning_detail(apiObj, wireObj.ref);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_built_volume(
+    BuiltVolume apiObj,
+    wire_cst_built_volume wireObj,
+  ) {
+    cst_api_fill_to_wire_volume_grid_dto(apiObj.dto, wireObj.dto);
+    wireObj.grid =
+        cst_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerVolumeGridHandle(
+          apiObj.grid,
+        );
+  }
+
+  @protected
+  void cst_api_fill_to_wire_city_match(
+    CityMatch apiObj,
+    wire_cst_city_match wireObj,
+  ) {
+    wireObj.name = cst_encode_String(apiObj.name);
+    wireObj.lat_deg = cst_encode_f_64(apiObj.latDeg);
+    wireObj.lon_deg = cst_encode_f_64(apiObj.lonDeg);
+    wireObj.population = cst_encode_u_32(apiObj.population);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_cross_section_dto(
+    CrossSectionDto apiObj,
+    wire_cst_cross_section_dto wireObj,
+  ) {
+    wireObj.length_km = cst_encode_f_32(apiObj.lengthKm);
+    wireObj.width = cst_encode_u_32(apiObj.width);
+    wireObj.step_km = cst_encode_f_32(apiObj.stepKm);
+    wireObj.height = cst_encode_u_32(apiObj.height);
+    wireObj.level_km = cst_encode_f_32(apiObj.levelKm);
+    wireObj.rgba = cst_encode_list_prim_u_8_strict(apiObj.rgba);
+    wireObj.max_dbz = cst_encode_opt_box_autoadd_f_32(apiObj.maxDbz);
+    wireObj.echo_levels = cst_encode_u_32(apiObj.echoLevels);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_family_info(
+    FamilyInfo apiObj,
+    wire_cst_family_info wireObj,
+  ) {
+    wireObj.family = cst_encode_family(apiObj.family);
+    wireObj.display_name = cst_encode_String(apiObj.displayName);
+    wireObj.short_ = cst_encode_String(apiObj.short);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_frame_info(
+    FrameInfo apiObj,
+    wire_cst_frame_info wireObj,
+  ) {
+    wireObj.site_icao = cst_encode_String(apiObj.siteIcao);
+    wireObj.product_code = cst_encode_i_16(apiObj.productCode);
+    wireObj.vcp = cst_encode_i_16(apiObj.vcp);
+    wireObj.operational_mode = cst_encode_i_16(apiObj.operationalMode);
+    wireObj.elevation_deg = cst_encode_opt_box_autoadd_f_32(
+      apiObj.elevationDeg,
+    );
+    wireObj.volume_scan_epoch = cst_encode_i_64(apiObj.volumeScanEpoch);
+    wireObj.generation_epoch = cst_encode_opt_box_autoadd_i_64(
+      apiObj.generationEpoch,
+    );
+    wireObj.volume_scan_number = cst_encode_u_16(apiObj.volumeScanNumber);
+    wireObj.elevation_number = cst_encode_u_16(apiObj.elevationNumber);
+    wireObj.radar_height_ft = cst_encode_i_16(apiObj.radarHeightFt);
+    wireObj.max_dbz = cst_encode_opt_box_autoadd_f_32(apiObj.maxDbz);
+    wireObj.max_inbound_kt = cst_encode_opt_box_autoadd_f_32(
+      apiObj.maxInboundKt,
+    );
+    wireObj.max_outbound_kt = cst_encode_opt_box_autoadd_f_32(
+      apiObj.maxOutboundKt,
+    );
+    wireObj.max_width_kt = cst_encode_opt_box_autoadd_f_32(apiObj.maxWidthKt);
+    wireObj.min_zdr_db = cst_encode_opt_box_autoadd_f_32(apiObj.minZdrDb);
+    wireObj.max_zdr_db = cst_encode_opt_box_autoadd_f_32(apiObj.maxZdrDb);
+    wireObj.max_echo_top_kft = cst_encode_opt_box_autoadd_f_32(
+      apiObj.maxEchoTopKft,
+    );
+    wireObj.max_vil_kg_per_m2 = cst_encode_opt_box_autoadd_f_32(
+      apiObj.maxVilKgPerM2,
+    );
+    wireObj.max_precip_in = cst_encode_opt_box_autoadd_f_32(apiObj.maxPrecipIn);
+    wireObj.max_rate_in_per_h = cst_encode_opt_box_autoadd_f_32(
+      apiObj.maxRateInPerH,
+    );
+    wireObj.period_hours = cst_encode_opt_box_autoadd_u_16(apiObj.periodHours);
+    wireObj.period_start_epoch = cst_encode_opt_box_autoadd_i_64(
+      apiObj.periodStartEpoch,
+    );
+    wireObj.period_end_epoch = cst_encode_opt_box_autoadd_i_64(
+      apiObj.periodEndEpoch,
+    );
+    wireObj.layer_bottom_kft = cst_encode_opt_box_autoadd_u_16(
+      apiObj.layerBottomKft,
+    );
+    wireObj.layer_top_kft = cst_encode_opt_box_autoadd_u_16(apiObj.layerTopKft);
+    wireObj.scale_kind = cst_encode_scale_kind(apiObj.scaleKind);
+    wireObj.scale_a = cst_encode_f_32(apiObj.scaleA);
+    wireObj.scale_b = cst_encode_f_32(apiObj.scaleB);
+    wireObj.scale_c = cst_encode_f_32(apiObj.scaleC);
+    wireObj.scale_d = cst_encode_f_32(apiObj.scaleD);
+    wireObj.scale_flag = cst_encode_bool(apiObj.scaleFlag);
+    wireObj.scale_first_level = cst_encode_u_8(apiObj.scaleFirstLevel);
+    wireObj.scale_last_level = cst_encode_u_8(apiObj.scaleLastLevel);
+    wireObj.scale_codes = cst_encode_list_prim_u_16_strict(apiObj.scaleCodes);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_free_text_dto(
+    FreeTextDto apiObj,
+    wire_cst_free_text_dto wireObj,
+  ) {
+    wireObj.site = cst_encode_String(apiObj.site);
+    wireObj.text = cst_encode_String(apiObj.text);
+    wireObj.one_line = cst_encode_String(apiObj.oneLine);
+    wireObj.issued_epoch = cst_encode_i_64(apiObj.issuedEpoch);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_general_status_dto(
+    GeneralStatusDto apiObj,
+    wire_cst_general_status_dto wireObj,
+  ) {
+    wireObj.state = cst_encode_String(apiObj.state);
+    wireObj.operability = cst_encode_String(apiObj.operability);
+    wireObj.mode = cst_encode_opt_String(apiObj.mode);
+    wireObj.vcp = cst_encode_u_16(apiObj.vcp);
+    wireObj.availability = cst_encode_String(apiObj.availability);
+    wireObj.summary = cst_encode_String(apiObj.summary);
+    wireObj.issued_epoch = cst_encode_i_64(apiObj.issuedEpoch);
+    wireObj.headline = cst_encode_opt_String(apiObj.headline);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_geo_point(
+    GeoPoint apiObj,
+    wire_cst_geo_point wireObj,
+  ) {
+    wireObj.lat_deg = cst_encode_f_64(apiObj.latDeg);
+    wireObj.lon_deg = cst_encode_f_64(apiObj.lonDeg);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_legend(Legend apiObj, wire_cst_legend wireObj) {
+    wireObj.units = cst_encode_String(apiObj.units);
+    wireObj.first_level = cst_encode_u_8(apiObj.firstLevel);
+    wireObj.last_level = cst_encode_u_8(apiObj.lastLevel);
+    wireObj.ticks = cst_encode_list_legend_tick(apiObj.ticks);
+    wireObj.categories = cst_encode_list_legend_category(apiObj.categories);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_legend_category(
+    LegendCategory apiObj,
+    wire_cst_legend_category wireObj,
+  ) {
+    wireObj.level = cst_encode_u_8(apiObj.level);
+    wireObj.short_ = cst_encode_String(apiObj.short);
+    wireObj.long_ = cst_encode_String(apiObj.long);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_legend_tick(
+    LegendTick apiObj,
+    wire_cst_legend_tick wireObj,
+  ) {
+    wireObj.level = cst_encode_u_8(apiObj.level);
+    wireObj.label = cst_encode_String(apiObj.label);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_level_2_volume_key(
+    Level2VolumeKey apiObj,
+    wire_cst_level_2_volume_key wireObj,
+  ) {
+    wireObj.key = cst_encode_String(apiObj.key);
+    wireObj.url = cst_encode_String(apiObj.url);
+    wireObj.scan_epoch = cst_encode_i_64(apiObj.scanEpoch);
+    wireObj.size_bytes = cst_encode_u_64(apiObj.sizeBytes);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_line_grid(
+    LineGrid apiObj,
+    wire_cst_line_grid wireObj,
+  ) {
+    wireObj.cells = cst_encode_list_prim_u_32_strict(apiObj.cells);
+    wireObj.starts = cst_encode_list_prim_u_32_strict(apiObj.starts);
+    wireObj.coords = cst_encode_list_prim_f_32_strict(apiObj.coords);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_live_frame_info(
+    LiveFrameInfo apiObj,
+    wire_cst_live_frame_info wireObj,
+  ) {
+    wireObj.path = cst_encode_String(apiObj.path);
+    wireObj.scan_time_epoch = cst_encode_i_64(apiObj.scanTimeEpoch);
+    wireObj.seq = cst_encode_u_16(apiObj.seq);
+    wireObj.cut = cst_encode_frame_cut(apiObj.cut);
+    wireObj.sails_index = cst_encode_u_8(apiObj.sailsIndex);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_live_source_spec(
+    LiveSourceSpec apiObj,
+    wire_cst_live_source_spec wireObj,
+  ) {
+    wireObj.site = cst_encode_String(apiObj.site);
+    wireObj.product_label = cst_encode_String(apiObj.productLabel);
+    wireObj.remote_dir = cst_encode_String(apiObj.remoteDir);
+    wireObj.cache_prefix = cst_encode_String(apiObj.cachePrefix);
+    wireObj.product_code = cst_encode_opt_box_autoadd_i_16(apiObj.productCode);
+    wireObj.hd = cst_encode_bool(apiObj.hd);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_live_update(
+    LiveUpdate apiObj,
+    wire_cst_live_update wireObj,
+  ) {
+    wireObj.site = cst_encode_String(apiObj.site);
+    wireObj.product = cst_encode_String(apiObj.product);
+    wireObj.frames = cst_encode_list_live_frame_info(apiObj.frames);
+    wireObj.new_frames = cst_encode_u_32(apiObj.newFrames);
+    wireObj.listed_at_epoch = cst_encode_opt_box_autoadd_i_64(
+      apiObj.listedAtEpoch,
+    );
+    wireObj.next_check_epoch = cst_encode_i_64(apiObj.nextCheckEpoch);
+    wireObj.offline = cst_encode_bool(apiObj.offline);
+    wireObj.error = cst_encode_opt_String(apiObj.error);
+    wireObj.error_kind = cst_encode_opt_box_autoadd_live_error_kind(
+      apiObj.errorKind,
+    );
+    wireObj.transport = cst_encode_String(apiObj.transport);
+    wireObj.transport_fallback = cst_encode_bool(apiObj.transportFallback);
+    wireObj.no_frames = cst_encode_bool(apiObj.noFrames);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_outage_dto(
+    OutageDto apiObj,
+    wire_cst_outage_dto wireObj,
+  ) {
+    wireObj.site = cst_encode_String(apiObj.site);
+    wireObj.mtime_epoch = cst_encode_i_64(apiObj.mtimeEpoch);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_perf_arg(
+    PerfArg apiObj,
+    wire_cst_perf_arg wireObj,
+  ) {
+    wireObj.key = cst_encode_String(apiObj.key);
+    wireObj.value = cst_encode_String(apiObj.value);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_perf_event(
+    PerfEvent apiObj,
+    wire_cst_perf_event wireObj,
+  ) {
+    wireObj.kind = cst_encode_String(apiObj.kind);
+    wireObj.cat = cst_encode_String(apiObj.cat);
+    wireObj.name = cst_encode_String(apiObj.name);
+    wireObj.ts_us = cst_encode_i_64(apiObj.tsUs);
+    wireObj.dur_us = cst_encode_i_64(apiObj.durUs);
+    wireObj.value = cst_encode_f_64(apiObj.value);
+    wireObj.tid = cst_encode_u_64(apiObj.tid);
+    wireObj.args = cst_encode_list_perf_arg(apiObj.args);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_perf_thread(
+    PerfThread apiObj,
+    wire_cst_perf_thread wireObj,
+  ) {
+    wireObj.tid = cst_encode_u_64(apiObj.tid);
+    wireObj.name = cst_encode_String(apiObj.name);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_product_choice_info(
+    ProductChoiceInfo apiObj,
+    wire_cst_product_choice_info wireObj,
+  ) {
+    wireObj.family = cst_encode_family(apiObj.family);
+    wireObj.tilts = cst_encode_list_tilt_info(apiObj.tilts);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_product_ref(
+    ProductRef apiObj,
+    wire_cst_product_ref wireObj,
+  ) {
+    wireObj.site = cst_encode_String(apiObj.site);
+    wireObj.family = cst_encode_family(apiObj.family);
+    wireObj.tilt_id = cst_encode_String(apiObj.tiltId);
+    wireObj.tdwr = cst_encode_bool(apiObj.tdwr);
+    wireObj.hd = cst_encode_bool(apiObj.hd);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_radar_directory(
+    RadarDirectory apiObj,
+    wire_cst_radar_directory wireObj,
+  ) {
+    wireObj.frames = cst_encode_list_live_frame_info(apiObj.frames);
+    wireObj.skipped = cst_encode_u_32(apiObj.skipped);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_radar_frame(
+    RadarFrame apiObj,
+    wire_cst_radar_frame wireObj,
+  ) {
+    wireObj.site_id = cst_encode_String(apiObj.siteId);
+    wireObj.site_lat = cst_encode_f_64(apiObj.siteLat);
+    wireObj.site_lon = cst_encode_f_64(apiObj.siteLon);
+    cst_api_fill_to_wire_frame_info(apiObj.info, wireObj.info);
+    wireObj.grid = cst_encode_bool(apiObj.grid);
+    wireObj.texture_width = cst_encode_u_32(apiObj.textureWidth);
+    wireObj.texture_height = cst_encode_u_32(apiObj.textureHeight);
+    wireObj.num_radials = cst_encode_u_32(apiObj.numRadials);
+    wireObj.num_bins = cst_encode_u_32(apiObj.numBins);
+    wireObj.first_bin_km = cst_encode_f_32(apiObj.firstBinKm);
+    wireObj.bin_size_km = cst_encode_f_32(apiObj.binSizeKm);
+    wireObj.cols = cst_encode_u_32(apiObj.cols);
+    wireObj.rows = cst_encode_u_32(apiObj.rows);
+    wireObj.cell_km = cst_encode_f_32(apiObj.cellKm);
+    wireObj.max_range_km = cst_encode_f_32(apiObj.maxRangeKm);
+    wireObj.radial_bytes = cst_encode_list_prim_u_8_strict(apiObj.radialBytes);
+    wireObj.palette_rgba = cst_encode_list_prim_u_8_strict(apiObj.paletteRgba);
+    wireObj.smoothable = cst_encode_bool(apiObj.smoothable);
+    wireObj.code_palette_rgba = cst_encode_list_prim_u_8_strict(
+      apiObj.codePaletteRgba,
+    );
+  }
+
+  @protected
+  void cst_api_fill_to_wire_radar_site_info(
+    RadarSiteInfo apiObj,
+    wire_cst_radar_site_info wireObj,
+  ) {
+    wireObj.icao = cst_encode_String(apiObj.icao);
+    wireObj.network = cst_encode_site_network(apiObj.network);
+    wireObj.name = cst_encode_String(apiObj.name);
+    wireObj.state = cst_encode_String(apiObj.state);
+    wireObj.lat_deg = cst_encode_f_64(apiObj.latDeg);
+    wireObj.lon_deg = cst_encode_f_64(apiObj.lonDeg);
+    wireObj.elevation_ft = cst_encode_f_64(apiObj.elevationFt);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_record_f_64_f_64(
+    (double, double) apiObj,
+    wire_cst_record_f_64_f_64 wireObj,
+  ) {
+    wireObj.field0 = cst_encode_f_64(apiObj.$1);
+    wireObj.field1 = cst_encode_f_64(apiObj.$2);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_replay_info(
+    ReplayInfo apiObj,
+    wire_cst_replay_info wireObj,
+  ) {
+    wireObj.slug = cst_encode_String(apiObj.slug);
+    wireObj.title = cst_encode_String(apiObj.title);
+    wireObj.sites = cst_encode_list_String(apiObj.sites);
+    wireObj.focus_epoch = cst_encode_i_64(apiObj.focusEpoch);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_replay_mode(
+    ReplayMode apiObj,
+    wire_cst_replay_mode wireObj,
+  ) {
+    wireObj.event = cst_encode_opt_box_autoadd_replay_info(apiObj.event);
+    wireObj.clock = cst_encode_opt_box_autoadd_sim_clock_info(apiObj.clock);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_ring_slot_dto(
+    RingSlotDto apiObj,
+    wire_cst_ring_slot_dto wireObj,
+  ) {
+    wireObj.seq = cst_encode_u_16(apiObj.seq);
+    wireObj.mtime_epoch = cst_encode_i_64(apiObj.mtimeEpoch);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_sim_clock_info(
+    SimClockInfo apiObj,
+    wire_cst_sim_clock_info wireObj,
+  ) {
+    wireObj.anchor_ms = cst_encode_i_64(apiObj.anchorMs);
+    wireObj.real_anchor_ms = cst_encode_i_64(apiObj.realAnchorMs);
+    wireObj.speed = cst_encode_f_64(apiObj.speed);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_site_match_info(
+    SiteMatchInfo apiObj,
+    wire_cst_site_match_info wireObj,
+  ) {
+    wireObj.index = cst_encode_u_32(apiObj.index);
+    wireObj.reason = cst_encode_site_match_reason(apiObj.reason);
+    wireObj.detail = cst_encode_String(apiObj.detail);
+    wireObj.distance_km = cst_encode_opt_box_autoadd_f_64(apiObj.distanceKm);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_site_status_dto(
+    SiteStatusDto apiObj,
+    wire_cst_site_status_dto wireObj,
+  ) {
+    wireObj.site = cst_encode_String(apiObj.site);
+    wireObj.ftm = cst_encode_opt_box_autoadd_free_text_dto(apiObj.ftm);
+    wireObj.gsm = cst_encode_opt_box_autoadd_general_status_dto(apiObj.gsm);
+    wireObj.headline = cst_encode_opt_String(apiObj.headline);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_status_dirs(
+    StatusDirs apiObj,
+    wire_cst_status_dirs wireObj,
+  ) {
+    wireObj.ftm_dir = cst_encode_String(apiObj.ftmDir);
+    wireObj.gsm_dir = cst_encode_String(apiObj.gsmDir);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_storm_cell_dto(
+    StormCellDto apiObj,
+    wire_cst_storm_cell_dto wireObj,
+  ) {
+    wireObj.id = cst_encode_String(apiObj.id);
+    wireObj.x_km = cst_encode_f_32(apiObj.xKm);
+    wireObj.y_km = cst_encode_f_32(apiObj.yKm);
+    wireObj.azimuth_deg = cst_encode_f_32(apiObj.azimuthDeg);
+    wireObj.range_nmi = cst_encode_f_32(apiObj.rangeNmi);
+    wireObj.past = cst_encode_list_prim_f_32_strict(apiObj.past);
+    wireObj.forecast = cst_encode_list_prim_f_32_strict(apiObj.forecast);
+    wireObj.movement_from_deg = cst_encode_opt_box_autoadd_f_32(
+      apiObj.movementFromDeg,
+    );
+    wireObj.movement_kts = cst_encode_opt_box_autoadd_f_32(apiObj.movementKts);
+    wireObj.poh = cst_encode_opt_box_autoadd_u_8(apiObj.poh);
+    wireObj.posh = cst_encode_opt_box_autoadd_u_8(apiObj.posh);
+    wireObj.max_hail_in = cst_encode_opt_box_autoadd_u_8(apiObj.maxHailIn);
+    wireObj.hail_level = cst_encode_String(apiObj.hailLevel);
+    wireObj.severity = cst_encode_String(apiObj.severity);
+    wireObj.mesos = cst_encode_list_storm_meso_dto(apiObj.mesos);
+    wireObj.tvs = cst_encode_list_storm_tvs_dto(apiObj.tvs);
+    wireObj.tables = cst_encode_list_storm_table_dto(apiObj.tables);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_storm_meso_dto(
+    StormMesoDto apiObj,
+    wire_cst_storm_meso_dto wireObj,
+  ) {
+    wireObj.x_km = cst_encode_f_32(apiObj.xKm);
+    wireObj.y_km = cst_encode_f_32(apiObj.yKm);
+    wireObj.radius_km = cst_encode_f_32(apiObj.radiusKm);
+    wireObj.rank = cst_encode_opt_box_autoadd_u_8(apiObj.rank);
+    wireObj.strong = cst_encode_bool(apiObj.strong);
+    wireObj.circ_id = cst_encode_opt_box_autoadd_u_16(apiObj.circId);
+    wireObj.storm_id = cst_encode_opt_String(apiObj.stormId);
+    wireObj.past = cst_encode_list_prim_f_32_strict(apiObj.past);
+    wireObj.forecast = cst_encode_list_prim_f_32_strict(apiObj.forecast);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_storm_scene_dto(
+    StormSceneDto apiObj,
+    wire_cst_storm_scene_dto wireObj,
+  ) {
+    wireObj.volume_epoch = cst_encode_opt_box_autoadd_i_64(apiObj.volumeEpoch);
+    wireObj.cells = cst_encode_list_storm_cell_dto(apiObj.cells);
+    wireObj.mesos = cst_encode_list_storm_meso_dto(apiObj.mesos);
+    wireObj.tvs = cst_encode_list_storm_tvs_dto(apiObj.tvs);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_storm_table_dto(
+    StormTableDto apiObj,
+    wire_cst_storm_table_dto wireObj,
+  ) {
+    wireObj.title = cst_encode_String(apiObj.title);
+    wireObj.header = cst_encode_list_String(apiObj.header);
+    wireObj.rows = cst_encode_list_String(apiObj.rows);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_storm_tvs_dto(
+    StormTvsDto apiObj,
+    wire_cst_storm_tvs_dto wireObj,
+  ) {
+    wireObj.x_km = cst_encode_f_32(apiObj.xKm);
+    wireObj.y_km = cst_encode_f_32(apiObj.yKm);
+    wireObj.elevated = cst_encode_bool(apiObj.elevated);
+    wireObj.storm_id = cst_encode_opt_String(apiObj.stormId);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_tilt_info(
+    TiltInfo apiObj,
+    wire_cst_tilt_info wireObj,
+  ) {
+    wireObj.id = cst_encode_String(apiObj.id);
+    wireObj.nominal_deg = cst_encode_opt_box_autoadd_f_32(apiObj.nominalDeg);
+    wireObj.label = cst_encode_opt_String(apiObj.label);
+    wireObj.hd_available = cst_encode_bool(apiObj.hdAvailable);
+    wireObj.update = cst_encode_update_period(apiObj.update);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_update_status(
+    UpdateStatus apiObj,
+    wire_cst_update_status wireObj,
+  ) {
+    wireObj.state = cst_encode_update_state(apiObj.state);
+    wireObj.current = cst_encode_String(apiObj.current);
+    wireObj.version = cst_encode_String(apiObj.version);
+    wireObj.percent = cst_encode_u_8(apiObj.percent);
+    wireObj.notes = cst_encode_String(apiObj.notes);
+    wireObj.url = cst_encode_String(apiObj.url);
+    wireObj.message = cst_encode_String(apiObj.message);
+    wireObj.checked_at_epoch = cst_encode_opt_box_autoadd_i_64(
+      apiObj.checkedAtEpoch,
+    );
+  }
+
+  @protected
+  void cst_api_fill_to_wire_volume_grid_dto(
+    VolumeGridDto apiObj,
+    wire_cst_volume_grid_dto wireObj,
+  ) {
+    wireObj.site = cst_encode_String(apiObj.site);
+    wireObj.scan_epoch = cst_encode_i_64(apiObj.scanEpoch);
+    wireObj.vcp = cst_encode_opt_box_autoadd_u_16(apiObj.vcp);
+    wireObj.side = cst_encode_u_32(apiObj.side);
+    wireObj.levels = cst_encode_u_32(apiObj.levels);
+    wireObj.cell_km = cst_encode_f_32(apiObj.cellKm);
+    wireObj.level_km = cst_encode_f_32(apiObj.levelKm);
+    wireObj.atlas_cols = cst_encode_u_32(apiObj.atlasCols);
+    wireObj.atlas_rows = cst_encode_u_32(apiObj.atlasRows);
+    wireObj.atlas_width = cst_encode_u_32(apiObj.atlasWidth);
+    wireObj.atlas_height = cst_encode_u_32(apiObj.atlasHeight);
+    wireObj.atlas_rgba = cst_encode_list_prim_u_8_strict(apiObj.atlasRgba);
+    wireObj.palette_rgba = cst_encode_list_prim_u_8_strict(apiObj.paletteRgba);
+    wireObj.tilts_deg = cst_encode_list_prim_f_32_strict(apiObj.tiltsDeg);
+    wireObj.echo_levels = cst_encode_u_32(apiObj.echoLevels);
+    wireObj.max_dbz = cst_encode_opt_box_autoadd_f_32(apiObj.maxDbz);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_warning_detail(
+    WarningDetail apiObj,
+    wire_cst_warning_detail wireObj,
+  ) {
+    wireObj.key = cst_encode_String(apiObj.key);
+    wireObj.phenomenon = cst_encode_String(apiObj.phenomenon);
+    wireObj.event = cst_encode_String(apiObj.event);
+    wireObj.office = cst_encode_String(apiObj.office);
+    wireObj.sender_name = cst_encode_opt_String(apiObj.senderName);
+    wireObj.headline = cst_encode_opt_String(apiObj.headline);
+    wireObj.description = cst_encode_String(apiObj.description);
+    wireObj.instruction = cst_encode_opt_String(apiObj.instruction);
+    wireObj.vtec = cst_encode_String(apiObj.vtec);
+    wireObj.action = cst_encode_String(apiObj.action);
+    wireObj.motion = cst_encode_opt_String(apiObj.motion);
+    wireObj.tags = cst_encode_list_String(apiObj.tags);
+    wireObj.issued_epoch = cst_encode_i_64(apiObj.issuedEpoch);
+    wireObj.sent_epoch = cst_encode_i_64(apiObj.sentEpoch);
+    wireObj.expires_epoch = cst_encode_i_64(apiObj.expiresEpoch);
+    wireObj.source = cst_encode_String(apiObj.source);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_warning_shape(
+    WarningShape apiObj,
+    wire_cst_warning_shape wireObj,
+  ) {
+    wireObj.key = cst_encode_String(apiObj.key);
+    wireObj.phenomenon = cst_encode_String(apiObj.phenomenon);
+    wireObj.event = cst_encode_String(apiObj.event);
+    wireObj.short_name = cst_encode_String(apiObj.shortName);
+    wireObj.severity = cst_encode_u_8(apiObj.severity);
+    wireObj.color = cst_encode_u_32(apiObj.color);
+    wireObj.width_px = cst_encode_f_32(apiObj.widthPx);
+    wireObj.fill_alpha = cst_encode_f_32(apiObj.fillAlpha);
+    wireObj.ring_km = cst_encode_list_prim_f_32_strict(apiObj.ringKm);
+    wireObj.headline = cst_encode_opt_String(apiObj.headline);
+    wireObj.expires_epoch = cst_encode_i_64(apiObj.expiresEpoch);
+    wireObj.source = cst_encode_String(apiObj.source);
+  }
+
+  @protected
+  void cst_api_fill_to_wire_web_frame_meta(
+    WebFrameMeta apiObj,
+    wire_cst_web_frame_meta wireObj,
+  ) {
+    wireObj.path = cst_encode_String(apiObj.path);
+    wireObj.scan_time_epoch = cst_encode_i_64(apiObj.scanTimeEpoch);
+    wireObj.mtime_epoch = cst_encode_i_64(apiObj.mtimeEpoch);
+    wireObj.seq = cst_encode_u_16(apiObj.seq);
+    wireObj.size_bytes = cst_encode_u_32(apiObj.sizeBytes);
+    wireObj.vcp = cst_encode_i_16(apiObj.vcp);
+    wireObj.volume_scan_number = cst_encode_u_16(apiObj.volumeScanNumber);
+    wireObj.elevation_number = cst_encode_u_16(apiObj.elevationNumber);
+    wireObj.elevation_deg = cst_encode_opt_box_autoadd_f_32(
+      apiObj.elevationDeg,
+    );
+  }
+
+  @protected
+  int
+  cst_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHdRing(
+    HdRing raw,
+  );
+
+  @protected
+  int
+  cst_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLiveWatch(
+    LiveWatch raw,
+  );
+
+  @protected
+  int
+  cst_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerShapefileSource(
+    ShapefileSource raw,
+  );
+
+  @protected
+  int
+  cst_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerVolumeGridHandle(
+    VolumeGridHandle raw,
+  );
+
+  @protected
+  int
+  cst_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+    WarningSet raw,
+  );
+
+  @protected
+  int
+  cst_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHdRing(
+    HdRing raw,
+  );
+
+  @protected
+  int
+  cst_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+    WarningSet raw,
+  );
+
+  @protected
+  int
+  cst_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHdRing(
+    HdRing raw,
+  );
+
+  @protected
+  int
+  cst_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLiveWatch(
+    LiveWatch raw,
+  );
+
+  @protected
+  int
+  cst_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerShapefileSource(
+    ShapefileSource raw,
+  );
+
+  @protected
+  int
+  cst_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerVolumeGridHandle(
+    VolumeGridHandle raw,
+  );
+
+  @protected
+  int
+  cst_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+    WarningSet raw,
+  );
+
+  @protected
+  int
+  cst_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHdRing(
+    HdRing raw,
+  );
+
+  @protected
+  int
+  cst_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLiveWatch(
+    LiveWatch raw,
+  );
+
+  @protected
+  int
+  cst_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerShapefileSource(
+    ShapefileSource raw,
+  );
+
+  @protected
+  int
+  cst_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerVolumeGridHandle(
+    VolumeGridHandle raw,
+  );
+
+  @protected
+  int
+  cst_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+    WarningSet raw,
+  );
+
+  @protected
+  bool cst_encode_bool(bool raw);
+
+  @protected
+  int cst_encode_corner(Corner raw);
+
+  @protected
+  double cst_encode_f_32(double raw);
+
+  @protected
+  double cst_encode_f_64(double raw);
+
+  @protected
+  int cst_encode_family(Family raw);
+
+  @protected
+  int cst_encode_frame_cut(FrameCut raw);
+
+  @protected
+  int cst_encode_i_16(int raw);
+
+  @protected
+  int cst_encode_i_32(int raw);
+
+  @protected
+  int cst_encode_live_error_kind(LiveErrorKind raw);
+
+  @protected
+  int cst_encode_scale_kind(ScaleKind raw);
+
+  @protected
+  int cst_encode_site_match_reason(SiteMatchReason raw);
+
+  @protected
+  int cst_encode_site_network(SiteNetwork raw);
+
+  @protected
+  int cst_encode_time_display(TimeDisplay raw);
+
+  @protected
+  int cst_encode_u_16(int raw);
+
+  @protected
+  int cst_encode_u_32(int raw);
+
+  @protected
+  int cst_encode_u_8(int raw);
+
+  @protected
+  void cst_encode_unit(void raw);
+
+  @protected
+  int cst_encode_update_period(UpdatePeriod raw);
+
+  @protected
+  int cst_encode_update_state(UpdateState raw);
+
+  @protected
+  int cst_encode_velocity_units(VelocityUnits raw);
+
+  @protected
   void sse_encode_AnyhowException(
     AnyhowException self,
     SseSerializer serializer,
@@ -1331,13 +2964,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void sse_encode_StreamSink_live_update_Sse(
+  void sse_encode_StreamSink_live_update_Dco(
     RustStreamSink<LiveUpdate> self,
     SseSerializer serializer,
   );
 
   @protected
-  void sse_encode_StreamSink_update_status_Sse(
+  void sse_encode_StreamSink_update_status_Dco(
     RustStreamSink<UpdateStatus> self,
     SseSerializer serializer,
   );
@@ -1966,6 +3599,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
 // Section: wire_class
 
+// ignore_for_file: camel_case_types, non_constant_identifier_names, avoid_positional_boolean_parameters, annotate_overrides, constant_identifier_names
+// AUTO GENERATED FILE, DO NOT EDIT.
+//
+// Generated by `package:ffigen`.
+// ignore_for_file: type=lint, unused_import, unused_element, deprecated_member_use_from_same_package
+
+/// generated by flutter_rust_bridge
 class RustLibWire implements BaseWire {
   factory RustLibWire.fromExternalLibrary(ExternalLibrary lib) =>
       RustLibWire(lib.ffiDynamicLibrary);
@@ -1978,22 +3618,700 @@ class RustLibWire implements BaseWire {
   RustLibWire(ffi.DynamicLibrary dynamicLibrary)
     : _lookup = dynamicLibrary.lookup;
 
-  void
-  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHdRing(
-    ffi.Pointer<ffi.Void> ptr,
-  ) {
-    return _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHdRing(
-      ptr,
-    );
+  /// The symbols are looked up with [lookup].
+  RustLibWire.fromLookup(
+    ffi.Pointer<T> Function<T extends ffi.NativeType>(String symbolName) lookup,
+  ) : _lookup = lookup;
+
+  ffi.Pointer<wire_cst_annotation_config>
+  cst_new_box_autoadd_annotation_config() {
+    return _cst_new_box_autoadd_annotation_config();
   }
 
-  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHdRingPtr =
-      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
-        'frbgen_darxen_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHdRing',
+  late final _cst_new_box_autoadd_annotation_configPtr =
+      _lookup<
+        ffi.NativeFunction<ffi.Pointer<wire_cst_annotation_config> Function()>
+      >('frbgen_darxen_cst_new_box_autoadd_annotation_config');
+  late final _cst_new_box_autoadd_annotation_config =
+      _cst_new_box_autoadd_annotation_configPtr
+          .asFunction<ffi.Pointer<wire_cst_annotation_config> Function()>();
+
+  ffi.Pointer<ffi.Float> cst_new_box_autoadd_f_32(double value) {
+    return _cst_new_box_autoadd_f_32(value);
+  }
+
+  late final _cst_new_box_autoadd_f_32Ptr =
+      _lookup<ffi.NativeFunction<ffi.Pointer<ffi.Float> Function(ffi.Float)>>(
+        'frbgen_darxen_cst_new_box_autoadd_f_32',
       );
-  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHdRing =
-      _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHdRingPtr
-          .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
+  late final _cst_new_box_autoadd_f_32 = _cst_new_box_autoadd_f_32Ptr
+      .asFunction<ffi.Pointer<ffi.Float> Function(double)>();
+
+  ffi.Pointer<ffi.Double> cst_new_box_autoadd_f_64(double value) {
+    return _cst_new_box_autoadd_f_64(value);
+  }
+
+  late final _cst_new_box_autoadd_f_64Ptr =
+      _lookup<ffi.NativeFunction<ffi.Pointer<ffi.Double> Function(ffi.Double)>>(
+        'frbgen_darxen_cst_new_box_autoadd_f_64',
+      );
+  late final _cst_new_box_autoadd_f_64 = _cst_new_box_autoadd_f_64Ptr
+      .asFunction<ffi.Pointer<ffi.Double> Function(double)>();
+
+  ffi.Pointer<wire_cst_frame_info> cst_new_box_autoadd_frame_info() {
+    return _cst_new_box_autoadd_frame_info();
+  }
+
+  late final _cst_new_box_autoadd_frame_infoPtr =
+      _lookup<ffi.NativeFunction<ffi.Pointer<wire_cst_frame_info> Function()>>(
+        'frbgen_darxen_cst_new_box_autoadd_frame_info',
+      );
+  late final _cst_new_box_autoadd_frame_info =
+      _cst_new_box_autoadd_frame_infoPtr
+          .asFunction<ffi.Pointer<wire_cst_frame_info> Function()>();
+
+  ffi.Pointer<wire_cst_free_text_dto> cst_new_box_autoadd_free_text_dto() {
+    return _cst_new_box_autoadd_free_text_dto();
+  }
+
+  late final _cst_new_box_autoadd_free_text_dtoPtr =
+      _lookup<
+        ffi.NativeFunction<ffi.Pointer<wire_cst_free_text_dto> Function()>
+      >('frbgen_darxen_cst_new_box_autoadd_free_text_dto');
+  late final _cst_new_box_autoadd_free_text_dto =
+      _cst_new_box_autoadd_free_text_dtoPtr
+          .asFunction<ffi.Pointer<wire_cst_free_text_dto> Function()>();
+
+  ffi.Pointer<wire_cst_general_status_dto>
+  cst_new_box_autoadd_general_status_dto() {
+    return _cst_new_box_autoadd_general_status_dto();
+  }
+
+  late final _cst_new_box_autoadd_general_status_dtoPtr =
+      _lookup<
+        ffi.NativeFunction<ffi.Pointer<wire_cst_general_status_dto> Function()>
+      >('frbgen_darxen_cst_new_box_autoadd_general_status_dto');
+  late final _cst_new_box_autoadd_general_status_dto =
+      _cst_new_box_autoadd_general_status_dtoPtr
+          .asFunction<ffi.Pointer<wire_cst_general_status_dto> Function()>();
+
+  ffi.Pointer<wire_cst_geo_point> cst_new_box_autoadd_geo_point() {
+    return _cst_new_box_autoadd_geo_point();
+  }
+
+  late final _cst_new_box_autoadd_geo_pointPtr =
+      _lookup<ffi.NativeFunction<ffi.Pointer<wire_cst_geo_point> Function()>>(
+        'frbgen_darxen_cst_new_box_autoadd_geo_point',
+      );
+  late final _cst_new_box_autoadd_geo_point = _cst_new_box_autoadd_geo_pointPtr
+      .asFunction<ffi.Pointer<wire_cst_geo_point> Function()>();
+
+  ffi.Pointer<ffi.Int16> cst_new_box_autoadd_i_16(int value) {
+    return _cst_new_box_autoadd_i_16(value);
+  }
+
+  late final _cst_new_box_autoadd_i_16Ptr =
+      _lookup<ffi.NativeFunction<ffi.Pointer<ffi.Int16> Function(ffi.Int16)>>(
+        'frbgen_darxen_cst_new_box_autoadd_i_16',
+      );
+  late final _cst_new_box_autoadd_i_16 = _cst_new_box_autoadd_i_16Ptr
+      .asFunction<ffi.Pointer<ffi.Int16> Function(int)>();
+
+  ffi.Pointer<ffi.Int32> cst_new_box_autoadd_i_32(int value) {
+    return _cst_new_box_autoadd_i_32(value);
+  }
+
+  late final _cst_new_box_autoadd_i_32Ptr =
+      _lookup<ffi.NativeFunction<ffi.Pointer<ffi.Int32> Function(ffi.Int32)>>(
+        'frbgen_darxen_cst_new_box_autoadd_i_32',
+      );
+  late final _cst_new_box_autoadd_i_32 = _cst_new_box_autoadd_i_32Ptr
+      .asFunction<ffi.Pointer<ffi.Int32> Function(int)>();
+
+  ffi.Pointer<ffi.Int64> cst_new_box_autoadd_i_64(int value) {
+    return _cst_new_box_autoadd_i_64(value);
+  }
+
+  late final _cst_new_box_autoadd_i_64Ptr =
+      _lookup<ffi.NativeFunction<ffi.Pointer<ffi.Int64> Function(ffi.Int64)>>(
+        'frbgen_darxen_cst_new_box_autoadd_i_64',
+      );
+  late final _cst_new_box_autoadd_i_64 = _cst_new_box_autoadd_i_64Ptr
+      .asFunction<ffi.Pointer<ffi.Int64> Function(int)>();
+
+  ffi.Pointer<wire_cst_legend> cst_new_box_autoadd_legend() {
+    return _cst_new_box_autoadd_legend();
+  }
+
+  late final _cst_new_box_autoadd_legendPtr =
+      _lookup<ffi.NativeFunction<ffi.Pointer<wire_cst_legend> Function()>>(
+        'frbgen_darxen_cst_new_box_autoadd_legend',
+      );
+  late final _cst_new_box_autoadd_legend = _cst_new_box_autoadd_legendPtr
+      .asFunction<ffi.Pointer<wire_cst_legend> Function()>();
+
+  ffi.Pointer<wire_cst_level_2_volume_key>
+  cst_new_box_autoadd_level_2_volume_key() {
+    return _cst_new_box_autoadd_level_2_volume_key();
+  }
+
+  late final _cst_new_box_autoadd_level_2_volume_keyPtr =
+      _lookup<
+        ffi.NativeFunction<ffi.Pointer<wire_cst_level_2_volume_key> Function()>
+      >('frbgen_darxen_cst_new_box_autoadd_level_2_volume_key');
+  late final _cst_new_box_autoadd_level_2_volume_key =
+      _cst_new_box_autoadd_level_2_volume_keyPtr
+          .asFunction<ffi.Pointer<wire_cst_level_2_volume_key> Function()>();
+
+  ffi.Pointer<ffi.Int32> cst_new_box_autoadd_live_error_kind(int value) {
+    return _cst_new_box_autoadd_live_error_kind(value);
+  }
+
+  late final _cst_new_box_autoadd_live_error_kindPtr =
+      _lookup<ffi.NativeFunction<ffi.Pointer<ffi.Int32> Function(ffi.Int32)>>(
+        'frbgen_darxen_cst_new_box_autoadd_live_error_kind',
+      );
+  late final _cst_new_box_autoadd_live_error_kind =
+      _cst_new_box_autoadd_live_error_kindPtr
+          .asFunction<ffi.Pointer<ffi.Int32> Function(int)>();
+
+  ffi.Pointer<wire_cst_product_ref> cst_new_box_autoadd_product_ref() {
+    return _cst_new_box_autoadd_product_ref();
+  }
+
+  late final _cst_new_box_autoadd_product_refPtr =
+      _lookup<ffi.NativeFunction<ffi.Pointer<wire_cst_product_ref> Function()>>(
+        'frbgen_darxen_cst_new_box_autoadd_product_ref',
+      );
+  late final _cst_new_box_autoadd_product_ref =
+      _cst_new_box_autoadd_product_refPtr
+          .asFunction<ffi.Pointer<wire_cst_product_ref> Function()>();
+
+  ffi.Pointer<wire_cst_replay_info> cst_new_box_autoadd_replay_info() {
+    return _cst_new_box_autoadd_replay_info();
+  }
+
+  late final _cst_new_box_autoadd_replay_infoPtr =
+      _lookup<ffi.NativeFunction<ffi.Pointer<wire_cst_replay_info> Function()>>(
+        'frbgen_darxen_cst_new_box_autoadd_replay_info',
+      );
+  late final _cst_new_box_autoadd_replay_info =
+      _cst_new_box_autoadd_replay_infoPtr
+          .asFunction<ffi.Pointer<wire_cst_replay_info> Function()>();
+
+  ffi.Pointer<wire_cst_ring_slot_dto> cst_new_box_autoadd_ring_slot_dto() {
+    return _cst_new_box_autoadd_ring_slot_dto();
+  }
+
+  late final _cst_new_box_autoadd_ring_slot_dtoPtr =
+      _lookup<
+        ffi.NativeFunction<ffi.Pointer<wire_cst_ring_slot_dto> Function()>
+      >('frbgen_darxen_cst_new_box_autoadd_ring_slot_dto');
+  late final _cst_new_box_autoadd_ring_slot_dto =
+      _cst_new_box_autoadd_ring_slot_dtoPtr
+          .asFunction<ffi.Pointer<wire_cst_ring_slot_dto> Function()>();
+
+  ffi.Pointer<wire_cst_sim_clock_info> cst_new_box_autoadd_sim_clock_info() {
+    return _cst_new_box_autoadd_sim_clock_info();
+  }
+
+  late final _cst_new_box_autoadd_sim_clock_infoPtr =
+      _lookup<
+        ffi.NativeFunction<ffi.Pointer<wire_cst_sim_clock_info> Function()>
+      >('frbgen_darxen_cst_new_box_autoadd_sim_clock_info');
+  late final _cst_new_box_autoadd_sim_clock_info =
+      _cst_new_box_autoadd_sim_clock_infoPtr
+          .asFunction<ffi.Pointer<wire_cst_sim_clock_info> Function()>();
+
+  ffi.Pointer<ffi.Uint16> cst_new_box_autoadd_u_16(int value) {
+    return _cst_new_box_autoadd_u_16(value);
+  }
+
+  late final _cst_new_box_autoadd_u_16Ptr =
+      _lookup<ffi.NativeFunction<ffi.Pointer<ffi.Uint16> Function(ffi.Uint16)>>(
+        'frbgen_darxen_cst_new_box_autoadd_u_16',
+      );
+  late final _cst_new_box_autoadd_u_16 = _cst_new_box_autoadd_u_16Ptr
+      .asFunction<ffi.Pointer<ffi.Uint16> Function(int)>();
+
+  ffi.Pointer<ffi.Uint32> cst_new_box_autoadd_u_32(int value) {
+    return _cst_new_box_autoadd_u_32(value);
+  }
+
+  late final _cst_new_box_autoadd_u_32Ptr =
+      _lookup<ffi.NativeFunction<ffi.Pointer<ffi.Uint32> Function(ffi.Uint32)>>(
+        'frbgen_darxen_cst_new_box_autoadd_u_32',
+      );
+  late final _cst_new_box_autoadd_u_32 = _cst_new_box_autoadd_u_32Ptr
+      .asFunction<ffi.Pointer<ffi.Uint32> Function(int)>();
+
+  ffi.Pointer<ffi.Uint8> cst_new_box_autoadd_u_8(int value) {
+    return _cst_new_box_autoadd_u_8(value);
+  }
+
+  late final _cst_new_box_autoadd_u_8Ptr =
+      _lookup<ffi.NativeFunction<ffi.Pointer<ffi.Uint8> Function(ffi.Uint8)>>(
+        'frbgen_darxen_cst_new_box_autoadd_u_8',
+      );
+  late final _cst_new_box_autoadd_u_8 = _cst_new_box_autoadd_u_8Ptr
+      .asFunction<ffi.Pointer<ffi.Uint8> Function(int)>();
+
+  ffi.Pointer<wire_cst_warning_detail> cst_new_box_autoadd_warning_detail() {
+    return _cst_new_box_autoadd_warning_detail();
+  }
+
+  late final _cst_new_box_autoadd_warning_detailPtr =
+      _lookup<
+        ffi.NativeFunction<ffi.Pointer<wire_cst_warning_detail> Function()>
+      >('frbgen_darxen_cst_new_box_autoadd_warning_detail');
+  late final _cst_new_box_autoadd_warning_detail =
+      _cst_new_box_autoadd_warning_detailPtr
+          .asFunction<ffi.Pointer<wire_cst_warning_detail> Function()>();
+
+  ffi.Pointer<wire_cst_list_String> cst_new_list_String(int len) {
+    return _cst_new_list_String(len);
+  }
+
+  late final _cst_new_list_StringPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<wire_cst_list_String> Function(ffi.Int32)
+        >
+      >('frbgen_darxen_cst_new_list_String');
+  late final _cst_new_list_String = _cst_new_list_StringPtr
+      .asFunction<ffi.Pointer<wire_cst_list_String> Function(int)>();
+
+  ffi.Pointer<wire_cst_list_annotation_block> cst_new_list_annotation_block(
+    int len,
+  ) {
+    return _cst_new_list_annotation_block(len);
+  }
+
+  late final _cst_new_list_annotation_blockPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<wire_cst_list_annotation_block> Function(ffi.Int32)
+        >
+      >('frbgen_darxen_cst_new_list_annotation_block');
+  late final _cst_new_list_annotation_block = _cst_new_list_annotation_blockPtr
+      .asFunction<ffi.Pointer<wire_cst_list_annotation_block> Function(int)>();
+
+  ffi.Pointer<wire_cst_list_city_match> cst_new_list_city_match(int len) {
+    return _cst_new_list_city_match(len);
+  }
+
+  late final _cst_new_list_city_matchPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<wire_cst_list_city_match> Function(ffi.Int32)
+        >
+      >('frbgen_darxen_cst_new_list_city_match');
+  late final _cst_new_list_city_match = _cst_new_list_city_matchPtr
+      .asFunction<ffi.Pointer<wire_cst_list_city_match> Function(int)>();
+
+  ffi.Pointer<wire_cst_list_family_info> cst_new_list_family_info(int len) {
+    return _cst_new_list_family_info(len);
+  }
+
+  late final _cst_new_list_family_infoPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<wire_cst_list_family_info> Function(ffi.Int32)
+        >
+      >('frbgen_darxen_cst_new_list_family_info');
+  late final _cst_new_list_family_info = _cst_new_list_family_infoPtr
+      .asFunction<ffi.Pointer<wire_cst_list_family_info> Function(int)>();
+
+  ffi.Pointer<wire_cst_list_legend_category> cst_new_list_legend_category(
+    int len,
+  ) {
+    return _cst_new_list_legend_category(len);
+  }
+
+  late final _cst_new_list_legend_categoryPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<wire_cst_list_legend_category> Function(ffi.Int32)
+        >
+      >('frbgen_darxen_cst_new_list_legend_category');
+  late final _cst_new_list_legend_category = _cst_new_list_legend_categoryPtr
+      .asFunction<ffi.Pointer<wire_cst_list_legend_category> Function(int)>();
+
+  ffi.Pointer<wire_cst_list_legend_tick> cst_new_list_legend_tick(int len) {
+    return _cst_new_list_legend_tick(len);
+  }
+
+  late final _cst_new_list_legend_tickPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<wire_cst_list_legend_tick> Function(ffi.Int32)
+        >
+      >('frbgen_darxen_cst_new_list_legend_tick');
+  late final _cst_new_list_legend_tick = _cst_new_list_legend_tickPtr
+      .asFunction<ffi.Pointer<wire_cst_list_legend_tick> Function(int)>();
+
+  ffi.Pointer<wire_cst_list_live_frame_info> cst_new_list_live_frame_info(
+    int len,
+  ) {
+    return _cst_new_list_live_frame_info(len);
+  }
+
+  late final _cst_new_list_live_frame_infoPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<wire_cst_list_live_frame_info> Function(ffi.Int32)
+        >
+      >('frbgen_darxen_cst_new_list_live_frame_info');
+  late final _cst_new_list_live_frame_info = _cst_new_list_live_frame_infoPtr
+      .asFunction<ffi.Pointer<wire_cst_list_live_frame_info> Function(int)>();
+
+  ffi.Pointer<wire_cst_list_outage_dto> cst_new_list_outage_dto(int len) {
+    return _cst_new_list_outage_dto(len);
+  }
+
+  late final _cst_new_list_outage_dtoPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<wire_cst_list_outage_dto> Function(ffi.Int32)
+        >
+      >('frbgen_darxen_cst_new_list_outage_dto');
+  late final _cst_new_list_outage_dto = _cst_new_list_outage_dtoPtr
+      .asFunction<ffi.Pointer<wire_cst_list_outage_dto> Function(int)>();
+
+  ffi.Pointer<wire_cst_list_perf_arg> cst_new_list_perf_arg(int len) {
+    return _cst_new_list_perf_arg(len);
+  }
+
+  late final _cst_new_list_perf_argPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<wire_cst_list_perf_arg> Function(ffi.Int32)
+        >
+      >('frbgen_darxen_cst_new_list_perf_arg');
+  late final _cst_new_list_perf_arg = _cst_new_list_perf_argPtr
+      .asFunction<ffi.Pointer<wire_cst_list_perf_arg> Function(int)>();
+
+  ffi.Pointer<wire_cst_list_perf_event> cst_new_list_perf_event(int len) {
+    return _cst_new_list_perf_event(len);
+  }
+
+  late final _cst_new_list_perf_eventPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<wire_cst_list_perf_event> Function(ffi.Int32)
+        >
+      >('frbgen_darxen_cst_new_list_perf_event');
+  late final _cst_new_list_perf_event = _cst_new_list_perf_eventPtr
+      .asFunction<ffi.Pointer<wire_cst_list_perf_event> Function(int)>();
+
+  ffi.Pointer<wire_cst_list_perf_thread> cst_new_list_perf_thread(int len) {
+    return _cst_new_list_perf_thread(len);
+  }
+
+  late final _cst_new_list_perf_threadPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<wire_cst_list_perf_thread> Function(ffi.Int32)
+        >
+      >('frbgen_darxen_cst_new_list_perf_thread');
+  late final _cst_new_list_perf_thread = _cst_new_list_perf_threadPtr
+      .asFunction<ffi.Pointer<wire_cst_list_perf_thread> Function(int)>();
+
+  ffi.Pointer<wire_cst_list_prim_f_32_strict> cst_new_list_prim_f_32_strict(
+    int len,
+  ) {
+    return _cst_new_list_prim_f_32_strict(len);
+  }
+
+  late final _cst_new_list_prim_f_32_strictPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<wire_cst_list_prim_f_32_strict> Function(ffi.Int32)
+        >
+      >('frbgen_darxen_cst_new_list_prim_f_32_strict');
+  late final _cst_new_list_prim_f_32_strict = _cst_new_list_prim_f_32_strictPtr
+      .asFunction<ffi.Pointer<wire_cst_list_prim_f_32_strict> Function(int)>();
+
+  ffi.Pointer<wire_cst_list_prim_f_64_strict> cst_new_list_prim_f_64_strict(
+    int len,
+  ) {
+    return _cst_new_list_prim_f_64_strict(len);
+  }
+
+  late final _cst_new_list_prim_f_64_strictPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<wire_cst_list_prim_f_64_strict> Function(ffi.Int32)
+        >
+      >('frbgen_darxen_cst_new_list_prim_f_64_strict');
+  late final _cst_new_list_prim_f_64_strict = _cst_new_list_prim_f_64_strictPtr
+      .asFunction<ffi.Pointer<wire_cst_list_prim_f_64_strict> Function(int)>();
+
+  ffi.Pointer<wire_cst_list_prim_i_64_strict> cst_new_list_prim_i_64_strict(
+    int len,
+  ) {
+    return _cst_new_list_prim_i_64_strict(len);
+  }
+
+  late final _cst_new_list_prim_i_64_strictPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<wire_cst_list_prim_i_64_strict> Function(ffi.Int32)
+        >
+      >('frbgen_darxen_cst_new_list_prim_i_64_strict');
+  late final _cst_new_list_prim_i_64_strict = _cst_new_list_prim_i_64_strictPtr
+      .asFunction<ffi.Pointer<wire_cst_list_prim_i_64_strict> Function(int)>();
+
+  ffi.Pointer<wire_cst_list_prim_u_16_strict> cst_new_list_prim_u_16_strict(
+    int len,
+  ) {
+    return _cst_new_list_prim_u_16_strict(len);
+  }
+
+  late final _cst_new_list_prim_u_16_strictPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<wire_cst_list_prim_u_16_strict> Function(ffi.Int32)
+        >
+      >('frbgen_darxen_cst_new_list_prim_u_16_strict');
+  late final _cst_new_list_prim_u_16_strict = _cst_new_list_prim_u_16_strictPtr
+      .asFunction<ffi.Pointer<wire_cst_list_prim_u_16_strict> Function(int)>();
+
+  ffi.Pointer<wire_cst_list_prim_u_32_strict> cst_new_list_prim_u_32_strict(
+    int len,
+  ) {
+    return _cst_new_list_prim_u_32_strict(len);
+  }
+
+  late final _cst_new_list_prim_u_32_strictPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<wire_cst_list_prim_u_32_strict> Function(ffi.Int32)
+        >
+      >('frbgen_darxen_cst_new_list_prim_u_32_strict');
+  late final _cst_new_list_prim_u_32_strict = _cst_new_list_prim_u_32_strictPtr
+      .asFunction<ffi.Pointer<wire_cst_list_prim_u_32_strict> Function(int)>();
+
+  ffi.Pointer<wire_cst_list_prim_u_8_loose> cst_new_list_prim_u_8_loose(
+    int len,
+  ) {
+    return _cst_new_list_prim_u_8_loose(len);
+  }
+
+  late final _cst_new_list_prim_u_8_loosePtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<wire_cst_list_prim_u_8_loose> Function(ffi.Int32)
+        >
+      >('frbgen_darxen_cst_new_list_prim_u_8_loose');
+  late final _cst_new_list_prim_u_8_loose = _cst_new_list_prim_u_8_loosePtr
+      .asFunction<ffi.Pointer<wire_cst_list_prim_u_8_loose> Function(int)>();
+
+  ffi.Pointer<wire_cst_list_prim_u_8_strict> cst_new_list_prim_u_8_strict(
+    int len,
+  ) {
+    return _cst_new_list_prim_u_8_strict(len);
+  }
+
+  late final _cst_new_list_prim_u_8_strictPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<wire_cst_list_prim_u_8_strict> Function(ffi.Int32)
+        >
+      >('frbgen_darxen_cst_new_list_prim_u_8_strict');
+  late final _cst_new_list_prim_u_8_strict = _cst_new_list_prim_u_8_strictPtr
+      .asFunction<ffi.Pointer<wire_cst_list_prim_u_8_strict> Function(int)>();
+
+  ffi.Pointer<wire_cst_list_product_choice_info>
+  cst_new_list_product_choice_info(int len) {
+    return _cst_new_list_product_choice_info(len);
+  }
+
+  late final _cst_new_list_product_choice_infoPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<wire_cst_list_product_choice_info> Function(ffi.Int32)
+        >
+      >('frbgen_darxen_cst_new_list_product_choice_info');
+  late final _cst_new_list_product_choice_info =
+      _cst_new_list_product_choice_infoPtr
+          .asFunction<
+            ffi.Pointer<wire_cst_list_product_choice_info> Function(int)
+          >();
+
+  ffi.Pointer<wire_cst_list_radar_site_info> cst_new_list_radar_site_info(
+    int len,
+  ) {
+    return _cst_new_list_radar_site_info(len);
+  }
+
+  late final _cst_new_list_radar_site_infoPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<wire_cst_list_radar_site_info> Function(ffi.Int32)
+        >
+      >('frbgen_darxen_cst_new_list_radar_site_info');
+  late final _cst_new_list_radar_site_info = _cst_new_list_radar_site_infoPtr
+      .asFunction<ffi.Pointer<wire_cst_list_radar_site_info> Function(int)>();
+
+  ffi.Pointer<wire_cst_list_ring_slot_dto> cst_new_list_ring_slot_dto(int len) {
+    return _cst_new_list_ring_slot_dto(len);
+  }
+
+  late final _cst_new_list_ring_slot_dtoPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<wire_cst_list_ring_slot_dto> Function(ffi.Int32)
+        >
+      >('frbgen_darxen_cst_new_list_ring_slot_dto');
+  late final _cst_new_list_ring_slot_dto = _cst_new_list_ring_slot_dtoPtr
+      .asFunction<ffi.Pointer<wire_cst_list_ring_slot_dto> Function(int)>();
+
+  ffi.Pointer<wire_cst_list_site_match_info> cst_new_list_site_match_info(
+    int len,
+  ) {
+    return _cst_new_list_site_match_info(len);
+  }
+
+  late final _cst_new_list_site_match_infoPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<wire_cst_list_site_match_info> Function(ffi.Int32)
+        >
+      >('frbgen_darxen_cst_new_list_site_match_info');
+  late final _cst_new_list_site_match_info = _cst_new_list_site_match_infoPtr
+      .asFunction<ffi.Pointer<wire_cst_list_site_match_info> Function(int)>();
+
+  ffi.Pointer<wire_cst_list_storm_cell_dto> cst_new_list_storm_cell_dto(
+    int len,
+  ) {
+    return _cst_new_list_storm_cell_dto(len);
+  }
+
+  late final _cst_new_list_storm_cell_dtoPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<wire_cst_list_storm_cell_dto> Function(ffi.Int32)
+        >
+      >('frbgen_darxen_cst_new_list_storm_cell_dto');
+  late final _cst_new_list_storm_cell_dto = _cst_new_list_storm_cell_dtoPtr
+      .asFunction<ffi.Pointer<wire_cst_list_storm_cell_dto> Function(int)>();
+
+  ffi.Pointer<wire_cst_list_storm_meso_dto> cst_new_list_storm_meso_dto(
+    int len,
+  ) {
+    return _cst_new_list_storm_meso_dto(len);
+  }
+
+  late final _cst_new_list_storm_meso_dtoPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<wire_cst_list_storm_meso_dto> Function(ffi.Int32)
+        >
+      >('frbgen_darxen_cst_new_list_storm_meso_dto');
+  late final _cst_new_list_storm_meso_dto = _cst_new_list_storm_meso_dtoPtr
+      .asFunction<ffi.Pointer<wire_cst_list_storm_meso_dto> Function(int)>();
+
+  ffi.Pointer<wire_cst_list_storm_table_dto> cst_new_list_storm_table_dto(
+    int len,
+  ) {
+    return _cst_new_list_storm_table_dto(len);
+  }
+
+  late final _cst_new_list_storm_table_dtoPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<wire_cst_list_storm_table_dto> Function(ffi.Int32)
+        >
+      >('frbgen_darxen_cst_new_list_storm_table_dto');
+  late final _cst_new_list_storm_table_dto = _cst_new_list_storm_table_dtoPtr
+      .asFunction<ffi.Pointer<wire_cst_list_storm_table_dto> Function(int)>();
+
+  ffi.Pointer<wire_cst_list_storm_tvs_dto> cst_new_list_storm_tvs_dto(int len) {
+    return _cst_new_list_storm_tvs_dto(len);
+  }
+
+  late final _cst_new_list_storm_tvs_dtoPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<wire_cst_list_storm_tvs_dto> Function(ffi.Int32)
+        >
+      >('frbgen_darxen_cst_new_list_storm_tvs_dto');
+  late final _cst_new_list_storm_tvs_dto = _cst_new_list_storm_tvs_dtoPtr
+      .asFunction<ffi.Pointer<wire_cst_list_storm_tvs_dto> Function(int)>();
+
+  ffi.Pointer<wire_cst_list_tilt_info> cst_new_list_tilt_info(int len) {
+    return _cst_new_list_tilt_info(len);
+  }
+
+  late final _cst_new_list_tilt_infoPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<wire_cst_list_tilt_info> Function(ffi.Int32)
+        >
+      >('frbgen_darxen_cst_new_list_tilt_info');
+  late final _cst_new_list_tilt_info = _cst_new_list_tilt_infoPtr
+      .asFunction<ffi.Pointer<wire_cst_list_tilt_info> Function(int)>();
+
+  ffi.Pointer<wire_cst_list_warning_shape> cst_new_list_warning_shape(int len) {
+    return _cst_new_list_warning_shape(len);
+  }
+
+  late final _cst_new_list_warning_shapePtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<wire_cst_list_warning_shape> Function(ffi.Int32)
+        >
+      >('frbgen_darxen_cst_new_list_warning_shape');
+  late final _cst_new_list_warning_shape = _cst_new_list_warning_shapePtr
+      .asFunction<ffi.Pointer<wire_cst_list_warning_shape> Function(int)>();
+
+  ffi.Pointer<wire_cst_list_web_frame_meta> cst_new_list_web_frame_meta(
+    int len,
+  ) {
+    return _cst_new_list_web_frame_meta(len);
+  }
+
+  late final _cst_new_list_web_frame_metaPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Pointer<wire_cst_list_web_frame_meta> Function(ffi.Int32)
+        >
+      >('frbgen_darxen_cst_new_list_web_frame_meta');
+  late final _cst_new_list_web_frame_meta = _cst_new_list_web_frame_metaPtr
+      .asFunction<ffi.Pointer<wire_cst_list_web_frame_meta> Function(int)>();
+
+  void darxen_desktop_startup() {
+    return _darxen_desktop_startup();
+  }
+
+  late final _darxen_desktop_startupPtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function()>>(
+        'darxen_desktop_startup',
+      );
+  late final _darxen_desktop_startup = _darxen_desktop_startupPtr
+      .asFunction<void Function()>();
+
+  int dummy_method_to_enforce_bundling() {
+    return _dummy_method_to_enforce_bundling();
+  }
+
+  late final _dummy_method_to_enforce_bundlingPtr =
+      _lookup<ffi.NativeFunction<ffi.Int64 Function()>>(
+        'dummy_method_to_enforce_bundling',
+      );
+  late final _dummy_method_to_enforce_bundling =
+      _dummy_method_to_enforce_bundlingPtr.asFunction<int Function()>();
+
+  int malloc_trim(int pad) {
+    return _malloc_trim(pad);
+  }
+
+  late final _malloc_trimPtr =
+      _lookup<ffi.NativeFunction<ffi.Int32 Function(ffi.UintPtr)>>(
+        'malloc_trim',
+      );
+  late final _malloc_trim = _malloc_trimPtr.asFunction<int Function(int)>();
 
   void
   rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHdRing(
@@ -2010,23 +4328,6 @@ class RustLibWire implements BaseWire {
       );
   late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHdRing =
       _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHdRingPtr
-          .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
-
-  void
-  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLiveWatch(
-    ffi.Pointer<ffi.Void> ptr,
-  ) {
-    return _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLiveWatch(
-      ptr,
-    );
-  }
-
-  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLiveWatchPtr =
-      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
-        'frbgen_darxen_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLiveWatch',
-      );
-  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLiveWatch =
-      _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLiveWatchPtr
           .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
 
   void
@@ -2047,23 +4348,6 @@ class RustLibWire implements BaseWire {
           .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
 
   void
-  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerShapefileSource(
-    ffi.Pointer<ffi.Void> ptr,
-  ) {
-    return _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerShapefileSource(
-      ptr,
-    );
-  }
-
-  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerShapefileSourcePtr =
-      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
-        'frbgen_darxen_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerShapefileSource',
-      );
-  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerShapefileSource =
-      _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerShapefileSourcePtr
-          .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
-
-  void
   rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerShapefileSource(
     ffi.Pointer<ffi.Void> ptr,
   ) {
@@ -2078,23 +4362,6 @@ class RustLibWire implements BaseWire {
       );
   late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerShapefileSource =
       _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerShapefileSourcePtr
-          .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
-
-  void
-  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerVolumeGridHandle(
-    ffi.Pointer<ffi.Void> ptr,
-  ) {
-    return _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerVolumeGridHandle(
-      ptr,
-    );
-  }
-
-  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerVolumeGridHandlePtr =
-      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
-        'frbgen_darxen_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerVolumeGridHandle',
-      );
-  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerVolumeGridHandle =
-      _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerVolumeGridHandlePtr
           .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
 
   void
@@ -2115,6 +4382,91 @@ class RustLibWire implements BaseWire {
           .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
 
   void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+    ffi.Pointer<ffi.Void> ptr,
+  ) {
+    return _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+      ptr,
+    );
+  }
+
+  late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSetPtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
+        'frbgen_darxen_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet',
+      );
+  late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet =
+      _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSetPtr
+          .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
+
+  void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHdRing(
+    ffi.Pointer<ffi.Void> ptr,
+  ) {
+    return _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHdRing(
+      ptr,
+    );
+  }
+
+  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHdRingPtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
+        'frbgen_darxen_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHdRing',
+      );
+  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHdRing =
+      _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHdRingPtr
+          .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
+
+  void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLiveWatch(
+    ffi.Pointer<ffi.Void> ptr,
+  ) {
+    return _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLiveWatch(
+      ptr,
+    );
+  }
+
+  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLiveWatchPtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
+        'frbgen_darxen_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLiveWatch',
+      );
+  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLiveWatch =
+      _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLiveWatchPtr
+          .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
+
+  void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerShapefileSource(
+    ffi.Pointer<ffi.Void> ptr,
+  ) {
+    return _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerShapefileSource(
+      ptr,
+    );
+  }
+
+  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerShapefileSourcePtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
+        'frbgen_darxen_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerShapefileSource',
+      );
+  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerShapefileSource =
+      _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerShapefileSourcePtr
+          .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
+
+  void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerVolumeGridHandle(
+    ffi.Pointer<ffi.Void> ptr,
+  ) {
+    return _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerVolumeGridHandle(
+      ptr,
+    );
+  }
+
+  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerVolumeGridHandlePtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
+        'frbgen_darxen_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerVolumeGridHandle',
+      );
+  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerVolumeGridHandle =
+      _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerVolumeGridHandlePtr
+          .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
+
+  void
   rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
     ffi.Pointer<ffi.Void> ptr,
   ) {
@@ -2131,20 +4483,3847 @@ class RustLibWire implements BaseWire {
       _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSetPtr
           .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
 
-  void
-  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
-    ffi.Pointer<ffi.Void> ptr,
+  void store_dart_post_cobject(DartPostCObjectFnType ptr) {
+    return _store_dart_post_cobject(ptr);
+  }
+
+  late final _store_dart_post_cobjectPtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(DartPostCObjectFnType)>>(
+        'store_dart_post_cobject',
+      );
+  late final _store_dart_post_cobject = _store_dart_post_cobjectPtr
+      .asFunction<void Function(DartPostCObjectFnType)>();
+
+  void wire__crate__api__animation__list_radar_frames(
+    int port_,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> dir,
   ) {
-    return _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
-      ptr,
+    return _wire__crate__api__animation__list_radar_frames(port_, dir);
+  }
+
+  late final _wire__crate__api__animation__list_radar_framesPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Void Function(
+            ffi.Int64,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__animation__list_radar_frames');
+  late final _wire__crate__api__animation__list_radar_frames =
+      _wire__crate__api__animation__list_radar_framesPtr
+          .asFunction<
+            void Function(int, ffi.Pointer<wire_cst_list_prim_u_8_strict>)
+          >();
+
+  WireSyncRust2DartDco wire__crate__api__animation__uniform_frame_durations_ms(
+    ffi.Pointer<wire_cst_list_prim_i_64_strict> scan_times,
+    int frame_ms,
+    int last_dwell_ms,
+  ) {
+    return _wire__crate__api__animation__uniform_frame_durations_ms(
+      scan_times,
+      frame_ms,
+      last_dwell_ms,
     );
   }
 
-  late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSetPtr =
-      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
-        'frbgen_darxen_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet',
+  late final _wire__crate__api__animation__uniform_frame_durations_msPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.Pointer<wire_cst_list_prim_i_64_strict>,
+            ffi.Uint32,
+            ffi.Uint32,
+          )
+        >
+      >(
+        'frbgen_darxen_wire__crate__api__animation__uniform_frame_durations_ms',
       );
-  late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet =
-      _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSetPtr
-          .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
+  late final _wire__crate__api__animation__uniform_frame_durations_ms =
+      _wire__crate__api__animation__uniform_frame_durations_msPtr
+          .asFunction<
+            WireSyncRust2DartDco Function(
+              ffi.Pointer<wire_cst_list_prim_i_64_strict>,
+              int,
+              int,
+            )
+          >();
+
+  WireSyncRust2DartDco wire__crate__api__annotation__annotate_frame(
+    ffi.Pointer<wire_cst_frame_info> info,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> palette_rgba,
+    ffi.Pointer<wire_cst_annotation_config> config,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> site_icao,
+    ffi.Pointer<ffi.Int32> local_offset_seconds,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> local_abbrev,
+    int cut,
+    int sails_index,
+  ) {
+    return _wire__crate__api__annotation__annotate_frame(
+      info,
+      palette_rgba,
+      config,
+      site_icao,
+      local_offset_seconds,
+      local_abbrev,
+      cut,
+      sails_index,
+    );
+  }
+
+  late final _wire__crate__api__annotation__annotate_framePtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.Pointer<wire_cst_frame_info>,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            ffi.Pointer<wire_cst_annotation_config>,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            ffi.Pointer<ffi.Int32>,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            ffi.Int32,
+            ffi.Uint8,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__annotation__annotate_frame');
+  late final _wire__crate__api__annotation__annotate_frame =
+      _wire__crate__api__annotation__annotate_framePtr
+          .asFunction<
+            WireSyncRust2DartDco Function(
+              ffi.Pointer<wire_cst_frame_info>,
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+              ffi.Pointer<wire_cst_annotation_config>,
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+              ffi.Pointer<ffi.Int32>,
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+              int,
+              int,
+            )
+          >();
+
+  WireSyncRust2DartDco
+  wire__crate__api__annotation__default_annotation_config() {
+    return _wire__crate__api__annotation__default_annotation_config();
+  }
+
+  late final _wire__crate__api__annotation__default_annotation_configPtr =
+      _lookup<ffi.NativeFunction<WireSyncRust2DartDco Function()>>(
+        'frbgen_darxen_wire__crate__api__annotation__default_annotation_config',
+      );
+  late final _wire__crate__api__annotation__default_annotation_config =
+      _wire__crate__api__annotation__default_annotation_configPtr
+          .asFunction<WireSyncRust2DartDco Function()>();
+
+  WireSyncRust2DartDco wire__crate__api__live__LiveWatch_new(
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> uri,
+    int frame_count,
+  ) {
+    return _wire__crate__api__live__LiveWatch_new(uri, frame_count);
+  }
+
+  late final _wire__crate__api__live__LiveWatch_newPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            ffi.Uint32,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__live__LiveWatch_new');
+  late final _wire__crate__api__live__LiveWatch_new =
+      _wire__crate__api__live__LiveWatch_newPtr
+          .asFunction<
+            WireSyncRust2DartDco Function(
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+              int,
+            )
+          >();
+
+  WireSyncRust2DartDco wire__crate__api__live__LiveWatch_poll_now(int that) {
+    return _wire__crate__api__live__LiveWatch_poll_now(that);
+  }
+
+  late final _wire__crate__api__live__LiveWatch_poll_nowPtr =
+      _lookup<ffi.NativeFunction<WireSyncRust2DartDco Function(ffi.UintPtr)>>(
+        'frbgen_darxen_wire__crate__api__live__LiveWatch_poll_now',
+      );
+  late final _wire__crate__api__live__LiveWatch_poll_now =
+      _wire__crate__api__live__LiveWatch_poll_nowPtr
+          .asFunction<WireSyncRust2DartDco Function(int)>();
+
+  WireSyncRust2DartDco wire__crate__api__live__LiveWatch_set_frame_count(
+    int that,
+    int n,
+  ) {
+    return _wire__crate__api__live__LiveWatch_set_frame_count(that, n);
+  }
+
+  late final _wire__crate__api__live__LiveWatch_set_frame_countPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(ffi.UintPtr, ffi.Uint32)
+        >
+      >('frbgen_darxen_wire__crate__api__live__LiveWatch_set_frame_count');
+  late final _wire__crate__api__live__LiveWatch_set_frame_count =
+      _wire__crate__api__live__LiveWatch_set_frame_countPtr
+          .asFunction<WireSyncRust2DartDco Function(int, int)>();
+
+  WireSyncRust2DartDco wire__crate__api__live__LiveWatch_set_paused(
+    int that,
+    bool paused,
+  ) {
+    return _wire__crate__api__live__LiveWatch_set_paused(that, paused);
+  }
+
+  late final _wire__crate__api__live__LiveWatch_set_pausedPtr =
+      _lookup<
+        ffi.NativeFunction<WireSyncRust2DartDco Function(ffi.UintPtr, ffi.Bool)>
+      >('frbgen_darxen_wire__crate__api__live__LiveWatch_set_paused');
+  late final _wire__crate__api__live__LiveWatch_set_paused =
+      _wire__crate__api__live__LiveWatch_set_pausedPtr
+          .asFunction<WireSyncRust2DartDco Function(int, bool)>();
+
+  WireSyncRust2DartDco wire__crate__api__live__LiveWatch_stop(int that) {
+    return _wire__crate__api__live__LiveWatch_stop(that);
+  }
+
+  late final _wire__crate__api__live__LiveWatch_stopPtr =
+      _lookup<ffi.NativeFunction<WireSyncRust2DartDco Function(ffi.UintPtr)>>(
+        'frbgen_darxen_wire__crate__api__live__LiveWatch_stop',
+      );
+  late final _wire__crate__api__live__LiveWatch_stop =
+      _wire__crate__api__live__LiveWatch_stopPtr
+          .asFunction<WireSyncRust2DartDco Function(int)>();
+
+  void wire__crate__api__live__LiveWatch_subscribe(
+    int port_,
+    int that,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> sink,
+  ) {
+    return _wire__crate__api__live__LiveWatch_subscribe(port_, that, sink);
+  }
+
+  late final _wire__crate__api__live__LiveWatch_subscribePtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Void Function(
+            ffi.Int64,
+            ffi.UintPtr,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__live__LiveWatch_subscribe');
+  late final _wire__crate__api__live__LiveWatch_subscribe =
+      _wire__crate__api__live__LiveWatch_subscribePtr
+          .asFunction<
+            void Function(int, int, ffi.Pointer<wire_cst_list_prim_u_8_strict>)
+          >();
+
+  WireSyncRust2DartDco wire__crate__api__overlay__ShapefileSource_find_cities(
+    int that,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> prefix,
+    int limit,
+  ) {
+    return _wire__crate__api__overlay__ShapefileSource_find_cities(
+      that,
+      prefix,
+      limit,
+    );
+  }
+
+  late final _wire__crate__api__overlay__ShapefileSource_find_citiesPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.UintPtr,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            ffi.Uint32,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__overlay__ShapefileSource_find_cities');
+  late final _wire__crate__api__overlay__ShapefileSource_find_cities =
+      _wire__crate__api__overlay__ShapefileSource_find_citiesPtr
+          .asFunction<
+            WireSyncRust2DartDco Function(
+              int,
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+              int,
+            )
+          >();
+
+  void wire__crate__api__overlay__ShapefileSource_new(
+    int port_,
+    ffi.Pointer<wire_cst_list_prim_u_8_loose> shp_bytes,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> dbf_bytes,
+  ) {
+    return _wire__crate__api__overlay__ShapefileSource_new(
+      port_,
+      shp_bytes,
+      dbf_bytes,
+    );
+  }
+
+  late final _wire__crate__api__overlay__ShapefileSource_newPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Void Function(
+            ffi.Int64,
+            ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__overlay__ShapefileSource_new');
+  late final _wire__crate__api__overlay__ShapefileSource_new =
+      _wire__crate__api__overlay__ShapefileSource_newPtr
+          .asFunction<
+            void Function(
+              int,
+              ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            )
+          >();
+
+  void wire__crate__api__overlay__ShapefileSource_project_cities(
+    int port_,
+    ffi.Pointer<ffi.Uint8> ptr_,
+    int rust_vec_len_,
+    int data_len_,
+  ) {
+    return _wire__crate__api__overlay__ShapefileSource_project_cities(
+      port_,
+      ptr_,
+      rust_vec_len_,
+      data_len_,
+    );
+  }
+
+  late final _wire__crate__api__overlay__ShapefileSource_project_citiesPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Void Function(
+            ffi.Int64,
+            ffi.Pointer<ffi.Uint8>,
+            ffi.Int32,
+            ffi.Int32,
+          )
+        >
+      >(
+        'frbgen_darxen_wire__crate__api__overlay__ShapefileSource_project_cities',
+      );
+  late final _wire__crate__api__overlay__ShapefileSource_project_cities =
+      _wire__crate__api__overlay__ShapefileSource_project_citiesPtr
+          .asFunction<void Function(int, ffi.Pointer<ffi.Uint8>, int, int)>();
+
+  void wire__crate__api__overlay__ShapefileSource_project_lines(
+    int port_,
+    int that,
+    double site_lat,
+    double site_lon,
+    double tolerance_km,
+    double cell_km,
+  ) {
+    return _wire__crate__api__overlay__ShapefileSource_project_lines(
+      port_,
+      that,
+      site_lat,
+      site_lon,
+      tolerance_km,
+      cell_km,
+    );
+  }
+
+  late final _wire__crate__api__overlay__ShapefileSource_project_linesPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Void Function(
+            ffi.Int64,
+            ffi.UintPtr,
+            ffi.Double,
+            ffi.Double,
+            ffi.Double,
+            ffi.Double,
+          )
+        >
+      >(
+        'frbgen_darxen_wire__crate__api__overlay__ShapefileSource_project_lines',
+      );
+  late final _wire__crate__api__overlay__ShapefileSource_project_lines =
+      _wire__crate__api__overlay__ShapefileSource_project_linesPtr
+          .asFunction<
+            void Function(int, int, double, double, double, double)
+          >();
+
+  WireSyncRust2DartDco wire__crate__api__overlay__default_lod_tolerances_km() {
+    return _wire__crate__api__overlay__default_lod_tolerances_km();
+  }
+
+  late final _wire__crate__api__overlay__default_lod_tolerances_kmPtr =
+      _lookup<ffi.NativeFunction<WireSyncRust2DartDco Function()>>(
+        'frbgen_darxen_wire__crate__api__overlay__default_lod_tolerances_km',
+      );
+  late final _wire__crate__api__overlay__default_lod_tolerances_km =
+      _wire__crate__api__overlay__default_lod_tolerances_kmPtr
+          .asFunction<WireSyncRust2DartDco Function()>();
+
+  WireSyncRust2DartDco wire__crate__api__perf__perf_dropped_events() {
+    return _wire__crate__api__perf__perf_dropped_events();
+  }
+
+  late final _wire__crate__api__perf__perf_dropped_eventsPtr =
+      _lookup<ffi.NativeFunction<WireSyncRust2DartDco Function()>>(
+        'frbgen_darxen_wire__crate__api__perf__perf_dropped_events',
+      );
+  late final _wire__crate__api__perf__perf_dropped_events =
+      _wire__crate__api__perf__perf_dropped_eventsPtr
+          .asFunction<WireSyncRust2DartDco Function()>();
+
+  WireSyncRust2DartDco wire__crate__api__perf__perf_enabled() {
+    return _wire__crate__api__perf__perf_enabled();
+  }
+
+  late final _wire__crate__api__perf__perf_enabledPtr =
+      _lookup<ffi.NativeFunction<WireSyncRust2DartDco Function()>>(
+        'frbgen_darxen_wire__crate__api__perf__perf_enabled',
+      );
+  late final _wire__crate__api__perf__perf_enabled =
+      _wire__crate__api__perf__perf_enabledPtr
+          .asFunction<WireSyncRust2DartDco Function()>();
+
+  WireSyncRust2DartDco wire__crate__api__perf__perf_now_us() {
+    return _wire__crate__api__perf__perf_now_us();
+  }
+
+  late final _wire__crate__api__perf__perf_now_usPtr =
+      _lookup<ffi.NativeFunction<WireSyncRust2DartDco Function()>>(
+        'frbgen_darxen_wire__crate__api__perf__perf_now_us',
+      );
+  late final _wire__crate__api__perf__perf_now_us =
+      _wire__crate__api__perf__perf_now_usPtr
+          .asFunction<WireSyncRust2DartDco Function()>();
+
+  WireSyncRust2DartDco wire__crate__api__perf__perf_set_enabled(bool on) {
+    return _wire__crate__api__perf__perf_set_enabled(on);
+  }
+
+  late final _wire__crate__api__perf__perf_set_enabledPtr =
+      _lookup<ffi.NativeFunction<WireSyncRust2DartDco Function(ffi.Bool)>>(
+        'frbgen_darxen_wire__crate__api__perf__perf_set_enabled',
+      );
+  late final _wire__crate__api__perf__perf_set_enabled =
+      _wire__crate__api__perf__perf_set_enabledPtr
+          .asFunction<WireSyncRust2DartDco Function(bool)>();
+
+  WireSyncRust2DartDco wire__crate__api__perf__perf_take_events() {
+    return _wire__crate__api__perf__perf_take_events();
+  }
+
+  late final _wire__crate__api__perf__perf_take_eventsPtr =
+      _lookup<ffi.NativeFunction<WireSyncRust2DartDco Function()>>(
+        'frbgen_darxen_wire__crate__api__perf__perf_take_events',
+      );
+  late final _wire__crate__api__perf__perf_take_events =
+      _wire__crate__api__perf__perf_take_eventsPtr
+          .asFunction<WireSyncRust2DartDco Function()>();
+
+  WireSyncRust2DartDco wire__crate__api__perf__perf_thread_names() {
+    return _wire__crate__api__perf__perf_thread_names();
+  }
+
+  late final _wire__crate__api__perf__perf_thread_namesPtr =
+      _lookup<ffi.NativeFunction<WireSyncRust2DartDco Function()>>(
+        'frbgen_darxen_wire__crate__api__perf__perf_thread_names',
+      );
+  late final _wire__crate__api__perf__perf_thread_names =
+      _wire__crate__api__perf__perf_thread_namesPtr
+          .asFunction<WireSyncRust2DartDco Function()>();
+
+  WireSyncRust2DartDco wire__crate__api__products__available_products(
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> icao,
+  ) {
+    return _wire__crate__api__products__available_products(icao);
+  }
+
+  late final _wire__crate__api__products__available_productsPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__products__available_products');
+  late final _wire__crate__api__products__available_products =
+      _wire__crate__api__products__available_productsPtr
+          .asFunction<
+            WireSyncRust2DartDco Function(
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            )
+          >();
+
+  WireSyncRust2DartDco wire__crate__api__products__live_uri_for(
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> icao,
+    int family,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> tilt_id,
+    bool hd,
+  ) {
+    return _wire__crate__api__products__live_uri_for(icao, family, tilt_id, hd);
+  }
+
+  late final _wire__crate__api__products__live_uri_forPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            ffi.Int32,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            ffi.Bool,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__products__live_uri_for');
+  late final _wire__crate__api__products__live_uri_for =
+      _wire__crate__api__products__live_uri_forPtr
+          .asFunction<
+            WireSyncRust2DartDco Function(
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+              int,
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+              bool,
+            )
+          >();
+
+  WireSyncRust2DartDco wire__crate__api__products__product_families() {
+    return _wire__crate__api__products__product_families();
+  }
+
+  late final _wire__crate__api__products__product_familiesPtr =
+      _lookup<ffi.NativeFunction<WireSyncRust2DartDco Function()>>(
+        'frbgen_darxen_wire__crate__api__products__product_families',
+      );
+  late final _wire__crate__api__products__product_families =
+      _wire__crate__api__products__product_familiesPtr
+          .asFunction<WireSyncRust2DartDco Function()>();
+
+  WireSyncRust2DartDco wire__crate__api__products__product_of_uri(
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> uri,
+  ) {
+    return _wire__crate__api__products__product_of_uri(uri);
+  }
+
+  late final _wire__crate__api__products__product_of_uriPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__products__product_of_uri');
+  late final _wire__crate__api__products__product_of_uri =
+      _wire__crate__api__products__product_of_uriPtr
+          .asFunction<
+            WireSyncRust2DartDco Function(
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            )
+          >();
+
+  void wire__crate__api__radar__init_app(int port_) {
+    return _wire__crate__api__radar__init_app(port_);
+  }
+
+  late final _wire__crate__api__radar__init_appPtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Int64)>>(
+        'frbgen_darxen_wire__crate__api__radar__init_app',
+      );
+  late final _wire__crate__api__radar__init_app =
+      _wire__crate__api__radar__init_appPtr.asFunction<void Function(int)>();
+
+  void wire__crate__api__radar__mock_radar_frame(int port_) {
+    return _wire__crate__api__radar__mock_radar_frame(port_);
+  }
+
+  late final _wire__crate__api__radar__mock_radar_framePtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Int64)>>(
+        'frbgen_darxen_wire__crate__api__radar__mock_radar_frame',
+      );
+  late final _wire__crate__api__radar__mock_radar_frame =
+      _wire__crate__api__radar__mock_radar_framePtr
+          .asFunction<void Function(int)>();
+
+  void wire__crate__api__radar__parse_radar_bytes(
+    int port_,
+    ffi.Pointer<wire_cst_list_prim_u_8_loose> bytes,
+  ) {
+    return _wire__crate__api__radar__parse_radar_bytes(port_, bytes);
+  }
+
+  late final _wire__crate__api__radar__parse_radar_bytesPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Void Function(
+            ffi.Int64,
+            ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__radar__parse_radar_bytes');
+  late final _wire__crate__api__radar__parse_radar_bytes =
+      _wire__crate__api__radar__parse_radar_bytesPtr
+          .asFunction<
+            void Function(int, ffi.Pointer<wire_cst_list_prim_u_8_loose>)
+          >();
+
+  void wire__crate__api__radar__parse_radar_file(
+    int port_,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> path,
+  ) {
+    return _wire__crate__api__radar__parse_radar_file(port_, path);
+  }
+
+  late final _wire__crate__api__radar__parse_radar_filePtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Void Function(
+            ffi.Int64,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__radar__parse_radar_file');
+  late final _wire__crate__api__radar__parse_radar_file =
+      _wire__crate__api__radar__parse_radar_filePtr
+          .asFunction<
+            void Function(int, ffi.Pointer<wire_cst_list_prim_u_8_strict>)
+          >();
+
+  WireSyncRust2DartDco wire__crate__api__radar__put_cached_frame_bytes(
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> path,
+    ffi.Pointer<wire_cst_list_prim_u_8_loose> bytes,
+  ) {
+    return _wire__crate__api__radar__put_cached_frame_bytes(path, bytes);
+  }
+
+  late final _wire__crate__api__radar__put_cached_frame_bytesPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__radar__put_cached_frame_bytes');
+  late final _wire__crate__api__radar__put_cached_frame_bytes =
+      _wire__crate__api__radar__put_cached_frame_bytesPtr
+          .asFunction<
+            WireSyncRust2DartDco Function(
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+              ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+            )
+          >();
+
+  WireSyncRust2DartDco wire__crate__api__radar__retain_cached_frames(
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> prefix,
+    ffi.Pointer<wire_cst_list_String> keep_paths,
+  ) {
+    return _wire__crate__api__radar__retain_cached_frames(prefix, keep_paths);
+  }
+
+  late final _wire__crate__api__radar__retain_cached_framesPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            ffi.Pointer<wire_cst_list_String>,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__radar__retain_cached_frames');
+  late final _wire__crate__api__radar__retain_cached_frames =
+      _wire__crate__api__radar__retain_cached_framesPtr
+          .asFunction<
+            WireSyncRust2DartDco Function(
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+              ffi.Pointer<wire_cst_list_String>,
+            )
+          >();
+
+  WireSyncRust2DartDco wire__crate__api__radar__set_radar_cache_dir(
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> path,
+  ) {
+    return _wire__crate__api__radar__set_radar_cache_dir(path);
+  }
+
+  late final _wire__crate__api__radar__set_radar_cache_dirPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__radar__set_radar_cache_dir');
+  late final _wire__crate__api__radar__set_radar_cache_dir =
+      _wire__crate__api__radar__set_radar_cache_dirPtr
+          .asFunction<
+            WireSyncRust2DartDco Function(
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            )
+          >();
+
+  WireSyncRust2DartDco wire__crate__api__replay__configure_replay(
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> archive,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> clock,
+  ) {
+    return _wire__crate__api__replay__configure_replay(archive, clock);
+  }
+
+  late final _wire__crate__api__replay__configure_replayPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__replay__configure_replay');
+  late final _wire__crate__api__replay__configure_replay =
+      _wire__crate__api__replay__configure_replayPtr
+          .asFunction<
+            WireSyncRust2DartDco Function(
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            )
+          >();
+
+  WireSyncRust2DartDco wire__crate__api__replay__now_epoch_ms() {
+    return _wire__crate__api__replay__now_epoch_ms();
+  }
+
+  late final _wire__crate__api__replay__now_epoch_msPtr =
+      _lookup<ffi.NativeFunction<WireSyncRust2DartDco Function()>>(
+        'frbgen_darxen_wire__crate__api__replay__now_epoch_ms',
+      );
+  late final _wire__crate__api__replay__now_epoch_ms =
+      _wire__crate__api__replay__now_epoch_msPtr
+          .asFunction<WireSyncRust2DartDco Function()>();
+
+  WireSyncRust2DartDco wire__crate__api__sites__live_uri_for_site(
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> icao,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> current_product,
+  ) {
+    return _wire__crate__api__sites__live_uri_for_site(icao, current_product);
+  }
+
+  late final _wire__crate__api__sites__live_uri_for_sitePtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__sites__live_uri_for_site');
+  late final _wire__crate__api__sites__live_uri_for_site =
+      _wire__crate__api__sites__live_uri_for_sitePtr
+          .asFunction<
+            WireSyncRust2DartDco Function(
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            )
+          >();
+
+  WireSyncRust2DartDco wire__crate__api__sites__nearest_site(
+    double lat,
+    double lon,
+    double max_km,
+  ) {
+    return _wire__crate__api__sites__nearest_site(lat, lon, max_km);
+  }
+
+  late final _wire__crate__api__sites__nearest_sitePtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(ffi.Double, ffi.Double, ffi.Double)
+        >
+      >('frbgen_darxen_wire__crate__api__sites__nearest_site');
+  late final _wire__crate__api__sites__nearest_site =
+      _wire__crate__api__sites__nearest_sitePtr
+          .asFunction<WireSyncRust2DartDco Function(double, double, double)>();
+
+  WireSyncRust2DartDco wire__crate__api__sites__nearest_site_preferring(
+    double lat,
+    double lon,
+  ) {
+    return _wire__crate__api__sites__nearest_site_preferring(lat, lon);
+  }
+
+  late final _wire__crate__api__sites__nearest_site_preferringPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(ffi.Double, ffi.Double)
+        >
+      >('frbgen_darxen_wire__crate__api__sites__nearest_site_preferring');
+  late final _wire__crate__api__sites__nearest_site_preferring =
+      _wire__crate__api__sites__nearest_site_preferringPtr
+          .asFunction<WireSyncRust2DartDco Function(double, double)>();
+
+  WireSyncRust2DartDco wire__crate__api__sites__project_point(
+    double site_lat,
+    double site_lon,
+    double lat,
+    double lon,
+  ) {
+    return _wire__crate__api__sites__project_point(
+      site_lat,
+      site_lon,
+      lat,
+      lon,
+    );
+  }
+
+  late final _wire__crate__api__sites__project_pointPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.Double,
+            ffi.Double,
+            ffi.Double,
+            ffi.Double,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__sites__project_point');
+  late final _wire__crate__api__sites__project_point =
+      _wire__crate__api__sites__project_pointPtr
+          .asFunction<
+            WireSyncRust2DartDco Function(double, double, double, double)
+          >();
+
+  WireSyncRust2DartDco wire__crate__api__sites__project_sites(
+    double site_lat,
+    double site_lon,
+  ) {
+    return _wire__crate__api__sites__project_sites(site_lat, site_lon);
+  }
+
+  late final _wire__crate__api__sites__project_sitesPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(ffi.Double, ffi.Double)
+        >
+      >('frbgen_darxen_wire__crate__api__sites__project_sites');
+  late final _wire__crate__api__sites__project_sites =
+      _wire__crate__api__sites__project_sitesPtr
+          .asFunction<WireSyncRust2DartDco Function(double, double)>();
+
+  WireSyncRust2DartDco wire__crate__api__sites__radar_sites() {
+    return _wire__crate__api__sites__radar_sites();
+  }
+
+  late final _wire__crate__api__sites__radar_sitesPtr =
+      _lookup<ffi.NativeFunction<WireSyncRust2DartDco Function()>>(
+        'frbgen_darxen_wire__crate__api__sites__radar_sites',
+      );
+  late final _wire__crate__api__sites__radar_sites =
+      _wire__crate__api__sites__radar_sitesPtr
+          .asFunction<WireSyncRust2DartDco Function()>();
+
+  WireSyncRust2DartDco wire__crate__api__sites__search_sites(
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> query,
+    ffi.Pointer<ffi.Double> near_lat,
+    ffi.Pointer<ffi.Double> near_lon,
+    int limit,
+  ) {
+    return _wire__crate__api__sites__search_sites(
+      query,
+      near_lat,
+      near_lon,
+      limit,
+    );
+  }
+
+  late final _wire__crate__api__sites__search_sitesPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            ffi.Pointer<ffi.Double>,
+            ffi.Pointer<ffi.Double>,
+            ffi.Uint32,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__sites__search_sites');
+  late final _wire__crate__api__sites__search_sites =
+      _wire__crate__api__sites__search_sitesPtr
+          .asFunction<
+            WireSyncRust2DartDco Function(
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+              ffi.Pointer<ffi.Double>,
+              ffi.Pointer<ffi.Double>,
+              int,
+            )
+          >();
+
+  WireSyncRust2DartDco wire__crate__api__sites__unproject(
+    double site_lat,
+    double site_lon,
+    double x_km,
+    double y_km,
+  ) {
+    return _wire__crate__api__sites__unproject(site_lat, site_lon, x_km, y_km);
+  }
+
+  late final _wire__crate__api__sites__unprojectPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.Double,
+            ffi.Double,
+            ffi.Double,
+            ffi.Double,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__sites__unproject');
+  late final _wire__crate__api__sites__unproject =
+      _wire__crate__api__sites__unprojectPtr
+          .asFunction<
+            WireSyncRust2DartDco Function(double, double, double, double)
+          >();
+
+  WireSyncRust2DartDco wire__crate__api__sites__zip_centroid(
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> zip,
+  ) {
+    return _wire__crate__api__sites__zip_centroid(zip);
+  }
+
+  late final _wire__crate__api__sites__zip_centroidPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__sites__zip_centroid');
+  late final _wire__crate__api__sites__zip_centroid =
+      _wire__crate__api__sites__zip_centroidPtr
+          .asFunction<
+            WireSyncRust2DartDco Function(
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            )
+          >();
+
+  WireSyncRust2DartDco wire__crate__api__status__combine_site_status(
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> site,
+    ffi.Pointer<wire_cst_free_text_dto> ftm,
+    ffi.Pointer<wire_cst_general_status_dto> gsm,
+  ) {
+    return _wire__crate__api__status__combine_site_status(site, ftm, gsm);
+  }
+
+  late final _wire__crate__api__status__combine_site_statusPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            ffi.Pointer<wire_cst_free_text_dto>,
+            ffi.Pointer<wire_cst_general_status_dto>,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__status__combine_site_status');
+  late final _wire__crate__api__status__combine_site_status =
+      _wire__crate__api__status__combine_site_statusPtr
+          .asFunction<
+            WireSyncRust2DartDco Function(
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+              ffi.Pointer<wire_cst_free_text_dto>,
+              ffi.Pointer<wire_cst_general_status_dto>,
+            )
+          >();
+
+  void wire__crate__api__status__fetch_outage_index(int port_) {
+    return _wire__crate__api__status__fetch_outage_index(port_);
+  }
+
+  late final _wire__crate__api__status__fetch_outage_indexPtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Int64)>>(
+        'frbgen_darxen_wire__crate__api__status__fetch_outage_index',
+      );
+  late final _wire__crate__api__status__fetch_outage_index =
+      _wire__crate__api__status__fetch_outage_indexPtr
+          .asFunction<void Function(int)>();
+
+  void wire__crate__api__status__fetch_site_status(
+    int port_,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> site,
+  ) {
+    return _wire__crate__api__status__fetch_site_status(port_, site);
+  }
+
+  late final _wire__crate__api__status__fetch_site_statusPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Void Function(
+            ffi.Int64,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__status__fetch_site_status');
+  late final _wire__crate__api__status__fetch_site_status =
+      _wire__crate__api__status__fetch_site_statusPtr
+          .asFunction<
+            void Function(int, ffi.Pointer<wire_cst_list_prim_u_8_strict>)
+          >();
+
+  WireSyncRust2DartDco wire__crate__api__status__newest_ftm_slot(
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> html,
+  ) {
+    return _wire__crate__api__status__newest_ftm_slot(html);
+  }
+
+  late final _wire__crate__api__status__newest_ftm_slotPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__status__newest_ftm_slot');
+  late final _wire__crate__api__status__newest_ftm_slot =
+      _wire__crate__api__status__newest_ftm_slotPtr
+          .asFunction<
+            WireSyncRust2DartDco Function(
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            )
+          >();
+
+  WireSyncRust2DartDco wire__crate__api__status__outage_index_dir() {
+    return _wire__crate__api__status__outage_index_dir();
+  }
+
+  late final _wire__crate__api__status__outage_index_dirPtr =
+      _lookup<ffi.NativeFunction<WireSyncRust2DartDco Function()>>(
+        'frbgen_darxen_wire__crate__api__status__outage_index_dir',
+      );
+  late final _wire__crate__api__status__outage_index_dir =
+      _wire__crate__api__status__outage_index_dirPtr
+          .asFunction<WireSyncRust2DartDco Function()>();
+
+  WireSyncRust2DartDco wire__crate__api__status__parse_ftm_dto(
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> site,
+    ffi.Pointer<wire_cst_list_prim_u_8_loose> bytes,
+    int listed_epoch,
+  ) {
+    return _wire__crate__api__status__parse_ftm_dto(site, bytes, listed_epoch);
+  }
+
+  late final _wire__crate__api__status__parse_ftm_dtoPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+            ffi.Int64,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__status__parse_ftm_dto');
+  late final _wire__crate__api__status__parse_ftm_dto =
+      _wire__crate__api__status__parse_ftm_dtoPtr
+          .asFunction<
+            WireSyncRust2DartDco Function(
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+              ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+              int,
+            )
+          >();
+
+  WireSyncRust2DartDco wire__crate__api__status__parse_gsm_dto(
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> site,
+    ffi.Pointer<wire_cst_list_prim_u_8_loose> bytes,
+  ) {
+    return _wire__crate__api__status__parse_gsm_dto(site, bytes);
+  }
+
+  late final _wire__crate__api__status__parse_gsm_dtoPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__status__parse_gsm_dto');
+  late final _wire__crate__api__status__parse_gsm_dto =
+      _wire__crate__api__status__parse_gsm_dtoPtr
+          .asFunction<
+            WireSyncRust2DartDco Function(
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+              ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+            )
+          >();
+
+  WireSyncRust2DartDco wire__crate__api__status__parse_outage_index(
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> html,
+  ) {
+    return _wire__crate__api__status__parse_outage_index(html);
+  }
+
+  late final _wire__crate__api__status__parse_outage_indexPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__status__parse_outage_index');
+  late final _wire__crate__api__status__parse_outage_index =
+      _wire__crate__api__status__parse_outage_indexPtr
+          .asFunction<
+            WireSyncRust2DartDco Function(
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            )
+          >();
+
+  WireSyncRust2DartDco wire__crate__api__status__site_status_dirs(
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> site,
+  ) {
+    return _wire__crate__api__status__site_status_dirs(site);
+  }
+
+  late final _wire__crate__api__status__site_status_dirsPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__status__site_status_dirs');
+  late final _wire__crate__api__status__site_status_dirs =
+      _wire__crate__api__status__site_status_dirsPtr
+          .asFunction<
+            WireSyncRust2DartDco Function(
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            )
+          >();
+
+  void wire__crate__api__storms__parse_storm_scene(
+    int port_,
+    ffi.Pointer<wire_cst_list_String> paths,
+  ) {
+    return _wire__crate__api__storms__parse_storm_scene(port_, paths);
+  }
+
+  late final _wire__crate__api__storms__parse_storm_scenePtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Void Function(ffi.Int64, ffi.Pointer<wire_cst_list_String>)
+        >
+      >('frbgen_darxen_wire__crate__api__storms__parse_storm_scene');
+  late final _wire__crate__api__storms__parse_storm_scene =
+      _wire__crate__api__storms__parse_storm_scenePtr
+          .asFunction<void Function(int, ffi.Pointer<wire_cst_list_String>)>();
+
+  WireSyncRust2DartDco wire__crate__api__update__check_for_updates() {
+    return _wire__crate__api__update__check_for_updates();
+  }
+
+  late final _wire__crate__api__update__check_for_updatesPtr =
+      _lookup<ffi.NativeFunction<WireSyncRust2DartDco Function()>>(
+        'frbgen_darxen_wire__crate__api__update__check_for_updates',
+      );
+  late final _wire__crate__api__update__check_for_updates =
+      _wire__crate__api__update__check_for_updatesPtr
+          .asFunction<WireSyncRust2DartDco Function()>();
+
+  void wire__crate__api__update__restart_to_update(int port_) {
+    return _wire__crate__api__update__restart_to_update(port_);
+  }
+
+  late final _wire__crate__api__update__restart_to_updatePtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Int64)>>(
+        'frbgen_darxen_wire__crate__api__update__restart_to_update',
+      );
+  late final _wire__crate__api__update__restart_to_update =
+      _wire__crate__api__update__restart_to_updatePtr
+          .asFunction<void Function(int)>();
+
+  WireSyncRust2DartDco wire__crate__api__update__update_status() {
+    return _wire__crate__api__update__update_status();
+  }
+
+  late final _wire__crate__api__update__update_statusPtr =
+      _lookup<ffi.NativeFunction<WireSyncRust2DartDco Function()>>(
+        'frbgen_darxen_wire__crate__api__update__update_status',
+      );
+  late final _wire__crate__api__update__update_status =
+      _wire__crate__api__update__update_statusPtr
+          .asFunction<WireSyncRust2DartDco Function()>();
+
+  void wire__crate__api__update__watch_updates(
+    int port_,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> sink,
+  ) {
+    return _wire__crate__api__update__watch_updates(port_, sink);
+  }
+
+  late final _wire__crate__api__update__watch_updatesPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Void Function(
+            ffi.Int64,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__update__watch_updates');
+  late final _wire__crate__api__update__watch_updates =
+      _wire__crate__api__update__watch_updatesPtr
+          .asFunction<
+            void Function(int, ffi.Pointer<wire_cst_list_prim_u_8_strict>)
+          >();
+
+  WireSyncRust2DartDco wire__crate__api__volume__VolumeGridHandle_cross_section(
+    int that,
+    double ax,
+    double ay,
+    double bx,
+    double by,
+  ) {
+    return _wire__crate__api__volume__VolumeGridHandle_cross_section(
+      that,
+      ax,
+      ay,
+      bx,
+      by,
+    );
+  }
+
+  late final _wire__crate__api__volume__VolumeGridHandle_cross_sectionPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.UintPtr,
+            ffi.Float,
+            ffi.Float,
+            ffi.Float,
+            ffi.Float,
+          )
+        >
+      >(
+        'frbgen_darxen_wire__crate__api__volume__VolumeGridHandle_cross_section',
+      );
+  late final _wire__crate__api__volume__VolumeGridHandle_cross_section =
+      _wire__crate__api__volume__VolumeGridHandle_cross_sectionPtr
+          .asFunction<
+            WireSyncRust2DartDco Function(int, double, double, double, double)
+          >();
+
+  void wire__crate__api__volume__build_volume(
+    int port_,
+    ffi.Pointer<wire_cst_list_prim_u_8_loose> bytes,
+  ) {
+    return _wire__crate__api__volume__build_volume(port_, bytes);
+  }
+
+  late final _wire__crate__api__volume__build_volumePtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Void Function(
+            ffi.Int64,
+            ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__volume__build_volume');
+  late final _wire__crate__api__volume__build_volume =
+      _wire__crate__api__volume__build_volumePtr
+          .asFunction<
+            void Function(int, ffi.Pointer<wire_cst_list_prim_u_8_loose>)
+          >();
+
+  void wire__crate__api__volume__level2_get(
+    int port_,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> url,
+  ) {
+    return _wire__crate__api__volume__level2_get(port_, url);
+  }
+
+  late final _wire__crate__api__volume__level2_getPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Void Function(
+            ffi.Int64,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__volume__level2_get');
+  late final _wire__crate__api__volume__level2_get =
+      _wire__crate__api__volume__level2_getPtr
+          .asFunction<
+            void Function(int, ffi.Pointer<wire_cst_list_prim_u_8_strict>)
+          >();
+
+  WireSyncRust2DartDco wire__crate__api__volume__level2_list_urls(
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> site,
+    int now_epoch,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> after,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> base,
+  ) {
+    return _wire__crate__api__volume__level2_list_urls(
+      site,
+      now_epoch,
+      after,
+      base,
+    );
+  }
+
+  late final _wire__crate__api__volume__level2_list_urlsPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            ffi.Int64,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__volume__level2_list_urls');
+  late final _wire__crate__api__volume__level2_list_urls =
+      _wire__crate__api__volume__level2_list_urlsPtr
+          .asFunction<
+            WireSyncRust2DartDco Function(
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+              int,
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            )
+          >();
+
+  WireSyncRust2DartDco wire__crate__api__volume__level2_newest(
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> xml,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> site,
+    int now_epoch,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> base,
+  ) {
+    return _wire__crate__api__volume__level2_newest(xml, site, now_epoch, base);
+  }
+
+  late final _wire__crate__api__volume__level2_newestPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            ffi.Int64,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__volume__level2_newest');
+  late final _wire__crate__api__volume__level2_newest =
+      _wire__crate__api__volume__level2_newestPtr
+          .asFunction<
+            WireSyncRust2DartDco Function(
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+              int,
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            )
+          >();
+
+  void wire__crate__api__volume__level2_read_file(
+    int port_,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> path,
+  ) {
+    return _wire__crate__api__volume__level2_read_file(port_, path);
+  }
+
+  late final _wire__crate__api__volume__level2_read_filePtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Void Function(
+            ffi.Int64,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__volume__level2_read_file');
+  late final _wire__crate__api__volume__level2_read_file =
+      _wire__crate__api__volume__level2_read_filePtr
+          .asFunction<
+            void Function(int, ffi.Pointer<wire_cst_list_prim_u_8_strict>)
+          >();
+
+  WireSyncRust2DartDco wire__crate__api__volume__level2_replay_newest(
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> site,
+    int now_epoch,
+  ) {
+    return _wire__crate__api__volume__level2_replay_newest(site, now_epoch);
+  }
+
+  late final _wire__crate__api__volume__level2_replay_newestPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            ffi.Int64,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__volume__level2_replay_newest');
+  late final _wire__crate__api__volume__level2_replay_newest =
+      _wire__crate__api__volume__level2_replay_newestPtr
+          .asFunction<
+            WireSyncRust2DartDco Function(
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+              int,
+            )
+          >();
+
+  WireSyncRust2DartDco wire__crate__api__warnings__WarningSet_active_at(
+    int that,
+    int epoch_secs,
+    double site_lat,
+    double site_lon,
+  ) {
+    return _wire__crate__api__warnings__WarningSet_active_at(
+      that,
+      epoch_secs,
+      site_lat,
+      site_lon,
+    );
+  }
+
+  late final _wire__crate__api__warnings__WarningSet_active_atPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.UintPtr,
+            ffi.Int64,
+            ffi.Double,
+            ffi.Double,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__warnings__WarningSet_active_at');
+  late final _wire__crate__api__warnings__WarningSet_active_at =
+      _wire__crate__api__warnings__WarningSet_active_atPtr
+          .asFunction<
+            WireSyncRust2DartDco Function(int, int, double, double)
+          >();
+
+  void wire__crate__api__warnings__WarningSet_default(int port_) {
+    return _wire__crate__api__warnings__WarningSet_default(port_);
+  }
+
+  late final _wire__crate__api__warnings__WarningSet_defaultPtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Int64)>>(
+        'frbgen_darxen_wire__crate__api__warnings__WarningSet_default',
+      );
+  late final _wire__crate__api__warnings__WarningSet_default =
+      _wire__crate__api__warnings__WarningSet_defaultPtr
+          .asFunction<void Function(int)>();
+
+  WireSyncRust2DartDco wire__crate__api__warnings__WarningSet_hit_test(
+    int that,
+    int epoch_secs,
+    double site_lat,
+    double site_lon,
+    double x_km,
+    double y_km,
+  ) {
+    return _wire__crate__api__warnings__WarningSet_hit_test(
+      that,
+      epoch_secs,
+      site_lat,
+      site_lon,
+      x_km,
+      y_km,
+    );
+  }
+
+  late final _wire__crate__api__warnings__WarningSet_hit_testPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.UintPtr,
+            ffi.Int64,
+            ffi.Double,
+            ffi.Double,
+            ffi.Float,
+            ffi.Float,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__warnings__WarningSet_hit_test');
+  late final _wire__crate__api__warnings__WarningSet_hit_test =
+      _wire__crate__api__warnings__WarningSet_hit_testPtr
+          .asFunction<
+            WireSyncRust2DartDco Function(
+              int,
+              int,
+              double,
+              double,
+              double,
+              double,
+            )
+          >();
+
+  void wire__crate__api__warnings__WarningSet_ingest_iem(
+    int port_,
+    int that,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> json,
+  ) {
+    return _wire__crate__api__warnings__WarningSet_ingest_iem(
+      port_,
+      that,
+      json,
+    );
+  }
+
+  late final _wire__crate__api__warnings__WarningSet_ingest_iemPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Void Function(
+            ffi.Int64,
+            ffi.UintPtr,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__warnings__WarningSet_ingest_iem');
+  late final _wire__crate__api__warnings__WarningSet_ingest_iem =
+      _wire__crate__api__warnings__WarningSet_ingest_iemPtr
+          .asFunction<
+            void Function(int, int, ffi.Pointer<wire_cst_list_prim_u_8_strict>)
+          >();
+
+  void wire__crate__api__warnings__WarningSet_ingest_nws(
+    int port_,
+    int that,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> json,
+  ) {
+    return _wire__crate__api__warnings__WarningSet_ingest_nws(
+      port_,
+      that,
+      json,
+    );
+  }
+
+  late final _wire__crate__api__warnings__WarningSet_ingest_nwsPtr =
+      _lookup<
+        ffi.NativeFunction<
+          ffi.Void Function(
+            ffi.Int64,
+            ffi.UintPtr,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__warnings__WarningSet_ingest_nws');
+  late final _wire__crate__api__warnings__WarningSet_ingest_nws =
+      _wire__crate__api__warnings__WarningSet_ingest_nwsPtr
+          .asFunction<
+            void Function(int, int, ffi.Pointer<wire_cst_list_prim_u_8_strict>)
+          >();
+
+  WireSyncRust2DartDco wire__crate__api__warnings__WarningSet_message_count(
+    int that,
+  ) {
+    return _wire__crate__api__warnings__WarningSet_message_count(that);
+  }
+
+  late final _wire__crate__api__warnings__WarningSet_message_countPtr =
+      _lookup<ffi.NativeFunction<WireSyncRust2DartDco Function(ffi.UintPtr)>>(
+        'frbgen_darxen_wire__crate__api__warnings__WarningSet_message_count',
+      );
+  late final _wire__crate__api__warnings__WarningSet_message_count =
+      _wire__crate__api__warnings__WarningSet_message_countPtr
+          .asFunction<WireSyncRust2DartDco Function(int)>();
+
+  WireSyncRust2DartDco wire__crate__api__warnings__WarningSet_new() {
+    return _wire__crate__api__warnings__WarningSet_new();
+  }
+
+  late final _wire__crate__api__warnings__WarningSet_newPtr =
+      _lookup<ffi.NativeFunction<WireSyncRust2DartDco Function()>>(
+        'frbgen_darxen_wire__crate__api__warnings__WarningSet_new',
+      );
+  late final _wire__crate__api__warnings__WarningSet_new =
+      _wire__crate__api__warnings__WarningSet_newPtr
+          .asFunction<WireSyncRust2DartDco Function()>();
+
+  WireSyncRust2DartDco wire__crate__api__warnings__WarningSet_prune_before(
+    int that,
+    int epoch_secs,
+  ) {
+    return _wire__crate__api__warnings__WarningSet_prune_before(
+      that,
+      epoch_secs,
+    );
+  }
+
+  late final _wire__crate__api__warnings__WarningSet_prune_beforePtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(ffi.UintPtr, ffi.Int64)
+        >
+      >('frbgen_darxen_wire__crate__api__warnings__WarningSet_prune_before');
+  late final _wire__crate__api__warnings__WarningSet_prune_before =
+      _wire__crate__api__warnings__WarningSet_prune_beforePtr
+          .asFunction<WireSyncRust2DartDco Function(int, int)>();
+
+  WireSyncRust2DartDco wire__crate__api__warnings__iem_warnings_url(
+    int epoch_secs,
+  ) {
+    return _wire__crate__api__warnings__iem_warnings_url(epoch_secs);
+  }
+
+  late final _wire__crate__api__warnings__iem_warnings_urlPtr =
+      _lookup<ffi.NativeFunction<WireSyncRust2DartDco Function(ffi.Int64)>>(
+        'frbgen_darxen_wire__crate__api__warnings__iem_warnings_url',
+      );
+  late final _wire__crate__api__warnings__iem_warnings_url =
+      _wire__crate__api__warnings__iem_warnings_urlPtr
+          .asFunction<WireSyncRust2DartDco Function(int)>();
+
+  WireSyncRust2DartDco wire__crate__api__warnings__nws_active_warnings_url() {
+    return _wire__crate__api__warnings__nws_active_warnings_url();
+  }
+
+  late final _wire__crate__api__warnings__nws_active_warnings_urlPtr =
+      _lookup<ffi.NativeFunction<WireSyncRust2DartDco Function()>>(
+        'frbgen_darxen_wire__crate__api__warnings__nws_active_warnings_url',
+      );
+  late final _wire__crate__api__warnings__nws_active_warnings_url =
+      _wire__crate__api__warnings__nws_active_warnings_urlPtr
+          .asFunction<WireSyncRust2DartDco Function()>();
+
+  WireSyncRust2DartDco wire__crate__api__warnings__nws_warning_history_url(
+    int start_epoch,
+    int end_epoch,
+  ) {
+    return _wire__crate__api__warnings__nws_warning_history_url(
+      start_epoch,
+      end_epoch,
+    );
+  }
+
+  late final _wire__crate__api__warnings__nws_warning_history_urlPtr =
+      _lookup<
+        ffi.NativeFunction<WireSyncRust2DartDco Function(ffi.Int64, ffi.Int64)>
+      >('frbgen_darxen_wire__crate__api__warnings__nws_warning_history_url');
+  late final _wire__crate__api__warnings__nws_warning_history_url =
+      _wire__crate__api__warnings__nws_warning_history_urlPtr
+          .asFunction<WireSyncRust2DartDco Function(int, int)>();
+
+  WireSyncRust2DartDco wire__crate__api__web_live__HdRing_ingest(
+    int that,
+    ffi.Pointer<wire_cst_list_String> listings,
+    int now_epoch,
+  ) {
+    return _wire__crate__api__web_live__HdRing_ingest(
+      that,
+      listings,
+      now_epoch,
+    );
+  }
+
+  late final _wire__crate__api__web_live__HdRing_ingestPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.UintPtr,
+            ffi.Pointer<wire_cst_list_String>,
+            ffi.Int64,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__web_live__HdRing_ingest');
+  late final _wire__crate__api__web_live__HdRing_ingest =
+      _wire__crate__api__web_live__HdRing_ingestPtr
+          .asFunction<
+            WireSyncRust2DartDco Function(
+              int,
+              ffi.Pointer<wire_cst_list_String>,
+              int,
+            )
+          >();
+
+  WireSyncRust2DartDco wire__crate__api__web_live__HdRing_list_urls(
+    int that,
+    int now_epoch,
+  ) {
+    return _wire__crate__api__web_live__HdRing_list_urls(that, now_epoch);
+  }
+
+  late final _wire__crate__api__web_live__HdRing_list_urlsPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(ffi.UintPtr, ffi.Int64)
+        >
+      >('frbgen_darxen_wire__crate__api__web_live__HdRing_list_urls');
+  late final _wire__crate__api__web_live__HdRing_list_urls =
+      _wire__crate__api__web_live__HdRing_list_urlsPtr
+          .asFunction<WireSyncRust2DartDco Function(int, int)>();
+
+  WireSyncRust2DartDco wire__crate__api__web_live__HdRing_new(
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> source_uri,
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> base,
+  ) {
+    return _wire__crate__api__web_live__HdRing_new(source_uri, base);
+  }
+
+  late final _wire__crate__api__web_live__HdRing_newPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__web_live__HdRing_new');
+  late final _wire__crate__api__web_live__HdRing_new =
+      _wire__crate__api__web_live__HdRing_newPtr
+          .asFunction<
+            WireSyncRust2DartDco Function(
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            )
+          >();
+
+  WireSyncRust2DartDco wire__crate__api__web_live__HdRing_object_url(
+    int that,
+    int seq,
+  ) {
+    return _wire__crate__api__web_live__HdRing_object_url(that, seq);
+  }
+
+  late final _wire__crate__api__web_live__HdRing_object_urlPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(ffi.UintPtr, ffi.Uint16)
+        >
+      >('frbgen_darxen_wire__crate__api__web_live__HdRing_object_url');
+  late final _wire__crate__api__web_live__HdRing_object_url =
+      _wire__crate__api__web_live__HdRing_object_urlPtr
+          .asFunction<WireSyncRust2DartDco Function(int, int)>();
+
+  WireSyncRust2DartDco wire__crate__api__web_live__HdRing_slots(int that) {
+    return _wire__crate__api__web_live__HdRing_slots(that);
+  }
+
+  late final _wire__crate__api__web_live__HdRing_slotsPtr =
+      _lookup<ffi.NativeFunction<WireSyncRust2DartDco Function(ffi.UintPtr)>>(
+        'frbgen_darxen_wire__crate__api__web_live__HdRing_slots',
+      );
+  late final _wire__crate__api__web_live__HdRing_slots =
+      _wire__crate__api__web_live__HdRing_slotsPtr
+          .asFunction<WireSyncRust2DartDco Function(int)>();
+
+  WireSyncRust2DartDco wire__crate__api__web_live__classify_web_window(
+    ffi.Pointer<wire_cst_list_web_frame_meta> frames,
+  ) {
+    return _wire__crate__api__web_live__classify_web_window(frames);
+  }
+
+  late final _wire__crate__api__web_live__classify_web_windowPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.Pointer<wire_cst_list_web_frame_meta>,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__web_live__classify_web_window');
+  late final _wire__crate__api__web_live__classify_web_window =
+      _wire__crate__api__web_live__classify_web_windowPtr
+          .asFunction<
+            WireSyncRust2DartDco Function(
+              ffi.Pointer<wire_cst_list_web_frame_meta>,
+            )
+          >();
+
+  WireSyncRust2DartDco wire__crate__api__web_live__inspect_frame_bytes(
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> source_uri,
+    int seq,
+    int mtime_epoch,
+    ffi.Pointer<wire_cst_list_prim_u_8_loose> bytes,
+  ) {
+    return _wire__crate__api__web_live__inspect_frame_bytes(
+      source_uri,
+      seq,
+      mtime_epoch,
+      bytes,
+    );
+  }
+
+  late final _wire__crate__api__web_live__inspect_frame_bytesPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            ffi.Uint16,
+            ffi.Int64,
+            ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__web_live__inspect_frame_bytes');
+  late final _wire__crate__api__web_live__inspect_frame_bytes =
+      _wire__crate__api__web_live__inspect_frame_bytesPtr
+          .asFunction<
+            WireSyncRust2DartDco Function(
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+              int,
+              int,
+              ffi.Pointer<wire_cst_list_prim_u_8_loose>,
+            )
+          >();
+
+  WireSyncRust2DartDco wire__crate__api__web_live__next_poll_delay_secs(
+    int now_epoch,
+    ffi.Pointer<wire_cst_list_web_frame_meta> frames,
+    int consecutive_errors,
+    bool backfill,
+    bool resumed,
+  ) {
+    return _wire__crate__api__web_live__next_poll_delay_secs(
+      now_epoch,
+      frames,
+      consecutive_errors,
+      backfill,
+      resumed,
+    );
+  }
+
+  late final _wire__crate__api__web_live__next_poll_delay_secsPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.Int64,
+            ffi.Pointer<wire_cst_list_web_frame_meta>,
+            ffi.Uint32,
+            ffi.Bool,
+            ffi.Bool,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__web_live__next_poll_delay_secs');
+  late final _wire__crate__api__web_live__next_poll_delay_secs =
+      _wire__crate__api__web_live__next_poll_delay_secsPtr
+          .asFunction<
+            WireSyncRust2DartDco Function(
+              int,
+              ffi.Pointer<wire_cst_list_web_frame_meta>,
+              int,
+              bool,
+              bool,
+            )
+          >();
+
+  WireSyncRust2DartDco wire__crate__api__web_live__parse_live_source(
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> uri,
+  ) {
+    return _wire__crate__api__web_live__parse_live_source(uri);
+  }
+
+  late final _wire__crate__api__web_live__parse_live_sourcePtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__web_live__parse_live_source');
+  late final _wire__crate__api__web_live__parse_live_source =
+      _wire__crate__api__web_live__parse_live_sourcePtr
+          .asFunction<
+            WireSyncRust2DartDco Function(
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            )
+          >();
+
+  WireSyncRust2DartDco wire__crate__api__web_live__parse_ring_index_html(
+    ffi.Pointer<wire_cst_list_prim_u_8_strict> html,
+  ) {
+    return _wire__crate__api__web_live__parse_ring_index_html(html);
+  }
+
+  late final _wire__crate__api__web_live__parse_ring_index_htmlPtr =
+      _lookup<
+        ffi.NativeFunction<
+          WireSyncRust2DartDco Function(
+            ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+          )
+        >
+      >('frbgen_darxen_wire__crate__api__web_live__parse_ring_index_html');
+  late final _wire__crate__api__web_live__parse_ring_index_html =
+      _wire__crate__api__web_live__parse_ring_index_htmlPtr
+          .asFunction<
+            WireSyncRust2DartDco Function(
+              ffi.Pointer<wire_cst_list_prim_u_8_strict>,
+            )
+          >();
+}
+
+const int CITY_SEARCH_MIN_POPULATION = 10000;
+
+typedef DartPort = ffi.Int64;
+typedef DartDartPort = int;
+typedef DartPostCObjectFnType =
+    ffi.Pointer<ffi.NativeFunction<DartPostCObjectFnTypeFunction>>;
+typedef DartPostCObjectFnTypeFunction = ffi.Bool Function(
+  DartPort port_id,
+  ffi.Pointer<ffi.Void> message,
+);
+typedef DartDartPostCObjectFnTypeFunction = bool Function(
+  DartDartPort port_id,
+  ffi.Pointer<ffi.Void> message,
+);
+
+const int LEVELS_PER_TEXEL = 3;
+
+final class wire_cst_annotation_block extends ffi.Struct {
+  @ffi.Int32()
+  external int corner;
+
+  external ffi.Pointer<wire_cst_list_String> lines;
+
+  static ffi.Pointer<wire_cst_annotation_block> $allocate(
+    ffi.Allocator $allocator, {
+    required int corner,
+    required ffi.Pointer<wire_cst_list_String> lines,
+  }) => $allocator<wire_cst_annotation_block>()
+    ..ref.corner = corner
+    ..ref.lines = lines;
+}
+
+final class wire_cst_annotation_config extends ffi.Struct {
+  @ffi.Int32()
+  external int time;
+
+  @ffi.Int32()
+  external int velocity_units;
+
+  @ffi.Bool()
+  external bool show_site;
+
+  @ffi.Bool()
+  external bool show_times;
+
+  @ffi.Bool()
+  external bool show_product;
+
+  @ffi.Bool()
+  external bool show_legend;
+
+  @ffi.Bool()
+  external bool show_sails;
+
+  static ffi.Pointer<wire_cst_annotation_config> $allocate(
+    ffi.Allocator $allocator, {
+    required int time,
+    required int velocity_units,
+    required bool show_site,
+    required bool show_times,
+    required bool show_product,
+    required bool show_legend,
+    required bool show_sails,
+  }) => $allocator<wire_cst_annotation_config>()
+    ..ref.time = time
+    ..ref.velocity_units = velocity_units
+    ..ref.show_site = show_site
+    ..ref.show_times = show_times
+    ..ref.show_product = show_product
+    ..ref.show_legend = show_legend
+    ..ref.show_sails = show_sails;
+}
+
+final class wire_cst_annotations extends ffi.Struct {
+  external ffi.Pointer<wire_cst_list_annotation_block> blocks;
+
+  external ffi.Pointer<wire_cst_legend> legend;
+
+  static ffi.Pointer<wire_cst_annotations> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_list_annotation_block> blocks,
+    required ffi.Pointer<wire_cst_legend> legend,
+  }) => $allocator<wire_cst_annotations>()
+    ..ref.blocks = blocks
+    ..ref.legend = legend;
+}
+
+final class wire_cst_built_volume extends ffi.Struct {
+  external wire_cst_volume_grid_dto dto;
+
+  @ffi.UintPtr()
+  external int grid;
+}
+
+final class wire_cst_city_match extends ffi.Struct {
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> name;
+
+  @ffi.Double()
+  external double lat_deg;
+
+  @ffi.Double()
+  external double lon_deg;
+
+  @ffi.Uint32()
+  external int population;
+
+  static ffi.Pointer<wire_cst_city_match> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> name,
+    required double lat_deg,
+    required double lon_deg,
+    required int population,
+  }) => $allocator<wire_cst_city_match>()
+    ..ref.name = name
+    ..ref.lat_deg = lat_deg
+    ..ref.lon_deg = lon_deg
+    ..ref.population = population;
+}
+
+final class wire_cst_cross_section_dto extends ffi.Struct {
+  @ffi.Float()
+  external double length_km;
+
+  @ffi.Uint32()
+  external int width;
+
+  @ffi.Float()
+  external double step_km;
+
+  @ffi.Uint32()
+  external int height;
+
+  @ffi.Float()
+  external double level_km;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> rgba;
+
+  external ffi.Pointer<ffi.Float> max_dbz;
+
+  @ffi.Uint32()
+  external int echo_levels;
+
+  static ffi.Pointer<wire_cst_cross_section_dto> $allocate(
+    ffi.Allocator $allocator, {
+    required double length_km,
+    required int width,
+    required double step_km,
+    required int height,
+    required double level_km,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> rgba,
+    required ffi.Pointer<ffi.Float> max_dbz,
+    required int echo_levels,
+  }) => $allocator<wire_cst_cross_section_dto>()
+    ..ref.length_km = length_km
+    ..ref.width = width
+    ..ref.step_km = step_km
+    ..ref.height = height
+    ..ref.level_km = level_km
+    ..ref.rgba = rgba
+    ..ref.max_dbz = max_dbz
+    ..ref.echo_levels = echo_levels;
+}
+
+final class wire_cst_family_info extends ffi.Struct {
+  @ffi.Int32()
+  external int family;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> display_name;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> short_;
+
+  static ffi.Pointer<wire_cst_family_info> $allocate(
+    ffi.Allocator $allocator, {
+    required int family,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> display_name,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> short_,
+  }) => $allocator<wire_cst_family_info>()
+    ..ref.family = family
+    ..ref.display_name = display_name
+    ..ref.short_ = short_;
+}
+
+final class wire_cst_frame_info extends ffi.Struct {
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> site_icao;
+
+  @ffi.Int16()
+  external int product_code;
+
+  @ffi.Int16()
+  external int vcp;
+
+  @ffi.Int16()
+  external int operational_mode;
+
+  external ffi.Pointer<ffi.Float> elevation_deg;
+
+  @ffi.Int64()
+  external int volume_scan_epoch;
+
+  external ffi.Pointer<ffi.Int64> generation_epoch;
+
+  @ffi.Uint16()
+  external int volume_scan_number;
+
+  @ffi.Uint16()
+  external int elevation_number;
+
+  @ffi.Int16()
+  external int radar_height_ft;
+
+  external ffi.Pointer<ffi.Float> max_dbz;
+
+  external ffi.Pointer<ffi.Float> max_inbound_kt;
+
+  external ffi.Pointer<ffi.Float> max_outbound_kt;
+
+  external ffi.Pointer<ffi.Float> max_width_kt;
+
+  external ffi.Pointer<ffi.Float> min_zdr_db;
+
+  external ffi.Pointer<ffi.Float> max_zdr_db;
+
+  external ffi.Pointer<ffi.Float> max_echo_top_kft;
+
+  external ffi.Pointer<ffi.Float> max_vil_kg_per_m2;
+
+  external ffi.Pointer<ffi.Float> max_precip_in;
+
+  external ffi.Pointer<ffi.Float> max_rate_in_per_h;
+
+  external ffi.Pointer<ffi.Uint16> period_hours;
+
+  external ffi.Pointer<ffi.Int64> period_start_epoch;
+
+  external ffi.Pointer<ffi.Int64> period_end_epoch;
+
+  external ffi.Pointer<ffi.Uint16> layer_bottom_kft;
+
+  external ffi.Pointer<ffi.Uint16> layer_top_kft;
+
+  @ffi.Int32()
+  external int scale_kind;
+
+  @ffi.Float()
+  external double scale_a;
+
+  @ffi.Float()
+  external double scale_b;
+
+  @ffi.Float()
+  external double scale_c;
+
+  @ffi.Float()
+  external double scale_d;
+
+  @ffi.Bool()
+  external bool scale_flag;
+
+  @ffi.Uint8()
+  external int scale_first_level;
+
+  @ffi.Uint8()
+  external int scale_last_level;
+
+  external ffi.Pointer<wire_cst_list_prim_u_16_strict> scale_codes;
+
+  static ffi.Pointer<wire_cst_frame_info> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> site_icao,
+    required int product_code,
+    required int vcp,
+    required int operational_mode,
+    required ffi.Pointer<ffi.Float> elevation_deg,
+    required int volume_scan_epoch,
+    required ffi.Pointer<ffi.Int64> generation_epoch,
+    required int volume_scan_number,
+    required int elevation_number,
+    required int radar_height_ft,
+    required ffi.Pointer<ffi.Float> max_dbz,
+    required ffi.Pointer<ffi.Float> max_inbound_kt,
+    required ffi.Pointer<ffi.Float> max_outbound_kt,
+    required ffi.Pointer<ffi.Float> max_width_kt,
+    required ffi.Pointer<ffi.Float> min_zdr_db,
+    required ffi.Pointer<ffi.Float> max_zdr_db,
+    required ffi.Pointer<ffi.Float> max_echo_top_kft,
+    required ffi.Pointer<ffi.Float> max_vil_kg_per_m2,
+    required ffi.Pointer<ffi.Float> max_precip_in,
+    required ffi.Pointer<ffi.Float> max_rate_in_per_h,
+    required ffi.Pointer<ffi.Uint16> period_hours,
+    required ffi.Pointer<ffi.Int64> period_start_epoch,
+    required ffi.Pointer<ffi.Int64> period_end_epoch,
+    required ffi.Pointer<ffi.Uint16> layer_bottom_kft,
+    required ffi.Pointer<ffi.Uint16> layer_top_kft,
+    required int scale_kind,
+    required double scale_a,
+    required double scale_b,
+    required double scale_c,
+    required double scale_d,
+    required bool scale_flag,
+    required int scale_first_level,
+    required int scale_last_level,
+    required ffi.Pointer<wire_cst_list_prim_u_16_strict> scale_codes,
+  }) => $allocator<wire_cst_frame_info>()
+    ..ref.site_icao = site_icao
+    ..ref.product_code = product_code
+    ..ref.vcp = vcp
+    ..ref.operational_mode = operational_mode
+    ..ref.elevation_deg = elevation_deg
+    ..ref.volume_scan_epoch = volume_scan_epoch
+    ..ref.generation_epoch = generation_epoch
+    ..ref.volume_scan_number = volume_scan_number
+    ..ref.elevation_number = elevation_number
+    ..ref.radar_height_ft = radar_height_ft
+    ..ref.max_dbz = max_dbz
+    ..ref.max_inbound_kt = max_inbound_kt
+    ..ref.max_outbound_kt = max_outbound_kt
+    ..ref.max_width_kt = max_width_kt
+    ..ref.min_zdr_db = min_zdr_db
+    ..ref.max_zdr_db = max_zdr_db
+    ..ref.max_echo_top_kft = max_echo_top_kft
+    ..ref.max_vil_kg_per_m2 = max_vil_kg_per_m2
+    ..ref.max_precip_in = max_precip_in
+    ..ref.max_rate_in_per_h = max_rate_in_per_h
+    ..ref.period_hours = period_hours
+    ..ref.period_start_epoch = period_start_epoch
+    ..ref.period_end_epoch = period_end_epoch
+    ..ref.layer_bottom_kft = layer_bottom_kft
+    ..ref.layer_top_kft = layer_top_kft
+    ..ref.scale_kind = scale_kind
+    ..ref.scale_a = scale_a
+    ..ref.scale_b = scale_b
+    ..ref.scale_c = scale_c
+    ..ref.scale_d = scale_d
+    ..ref.scale_flag = scale_flag
+    ..ref.scale_first_level = scale_first_level
+    ..ref.scale_last_level = scale_last_level
+    ..ref.scale_codes = scale_codes;
+}
+
+final class wire_cst_free_text_dto extends ffi.Struct {
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> site;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> text;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> one_line;
+
+  @ffi.Int64()
+  external int issued_epoch;
+
+  static ffi.Pointer<wire_cst_free_text_dto> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> site,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> text,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> one_line,
+    required int issued_epoch,
+  }) => $allocator<wire_cst_free_text_dto>()
+    ..ref.site = site
+    ..ref.text = text
+    ..ref.one_line = one_line
+    ..ref.issued_epoch = issued_epoch;
+}
+
+final class wire_cst_general_status_dto extends ffi.Struct {
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> state;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> operability;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> mode;
+
+  @ffi.Uint16()
+  external int vcp;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> availability;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> summary;
+
+  @ffi.Int64()
+  external int issued_epoch;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> headline;
+
+  static ffi.Pointer<wire_cst_general_status_dto> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> state,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> operability,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> mode,
+    required int vcp,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> availability,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> summary,
+    required int issued_epoch,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> headline,
+  }) => $allocator<wire_cst_general_status_dto>()
+    ..ref.state = state
+    ..ref.operability = operability
+    ..ref.mode = mode
+    ..ref.vcp = vcp
+    ..ref.availability = availability
+    ..ref.summary = summary
+    ..ref.issued_epoch = issued_epoch
+    ..ref.headline = headline;
+}
+
+final class wire_cst_geo_point extends ffi.Struct {
+  @ffi.Double()
+  external double lat_deg;
+
+  @ffi.Double()
+  external double lon_deg;
+
+  static ffi.Pointer<wire_cst_geo_point> $allocate(
+    ffi.Allocator $allocator, {
+    required double lat_deg,
+    required double lon_deg,
+  }) => $allocator<wire_cst_geo_point>()
+    ..ref.lat_deg = lat_deg
+    ..ref.lon_deg = lon_deg;
+}
+
+final class wire_cst_legend extends ffi.Struct {
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> units;
+
+  @ffi.Uint8()
+  external int first_level;
+
+  @ffi.Uint8()
+  external int last_level;
+
+  external ffi.Pointer<wire_cst_list_legend_tick> ticks;
+
+  external ffi.Pointer<wire_cst_list_legend_category> categories;
+
+  static ffi.Pointer<wire_cst_legend> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> units,
+    required int first_level,
+    required int last_level,
+    required ffi.Pointer<wire_cst_list_legend_tick> ticks,
+    required ffi.Pointer<wire_cst_list_legend_category> categories,
+  }) => $allocator<wire_cst_legend>()
+    ..ref.units = units
+    ..ref.first_level = first_level
+    ..ref.last_level = last_level
+    ..ref.ticks = ticks
+    ..ref.categories = categories;
+}
+
+final class wire_cst_legend_category extends ffi.Struct {
+  @ffi.Uint8()
+  external int level;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> short_;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> long_;
+
+  static ffi.Pointer<wire_cst_legend_category> $allocate(
+    ffi.Allocator $allocator, {
+    required int level,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> short_,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> long_,
+  }) => $allocator<wire_cst_legend_category>()
+    ..ref.level = level
+    ..ref.short_ = short_
+    ..ref.long_ = long_;
+}
+
+final class wire_cst_legend_tick extends ffi.Struct {
+  @ffi.Uint8()
+  external int level;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> label;
+
+  static ffi.Pointer<wire_cst_legend_tick> $allocate(
+    ffi.Allocator $allocator, {
+    required int level,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> label,
+  }) => $allocator<wire_cst_legend_tick>()
+    ..ref.level = level
+    ..ref.label = label;
+}
+
+final class wire_cst_level_2_volume_key extends ffi.Struct {
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> key;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> url;
+
+  @ffi.Int64()
+  external int scan_epoch;
+
+  @ffi.Uint64()
+  external int size_bytes;
+
+  static ffi.Pointer<wire_cst_level_2_volume_key> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> key,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> url,
+    required int scan_epoch,
+    required int size_bytes,
+  }) => $allocator<wire_cst_level_2_volume_key>()
+    ..ref.key = key
+    ..ref.url = url
+    ..ref.scan_epoch = scan_epoch
+    ..ref.size_bytes = size_bytes;
+}
+
+final class wire_cst_line_grid extends ffi.Struct {
+  external ffi.Pointer<wire_cst_list_prim_u_32_strict> cells;
+
+  external ffi.Pointer<wire_cst_list_prim_u_32_strict> starts;
+
+  external ffi.Pointer<wire_cst_list_prim_f_32_strict> coords;
+
+  static ffi.Pointer<wire_cst_line_grid> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_list_prim_u_32_strict> cells,
+    required ffi.Pointer<wire_cst_list_prim_u_32_strict> starts,
+    required ffi.Pointer<wire_cst_list_prim_f_32_strict> coords,
+  }) => $allocator<wire_cst_line_grid>()
+    ..ref.cells = cells
+    ..ref.starts = starts
+    ..ref.coords = coords;
+}
+
+final class wire_cst_list_String extends ffi.Struct {
+  external ffi.Pointer<ffi.Pointer<wire_cst_list_prim_u_8_strict>> ptr;
+
+  @ffi.Int32()
+  external int len;
+
+  static ffi.Pointer<wire_cst_list_String> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<ffi.Pointer<wire_cst_list_prim_u_8_strict>> ptr,
+    required int len,
+  }) => $allocator<wire_cst_list_String>()
+    ..ref.ptr = ptr
+    ..ref.len = len;
+}
+
+final class wire_cst_list_annotation_block extends ffi.Struct {
+  external ffi.Pointer<wire_cst_annotation_block> ptr;
+
+  @ffi.Int32()
+  external int len;
+
+  static ffi.Pointer<wire_cst_list_annotation_block> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_annotation_block> ptr,
+    required int len,
+  }) => $allocator<wire_cst_list_annotation_block>()
+    ..ref.ptr = ptr
+    ..ref.len = len;
+}
+
+final class wire_cst_list_city_match extends ffi.Struct {
+  external ffi.Pointer<wire_cst_city_match> ptr;
+
+  @ffi.Int32()
+  external int len;
+
+  static ffi.Pointer<wire_cst_list_city_match> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_city_match> ptr,
+    required int len,
+  }) => $allocator<wire_cst_list_city_match>()
+    ..ref.ptr = ptr
+    ..ref.len = len;
+}
+
+final class wire_cst_list_family_info extends ffi.Struct {
+  external ffi.Pointer<wire_cst_family_info> ptr;
+
+  @ffi.Int32()
+  external int len;
+
+  static ffi.Pointer<wire_cst_list_family_info> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_family_info> ptr,
+    required int len,
+  }) => $allocator<wire_cst_list_family_info>()
+    ..ref.ptr = ptr
+    ..ref.len = len;
+}
+
+final class wire_cst_list_legend_category extends ffi.Struct {
+  external ffi.Pointer<wire_cst_legend_category> ptr;
+
+  @ffi.Int32()
+  external int len;
+
+  static ffi.Pointer<wire_cst_list_legend_category> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_legend_category> ptr,
+    required int len,
+  }) => $allocator<wire_cst_list_legend_category>()
+    ..ref.ptr = ptr
+    ..ref.len = len;
+}
+
+final class wire_cst_list_legend_tick extends ffi.Struct {
+  external ffi.Pointer<wire_cst_legend_tick> ptr;
+
+  @ffi.Int32()
+  external int len;
+
+  static ffi.Pointer<wire_cst_list_legend_tick> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_legend_tick> ptr,
+    required int len,
+  }) => $allocator<wire_cst_list_legend_tick>()
+    ..ref.ptr = ptr
+    ..ref.len = len;
+}
+
+final class wire_cst_list_live_frame_info extends ffi.Struct {
+  external ffi.Pointer<wire_cst_live_frame_info> ptr;
+
+  @ffi.Int32()
+  external int len;
+
+  static ffi.Pointer<wire_cst_list_live_frame_info> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_live_frame_info> ptr,
+    required int len,
+  }) => $allocator<wire_cst_list_live_frame_info>()
+    ..ref.ptr = ptr
+    ..ref.len = len;
+}
+
+final class wire_cst_list_outage_dto extends ffi.Struct {
+  external ffi.Pointer<wire_cst_outage_dto> ptr;
+
+  @ffi.Int32()
+  external int len;
+
+  static ffi.Pointer<wire_cst_list_outage_dto> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_outage_dto> ptr,
+    required int len,
+  }) => $allocator<wire_cst_list_outage_dto>()
+    ..ref.ptr = ptr
+    ..ref.len = len;
+}
+
+final class wire_cst_list_perf_arg extends ffi.Struct {
+  external ffi.Pointer<wire_cst_perf_arg> ptr;
+
+  @ffi.Int32()
+  external int len;
+
+  static ffi.Pointer<wire_cst_list_perf_arg> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_perf_arg> ptr,
+    required int len,
+  }) => $allocator<wire_cst_list_perf_arg>()
+    ..ref.ptr = ptr
+    ..ref.len = len;
+}
+
+final class wire_cst_list_perf_event extends ffi.Struct {
+  external ffi.Pointer<wire_cst_perf_event> ptr;
+
+  @ffi.Int32()
+  external int len;
+
+  static ffi.Pointer<wire_cst_list_perf_event> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_perf_event> ptr,
+    required int len,
+  }) => $allocator<wire_cst_list_perf_event>()
+    ..ref.ptr = ptr
+    ..ref.len = len;
+}
+
+final class wire_cst_list_perf_thread extends ffi.Struct {
+  external ffi.Pointer<wire_cst_perf_thread> ptr;
+
+  @ffi.Int32()
+  external int len;
+
+  static ffi.Pointer<wire_cst_list_perf_thread> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_perf_thread> ptr,
+    required int len,
+  }) => $allocator<wire_cst_list_perf_thread>()
+    ..ref.ptr = ptr
+    ..ref.len = len;
+}
+
+final class wire_cst_list_prim_f_32_strict extends ffi.Struct {
+  external ffi.Pointer<ffi.Float> ptr;
+
+  @ffi.Int32()
+  external int len;
+
+  static ffi.Pointer<wire_cst_list_prim_f_32_strict> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<ffi.Float> ptr,
+    required int len,
+  }) => $allocator<wire_cst_list_prim_f_32_strict>()
+    ..ref.ptr = ptr
+    ..ref.len = len;
+}
+
+final class wire_cst_list_prim_f_64_strict extends ffi.Struct {
+  external ffi.Pointer<ffi.Double> ptr;
+
+  @ffi.Int32()
+  external int len;
+
+  static ffi.Pointer<wire_cst_list_prim_f_64_strict> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<ffi.Double> ptr,
+    required int len,
+  }) => $allocator<wire_cst_list_prim_f_64_strict>()
+    ..ref.ptr = ptr
+    ..ref.len = len;
+}
+
+final class wire_cst_list_prim_i_64_strict extends ffi.Struct {
+  external ffi.Pointer<ffi.Int64> ptr;
+
+  @ffi.Int32()
+  external int len;
+
+  static ffi.Pointer<wire_cst_list_prim_i_64_strict> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<ffi.Int64> ptr,
+    required int len,
+  }) => $allocator<wire_cst_list_prim_i_64_strict>()
+    ..ref.ptr = ptr
+    ..ref.len = len;
+}
+
+final class wire_cst_list_prim_u_16_strict extends ffi.Struct {
+  external ffi.Pointer<ffi.Uint16> ptr;
+
+  @ffi.Int32()
+  external int len;
+
+  static ffi.Pointer<wire_cst_list_prim_u_16_strict> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<ffi.Uint16> ptr,
+    required int len,
+  }) => $allocator<wire_cst_list_prim_u_16_strict>()
+    ..ref.ptr = ptr
+    ..ref.len = len;
+}
+
+final class wire_cst_list_prim_u_32_strict extends ffi.Struct {
+  external ffi.Pointer<ffi.Uint32> ptr;
+
+  @ffi.Int32()
+  external int len;
+
+  static ffi.Pointer<wire_cst_list_prim_u_32_strict> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<ffi.Uint32> ptr,
+    required int len,
+  }) => $allocator<wire_cst_list_prim_u_32_strict>()
+    ..ref.ptr = ptr
+    ..ref.len = len;
+}
+
+final class wire_cst_list_prim_u_8_loose extends ffi.Struct {
+  external ffi.Pointer<ffi.Uint8> ptr;
+
+  @ffi.Int32()
+  external int len;
+
+  static ffi.Pointer<wire_cst_list_prim_u_8_loose> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<ffi.Uint8> ptr,
+    required int len,
+  }) => $allocator<wire_cst_list_prim_u_8_loose>()
+    ..ref.ptr = ptr
+    ..ref.len = len;
+}
+
+final class wire_cst_list_prim_u_8_strict extends ffi.Struct {
+  external ffi.Pointer<ffi.Uint8> ptr;
+
+  @ffi.Int32()
+  external int len;
+
+  static ffi.Pointer<wire_cst_list_prim_u_8_strict> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<ffi.Uint8> ptr,
+    required int len,
+  }) => $allocator<wire_cst_list_prim_u_8_strict>()
+    ..ref.ptr = ptr
+    ..ref.len = len;
+}
+
+final class wire_cst_list_product_choice_info extends ffi.Struct {
+  external ffi.Pointer<wire_cst_product_choice_info> ptr;
+
+  @ffi.Int32()
+  external int len;
+
+  static ffi.Pointer<wire_cst_list_product_choice_info> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_product_choice_info> ptr,
+    required int len,
+  }) => $allocator<wire_cst_list_product_choice_info>()
+    ..ref.ptr = ptr
+    ..ref.len = len;
+}
+
+final class wire_cst_list_radar_site_info extends ffi.Struct {
+  external ffi.Pointer<wire_cst_radar_site_info> ptr;
+
+  @ffi.Int32()
+  external int len;
+
+  static ffi.Pointer<wire_cst_list_radar_site_info> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_radar_site_info> ptr,
+    required int len,
+  }) => $allocator<wire_cst_list_radar_site_info>()
+    ..ref.ptr = ptr
+    ..ref.len = len;
+}
+
+final class wire_cst_list_ring_slot_dto extends ffi.Struct {
+  external ffi.Pointer<wire_cst_ring_slot_dto> ptr;
+
+  @ffi.Int32()
+  external int len;
+
+  static ffi.Pointer<wire_cst_list_ring_slot_dto> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_ring_slot_dto> ptr,
+    required int len,
+  }) => $allocator<wire_cst_list_ring_slot_dto>()
+    ..ref.ptr = ptr
+    ..ref.len = len;
+}
+
+final class wire_cst_list_site_match_info extends ffi.Struct {
+  external ffi.Pointer<wire_cst_site_match_info> ptr;
+
+  @ffi.Int32()
+  external int len;
+
+  static ffi.Pointer<wire_cst_list_site_match_info> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_site_match_info> ptr,
+    required int len,
+  }) => $allocator<wire_cst_list_site_match_info>()
+    ..ref.ptr = ptr
+    ..ref.len = len;
+}
+
+final class wire_cst_list_storm_cell_dto extends ffi.Struct {
+  external ffi.Pointer<wire_cst_storm_cell_dto> ptr;
+
+  @ffi.Int32()
+  external int len;
+
+  static ffi.Pointer<wire_cst_list_storm_cell_dto> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_storm_cell_dto> ptr,
+    required int len,
+  }) => $allocator<wire_cst_list_storm_cell_dto>()
+    ..ref.ptr = ptr
+    ..ref.len = len;
+}
+
+final class wire_cst_list_storm_meso_dto extends ffi.Struct {
+  external ffi.Pointer<wire_cst_storm_meso_dto> ptr;
+
+  @ffi.Int32()
+  external int len;
+
+  static ffi.Pointer<wire_cst_list_storm_meso_dto> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_storm_meso_dto> ptr,
+    required int len,
+  }) => $allocator<wire_cst_list_storm_meso_dto>()
+    ..ref.ptr = ptr
+    ..ref.len = len;
+}
+
+final class wire_cst_list_storm_table_dto extends ffi.Struct {
+  external ffi.Pointer<wire_cst_storm_table_dto> ptr;
+
+  @ffi.Int32()
+  external int len;
+
+  static ffi.Pointer<wire_cst_list_storm_table_dto> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_storm_table_dto> ptr,
+    required int len,
+  }) => $allocator<wire_cst_list_storm_table_dto>()
+    ..ref.ptr = ptr
+    ..ref.len = len;
+}
+
+final class wire_cst_list_storm_tvs_dto extends ffi.Struct {
+  external ffi.Pointer<wire_cst_storm_tvs_dto> ptr;
+
+  @ffi.Int32()
+  external int len;
+
+  static ffi.Pointer<wire_cst_list_storm_tvs_dto> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_storm_tvs_dto> ptr,
+    required int len,
+  }) => $allocator<wire_cst_list_storm_tvs_dto>()
+    ..ref.ptr = ptr
+    ..ref.len = len;
+}
+
+final class wire_cst_list_tilt_info extends ffi.Struct {
+  external ffi.Pointer<wire_cst_tilt_info> ptr;
+
+  @ffi.Int32()
+  external int len;
+
+  static ffi.Pointer<wire_cst_list_tilt_info> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_tilt_info> ptr,
+    required int len,
+  }) => $allocator<wire_cst_list_tilt_info>()
+    ..ref.ptr = ptr
+    ..ref.len = len;
+}
+
+final class wire_cst_list_warning_shape extends ffi.Struct {
+  external ffi.Pointer<wire_cst_warning_shape> ptr;
+
+  @ffi.Int32()
+  external int len;
+
+  static ffi.Pointer<wire_cst_list_warning_shape> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_warning_shape> ptr,
+    required int len,
+  }) => $allocator<wire_cst_list_warning_shape>()
+    ..ref.ptr = ptr
+    ..ref.len = len;
+}
+
+final class wire_cst_list_web_frame_meta extends ffi.Struct {
+  external ffi.Pointer<wire_cst_web_frame_meta> ptr;
+
+  @ffi.Int32()
+  external int len;
+
+  static ffi.Pointer<wire_cst_list_web_frame_meta> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_web_frame_meta> ptr,
+    required int len,
+  }) => $allocator<wire_cst_list_web_frame_meta>()
+    ..ref.ptr = ptr
+    ..ref.len = len;
+}
+
+final class wire_cst_live_frame_info extends ffi.Struct {
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> path;
+
+  @ffi.Int64()
+  external int scan_time_epoch;
+
+  @ffi.Uint16()
+  external int seq;
+
+  @ffi.Int32()
+  external int cut;
+
+  @ffi.Uint8()
+  external int sails_index;
+
+  static ffi.Pointer<wire_cst_live_frame_info> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> path,
+    required int scan_time_epoch,
+    required int seq,
+    required int cut,
+    required int sails_index,
+  }) => $allocator<wire_cst_live_frame_info>()
+    ..ref.path = path
+    ..ref.scan_time_epoch = scan_time_epoch
+    ..ref.seq = seq
+    ..ref.cut = cut
+    ..ref.sails_index = sails_index;
+}
+
+final class wire_cst_live_source_spec extends ffi.Struct {
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> site;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> product_label;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> remote_dir;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> cache_prefix;
+
+  external ffi.Pointer<ffi.Int16> product_code;
+
+  @ffi.Bool()
+  external bool hd;
+
+  static ffi.Pointer<wire_cst_live_source_spec> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> site,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> product_label,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> remote_dir,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> cache_prefix,
+    required ffi.Pointer<ffi.Int16> product_code,
+    required bool hd,
+  }) => $allocator<wire_cst_live_source_spec>()
+    ..ref.site = site
+    ..ref.product_label = product_label
+    ..ref.remote_dir = remote_dir
+    ..ref.cache_prefix = cache_prefix
+    ..ref.product_code = product_code
+    ..ref.hd = hd;
+}
+
+final class wire_cst_live_update extends ffi.Struct {
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> site;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> product;
+
+  external ffi.Pointer<wire_cst_list_live_frame_info> frames;
+
+  @ffi.Uint32()
+  external int new_frames;
+
+  external ffi.Pointer<ffi.Int64> listed_at_epoch;
+
+  @ffi.Int64()
+  external int next_check_epoch;
+
+  @ffi.Bool()
+  external bool offline;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> error;
+
+  external ffi.Pointer<ffi.Int32> error_kind;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> transport;
+
+  @ffi.Bool()
+  external bool transport_fallback;
+
+  @ffi.Bool()
+  external bool no_frames;
+
+  static ffi.Pointer<wire_cst_live_update> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> site,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> product,
+    required ffi.Pointer<wire_cst_list_live_frame_info> frames,
+    required int new_frames,
+    required ffi.Pointer<ffi.Int64> listed_at_epoch,
+    required int next_check_epoch,
+    required bool offline,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> error,
+    required ffi.Pointer<ffi.Int32> error_kind,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> transport,
+    required bool transport_fallback,
+    required bool no_frames,
+  }) => $allocator<wire_cst_live_update>()
+    ..ref.site = site
+    ..ref.product = product
+    ..ref.frames = frames
+    ..ref.new_frames = new_frames
+    ..ref.listed_at_epoch = listed_at_epoch
+    ..ref.next_check_epoch = next_check_epoch
+    ..ref.offline = offline
+    ..ref.error = error
+    ..ref.error_kind = error_kind
+    ..ref.transport = transport
+    ..ref.transport_fallback = transport_fallback
+    ..ref.no_frames = no_frames;
+}
+
+final class wire_cst_outage_dto extends ffi.Struct {
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> site;
+
+  @ffi.Int64()
+  external int mtime_epoch;
+
+  static ffi.Pointer<wire_cst_outage_dto> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> site,
+    required int mtime_epoch,
+  }) => $allocator<wire_cst_outage_dto>()
+    ..ref.site = site
+    ..ref.mtime_epoch = mtime_epoch;
+}
+
+final class wire_cst_perf_arg extends ffi.Struct {
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> key;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> value;
+
+  static ffi.Pointer<wire_cst_perf_arg> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> key,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> value,
+  }) => $allocator<wire_cst_perf_arg>()
+    ..ref.key = key
+    ..ref.value = value;
+}
+
+final class wire_cst_perf_event extends ffi.Struct {
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> kind;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> cat;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> name;
+
+  @ffi.Int64()
+  external int ts_us;
+
+  @ffi.Int64()
+  external int dur_us;
+
+  @ffi.Double()
+  external double value;
+
+  @ffi.Uint64()
+  external int tid;
+
+  external ffi.Pointer<wire_cst_list_perf_arg> args;
+
+  static ffi.Pointer<wire_cst_perf_event> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> kind,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> cat,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> name,
+    required int ts_us,
+    required int dur_us,
+    required double value,
+    required int tid,
+    required ffi.Pointer<wire_cst_list_perf_arg> args,
+  }) => $allocator<wire_cst_perf_event>()
+    ..ref.kind = kind
+    ..ref.cat = cat
+    ..ref.name = name
+    ..ref.ts_us = ts_us
+    ..ref.dur_us = dur_us
+    ..ref.value = value
+    ..ref.tid = tid
+    ..ref.args = args;
+}
+
+final class wire_cst_perf_thread extends ffi.Struct {
+  @ffi.Uint64()
+  external int tid;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> name;
+
+  static ffi.Pointer<wire_cst_perf_thread> $allocate(
+    ffi.Allocator $allocator, {
+    required int tid,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> name,
+  }) => $allocator<wire_cst_perf_thread>()
+    ..ref.tid = tid
+    ..ref.name = name;
+}
+
+final class wire_cst_product_choice_info extends ffi.Struct {
+  @ffi.Int32()
+  external int family;
+
+  external ffi.Pointer<wire_cst_list_tilt_info> tilts;
+
+  static ffi.Pointer<wire_cst_product_choice_info> $allocate(
+    ffi.Allocator $allocator, {
+    required int family,
+    required ffi.Pointer<wire_cst_list_tilt_info> tilts,
+  }) => $allocator<wire_cst_product_choice_info>()
+    ..ref.family = family
+    ..ref.tilts = tilts;
+}
+
+final class wire_cst_product_ref extends ffi.Struct {
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> site;
+
+  @ffi.Int32()
+  external int family;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> tilt_id;
+
+  @ffi.Bool()
+  external bool tdwr;
+
+  @ffi.Bool()
+  external bool hd;
+
+  static ffi.Pointer<wire_cst_product_ref> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> site,
+    required int family,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> tilt_id,
+    required bool tdwr,
+    required bool hd,
+  }) => $allocator<wire_cst_product_ref>()
+    ..ref.site = site
+    ..ref.family = family
+    ..ref.tilt_id = tilt_id
+    ..ref.tdwr = tdwr
+    ..ref.hd = hd;
+}
+
+final class wire_cst_radar_directory extends ffi.Struct {
+  external ffi.Pointer<wire_cst_list_live_frame_info> frames;
+
+  @ffi.Uint32()
+  external int skipped;
+
+  static ffi.Pointer<wire_cst_radar_directory> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_list_live_frame_info> frames,
+    required int skipped,
+  }) => $allocator<wire_cst_radar_directory>()
+    ..ref.frames = frames
+    ..ref.skipped = skipped;
+}
+
+final class wire_cst_radar_frame extends ffi.Struct {
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> site_id;
+
+  @ffi.Double()
+  external double site_lat;
+
+  @ffi.Double()
+  external double site_lon;
+
+  external wire_cst_frame_info info;
+
+  @ffi.Bool()
+  external bool grid;
+
+  @ffi.Uint32()
+  external int texture_width;
+
+  @ffi.Uint32()
+  external int texture_height;
+
+  @ffi.Uint32()
+  external int num_radials;
+
+  @ffi.Uint32()
+  external int num_bins;
+
+  @ffi.Float()
+  external double first_bin_km;
+
+  @ffi.Float()
+  external double bin_size_km;
+
+  @ffi.Uint32()
+  external int cols;
+
+  @ffi.Uint32()
+  external int rows;
+
+  @ffi.Float()
+  external double cell_km;
+
+  @ffi.Float()
+  external double max_range_km;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> radial_bytes;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> palette_rgba;
+
+  @ffi.Bool()
+  external bool smoothable;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> code_palette_rgba;
+}
+
+final class wire_cst_radar_site_info extends ffi.Struct {
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> icao;
+
+  @ffi.Int32()
+  external int network;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> name;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> state;
+
+  @ffi.Double()
+  external double lat_deg;
+
+  @ffi.Double()
+  external double lon_deg;
+
+  @ffi.Double()
+  external double elevation_ft;
+
+  static ffi.Pointer<wire_cst_radar_site_info> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> icao,
+    required int network,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> name,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> state,
+    required double lat_deg,
+    required double lon_deg,
+    required double elevation_ft,
+  }) => $allocator<wire_cst_radar_site_info>()
+    ..ref.icao = icao
+    ..ref.network = network
+    ..ref.name = name
+    ..ref.state = state
+    ..ref.lat_deg = lat_deg
+    ..ref.lon_deg = lon_deg
+    ..ref.elevation_ft = elevation_ft;
+}
+
+final class wire_cst_record_f_64_f_64 extends ffi.Struct {
+  @ffi.Double()
+  external double field0;
+
+  @ffi.Double()
+  external double field1;
+
+  static ffi.Pointer<wire_cst_record_f_64_f_64> $allocate(
+    ffi.Allocator $allocator, {
+    required double field0,
+    required double field1,
+  }) => $allocator<wire_cst_record_f_64_f_64>()
+    ..ref.field0 = field0
+    ..ref.field1 = field1;
+}
+
+final class wire_cst_replay_info extends ffi.Struct {
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> slug;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> title;
+
+  external ffi.Pointer<wire_cst_list_String> sites;
+
+  @ffi.Int64()
+  external int focus_epoch;
+
+  static ffi.Pointer<wire_cst_replay_info> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> slug,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> title,
+    required ffi.Pointer<wire_cst_list_String> sites,
+    required int focus_epoch,
+  }) => $allocator<wire_cst_replay_info>()
+    ..ref.slug = slug
+    ..ref.title = title
+    ..ref.sites = sites
+    ..ref.focus_epoch = focus_epoch;
+}
+
+final class wire_cst_replay_mode extends ffi.Struct {
+  external ffi.Pointer<wire_cst_replay_info> event;
+
+  external ffi.Pointer<wire_cst_sim_clock_info> clock;
+
+  static ffi.Pointer<wire_cst_replay_mode> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_replay_info> event,
+    required ffi.Pointer<wire_cst_sim_clock_info> clock,
+  }) => $allocator<wire_cst_replay_mode>()
+    ..ref.event = event
+    ..ref.clock = clock;
+}
+
+final class wire_cst_ring_slot_dto extends ffi.Struct {
+  @ffi.Uint16()
+  external int seq;
+
+  @ffi.Int64()
+  external int mtime_epoch;
+
+  static ffi.Pointer<wire_cst_ring_slot_dto> $allocate(
+    ffi.Allocator $allocator, {
+    required int seq,
+    required int mtime_epoch,
+  }) => $allocator<wire_cst_ring_slot_dto>()
+    ..ref.seq = seq
+    ..ref.mtime_epoch = mtime_epoch;
+}
+
+final class wire_cst_sim_clock_info extends ffi.Struct {
+  @ffi.Int64()
+  external int anchor_ms;
+
+  @ffi.Int64()
+  external int real_anchor_ms;
+
+  @ffi.Double()
+  external double speed;
+
+  static ffi.Pointer<wire_cst_sim_clock_info> $allocate(
+    ffi.Allocator $allocator, {
+    required int anchor_ms,
+    required int real_anchor_ms,
+    required double speed,
+  }) => $allocator<wire_cst_sim_clock_info>()
+    ..ref.anchor_ms = anchor_ms
+    ..ref.real_anchor_ms = real_anchor_ms
+    ..ref.speed = speed;
+}
+
+final class wire_cst_site_match_info extends ffi.Struct {
+  @ffi.Uint32()
+  external int index;
+
+  @ffi.Int32()
+  external int reason;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> detail;
+
+  external ffi.Pointer<ffi.Double> distance_km;
+
+  static ffi.Pointer<wire_cst_site_match_info> $allocate(
+    ffi.Allocator $allocator, {
+    required int index,
+    required int reason,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> detail,
+    required ffi.Pointer<ffi.Double> distance_km,
+  }) => $allocator<wire_cst_site_match_info>()
+    ..ref.index = index
+    ..ref.reason = reason
+    ..ref.detail = detail
+    ..ref.distance_km = distance_km;
+}
+
+final class wire_cst_site_status_dto extends ffi.Struct {
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> site;
+
+  external ffi.Pointer<wire_cst_free_text_dto> ftm;
+
+  external ffi.Pointer<wire_cst_general_status_dto> gsm;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> headline;
+
+  static ffi.Pointer<wire_cst_site_status_dto> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> site,
+    required ffi.Pointer<wire_cst_free_text_dto> ftm,
+    required ffi.Pointer<wire_cst_general_status_dto> gsm,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> headline,
+  }) => $allocator<wire_cst_site_status_dto>()
+    ..ref.site = site
+    ..ref.ftm = ftm
+    ..ref.gsm = gsm
+    ..ref.headline = headline;
+}
+
+final class wire_cst_status_dirs extends ffi.Struct {
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> ftm_dir;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> gsm_dir;
+
+  static ffi.Pointer<wire_cst_status_dirs> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> ftm_dir,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> gsm_dir,
+  }) => $allocator<wire_cst_status_dirs>()
+    ..ref.ftm_dir = ftm_dir
+    ..ref.gsm_dir = gsm_dir;
+}
+
+final class wire_cst_storm_cell_dto extends ffi.Struct {
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> id;
+
+  @ffi.Float()
+  external double x_km;
+
+  @ffi.Float()
+  external double y_km;
+
+  @ffi.Float()
+  external double azimuth_deg;
+
+  @ffi.Float()
+  external double range_nmi;
+
+  external ffi.Pointer<wire_cst_list_prim_f_32_strict> past;
+
+  external ffi.Pointer<wire_cst_list_prim_f_32_strict> forecast;
+
+  external ffi.Pointer<ffi.Float> movement_from_deg;
+
+  external ffi.Pointer<ffi.Float> movement_kts;
+
+  external ffi.Pointer<ffi.Uint8> poh;
+
+  external ffi.Pointer<ffi.Uint8> posh;
+
+  external ffi.Pointer<ffi.Uint8> max_hail_in;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> hail_level;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> severity;
+
+  external ffi.Pointer<wire_cst_list_storm_meso_dto> mesos;
+
+  external ffi.Pointer<wire_cst_list_storm_tvs_dto> tvs;
+
+  external ffi.Pointer<wire_cst_list_storm_table_dto> tables;
+
+  static ffi.Pointer<wire_cst_storm_cell_dto> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> id,
+    required double x_km,
+    required double y_km,
+    required double azimuth_deg,
+    required double range_nmi,
+    required ffi.Pointer<wire_cst_list_prim_f_32_strict> past,
+    required ffi.Pointer<wire_cst_list_prim_f_32_strict> forecast,
+    required ffi.Pointer<ffi.Float> movement_from_deg,
+    required ffi.Pointer<ffi.Float> movement_kts,
+    required ffi.Pointer<ffi.Uint8> poh,
+    required ffi.Pointer<ffi.Uint8> posh,
+    required ffi.Pointer<ffi.Uint8> max_hail_in,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> hail_level,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> severity,
+    required ffi.Pointer<wire_cst_list_storm_meso_dto> mesos,
+    required ffi.Pointer<wire_cst_list_storm_tvs_dto> tvs,
+    required ffi.Pointer<wire_cst_list_storm_table_dto> tables,
+  }) => $allocator<wire_cst_storm_cell_dto>()
+    ..ref.id = id
+    ..ref.x_km = x_km
+    ..ref.y_km = y_km
+    ..ref.azimuth_deg = azimuth_deg
+    ..ref.range_nmi = range_nmi
+    ..ref.past = past
+    ..ref.forecast = forecast
+    ..ref.movement_from_deg = movement_from_deg
+    ..ref.movement_kts = movement_kts
+    ..ref.poh = poh
+    ..ref.posh = posh
+    ..ref.max_hail_in = max_hail_in
+    ..ref.hail_level = hail_level
+    ..ref.severity = severity
+    ..ref.mesos = mesos
+    ..ref.tvs = tvs
+    ..ref.tables = tables;
+}
+
+final class wire_cst_storm_meso_dto extends ffi.Struct {
+  @ffi.Float()
+  external double x_km;
+
+  @ffi.Float()
+  external double y_km;
+
+  @ffi.Float()
+  external double radius_km;
+
+  external ffi.Pointer<ffi.Uint8> rank;
+
+  @ffi.Bool()
+  external bool strong;
+
+  external ffi.Pointer<ffi.Uint16> circ_id;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> storm_id;
+
+  external ffi.Pointer<wire_cst_list_prim_f_32_strict> past;
+
+  external ffi.Pointer<wire_cst_list_prim_f_32_strict> forecast;
+
+  static ffi.Pointer<wire_cst_storm_meso_dto> $allocate(
+    ffi.Allocator $allocator, {
+    required double x_km,
+    required double y_km,
+    required double radius_km,
+    required ffi.Pointer<ffi.Uint8> rank,
+    required bool strong,
+    required ffi.Pointer<ffi.Uint16> circ_id,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> storm_id,
+    required ffi.Pointer<wire_cst_list_prim_f_32_strict> past,
+    required ffi.Pointer<wire_cst_list_prim_f_32_strict> forecast,
+  }) => $allocator<wire_cst_storm_meso_dto>()
+    ..ref.x_km = x_km
+    ..ref.y_km = y_km
+    ..ref.radius_km = radius_km
+    ..ref.rank = rank
+    ..ref.strong = strong
+    ..ref.circ_id = circ_id
+    ..ref.storm_id = storm_id
+    ..ref.past = past
+    ..ref.forecast = forecast;
+}
+
+final class wire_cst_storm_scene_dto extends ffi.Struct {
+  external ffi.Pointer<ffi.Int64> volume_epoch;
+
+  external ffi.Pointer<wire_cst_list_storm_cell_dto> cells;
+
+  external ffi.Pointer<wire_cst_list_storm_meso_dto> mesos;
+
+  external ffi.Pointer<wire_cst_list_storm_tvs_dto> tvs;
+
+  static ffi.Pointer<wire_cst_storm_scene_dto> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<ffi.Int64> volume_epoch,
+    required ffi.Pointer<wire_cst_list_storm_cell_dto> cells,
+    required ffi.Pointer<wire_cst_list_storm_meso_dto> mesos,
+    required ffi.Pointer<wire_cst_list_storm_tvs_dto> tvs,
+  }) => $allocator<wire_cst_storm_scene_dto>()
+    ..ref.volume_epoch = volume_epoch
+    ..ref.cells = cells
+    ..ref.mesos = mesos
+    ..ref.tvs = tvs;
+}
+
+final class wire_cst_storm_table_dto extends ffi.Struct {
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> title;
+
+  external ffi.Pointer<wire_cst_list_String> header;
+
+  external ffi.Pointer<wire_cst_list_String> rows;
+
+  static ffi.Pointer<wire_cst_storm_table_dto> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> title,
+    required ffi.Pointer<wire_cst_list_String> header,
+    required ffi.Pointer<wire_cst_list_String> rows,
+  }) => $allocator<wire_cst_storm_table_dto>()
+    ..ref.title = title
+    ..ref.header = header
+    ..ref.rows = rows;
+}
+
+final class wire_cst_storm_tvs_dto extends ffi.Struct {
+  @ffi.Float()
+  external double x_km;
+
+  @ffi.Float()
+  external double y_km;
+
+  @ffi.Bool()
+  external bool elevated;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> storm_id;
+
+  static ffi.Pointer<wire_cst_storm_tvs_dto> $allocate(
+    ffi.Allocator $allocator, {
+    required double x_km,
+    required double y_km,
+    required bool elevated,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> storm_id,
+  }) => $allocator<wire_cst_storm_tvs_dto>()
+    ..ref.x_km = x_km
+    ..ref.y_km = y_km
+    ..ref.elevated = elevated
+    ..ref.storm_id = storm_id;
+}
+
+final class wire_cst_tilt_info extends ffi.Struct {
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> id;
+
+  external ffi.Pointer<ffi.Float> nominal_deg;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> label;
+
+  @ffi.Bool()
+  external bool hd_available;
+
+  @ffi.Int32()
+  external int update;
+
+  static ffi.Pointer<wire_cst_tilt_info> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> id,
+    required ffi.Pointer<ffi.Float> nominal_deg,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> label,
+    required bool hd_available,
+    required int update,
+  }) => $allocator<wire_cst_tilt_info>()
+    ..ref.id = id
+    ..ref.nominal_deg = nominal_deg
+    ..ref.label = label
+    ..ref.hd_available = hd_available
+    ..ref.update = update;
+}
+
+final class wire_cst_update_status extends ffi.Struct {
+  @ffi.Int32()
+  external int state;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> current;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> version;
+
+  @ffi.Uint8()
+  external int percent;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> notes;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> url;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> message;
+
+  external ffi.Pointer<ffi.Int64> checked_at_epoch;
+
+  static ffi.Pointer<wire_cst_update_status> $allocate(
+    ffi.Allocator $allocator, {
+    required int state,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> current,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> version,
+    required int percent,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> notes,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> url,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> message,
+    required ffi.Pointer<ffi.Int64> checked_at_epoch,
+  }) => $allocator<wire_cst_update_status>()
+    ..ref.state = state
+    ..ref.current = current
+    ..ref.version = version
+    ..ref.percent = percent
+    ..ref.notes = notes
+    ..ref.url = url
+    ..ref.message = message
+    ..ref.checked_at_epoch = checked_at_epoch;
+}
+
+final class wire_cst_volume_grid_dto extends ffi.Struct {
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> site;
+
+  @ffi.Int64()
+  external int scan_epoch;
+
+  external ffi.Pointer<ffi.Uint16> vcp;
+
+  @ffi.Uint32()
+  external int side;
+
+  @ffi.Uint32()
+  external int levels;
+
+  @ffi.Float()
+  external double cell_km;
+
+  @ffi.Float()
+  external double level_km;
+
+  @ffi.Uint32()
+  external int atlas_cols;
+
+  @ffi.Uint32()
+  external int atlas_rows;
+
+  @ffi.Uint32()
+  external int atlas_width;
+
+  @ffi.Uint32()
+  external int atlas_height;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> atlas_rgba;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> palette_rgba;
+
+  external ffi.Pointer<wire_cst_list_prim_f_32_strict> tilts_deg;
+
+  @ffi.Uint32()
+  external int echo_levels;
+
+  external ffi.Pointer<ffi.Float> max_dbz;
+
+  static ffi.Pointer<wire_cst_volume_grid_dto> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> site,
+    required int scan_epoch,
+    required ffi.Pointer<ffi.Uint16> vcp,
+    required int side,
+    required int levels,
+    required double cell_km,
+    required double level_km,
+    required int atlas_cols,
+    required int atlas_rows,
+    required int atlas_width,
+    required int atlas_height,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> atlas_rgba,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> palette_rgba,
+    required ffi.Pointer<wire_cst_list_prim_f_32_strict> tilts_deg,
+    required int echo_levels,
+    required ffi.Pointer<ffi.Float> max_dbz,
+  }) => $allocator<wire_cst_volume_grid_dto>()
+    ..ref.site = site
+    ..ref.scan_epoch = scan_epoch
+    ..ref.vcp = vcp
+    ..ref.side = side
+    ..ref.levels = levels
+    ..ref.cell_km = cell_km
+    ..ref.level_km = level_km
+    ..ref.atlas_cols = atlas_cols
+    ..ref.atlas_rows = atlas_rows
+    ..ref.atlas_width = atlas_width
+    ..ref.atlas_height = atlas_height
+    ..ref.atlas_rgba = atlas_rgba
+    ..ref.palette_rgba = palette_rgba
+    ..ref.tilts_deg = tilts_deg
+    ..ref.echo_levels = echo_levels
+    ..ref.max_dbz = max_dbz;
+}
+
+final class wire_cst_warning_detail extends ffi.Struct {
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> key;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> phenomenon;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> event;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> office;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> sender_name;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> headline;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> description;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> instruction;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> vtec;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> action;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> motion;
+
+  external ffi.Pointer<wire_cst_list_String> tags;
+
+  @ffi.Int64()
+  external int issued_epoch;
+
+  @ffi.Int64()
+  external int sent_epoch;
+
+  @ffi.Int64()
+  external int expires_epoch;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> source;
+
+  static ffi.Pointer<wire_cst_warning_detail> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> key,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> phenomenon,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> event,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> office,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> sender_name,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> headline,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> description,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> instruction,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> vtec,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> action,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> motion,
+    required ffi.Pointer<wire_cst_list_String> tags,
+    required int issued_epoch,
+    required int sent_epoch,
+    required int expires_epoch,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> source,
+  }) => $allocator<wire_cst_warning_detail>()
+    ..ref.key = key
+    ..ref.phenomenon = phenomenon
+    ..ref.event = event
+    ..ref.office = office
+    ..ref.sender_name = sender_name
+    ..ref.headline = headline
+    ..ref.description = description
+    ..ref.instruction = instruction
+    ..ref.vtec = vtec
+    ..ref.action = action
+    ..ref.motion = motion
+    ..ref.tags = tags
+    ..ref.issued_epoch = issued_epoch
+    ..ref.sent_epoch = sent_epoch
+    ..ref.expires_epoch = expires_epoch
+    ..ref.source = source;
+}
+
+final class wire_cst_warning_shape extends ffi.Struct {
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> key;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> phenomenon;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> event;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> short_name;
+
+  @ffi.Uint8()
+  external int severity;
+
+  @ffi.Uint32()
+  external int color;
+
+  @ffi.Float()
+  external double width_px;
+
+  @ffi.Float()
+  external double fill_alpha;
+
+  external ffi.Pointer<wire_cst_list_prim_f_32_strict> ring_km;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> headline;
+
+  @ffi.Int64()
+  external int expires_epoch;
+
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> source;
+
+  static ffi.Pointer<wire_cst_warning_shape> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> key,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> phenomenon,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> event,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> short_name,
+    required int severity,
+    required int color,
+    required double width_px,
+    required double fill_alpha,
+    required ffi.Pointer<wire_cst_list_prim_f_32_strict> ring_km,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> headline,
+    required int expires_epoch,
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> source,
+  }) => $allocator<wire_cst_warning_shape>()
+    ..ref.key = key
+    ..ref.phenomenon = phenomenon
+    ..ref.event = event
+    ..ref.short_name = short_name
+    ..ref.severity = severity
+    ..ref.color = color
+    ..ref.width_px = width_px
+    ..ref.fill_alpha = fill_alpha
+    ..ref.ring_km = ring_km
+    ..ref.headline = headline
+    ..ref.expires_epoch = expires_epoch
+    ..ref.source = source;
+}
+
+final class wire_cst_web_frame_meta extends ffi.Struct {
+  external ffi.Pointer<wire_cst_list_prim_u_8_strict> path;
+
+  @ffi.Int64()
+  external int scan_time_epoch;
+
+  @ffi.Int64()
+  external int mtime_epoch;
+
+  @ffi.Uint16()
+  external int seq;
+
+  @ffi.Uint32()
+  external int size_bytes;
+
+  @ffi.Int16()
+  external int vcp;
+
+  @ffi.Uint16()
+  external int volume_scan_number;
+
+  @ffi.Uint16()
+  external int elevation_number;
+
+  external ffi.Pointer<ffi.Float> elevation_deg;
+
+  static ffi.Pointer<wire_cst_web_frame_meta> $allocate(
+    ffi.Allocator $allocator, {
+    required ffi.Pointer<wire_cst_list_prim_u_8_strict> path,
+    required int scan_time_epoch,
+    required int mtime_epoch,
+    required int seq,
+    required int size_bytes,
+    required int vcp,
+    required int volume_scan_number,
+    required int elevation_number,
+    required ffi.Pointer<ffi.Float> elevation_deg,
+  }) => $allocator<wire_cst_web_frame_meta>()
+    ..ref.path = path
+    ..ref.scan_time_epoch = scan_time_epoch
+    ..ref.mtime_epoch = mtime_epoch
+    ..ref.seq = seq
+    ..ref.size_bytes = size_bytes
+    ..ref.vcp = vcp
+    ..ref.volume_scan_number = volume_scan_number
+    ..ref.elevation_number = elevation_number
+    ..ref.elevation_deg = elevation_deg;
 }

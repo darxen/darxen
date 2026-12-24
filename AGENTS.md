@@ -64,8 +64,10 @@ cargo run -p darxen_render --bin darxen-render -- --help
 
 Run Flutter / FFI commands from `darxen-rust/app/`:
 ```bash
-# Regenerate Flutter-Rust bridge bindings after editing app/rust/src/api/
-flutter_rust_bridge_codegen generate
+# Regenerate Flutter-Rust bridge bindings after editing app/rust/src/api/.
+# Use this script, not `flutter_rust_bridge_codegen generate` alone, which can
+# write wrong types and still say "Done!". Needs LLVM and clang.
+../tools/bindgen.sh
 
 # Run Flutter unit/widget tests
 flutter test

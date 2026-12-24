@@ -163,10 +163,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  RustStreamSink<LiveUpdate> dco_decode_StreamSink_live_update_Sse(dynamic raw);
+  RustStreamSink<LiveUpdate> dco_decode_StreamSink_live_update_Dco(dynamic raw);
 
   @protected
-  RustStreamSink<UpdateStatus> dco_decode_StreamSink_update_status_Sse(
+  RustStreamSink<UpdateStatus> dco_decode_StreamSink_update_status_Dco(
     dynamic raw,
   );
 
@@ -708,12 +708,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  RustStreamSink<LiveUpdate> sse_decode_StreamSink_live_update_Sse(
+  RustStreamSink<LiveUpdate> sse_decode_StreamSink_live_update_Dco(
     SseDeserializer deserializer,
   );
 
   @protected
-  RustStreamSink<UpdateStatus> sse_decode_StreamSink_update_status_Sse(
+  RustStreamSink<UpdateStatus> sse_decode_StreamSink_update_status_Dco(
     SseDeserializer deserializer,
   );
 
@@ -1208,6 +1208,1256 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   WebFrameMeta sse_decode_web_frame_meta(SseDeserializer deserializer);
 
   @protected
+  String cst_encode_AnyhowException(AnyhowException raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    throw UnimplementedError();
+  }
+
+  @protected
+  String cst_encode_StreamSink_live_update_Dco(RustStreamSink<LiveUpdate> raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return cst_encode_String(
+      raw.setupAndSerialize(
+        codec: DcoCodec(
+          decodeSuccessData: dco_decode_live_update,
+          decodeErrorData: dco_decode_AnyhowException,
+        ),
+      ),
+    );
+  }
+
+  @protected
+  String cst_encode_StreamSink_update_status_Dco(
+    RustStreamSink<UpdateStatus> raw,
+  ) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return cst_encode_String(
+      raw.setupAndSerialize(
+        codec: DcoCodec(
+          decodeSuccessData: dco_decode_update_status,
+          decodeErrorData: dco_decode_AnyhowException,
+        ),
+      ),
+    );
+  }
+
+  @protected
+  String cst_encode_String(String raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw;
+  }
+
+  @protected
+  JSAny cst_encode_annotation_block(AnnotationBlock raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_corner(raw.corner),
+      cst_encode_list_String(raw.lines),
+    ].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_annotation_config(AnnotationConfig raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_time_display(raw.time),
+      cst_encode_velocity_units(raw.velocityUnits),
+      cst_encode_bool(raw.showSite),
+      cst_encode_bool(raw.showTimes),
+      cst_encode_bool(raw.showProduct),
+      cst_encode_bool(raw.showLegend),
+      cst_encode_bool(raw.showSails),
+    ].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_annotations(Annotations raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_list_annotation_block(raw.blocks),
+      cst_encode_opt_box_autoadd_legend(raw.legend),
+    ].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_box_autoadd_annotation_config(AnnotationConfig raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return cst_encode_annotation_config(raw);
+  }
+
+  @protected
+  double cst_encode_box_autoadd_f_32(double raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return cst_encode_f_32(raw);
+  }
+
+  @protected
+  double cst_encode_box_autoadd_f_64(double raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return cst_encode_f_64(raw);
+  }
+
+  @protected
+  JSAny cst_encode_box_autoadd_frame_info(FrameInfo raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return cst_encode_frame_info(raw);
+  }
+
+  @protected
+  JSAny cst_encode_box_autoadd_free_text_dto(FreeTextDto raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return cst_encode_free_text_dto(raw);
+  }
+
+  @protected
+  JSAny cst_encode_box_autoadd_general_status_dto(GeneralStatusDto raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return cst_encode_general_status_dto(raw);
+  }
+
+  @protected
+  JSAny cst_encode_box_autoadd_geo_point(GeoPoint raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return cst_encode_geo_point(raw);
+  }
+
+  @protected
+  int cst_encode_box_autoadd_i_16(int raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return cst_encode_i_16(raw);
+  }
+
+  @protected
+  int cst_encode_box_autoadd_i_32(int raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return cst_encode_i_32(raw);
+  }
+
+  @protected
+  JSAny cst_encode_box_autoadd_i_64(PlatformInt64 raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return cst_encode_i_64(raw);
+  }
+
+  @protected
+  JSAny cst_encode_box_autoadd_legend(Legend raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return cst_encode_legend(raw);
+  }
+
+  @protected
+  JSAny cst_encode_box_autoadd_level_2_volume_key(Level2VolumeKey raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return cst_encode_level_2_volume_key(raw);
+  }
+
+  @protected
+  int cst_encode_box_autoadd_live_error_kind(LiveErrorKind raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return cst_encode_live_error_kind(raw);
+  }
+
+  @protected
+  JSAny cst_encode_box_autoadd_product_ref(ProductRef raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return cst_encode_product_ref(raw);
+  }
+
+  @protected
+  JSAny cst_encode_box_autoadd_replay_info(ReplayInfo raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return cst_encode_replay_info(raw);
+  }
+
+  @protected
+  JSAny cst_encode_box_autoadd_ring_slot_dto(RingSlotDto raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return cst_encode_ring_slot_dto(raw);
+  }
+
+  @protected
+  JSAny cst_encode_box_autoadd_sim_clock_info(SimClockInfo raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return cst_encode_sim_clock_info(raw);
+  }
+
+  @protected
+  int cst_encode_box_autoadd_u_16(int raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return cst_encode_u_16(raw);
+  }
+
+  @protected
+  int cst_encode_box_autoadd_u_32(int raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return cst_encode_u_32(raw);
+  }
+
+  @protected
+  int cst_encode_box_autoadd_u_8(int raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return cst_encode_u_8(raw);
+  }
+
+  @protected
+  JSAny cst_encode_box_autoadd_warning_detail(WarningDetail raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return cst_encode_warning_detail(raw);
+  }
+
+  @protected
+  JSAny cst_encode_built_volume(BuiltVolume raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_volume_grid_dto(raw.dto),
+      cst_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerVolumeGridHandle(
+        raw.grid,
+      ),
+    ].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_city_match(CityMatch raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_String(raw.name),
+      cst_encode_f_64(raw.latDeg),
+      cst_encode_f_64(raw.lonDeg),
+      cst_encode_u_32(raw.population),
+    ].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_cross_section_dto(CrossSectionDto raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_f_32(raw.lengthKm),
+      cst_encode_u_32(raw.width),
+      cst_encode_f_32(raw.stepKm),
+      cst_encode_u_32(raw.height),
+      cst_encode_f_32(raw.levelKm),
+      cst_encode_list_prim_u_8_strict(raw.rgba),
+      cst_encode_opt_box_autoadd_f_32(raw.maxDbz),
+      cst_encode_u_32(raw.echoLevels),
+    ].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_family_info(FamilyInfo raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_family(raw.family),
+      cst_encode_String(raw.displayName),
+      cst_encode_String(raw.short),
+    ].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_frame_info(FrameInfo raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_String(raw.siteIcao),
+      cst_encode_i_16(raw.productCode),
+      cst_encode_i_16(raw.vcp),
+      cst_encode_i_16(raw.operationalMode),
+      cst_encode_opt_box_autoadd_f_32(raw.elevationDeg),
+      cst_encode_i_64(raw.volumeScanEpoch),
+      cst_encode_opt_box_autoadd_i_64(raw.generationEpoch),
+      cst_encode_u_16(raw.volumeScanNumber),
+      cst_encode_u_16(raw.elevationNumber),
+      cst_encode_i_16(raw.radarHeightFt),
+      cst_encode_opt_box_autoadd_f_32(raw.maxDbz),
+      cst_encode_opt_box_autoadd_f_32(raw.maxInboundKt),
+      cst_encode_opt_box_autoadd_f_32(raw.maxOutboundKt),
+      cst_encode_opt_box_autoadd_f_32(raw.maxWidthKt),
+      cst_encode_opt_box_autoadd_f_32(raw.minZdrDb),
+      cst_encode_opt_box_autoadd_f_32(raw.maxZdrDb),
+      cst_encode_opt_box_autoadd_f_32(raw.maxEchoTopKft),
+      cst_encode_opt_box_autoadd_f_32(raw.maxVilKgPerM2),
+      cst_encode_opt_box_autoadd_f_32(raw.maxPrecipIn),
+      cst_encode_opt_box_autoadd_f_32(raw.maxRateInPerH),
+      cst_encode_opt_box_autoadd_u_16(raw.periodHours),
+      cst_encode_opt_box_autoadd_i_64(raw.periodStartEpoch),
+      cst_encode_opt_box_autoadd_i_64(raw.periodEndEpoch),
+      cst_encode_opt_box_autoadd_u_16(raw.layerBottomKft),
+      cst_encode_opt_box_autoadd_u_16(raw.layerTopKft),
+      cst_encode_scale_kind(raw.scaleKind),
+      cst_encode_f_32(raw.scaleA),
+      cst_encode_f_32(raw.scaleB),
+      cst_encode_f_32(raw.scaleC),
+      cst_encode_f_32(raw.scaleD),
+      cst_encode_bool(raw.scaleFlag),
+      cst_encode_u_8(raw.scaleFirstLevel),
+      cst_encode_u_8(raw.scaleLastLevel),
+      cst_encode_list_prim_u_16_strict(raw.scaleCodes),
+    ].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_free_text_dto(FreeTextDto raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_String(raw.site),
+      cst_encode_String(raw.text),
+      cst_encode_String(raw.oneLine),
+      cst_encode_i_64(raw.issuedEpoch),
+    ].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_general_status_dto(GeneralStatusDto raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_String(raw.state),
+      cst_encode_String(raw.operability),
+      cst_encode_opt_String(raw.mode),
+      cst_encode_u_16(raw.vcp),
+      cst_encode_String(raw.availability),
+      cst_encode_String(raw.summary),
+      cst_encode_i_64(raw.issuedEpoch),
+      cst_encode_opt_String(raw.headline),
+    ].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_geo_point(GeoPoint raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [cst_encode_f_64(raw.latDeg), cst_encode_f_64(raw.lonDeg)].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_i_64(PlatformInt64 raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return castNativeBigInt(raw);
+  }
+
+  @protected
+  JSAny cst_encode_legend(Legend raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_String(raw.units),
+      cst_encode_u_8(raw.firstLevel),
+      cst_encode_u_8(raw.lastLevel),
+      cst_encode_list_legend_tick(raw.ticks),
+      cst_encode_list_legend_category(raw.categories),
+    ].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_legend_category(LegendCategory raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_u_8(raw.level),
+      cst_encode_String(raw.short),
+      cst_encode_String(raw.long),
+    ].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_legend_tick(LegendTick raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [cst_encode_u_8(raw.level), cst_encode_String(raw.label)].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_level_2_volume_key(Level2VolumeKey raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_String(raw.key),
+      cst_encode_String(raw.url),
+      cst_encode_i_64(raw.scanEpoch),
+      cst_encode_u_64(raw.sizeBytes),
+    ].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_line_grid(LineGrid raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_list_prim_u_32_strict(raw.cells),
+      cst_encode_list_prim_u_32_strict(raw.starts),
+      cst_encode_list_prim_f_32_strict(raw.coords),
+    ].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_list_String(List<String> raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw.map(cst_encode_String).toList().jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_list_annotation_block(List<AnnotationBlock> raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw.map(cst_encode_annotation_block).toList().jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_list_city_match(List<CityMatch> raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw.map(cst_encode_city_match).toList().jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_list_family_info(List<FamilyInfo> raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw.map(cst_encode_family_info).toList().jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_list_legend_category(List<LegendCategory> raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw.map(cst_encode_legend_category).toList().jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_list_legend_tick(List<LegendTick> raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw.map(cst_encode_legend_tick).toList().jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_list_live_frame_info(List<LiveFrameInfo> raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw.map(cst_encode_live_frame_info).toList().jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_list_outage_dto(List<OutageDto> raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw.map(cst_encode_outage_dto).toList().jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_list_perf_arg(List<PerfArg> raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw.map(cst_encode_perf_arg).toList().jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_list_perf_event(List<PerfEvent> raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw.map(cst_encode_perf_event).toList().jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_list_perf_thread(List<PerfThread> raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw.map(cst_encode_perf_thread).toList().jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_list_prim_f_32_strict(Float32List raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw.jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_list_prim_f_64_strict(Float64List raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw.jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_list_prim_i_64_strict(Int64List raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw.inner.jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_list_prim_u_16_strict(Uint16List raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw.jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_list_prim_u_32_strict(Uint32List raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw.jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_list_prim_u_8_loose(List<int> raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw.jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_list_prim_u_8_strict(Uint8List raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw.jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_list_product_choice_info(List<ProductChoiceInfo> raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw.map(cst_encode_product_choice_info).toList().jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_list_radar_site_info(List<RadarSiteInfo> raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw.map(cst_encode_radar_site_info).toList().jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_list_ring_slot_dto(List<RingSlotDto> raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw.map(cst_encode_ring_slot_dto).toList().jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_list_site_match_info(List<SiteMatchInfo> raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw.map(cst_encode_site_match_info).toList().jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_list_storm_cell_dto(List<StormCellDto> raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw.map(cst_encode_storm_cell_dto).toList().jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_list_storm_meso_dto(List<StormMesoDto> raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw.map(cst_encode_storm_meso_dto).toList().jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_list_storm_table_dto(List<StormTableDto> raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw.map(cst_encode_storm_table_dto).toList().jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_list_storm_tvs_dto(List<StormTvsDto> raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw.map(cst_encode_storm_tvs_dto).toList().jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_list_tilt_info(List<TiltInfo> raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw.map(cst_encode_tilt_info).toList().jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_list_warning_shape(List<WarningShape> raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw.map(cst_encode_warning_shape).toList().jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_list_web_frame_meta(List<WebFrameMeta> raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw.map(cst_encode_web_frame_meta).toList().jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_live_frame_info(LiveFrameInfo raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_String(raw.path),
+      cst_encode_i_64(raw.scanTimeEpoch),
+      cst_encode_u_16(raw.seq),
+      cst_encode_frame_cut(raw.cut),
+      cst_encode_u_8(raw.sailsIndex),
+    ].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_live_source_spec(LiveSourceSpec raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_String(raw.site),
+      cst_encode_String(raw.productLabel),
+      cst_encode_String(raw.remoteDir),
+      cst_encode_String(raw.cachePrefix),
+      cst_encode_opt_box_autoadd_i_16(raw.productCode),
+      cst_encode_bool(raw.hd),
+    ].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_live_update(LiveUpdate raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_String(raw.site),
+      cst_encode_String(raw.product),
+      cst_encode_list_live_frame_info(raw.frames),
+      cst_encode_u_32(raw.newFrames),
+      cst_encode_opt_box_autoadd_i_64(raw.listedAtEpoch),
+      cst_encode_i_64(raw.nextCheckEpoch),
+      cst_encode_bool(raw.offline),
+      cst_encode_opt_String(raw.error),
+      cst_encode_opt_box_autoadd_live_error_kind(raw.errorKind),
+      cst_encode_String(raw.transport),
+      cst_encode_bool(raw.transportFallback),
+      cst_encode_bool(raw.noFrames),
+    ].jsify()!;
+  }
+
+  @protected
+  String? cst_encode_opt_String(String? raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null ? null : cst_encode_String(raw);
+  }
+
+  @protected
+  double? cst_encode_opt_box_autoadd_f_32(double? raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null ? null : cst_encode_box_autoadd_f_32(raw);
+  }
+
+  @protected
+  double? cst_encode_opt_box_autoadd_f_64(double? raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null ? null : cst_encode_box_autoadd_f_64(raw);
+  }
+
+  @protected
+  JSAny? cst_encode_opt_box_autoadd_free_text_dto(FreeTextDto? raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null ? null : cst_encode_box_autoadd_free_text_dto(raw);
+  }
+
+  @protected
+  JSAny? cst_encode_opt_box_autoadd_general_status_dto(GeneralStatusDto? raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null ? null : cst_encode_box_autoadd_general_status_dto(raw);
+  }
+
+  @protected
+  JSAny? cst_encode_opt_box_autoadd_geo_point(GeoPoint? raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null ? null : cst_encode_box_autoadd_geo_point(raw);
+  }
+
+  @protected
+  int? cst_encode_opt_box_autoadd_i_16(int? raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null ? null : cst_encode_box_autoadd_i_16(raw);
+  }
+
+  @protected
+  int? cst_encode_opt_box_autoadd_i_32(int? raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null ? null : cst_encode_box_autoadd_i_32(raw);
+  }
+
+  @protected
+  JSAny? cst_encode_opt_box_autoadd_i_64(PlatformInt64? raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null ? null : cst_encode_box_autoadd_i_64(raw);
+  }
+
+  @protected
+  JSAny? cst_encode_opt_box_autoadd_legend(Legend? raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null ? null : cst_encode_box_autoadd_legend(raw);
+  }
+
+  @protected
+  JSAny? cst_encode_opt_box_autoadd_level_2_volume_key(Level2VolumeKey? raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null ? null : cst_encode_box_autoadd_level_2_volume_key(raw);
+  }
+
+  @protected
+  int? cst_encode_opt_box_autoadd_live_error_kind(LiveErrorKind? raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null ? null : cst_encode_box_autoadd_live_error_kind(raw);
+  }
+
+  @protected
+  JSAny? cst_encode_opt_box_autoadd_product_ref(ProductRef? raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null ? null : cst_encode_box_autoadd_product_ref(raw);
+  }
+
+  @protected
+  JSAny? cst_encode_opt_box_autoadd_replay_info(ReplayInfo? raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null ? null : cst_encode_box_autoadd_replay_info(raw);
+  }
+
+  @protected
+  JSAny? cst_encode_opt_box_autoadd_ring_slot_dto(RingSlotDto? raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null ? null : cst_encode_box_autoadd_ring_slot_dto(raw);
+  }
+
+  @protected
+  JSAny? cst_encode_opt_box_autoadd_sim_clock_info(SimClockInfo? raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null ? null : cst_encode_box_autoadd_sim_clock_info(raw);
+  }
+
+  @protected
+  int? cst_encode_opt_box_autoadd_u_16(int? raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null ? null : cst_encode_box_autoadd_u_16(raw);
+  }
+
+  @protected
+  int? cst_encode_opt_box_autoadd_u_32(int? raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null ? null : cst_encode_box_autoadd_u_32(raw);
+  }
+
+  @protected
+  int? cst_encode_opt_box_autoadd_u_8(int? raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null ? null : cst_encode_box_autoadd_u_8(raw);
+  }
+
+  @protected
+  JSAny? cst_encode_opt_box_autoadd_warning_detail(WarningDetail? raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null ? null : cst_encode_box_autoadd_warning_detail(raw);
+  }
+
+  @protected
+  JSAny? cst_encode_opt_list_prim_u_8_strict(Uint8List? raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return raw == null ? null : cst_encode_list_prim_u_8_strict(raw);
+  }
+
+  @protected
+  JSAny cst_encode_outage_dto(OutageDto raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_String(raw.site),
+      cst_encode_i_64(raw.mtimeEpoch),
+    ].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_perf_arg(PerfArg raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [cst_encode_String(raw.key), cst_encode_String(raw.value)].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_perf_event(PerfEvent raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_String(raw.kind),
+      cst_encode_String(raw.cat),
+      cst_encode_String(raw.name),
+      cst_encode_i_64(raw.tsUs),
+      cst_encode_i_64(raw.durUs),
+      cst_encode_f_64(raw.value),
+      cst_encode_u_64(raw.tid),
+      cst_encode_list_perf_arg(raw.args),
+    ].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_perf_thread(PerfThread raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [cst_encode_u_64(raw.tid), cst_encode_String(raw.name)].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_product_choice_info(ProductChoiceInfo raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_family(raw.family),
+      cst_encode_list_tilt_info(raw.tilts),
+    ].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_product_ref(ProductRef raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_String(raw.site),
+      cst_encode_family(raw.family),
+      cst_encode_String(raw.tiltId),
+      cst_encode_bool(raw.tdwr),
+      cst_encode_bool(raw.hd),
+    ].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_radar_directory(RadarDirectory raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_list_live_frame_info(raw.frames),
+      cst_encode_u_32(raw.skipped),
+    ].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_radar_frame(RadarFrame raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_String(raw.siteId),
+      cst_encode_f_64(raw.siteLat),
+      cst_encode_f_64(raw.siteLon),
+      cst_encode_frame_info(raw.info),
+      cst_encode_bool(raw.grid),
+      cst_encode_u_32(raw.textureWidth),
+      cst_encode_u_32(raw.textureHeight),
+      cst_encode_u_32(raw.numRadials),
+      cst_encode_u_32(raw.numBins),
+      cst_encode_f_32(raw.firstBinKm),
+      cst_encode_f_32(raw.binSizeKm),
+      cst_encode_u_32(raw.cols),
+      cst_encode_u_32(raw.rows),
+      cst_encode_f_32(raw.cellKm),
+      cst_encode_f_32(raw.maxRangeKm),
+      cst_encode_list_prim_u_8_strict(raw.radialBytes),
+      cst_encode_list_prim_u_8_strict(raw.paletteRgba),
+      cst_encode_bool(raw.smoothable),
+      cst_encode_list_prim_u_8_strict(raw.codePaletteRgba),
+    ].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_radar_site_info(RadarSiteInfo raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_String(raw.icao),
+      cst_encode_site_network(raw.network),
+      cst_encode_String(raw.name),
+      cst_encode_String(raw.state),
+      cst_encode_f_64(raw.latDeg),
+      cst_encode_f_64(raw.lonDeg),
+      cst_encode_f_64(raw.elevationFt),
+    ].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_record_f_64_f_64((double, double) raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [cst_encode_f_64(raw.$1), cst_encode_f_64(raw.$2)].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_replay_info(ReplayInfo raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_String(raw.slug),
+      cst_encode_String(raw.title),
+      cst_encode_list_String(raw.sites),
+      cst_encode_i_64(raw.focusEpoch),
+    ].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_replay_mode(ReplayMode raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_opt_box_autoadd_replay_info(raw.event),
+      cst_encode_opt_box_autoadd_sim_clock_info(raw.clock),
+    ].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_ring_slot_dto(RingSlotDto raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [cst_encode_u_16(raw.seq), cst_encode_i_64(raw.mtimeEpoch)].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_sim_clock_info(SimClockInfo raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_i_64(raw.anchorMs),
+      cst_encode_i_64(raw.realAnchorMs),
+      cst_encode_f_64(raw.speed),
+    ].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_site_match_info(SiteMatchInfo raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_u_32(raw.index),
+      cst_encode_site_match_reason(raw.reason),
+      cst_encode_String(raw.detail),
+      cst_encode_opt_box_autoadd_f_64(raw.distanceKm),
+    ].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_site_status_dto(SiteStatusDto raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_String(raw.site),
+      cst_encode_opt_box_autoadd_free_text_dto(raw.ftm),
+      cst_encode_opt_box_autoadd_general_status_dto(raw.gsm),
+      cst_encode_opt_String(raw.headline),
+    ].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_status_dirs(StatusDirs raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_String(raw.ftmDir),
+      cst_encode_String(raw.gsmDir),
+    ].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_storm_cell_dto(StormCellDto raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_String(raw.id),
+      cst_encode_f_32(raw.xKm),
+      cst_encode_f_32(raw.yKm),
+      cst_encode_f_32(raw.azimuthDeg),
+      cst_encode_f_32(raw.rangeNmi),
+      cst_encode_list_prim_f_32_strict(raw.past),
+      cst_encode_list_prim_f_32_strict(raw.forecast),
+      cst_encode_opt_box_autoadd_f_32(raw.movementFromDeg),
+      cst_encode_opt_box_autoadd_f_32(raw.movementKts),
+      cst_encode_opt_box_autoadd_u_8(raw.poh),
+      cst_encode_opt_box_autoadd_u_8(raw.posh),
+      cst_encode_opt_box_autoadd_u_8(raw.maxHailIn),
+      cst_encode_String(raw.hailLevel),
+      cst_encode_String(raw.severity),
+      cst_encode_list_storm_meso_dto(raw.mesos),
+      cst_encode_list_storm_tvs_dto(raw.tvs),
+      cst_encode_list_storm_table_dto(raw.tables),
+    ].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_storm_meso_dto(StormMesoDto raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_f_32(raw.xKm),
+      cst_encode_f_32(raw.yKm),
+      cst_encode_f_32(raw.radiusKm),
+      cst_encode_opt_box_autoadd_u_8(raw.rank),
+      cst_encode_bool(raw.strong),
+      cst_encode_opt_box_autoadd_u_16(raw.circId),
+      cst_encode_opt_String(raw.stormId),
+      cst_encode_list_prim_f_32_strict(raw.past),
+      cst_encode_list_prim_f_32_strict(raw.forecast),
+    ].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_storm_scene_dto(StormSceneDto raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_opt_box_autoadd_i_64(raw.volumeEpoch),
+      cst_encode_list_storm_cell_dto(raw.cells),
+      cst_encode_list_storm_meso_dto(raw.mesos),
+      cst_encode_list_storm_tvs_dto(raw.tvs),
+    ].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_storm_table_dto(StormTableDto raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_String(raw.title),
+      cst_encode_list_String(raw.header),
+      cst_encode_list_String(raw.rows),
+    ].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_storm_tvs_dto(StormTvsDto raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_f_32(raw.xKm),
+      cst_encode_f_32(raw.yKm),
+      cst_encode_bool(raw.elevated),
+      cst_encode_opt_String(raw.stormId),
+    ].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_tilt_info(TiltInfo raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_String(raw.id),
+      cst_encode_opt_box_autoadd_f_32(raw.nominalDeg),
+      cst_encode_opt_String(raw.label),
+      cst_encode_bool(raw.hdAvailable),
+      cst_encode_update_period(raw.update),
+    ].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_u_64(BigInt raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return castNativeBigInt(raw);
+  }
+
+  @protected
+  JSAny cst_encode_update_status(UpdateStatus raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_update_state(raw.state),
+      cst_encode_String(raw.current),
+      cst_encode_String(raw.version),
+      cst_encode_u_8(raw.percent),
+      cst_encode_String(raw.notes),
+      cst_encode_String(raw.url),
+      cst_encode_String(raw.message),
+      cst_encode_opt_box_autoadd_i_64(raw.checkedAtEpoch),
+    ].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_usize(BigInt raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return castNativeBigInt(raw);
+  }
+
+  @protected
+  JSAny cst_encode_volume_grid_dto(VolumeGridDto raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_String(raw.site),
+      cst_encode_i_64(raw.scanEpoch),
+      cst_encode_opt_box_autoadd_u_16(raw.vcp),
+      cst_encode_u_32(raw.side),
+      cst_encode_u_32(raw.levels),
+      cst_encode_f_32(raw.cellKm),
+      cst_encode_f_32(raw.levelKm),
+      cst_encode_u_32(raw.atlasCols),
+      cst_encode_u_32(raw.atlasRows),
+      cst_encode_u_32(raw.atlasWidth),
+      cst_encode_u_32(raw.atlasHeight),
+      cst_encode_list_prim_u_8_strict(raw.atlasRgba),
+      cst_encode_list_prim_u_8_strict(raw.paletteRgba),
+      cst_encode_list_prim_f_32_strict(raw.tiltsDeg),
+      cst_encode_u_32(raw.echoLevels),
+      cst_encode_opt_box_autoadd_f_32(raw.maxDbz),
+    ].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_warning_detail(WarningDetail raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_String(raw.key),
+      cst_encode_String(raw.phenomenon),
+      cst_encode_String(raw.event),
+      cst_encode_String(raw.office),
+      cst_encode_opt_String(raw.senderName),
+      cst_encode_opt_String(raw.headline),
+      cst_encode_String(raw.description),
+      cst_encode_opt_String(raw.instruction),
+      cst_encode_String(raw.vtec),
+      cst_encode_String(raw.action),
+      cst_encode_opt_String(raw.motion),
+      cst_encode_list_String(raw.tags),
+      cst_encode_i_64(raw.issuedEpoch),
+      cst_encode_i_64(raw.sentEpoch),
+      cst_encode_i_64(raw.expiresEpoch),
+      cst_encode_String(raw.source),
+    ].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_warning_shape(WarningShape raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_String(raw.key),
+      cst_encode_String(raw.phenomenon),
+      cst_encode_String(raw.event),
+      cst_encode_String(raw.shortName),
+      cst_encode_u_8(raw.severity),
+      cst_encode_u_32(raw.color),
+      cst_encode_f_32(raw.widthPx),
+      cst_encode_f_32(raw.fillAlpha),
+      cst_encode_list_prim_f_32_strict(raw.ringKm),
+      cst_encode_opt_String(raw.headline),
+      cst_encode_i_64(raw.expiresEpoch),
+      cst_encode_String(raw.source),
+    ].jsify()!;
+  }
+
+  @protected
+  JSAny cst_encode_web_frame_meta(WebFrameMeta raw) {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    return [
+      cst_encode_String(raw.path),
+      cst_encode_i_64(raw.scanTimeEpoch),
+      cst_encode_i_64(raw.mtimeEpoch),
+      cst_encode_u_16(raw.seq),
+      cst_encode_u_32(raw.sizeBytes),
+      cst_encode_i_16(raw.vcp),
+      cst_encode_u_16(raw.volumeScanNumber),
+      cst_encode_u_16(raw.elevationNumber),
+      cst_encode_opt_box_autoadd_f_32(raw.elevationDeg),
+    ].jsify()!;
+  }
+
+  @protected
+  int
+  cst_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHdRing(
+    HdRing raw,
+  );
+
+  @protected
+  int
+  cst_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLiveWatch(
+    LiveWatch raw,
+  );
+
+  @protected
+  int
+  cst_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerShapefileSource(
+    ShapefileSource raw,
+  );
+
+  @protected
+  int
+  cst_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerVolumeGridHandle(
+    VolumeGridHandle raw,
+  );
+
+  @protected
+  int
+  cst_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+    WarningSet raw,
+  );
+
+  @protected
+  int
+  cst_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHdRing(
+    HdRing raw,
+  );
+
+  @protected
+  int
+  cst_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+    WarningSet raw,
+  );
+
+  @protected
+  int
+  cst_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHdRing(
+    HdRing raw,
+  );
+
+  @protected
+  int
+  cst_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLiveWatch(
+    LiveWatch raw,
+  );
+
+  @protected
+  int
+  cst_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerShapefileSource(
+    ShapefileSource raw,
+  );
+
+  @protected
+  int
+  cst_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerVolumeGridHandle(
+    VolumeGridHandle raw,
+  );
+
+  @protected
+  int
+  cst_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+    WarningSet raw,
+  );
+
+  @protected
+  int
+  cst_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHdRing(
+    HdRing raw,
+  );
+
+  @protected
+  int
+  cst_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLiveWatch(
+    LiveWatch raw,
+  );
+
+  @protected
+  int
+  cst_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerShapefileSource(
+    ShapefileSource raw,
+  );
+
+  @protected
+  int
+  cst_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerVolumeGridHandle(
+    VolumeGridHandle raw,
+  );
+
+  @protected
+  int
+  cst_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
+    WarningSet raw,
+  );
+
+  @protected
+  bool cst_encode_bool(bool raw);
+
+  @protected
+  int cst_encode_corner(Corner raw);
+
+  @protected
+  double cst_encode_f_32(double raw);
+
+  @protected
+  double cst_encode_f_64(double raw);
+
+  @protected
+  int cst_encode_family(Family raw);
+
+  @protected
+  int cst_encode_frame_cut(FrameCut raw);
+
+  @protected
+  int cst_encode_i_16(int raw);
+
+  @protected
+  int cst_encode_i_32(int raw);
+
+  @protected
+  int cst_encode_live_error_kind(LiveErrorKind raw);
+
+  @protected
+  int cst_encode_scale_kind(ScaleKind raw);
+
+  @protected
+  int cst_encode_site_match_reason(SiteMatchReason raw);
+
+  @protected
+  int cst_encode_site_network(SiteNetwork raw);
+
+  @protected
+  int cst_encode_time_display(TimeDisplay raw);
+
+  @protected
+  int cst_encode_u_16(int raw);
+
+  @protected
+  int cst_encode_u_32(int raw);
+
+  @protected
+  int cst_encode_u_8(int raw);
+
+  @protected
+  void cst_encode_unit(void raw);
+
+  @protected
+  int cst_encode_update_period(UpdatePeriod raw);
+
+  @protected
+  int cst_encode_update_state(UpdateState raw);
+
+  @protected
+  int cst_encode_velocity_units(VelocityUnits raw);
+
+  @protected
   void sse_encode_AnyhowException(
     AnyhowException self,
     SseSerializer serializer,
@@ -1333,13 +2583,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void sse_encode_StreamSink_live_update_Sse(
+  void sse_encode_StreamSink_live_update_Dco(
     RustStreamSink<LiveUpdate> self,
     SseSerializer serializer,
   );
 
   @protected
-  void sse_encode_StreamSink_update_status_Sse(
+  void sse_encode_StreamSink_update_status_Dco(
     RustStreamSink<UpdateStatus> self,
     SseSerializer serializer,
   );
@@ -1971,6 +3221,572 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 class RustLibWire implements BaseWire {
   RustLibWire.fromExternalLibrary(ExternalLibrary lib);
 
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__web_live__HdRing_ingest(
+    int that,
+    JSAny listings,
+    JSAny now_epoch,
+  ) => wasmModule.wire__crate__api__web_live__HdRing_ingest(
+    that,
+    listings,
+    now_epoch,
+  );
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__web_live__HdRing_list_urls(int that, JSAny now_epoch) =>
+      wasmModule.wire__crate__api__web_live__HdRing_list_urls(that, now_epoch);
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__web_live__HdRing_new(String source_uri, String base) =>
+      wasmModule.wire__crate__api__web_live__HdRing_new(source_uri, base);
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__web_live__HdRing_object_url(int that, int seq) =>
+      wasmModule.wire__crate__api__web_live__HdRing_object_url(that, seq);
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__web_live__HdRing_slots(int that) =>
+      wasmModule.wire__crate__api__web_live__HdRing_slots(that);
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__live__LiveWatch_new(String uri, int frame_count) =>
+      wasmModule.wire__crate__api__live__LiveWatch_new(uri, frame_count);
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__live__LiveWatch_poll_now(int that) =>
+      wasmModule.wire__crate__api__live__LiveWatch_poll_now(that);
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__live__LiveWatch_set_frame_count(int that, int n) =>
+      wasmModule.wire__crate__api__live__LiveWatch_set_frame_count(that, n);
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__live__LiveWatch_set_paused(int that, bool paused) =>
+      wasmModule.wire__crate__api__live__LiveWatch_set_paused(that, paused);
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__live__LiveWatch_stop(int that) =>
+      wasmModule.wire__crate__api__live__LiveWatch_stop(that);
+
+  void wire__crate__api__live__LiveWatch_subscribe(
+    NativePortType port_,
+    int that,
+    String sink,
+  ) =>
+      wasmModule.wire__crate__api__live__LiveWatch_subscribe(port_, that, sink);
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__overlay__ShapefileSource_find_cities(
+    int that,
+    String prefix,
+    int limit,
+  ) => wasmModule.wire__crate__api__overlay__ShapefileSource_find_cities(
+    that,
+    prefix,
+    limit,
+  );
+
+  void wire__crate__api__overlay__ShapefileSource_new(
+    NativePortType port_,
+    JSAny shp_bytes,
+    JSAny? dbf_bytes,
+  ) => wasmModule.wire__crate__api__overlay__ShapefileSource_new(
+    port_,
+    shp_bytes,
+    dbf_bytes,
+  );
+
+  void wire__crate__api__overlay__ShapefileSource_project_cities(
+    NativePortType port_,
+    PlatformGeneralizedUint8ListPtr ptr_,
+    int rust_vec_len_,
+    int data_len_,
+  ) => wasmModule.wire__crate__api__overlay__ShapefileSource_project_cities(
+    port_,
+    ptr_,
+    rust_vec_len_,
+    data_len_,
+  );
+
+  void wire__crate__api__overlay__ShapefileSource_project_lines(
+    NativePortType port_,
+    int that,
+    double site_lat,
+    double site_lon,
+    double tolerance_km,
+    double cell_km,
+  ) => wasmModule.wire__crate__api__overlay__ShapefileSource_project_lines(
+    port_,
+    that,
+    site_lat,
+    site_lon,
+    tolerance_km,
+    cell_km,
+  );
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__volume__VolumeGridHandle_cross_section(
+    int that,
+    double ax,
+    double ay,
+    double bx,
+    double by,
+  ) => wasmModule.wire__crate__api__volume__VolumeGridHandle_cross_section(
+    that,
+    ax,
+    ay,
+    bx,
+    by,
+  );
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__warnings__WarningSet_active_at(
+    int that,
+    JSAny epoch_secs,
+    double site_lat,
+    double site_lon,
+  ) => wasmModule.wire__crate__api__warnings__WarningSet_active_at(
+    that,
+    epoch_secs,
+    site_lat,
+    site_lon,
+  );
+
+  void wire__crate__api__warnings__WarningSet_default(NativePortType port_) =>
+      wasmModule.wire__crate__api__warnings__WarningSet_default(port_);
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__warnings__WarningSet_hit_test(
+    int that,
+    JSAny epoch_secs,
+    double site_lat,
+    double site_lon,
+    double x_km,
+    double y_km,
+  ) => wasmModule.wire__crate__api__warnings__WarningSet_hit_test(
+    that,
+    epoch_secs,
+    site_lat,
+    site_lon,
+    x_km,
+    y_km,
+  );
+
+  void wire__crate__api__warnings__WarningSet_ingest_iem(
+    NativePortType port_,
+    int that,
+    String json,
+  ) => wasmModule.wire__crate__api__warnings__WarningSet_ingest_iem(
+    port_,
+    that,
+    json,
+  );
+
+  void wire__crate__api__warnings__WarningSet_ingest_nws(
+    NativePortType port_,
+    int that,
+    String json,
+  ) => wasmModule.wire__crate__api__warnings__WarningSet_ingest_nws(
+    port_,
+    that,
+    json,
+  );
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__warnings__WarningSet_message_count(int that) =>
+      wasmModule.wire__crate__api__warnings__WarningSet_message_count(that);
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__warnings__WarningSet_new() =>
+      wasmModule.wire__crate__api__warnings__WarningSet_new();
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__warnings__WarningSet_prune_before(
+    int that,
+    JSAny epoch_secs,
+  ) => wasmModule.wire__crate__api__warnings__WarningSet_prune_before(
+    that,
+    epoch_secs,
+  );
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__annotation__annotate_frame(
+    JSAny info,
+    JSAny? palette_rgba,
+    JSAny config,
+    String? site_icao,
+    int? local_offset_seconds,
+    String? local_abbrev,
+    int cut,
+    int sails_index,
+  ) => wasmModule.wire__crate__api__annotation__annotate_frame(
+    info,
+    palette_rgba,
+    config,
+    site_icao,
+    local_offset_seconds,
+    local_abbrev,
+    cut,
+    sails_index,
+  );
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__products__available_products(String icao) =>
+      wasmModule.wire__crate__api__products__available_products(icao);
+
+  void wire__crate__api__volume__build_volume(
+    NativePortType port_,
+    JSAny bytes,
+  ) => wasmModule.wire__crate__api__volume__build_volume(port_, bytes);
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__update__check_for_updates() =>
+      wasmModule.wire__crate__api__update__check_for_updates();
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__web_live__classify_web_window(JSAny frames) =>
+      wasmModule.wire__crate__api__web_live__classify_web_window(frames);
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__status__combine_site_status(
+    String site,
+    JSAny? ftm,
+    JSAny? gsm,
+  ) => wasmModule.wire__crate__api__status__combine_site_status(site, ftm, gsm);
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__replay__configure_replay(String archive, String clock) =>
+      wasmModule.wire__crate__api__replay__configure_replay(archive, clock);
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__annotation__default_annotation_config() =>
+      wasmModule.wire__crate__api__annotation__default_annotation_config();
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__overlay__default_lod_tolerances_km() =>
+      wasmModule.wire__crate__api__overlay__default_lod_tolerances_km();
+
+  void wire__crate__api__status__fetch_outage_index(NativePortType port_) =>
+      wasmModule.wire__crate__api__status__fetch_outage_index(port_);
+
+  void wire__crate__api__status__fetch_site_status(
+    NativePortType port_,
+    String site,
+  ) => wasmModule.wire__crate__api__status__fetch_site_status(port_, site);
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__warnings__iem_warnings_url(JSAny epoch_secs) =>
+      wasmModule.wire__crate__api__warnings__iem_warnings_url(epoch_secs);
+
+  void wire__crate__api__radar__init_app(NativePortType port_) =>
+      wasmModule.wire__crate__api__radar__init_app(port_);
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__web_live__inspect_frame_bytes(
+    String source_uri,
+    int seq,
+    JSAny mtime_epoch,
+    JSAny bytes,
+  ) => wasmModule.wire__crate__api__web_live__inspect_frame_bytes(
+    source_uri,
+    seq,
+    mtime_epoch,
+    bytes,
+  );
+
+  void wire__crate__api__volume__level2_get(NativePortType port_, String url) =>
+      wasmModule.wire__crate__api__volume__level2_get(port_, url);
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__volume__level2_list_urls(
+    String site,
+    JSAny now_epoch,
+    String? after,
+    String? base,
+  ) => wasmModule.wire__crate__api__volume__level2_list_urls(
+    site,
+    now_epoch,
+    after,
+    base,
+  );
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__volume__level2_newest(
+    String xml,
+    String site,
+    JSAny now_epoch,
+    String? base,
+  ) => wasmModule.wire__crate__api__volume__level2_newest(
+    xml,
+    site,
+    now_epoch,
+    base,
+  );
+
+  void wire__crate__api__volume__level2_read_file(
+    NativePortType port_,
+    String path,
+  ) => wasmModule.wire__crate__api__volume__level2_read_file(port_, path);
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__volume__level2_replay_newest(
+    String site,
+    JSAny now_epoch,
+  ) => wasmModule.wire__crate__api__volume__level2_replay_newest(
+    site,
+    now_epoch,
+  );
+
+  void wire__crate__api__animation__list_radar_frames(
+    NativePortType port_,
+    String dir,
+  ) => wasmModule.wire__crate__api__animation__list_radar_frames(port_, dir);
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__products__live_uri_for(
+    String icao,
+    int family,
+    String tilt_id,
+    bool hd,
+  ) => wasmModule.wire__crate__api__products__live_uri_for(
+    icao,
+    family,
+    tilt_id,
+    hd,
+  );
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__sites__live_uri_for_site(
+    String icao,
+    String current_product,
+  ) => wasmModule.wire__crate__api__sites__live_uri_for_site(
+    icao,
+    current_product,
+  );
+
+  void wire__crate__api__radar__mock_radar_frame(NativePortType port_) =>
+      wasmModule.wire__crate__api__radar__mock_radar_frame(port_);
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__sites__nearest_site(
+    double lat,
+    double lon,
+    double max_km,
+  ) => wasmModule.wire__crate__api__sites__nearest_site(lat, lon, max_km);
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__sites__nearest_site_preferring(double lat, double lon) =>
+      wasmModule.wire__crate__api__sites__nearest_site_preferring(lat, lon);
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__status__newest_ftm_slot(String html) =>
+      wasmModule.wire__crate__api__status__newest_ftm_slot(html);
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__web_live__next_poll_delay_secs(
+    JSAny now_epoch,
+    JSAny frames,
+    int consecutive_errors,
+    bool backfill,
+    bool resumed,
+  ) => wasmModule.wire__crate__api__web_live__next_poll_delay_secs(
+    now_epoch,
+    frames,
+    consecutive_errors,
+    backfill,
+    resumed,
+  );
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__replay__now_epoch_ms() =>
+      wasmModule.wire__crate__api__replay__now_epoch_ms();
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__warnings__nws_active_warnings_url() =>
+      wasmModule.wire__crate__api__warnings__nws_active_warnings_url();
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__warnings__nws_warning_history_url(
+    JSAny start_epoch,
+    JSAny end_epoch,
+  ) => wasmModule.wire__crate__api__warnings__nws_warning_history_url(
+    start_epoch,
+    end_epoch,
+  );
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__status__outage_index_dir() =>
+      wasmModule.wire__crate__api__status__outage_index_dir();
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__status__parse_ftm_dto(
+    String site,
+    JSAny bytes,
+    JSAny listed_epoch,
+  ) => wasmModule.wire__crate__api__status__parse_ftm_dto(
+    site,
+    bytes,
+    listed_epoch,
+  );
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__status__parse_gsm_dto(String site, JSAny bytes) =>
+      wasmModule.wire__crate__api__status__parse_gsm_dto(site, bytes);
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__web_live__parse_live_source(String uri) =>
+      wasmModule.wire__crate__api__web_live__parse_live_source(uri);
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__status__parse_outage_index(String html) =>
+      wasmModule.wire__crate__api__status__parse_outage_index(html);
+
+  void wire__crate__api__radar__parse_radar_bytes(
+    NativePortType port_,
+    JSAny bytes,
+  ) => wasmModule.wire__crate__api__radar__parse_radar_bytes(port_, bytes);
+
+  void wire__crate__api__radar__parse_radar_file(
+    NativePortType port_,
+    String path,
+  ) => wasmModule.wire__crate__api__radar__parse_radar_file(port_, path);
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__web_live__parse_ring_index_html(String html) =>
+      wasmModule.wire__crate__api__web_live__parse_ring_index_html(html);
+
+  void wire__crate__api__storms__parse_storm_scene(
+    NativePortType port_,
+    JSAny paths,
+  ) => wasmModule.wire__crate__api__storms__parse_storm_scene(port_, paths);
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__perf__perf_dropped_events() =>
+      wasmModule.wire__crate__api__perf__perf_dropped_events();
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__perf__perf_enabled() =>
+      wasmModule.wire__crate__api__perf__perf_enabled();
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__perf__perf_now_us() =>
+      wasmModule.wire__crate__api__perf__perf_now_us();
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__perf__perf_set_enabled(bool on) =>
+      wasmModule.wire__crate__api__perf__perf_set_enabled(on);
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__perf__perf_take_events() =>
+      wasmModule.wire__crate__api__perf__perf_take_events();
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__perf__perf_thread_names() =>
+      wasmModule.wire__crate__api__perf__perf_thread_names();
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__products__product_families() =>
+      wasmModule.wire__crate__api__products__product_families();
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__products__product_of_uri(String uri) =>
+      wasmModule.wire__crate__api__products__product_of_uri(uri);
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__sites__project_point(
+    double site_lat,
+    double site_lon,
+    double lat,
+    double lon,
+  ) => wasmModule.wire__crate__api__sites__project_point(
+    site_lat,
+    site_lon,
+    lat,
+    lon,
+  );
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__sites__project_sites(double site_lat, double site_lon) =>
+      wasmModule.wire__crate__api__sites__project_sites(site_lat, site_lon);
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__radar__put_cached_frame_bytes(String path, JSAny bytes) =>
+      wasmModule.wire__crate__api__radar__put_cached_frame_bytes(path, bytes);
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__sites__radar_sites() =>
+      wasmModule.wire__crate__api__sites__radar_sites();
+
+  void wire__crate__api__update__restart_to_update(NativePortType port_) =>
+      wasmModule.wire__crate__api__update__restart_to_update(port_);
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__radar__retain_cached_frames(
+    String prefix,
+    JSAny keep_paths,
+  ) => wasmModule.wire__crate__api__radar__retain_cached_frames(
+    prefix,
+    keep_paths,
+  );
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__sites__search_sites(
+    String query,
+    double? near_lat,
+    double? near_lon,
+    int limit,
+  ) => wasmModule.wire__crate__api__sites__search_sites(
+    query,
+    near_lat,
+    near_lon,
+    limit,
+  );
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__radar__set_radar_cache_dir(String path) =>
+      wasmModule.wire__crate__api__radar__set_radar_cache_dir(path);
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__status__site_status_dirs(String site) =>
+      wasmModule.wire__crate__api__status__site_status_dirs(site);
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__animation__uniform_frame_durations_ms(
+    JSAny scan_times,
+    int frame_ms,
+    int last_dwell_ms,
+  ) => wasmModule.wire__crate__api__animation__uniform_frame_durations_ms(
+    scan_times,
+    frame_ms,
+    last_dwell_ms,
+  );
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__sites__unproject(
+    double site_lat,
+    double site_lon,
+    double x_km,
+    double y_km,
+  ) => wasmModule.wire__crate__api__sites__unproject(
+    site_lat,
+    site_lon,
+    x_km,
+    y_km,
+  );
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__update__update_status() =>
+      wasmModule.wire__crate__api__update__update_status();
+
+  void wire__crate__api__update__watch_updates(
+    NativePortType port_,
+    String sink,
+  ) => wasmModule.wire__crate__api__update__watch_updates(port_, sink);
+
+  JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__sites__zip_centroid(String zip) =>
+      wasmModule.wire__crate__api__sites__zip_centroid(zip);
+
   void
   rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHdRing(
     int ptr,
@@ -2058,6 +3874,402 @@ external RustLibWasmModule get wasmModule;
 @JS()
 @anonymous
 extension type RustLibWasmModule._(JSObject _) implements JSObject {
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__web_live__HdRing_ingest(
+    int that,
+    JSAny listings,
+    JSAny now_epoch,
+  );
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__web_live__HdRing_list_urls(int that, JSAny now_epoch);
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__web_live__HdRing_new(String source_uri, String base);
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__web_live__HdRing_object_url(int that, int seq);
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__web_live__HdRing_slots(int that);
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__live__LiveWatch_new(String uri, int frame_count);
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__live__LiveWatch_poll_now(int that);
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__live__LiveWatch_set_frame_count(int that, int n);
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__live__LiveWatch_set_paused(int that, bool paused);
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__live__LiveWatch_stop(int that);
+
+  external void wire__crate__api__live__LiveWatch_subscribe(
+    NativePortType port_,
+    int that,
+    String sink,
+  );
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__overlay__ShapefileSource_find_cities(
+    int that,
+    String prefix,
+    int limit,
+  );
+
+  external void wire__crate__api__overlay__ShapefileSource_new(
+    NativePortType port_,
+    JSAny shp_bytes,
+    JSAny? dbf_bytes,
+  );
+
+  external void wire__crate__api__overlay__ShapefileSource_project_cities(
+    NativePortType port_,
+    PlatformGeneralizedUint8ListPtr ptr_,
+    int rust_vec_len_,
+    int data_len_,
+  );
+
+  external void wire__crate__api__overlay__ShapefileSource_project_lines(
+    NativePortType port_,
+    int that,
+    double site_lat,
+    double site_lon,
+    double tolerance_km,
+    double cell_km,
+  );
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__volume__VolumeGridHandle_cross_section(
+    int that,
+    double ax,
+    double ay,
+    double bx,
+    double by,
+  );
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__warnings__WarningSet_active_at(
+    int that,
+    JSAny epoch_secs,
+    double site_lat,
+    double site_lon,
+  );
+
+  external void wire__crate__api__warnings__WarningSet_default(
+    NativePortType port_,
+  );
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__warnings__WarningSet_hit_test(
+    int that,
+    JSAny epoch_secs,
+    double site_lat,
+    double site_lon,
+    double x_km,
+    double y_km,
+  );
+
+  external void wire__crate__api__warnings__WarningSet_ingest_iem(
+    NativePortType port_,
+    int that,
+    String json,
+  );
+
+  external void wire__crate__api__warnings__WarningSet_ingest_nws(
+    NativePortType port_,
+    int that,
+    String json,
+  );
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__warnings__WarningSet_message_count(int that);
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__warnings__WarningSet_new();
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__warnings__WarningSet_prune_before(
+    int that,
+    JSAny epoch_secs,
+  );
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__annotation__annotate_frame(
+    JSAny info,
+    JSAny? palette_rgba,
+    JSAny config,
+    String? site_icao,
+    int? local_offset_seconds,
+    String? local_abbrev,
+    int cut,
+    int sails_index,
+  );
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__products__available_products(String icao);
+
+  external void wire__crate__api__volume__build_volume(
+    NativePortType port_,
+    JSAny bytes,
+  );
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__update__check_for_updates();
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__web_live__classify_web_window(JSAny frames);
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__status__combine_site_status(
+    String site,
+    JSAny? ftm,
+    JSAny? gsm,
+  );
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__replay__configure_replay(String archive, String clock);
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__annotation__default_annotation_config();
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__overlay__default_lod_tolerances_km();
+
+  external void wire__crate__api__status__fetch_outage_index(
+    NativePortType port_,
+  );
+
+  external void wire__crate__api__status__fetch_site_status(
+    NativePortType port_,
+    String site,
+  );
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__warnings__iem_warnings_url(JSAny epoch_secs);
+
+  external void wire__crate__api__radar__init_app(NativePortType port_);
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__web_live__inspect_frame_bytes(
+    String source_uri,
+    int seq,
+    JSAny mtime_epoch,
+    JSAny bytes,
+  );
+
+  external void wire__crate__api__volume__level2_get(
+    NativePortType port_,
+    String url,
+  );
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__volume__level2_list_urls(
+    String site,
+    JSAny now_epoch,
+    String? after,
+    String? base,
+  );
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__volume__level2_newest(
+    String xml,
+    String site,
+    JSAny now_epoch,
+    String? base,
+  );
+
+  external void wire__crate__api__volume__level2_read_file(
+    NativePortType port_,
+    String path,
+  );
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__volume__level2_replay_newest(String site, JSAny now_epoch);
+
+  external void wire__crate__api__animation__list_radar_frames(
+    NativePortType port_,
+    String dir,
+  );
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__products__live_uri_for(
+    String icao,
+    int family,
+    String tilt_id,
+    bool hd,
+  );
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__sites__live_uri_for_site(
+    String icao,
+    String current_product,
+  );
+
+  external void wire__crate__api__radar__mock_radar_frame(NativePortType port_);
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__sites__nearest_site(double lat, double lon, double max_km);
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__sites__nearest_site_preferring(double lat, double lon);
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__status__newest_ftm_slot(String html);
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__web_live__next_poll_delay_secs(
+    JSAny now_epoch,
+    JSAny frames,
+    int consecutive_errors,
+    bool backfill,
+    bool resumed,
+  );
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__replay__now_epoch_ms();
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__warnings__nws_active_warnings_url();
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__warnings__nws_warning_history_url(
+    JSAny start_epoch,
+    JSAny end_epoch,
+  );
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__status__outage_index_dir();
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__status__parse_ftm_dto(
+    String site,
+    JSAny bytes,
+    JSAny listed_epoch,
+  );
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__status__parse_gsm_dto(String site, JSAny bytes);
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__web_live__parse_live_source(String uri);
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__status__parse_outage_index(String html);
+
+  external void wire__crate__api__radar__parse_radar_bytes(
+    NativePortType port_,
+    JSAny bytes,
+  );
+
+  external void wire__crate__api__radar__parse_radar_file(
+    NativePortType port_,
+    String path,
+  );
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__web_live__parse_ring_index_html(String html);
+
+  external void wire__crate__api__storms__parse_storm_scene(
+    NativePortType port_,
+    JSAny paths,
+  );
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__perf__perf_dropped_events();
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__perf__perf_enabled();
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__perf__perf_now_us();
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__perf__perf_set_enabled(bool on);
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__perf__perf_take_events();
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__perf__perf_thread_names();
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__products__product_families();
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__products__product_of_uri(String uri);
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__sites__project_point(
+    double site_lat,
+    double site_lon,
+    double lat,
+    double lon,
+  );
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__sites__project_sites(double site_lat, double site_lon);
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__radar__put_cached_frame_bytes(String path, JSAny bytes);
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__sites__radar_sites();
+
+  external void wire__crate__api__update__restart_to_update(
+    NativePortType port_,
+  );
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__radar__retain_cached_frames(
+    String prefix,
+    JSAny keep_paths,
+  );
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__sites__search_sites(
+    String query,
+    double? near_lat,
+    double? near_lon,
+    int limit,
+  );
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__radar__set_radar_cache_dir(String path);
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__status__site_status_dirs(String site);
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__animation__uniform_frame_durations_ms(
+    JSAny scan_times,
+    int frame_ms,
+    int last_dwell_ms,
+  );
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__sites__unproject(
+    double site_lat,
+    double site_lon,
+    double x_km,
+    double y_km,
+  );
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__update__update_status();
+
+  external void wire__crate__api__update__watch_updates(
+    NativePortType port_,
+    String sink,
+  );
+
+  external JSAny? /* flutter_rust_bridge::for_generated::WireSyncRust2DartDco */
+  wire__crate__api__sites__zip_centroid(String zip);
+
   external void
   rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHdRing(
     int ptr,

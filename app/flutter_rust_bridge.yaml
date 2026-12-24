@@ -1,3 +1,8 @@
+# Regenerate with tools/bindgen.sh, not the generator alone: it adds clang's
+# include directory, without which some of the bindings get the wrong types.
 rust_input: crate::api
 rust_root: rust/
 dart_output: lib/src/rust
+# CST+DCO: large lists cross with fewer copies than SSE's. A function that
+# returns many small objects is faster with SSE: mark it #[frb(serialize)].
+full_dep: true

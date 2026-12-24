@@ -286,7 +286,15 @@ To profile the app as you use it on the desktop, build it with `flutter build li
 
 ### Bridge bindings and roadmap
 
-After changing the bridge API in `app/rust/src/api/`, regenerate the Dart bindings with `flutter_rust_bridge_codegen generate` (from `app/`).
+After changing the bridge API in `app/rust/src/api/`, regenerate the bindings:
+
+```bash
+tools/bindgen.sh
+```
+
+It needs LLVM with clang, and `flutter_rust_bridge_codegen` in the version `app/pubspec.yaml` has (`cargo install flutter_rust_bridge_codegen --version 2.13.0 --locked`). Building the app needs neither, as the bindings are committed. Use the script rather than `flutter_rust_bridge_codegen generate` alone: where libclang doesn't find clang's own headers, the generator writes some wrong types and still says "Done!". The script passes it their directory, and fails if one is missing.
+
+The settings are in `app/flutter_rust_bridge.yaml`. Calls use the CST and DCO codecs, which carry large lists (textures, map files) with fewer copies. For a function that returns thousands of small objects, SSE is about 3× faster: mark it `#[frb(serialize)]`, as `project_cities` is.
 
 What's next lives in [`ROADMAP.md`](ROADMAP.md). Finished work and its design notes are in [`ROADMAPPED.md`](ROADMAPPED.md).
 

@@ -39,9 +39,9 @@ use flutter_rust_bridge::{Handler, IntoIntoDart};
 // Section: boilerplate
 
 flutter_rust_bridge::frb_generated_boilerplate!(
-    default_stream_sink_codec = SseCodec,
-    default_rust_opaque = RustOpaqueMoi,
-    default_rust_auto_opaque = RustAutoOpaqueMoi,
+    default_stream_sink_codec = DcoCodec,
+    default_rust_opaque = RustOpaqueNom,
+    default_rust_auto_opaque = RustAutoOpaqueNom,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1218768159;
@@ -53,33 +53,21 @@ flutter_rust_bridge::frb_generated_default_handler!();
 // Section: wire_funcs
 
 fn wire__crate__api__web_live__HdRing_ingest_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    that: impl CstDecode<RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<HdRing>>>,
+    listings: impl CstDecode<Vec<String>>,
+    now_epoch: impl CstDecode<i64>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "HdRing_ingest",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<HdRing>,
-            >>::sse_decode(&mut deserializer);
-            let api_listings = <Vec<String>>::sse_decode(&mut deserializer);
-            let api_now_epoch = <i64>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, String>((move || {
+            let api_that = that.cst_decode();
+            let api_listings = listings.cst_decode();
+            let api_now_epoch = now_epoch.cst_decode();
+            transform_result_dco::<_, _, String>((move || {
                 let mut api_that_guard = None;
                 let decode_indices_ =
                     flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
@@ -105,32 +93,19 @@ fn wire__crate__api__web_live__HdRing_ingest_impl(
     )
 }
 fn wire__crate__api__web_live__HdRing_list_urls_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    that: impl CstDecode<RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<HdRing>>>,
+    now_epoch: impl CstDecode<i64>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "HdRing_list_urls",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<HdRing>,
-            >>::sse_decode(&mut deserializer);
-            let api_now_epoch = <i64>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
+            let api_that = that.cst_decode();
+            let api_now_epoch = now_epoch.cst_decode();
+            transform_result_dco::<_, _, ()>((move || {
                 let mut api_that_guard = None;
                 let decode_indices_ =
                     flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
@@ -155,30 +130,19 @@ fn wire__crate__api__web_live__HdRing_list_urls_impl(
     )
 }
 fn wire__crate__api__web_live__HdRing_new_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    source_uri: impl CstDecode<String>,
+    base: impl CstDecode<String>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "HdRing_new",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_source_uri = <String>::sse_decode(&mut deserializer);
-            let api_base = <String>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, String>((move || {
+            let api_source_uri = source_uri.cst_decode();
+            let api_base = base.cst_decode();
+            transform_result_dco::<_, _, String>((move || {
                 let output_ok = crate::api::web_live::HdRing::new(api_source_uri, api_base)?;
                 std::result::Result::Ok(output_ok)
             })())
@@ -186,32 +150,19 @@ fn wire__crate__api__web_live__HdRing_new_impl(
     )
 }
 fn wire__crate__api__web_live__HdRing_object_url_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    that: impl CstDecode<RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<HdRing>>>,
+    seq: impl CstDecode<u16>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "HdRing_object_url",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<HdRing>,
-            >>::sse_decode(&mut deserializer);
-            let api_seq = <u16>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
+            let api_that = that.cst_decode();
+            let api_seq = seq.cst_decode();
+            transform_result_dco::<_, _, ()>((move || {
                 let mut api_that_guard = None;
                 let decode_indices_ =
                     flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
@@ -236,31 +187,17 @@ fn wire__crate__api__web_live__HdRing_object_url_impl(
     )
 }
 fn wire__crate__api__web_live__HdRing_slots_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    that: impl CstDecode<RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<HdRing>>>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "HdRing_slots",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<HdRing>,
-            >>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
+            let api_that = that.cst_decode();
+            transform_result_dco::<_, _, ()>((move || {
                 let mut api_that_guard = None;
                 let decode_indices_ =
                     flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
@@ -282,30 +219,19 @@ fn wire__crate__api__web_live__HdRing_slots_impl(
     )
 }
 fn wire__crate__api__live__LiveWatch_new_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    uri: impl CstDecode<String>,
+    frame_count: impl CstDecode<u32>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "LiveWatch_new",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_uri = <String>::sse_decode(&mut deserializer);
-            let api_frame_count = <u32>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, String>((move || {
+            let api_uri = uri.cst_decode();
+            let api_frame_count = frame_count.cst_decode();
+            transform_result_dco::<_, _, String>((move || {
                 let output_ok = crate::api::live::LiveWatch::new(api_uri, api_frame_count)?;
                 std::result::Result::Ok(output_ok)
             })())
@@ -313,31 +239,19 @@ fn wire__crate__api__live__LiveWatch_new_impl(
     )
 }
 fn wire__crate__api__live__LiveWatch_poll_now_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    that: impl CstDecode<
+        RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LiveWatch>>,
+    >,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "LiveWatch_poll_now",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LiveWatch>,
-            >>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
+            let api_that = that.cst_decode();
+            transform_result_dco::<_, _, ()>((move || {
                 let mut api_that_guard = None;
                 let decode_indices_ =
                     flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
@@ -361,32 +275,21 @@ fn wire__crate__api__live__LiveWatch_poll_now_impl(
     )
 }
 fn wire__crate__api__live__LiveWatch_set_frame_count_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    that: impl CstDecode<
+        RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LiveWatch>>,
+    >,
+    n: impl CstDecode<u32>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "LiveWatch_set_frame_count",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LiveWatch>,
-            >>::sse_decode(&mut deserializer);
-            let api_n = <u32>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
+            let api_that = that.cst_decode();
+            let api_n = n.cst_decode();
+            transform_result_dco::<_, _, ()>((move || {
                 let mut api_that_guard = None;
                 let decode_indices_ =
                     flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
@@ -410,32 +313,21 @@ fn wire__crate__api__live__LiveWatch_set_frame_count_impl(
     )
 }
 fn wire__crate__api__live__LiveWatch_set_paused_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    that: impl CstDecode<
+        RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LiveWatch>>,
+    >,
+    paused: impl CstDecode<bool>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "LiveWatch_set_paused",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LiveWatch>,
-            >>::sse_decode(&mut deserializer);
-            let api_paused = <bool>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
+            let api_that = that.cst_decode();
+            let api_paused = paused.cst_decode();
+            transform_result_dco::<_, _, ()>((move || {
                 let mut api_that_guard = None;
                 let decode_indices_ =
                     flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
@@ -459,31 +351,19 @@ fn wire__crate__api__live__LiveWatch_set_paused_impl(
     )
 }
 fn wire__crate__api__live__LiveWatch_stop_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    that: impl CstDecode<
+        RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LiveWatch>>,
+    >,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "LiveWatch_stop",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LiveWatch>,
-            >>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
+            let api_that = that.cst_decode();
+            transform_result_dco::<_, _, ()>((move || {
                 let mut api_that_guard = None;
                 let decode_indices_ =
                     flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
@@ -508,36 +388,24 @@ fn wire__crate__api__live__LiveWatch_stop_impl(
 }
 fn wire__crate__api__live__LiveWatch_subscribe_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
+    that: impl CstDecode<
+        RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LiveWatch>>,
+    >,
+    sink: impl CstDecode<
+        StreamSink<crate::api::live::LiveUpdate, flutter_rust_bridge::for_generated::DcoCodec>,
+    >,
 ) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::DcoCodec, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "LiveWatch_subscribe",
             port: Some(port_),
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LiveWatch>,
-            >>::sse_decode(&mut deserializer);
-            let api_sink = <StreamSink<
-                crate::api::live::LiveUpdate,
-                flutter_rust_bridge::for_generated::SseCodec,
-            >>::sse_decode(&mut deserializer);
-            deserializer.end();
+            let api_that = that.cst_decode();
+            let api_sink = sink.cst_decode();
             move |context| {
-                transform_result_sse::<_, ()>((move || {
+                transform_result_dco::<_, _, ()>((move || {
                     let mut api_that_guard = None;
                     let decode_indices_ =
                         flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
@@ -562,33 +430,23 @@ fn wire__crate__api__live__LiveWatch_subscribe_impl(
     )
 }
 fn wire__crate__api__overlay__ShapefileSource_find_cities_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    that: impl CstDecode<
+        RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShapefileSource>>,
+    >,
+    prefix: impl CstDecode<String>,
+    limit: impl CstDecode<u32>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "ShapefileSource_find_cities",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShapefileSource>,
-            >>::sse_decode(&mut deserializer);
-            let api_prefix = <String>::sse_decode(&mut deserializer);
-            let api_limit = <u32>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
+            let api_that = that.cst_decode();
+            let api_prefix = prefix.cst_decode();
+            let api_limit = limit.cst_decode();
+            transform_result_dco::<_, _, ()>((move || {
                 let mut api_that_guard = None;
                 let decode_indices_ =
                     flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
@@ -615,31 +473,20 @@ fn wire__crate__api__overlay__ShapefileSource_find_cities_impl(
 }
 fn wire__crate__api__overlay__ShapefileSource_new_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
+    shp_bytes: impl CstDecode<Vec<u8>>,
+    dbf_bytes: impl CstDecode<Option<Vec<u8>>>,
 ) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::DcoCodec, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "ShapefileSource_new",
             port: Some(port_),
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_shp_bytes = <Vec<u8>>::sse_decode(&mut deserializer);
-            let api_dbf_bytes = <Option<Vec<u8>>>::sse_decode(&mut deserializer);
-            deserializer.end();
+            let api_shp_bytes = shp_bytes.cst_decode();
+            let api_dbf_bytes = dbf_bytes.cst_decode();
             move |context| {
-                transform_result_sse::<_, String>((move || {
+                transform_result_dco::<_, _, String>((move || {
                     let output_ok =
                         crate::api::overlay::ShapefileSource::new(api_shp_bytes, api_dbf_bytes)?;
                     std::result::Result::Ok(output_ok)
@@ -670,7 +517,7 @@ fn wire__crate__api__overlay__ShapefileSource_project_cities_impl(
             };
             let mut deserializer =
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
+            let api_that = <RustOpaqueNom<
                 flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShapefileSource>,
             >>::sse_decode(&mut deserializer);
             let api_site_lat = <f64>::sse_decode(&mut deserializer);
@@ -705,36 +552,28 @@ fn wire__crate__api__overlay__ShapefileSource_project_cities_impl(
 }
 fn wire__crate__api__overlay__ShapefileSource_project_lines_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
+    that: impl CstDecode<
+        RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShapefileSource>>,
+    >,
+    site_lat: impl CstDecode<f64>,
+    site_lon: impl CstDecode<f64>,
+    tolerance_km: impl CstDecode<f64>,
+    cell_km: impl CstDecode<f64>,
 ) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::DcoCodec, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "ShapefileSource_project_lines",
             port: Some(port_),
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShapefileSource>,
-            >>::sse_decode(&mut deserializer);
-            let api_site_lat = <f64>::sse_decode(&mut deserializer);
-            let api_site_lon = <f64>::sse_decode(&mut deserializer);
-            let api_tolerance_km = <f64>::sse_decode(&mut deserializer);
-            let api_cell_km = <f64>::sse_decode(&mut deserializer);
-            deserializer.end();
+            let api_that = that.cst_decode();
+            let api_site_lat = site_lat.cst_decode();
+            let api_site_lon = site_lon.cst_decode();
+            let api_tolerance_km = tolerance_km.cst_decode();
+            let api_cell_km = cell_km.cst_decode();
             move |context| {
-                transform_result_sse::<_, String>((move || {
+                transform_result_dco::<_, _, String>((move || {
                     let mut api_that_guard = None;
                     let decode_indices_ =
                         flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
@@ -763,35 +602,27 @@ fn wire__crate__api__overlay__ShapefileSource_project_lines_impl(
     )
 }
 fn wire__crate__api__volume__VolumeGridHandle_cross_section_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    that: impl CstDecode<
+        RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<VolumeGridHandle>>,
+    >,
+    ax: impl CstDecode<f32>,
+    ay: impl CstDecode<f32>,
+    bx: impl CstDecode<f32>,
+    by: impl CstDecode<f32>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "VolumeGridHandle_cross_section",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<VolumeGridHandle>,
-            >>::sse_decode(&mut deserializer);
-            let api_ax = <f32>::sse_decode(&mut deserializer);
-            let api_ay = <f32>::sse_decode(&mut deserializer);
-            let api_bx = <f32>::sse_decode(&mut deserializer);
-            let api_by = <f32>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
+            let api_that = that.cst_decode();
+            let api_ax = ax.cst_decode();
+            let api_ay = ay.cst_decode();
+            let api_bx = bx.cst_decode();
+            let api_by = by.cst_decode();
+            transform_result_dco::<_, _, ()>((move || {
                 let mut api_that_guard = None;
                 let decode_indices_ =
                     flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
@@ -819,34 +650,25 @@ fn wire__crate__api__volume__VolumeGridHandle_cross_section_impl(
     )
 }
 fn wire__crate__api__warnings__WarningSet_active_at_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    that: impl CstDecode<
+        RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<WarningSet>>,
+    >,
+    epoch_secs: impl CstDecode<i64>,
+    site_lat: impl CstDecode<f64>,
+    site_lon: impl CstDecode<f64>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "WarningSet_active_at",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<WarningSet>,
-            >>::sse_decode(&mut deserializer);
-            let api_epoch_secs = <i64>::sse_decode(&mut deserializer);
-            let api_site_lat = <f64>::sse_decode(&mut deserializer);
-            let api_site_lon = <f64>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, String>((move || {
+            let api_that = that.cst_decode();
+            let api_epoch_secs = epoch_secs.cst_decode();
+            let api_site_lat = site_lat.cst_decode();
+            let api_site_lon = site_lon.cst_decode();
+            transform_result_dco::<_, _, String>((move || {
                 let mut api_that_guard = None;
                 let decode_indices_ =
                     flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
@@ -874,29 +696,16 @@ fn wire__crate__api__warnings__WarningSet_active_at_impl(
 }
 fn wire__crate__api__warnings__WarningSet_default_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
 ) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::DcoCodec, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "WarningSet_default",
             port: Some(port_),
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            deserializer.end();
             move |context| {
-                transform_result_sse::<_, ()>((move || {
+                transform_result_dco::<_, _, ()>((move || {
                     let output_ok = Ok::<_, ()>(crate::api::warnings::WarningSet::default())?;
                     std::result::Result::Ok(output_ok)
                 })())
@@ -905,36 +714,29 @@ fn wire__crate__api__warnings__WarningSet_default_impl(
     )
 }
 fn wire__crate__api__warnings__WarningSet_hit_test_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    that: impl CstDecode<
+        RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<WarningSet>>,
+    >,
+    epoch_secs: impl CstDecode<i64>,
+    site_lat: impl CstDecode<f64>,
+    site_lon: impl CstDecode<f64>,
+    x_km: impl CstDecode<f32>,
+    y_km: impl CstDecode<f32>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "WarningSet_hit_test",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<WarningSet>,
-            >>::sse_decode(&mut deserializer);
-            let api_epoch_secs = <i64>::sse_decode(&mut deserializer);
-            let api_site_lat = <f64>::sse_decode(&mut deserializer);
-            let api_site_lon = <f64>::sse_decode(&mut deserializer);
-            let api_x_km = <f32>::sse_decode(&mut deserializer);
-            let api_y_km = <f32>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, String>((move || {
+            let api_that = that.cst_decode();
+            let api_epoch_secs = epoch_secs.cst_decode();
+            let api_site_lat = site_lat.cst_decode();
+            let api_site_lon = site_lon.cst_decode();
+            let api_x_km = x_km.cst_decode();
+            let api_y_km = y_km.cst_decode();
+            transform_result_dco::<_, _, String>((move || {
                 let mut api_that_guard = None;
                 let decode_indices_ =
                     flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
@@ -964,33 +766,22 @@ fn wire__crate__api__warnings__WarningSet_hit_test_impl(
 }
 fn wire__crate__api__warnings__WarningSet_ingest_iem_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
+    that: impl CstDecode<
+        RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<WarningSet>>,
+    >,
+    json: impl CstDecode<String>,
 ) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::DcoCodec, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "WarningSet_ingest_iem",
             port: Some(port_),
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<WarningSet>,
-            >>::sse_decode(&mut deserializer);
-            let api_json = <String>::sse_decode(&mut deserializer);
-            deserializer.end();
+            let api_that = that.cst_decode();
+            let api_json = json.cst_decode();
             move |context| {
-                transform_result_sse::<_, String>((move || {
+                transform_result_dco::<_, _, String>((move || {
                     let mut api_that_guard = None;
                     let decode_indices_ =
                         flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
@@ -1017,33 +808,22 @@ fn wire__crate__api__warnings__WarningSet_ingest_iem_impl(
 }
 fn wire__crate__api__warnings__WarningSet_ingest_nws_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
+    that: impl CstDecode<
+        RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<WarningSet>>,
+    >,
+    json: impl CstDecode<String>,
 ) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::DcoCodec, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "WarningSet_ingest_nws",
             port: Some(port_),
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<WarningSet>,
-            >>::sse_decode(&mut deserializer);
-            let api_json = <String>::sse_decode(&mut deserializer);
-            deserializer.end();
+            let api_that = that.cst_decode();
+            let api_json = json.cst_decode();
             move |context| {
-                transform_result_sse::<_, String>((move || {
+                transform_result_dco::<_, _, String>((move || {
                     let mut api_that_guard = None;
                     let decode_indices_ =
                         flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
@@ -1069,31 +849,19 @@ fn wire__crate__api__warnings__WarningSet_ingest_nws_impl(
     )
 }
 fn wire__crate__api__warnings__WarningSet_message_count_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    that: impl CstDecode<
+        RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<WarningSet>>,
+    >,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "WarningSet_message_count",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<WarningSet>,
-            >>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
+            let api_that = that.cst_decode();
+            transform_result_dco::<_, _, ()>((move || {
                 let mut api_that_guard = None;
                 let decode_indices_ =
                     flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
@@ -1117,28 +885,15 @@ fn wire__crate__api__warnings__WarningSet_message_count_impl(
     )
 }
 fn wire__crate__api__warnings__WarningSet_new_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "WarningSet_new",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
+            transform_result_dco::<_, _, ()>((move || {
                 let output_ok = Ok::<_, ()>(crate::api::warnings::WarningSet::new())?;
                 std::result::Result::Ok(output_ok)
             })())
@@ -1146,32 +901,21 @@ fn wire__crate__api__warnings__WarningSet_new_impl(
     )
 }
 fn wire__crate__api__warnings__WarningSet_prune_before_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    that: impl CstDecode<
+        RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<WarningSet>>,
+    >,
+    epoch_secs: impl CstDecode<i64>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "WarningSet_prune_before",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_that = <RustOpaqueMoi<
-                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<WarningSet>,
-            >>::sse_decode(&mut deserializer);
-            let api_epoch_secs = <i64>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, String>((move || {
+            let api_that = that.cst_decode();
+            let api_epoch_secs = epoch_secs.cst_decode();
+            transform_result_dco::<_, _, String>((move || {
                 let mut api_that_guard = None;
                 let decode_indices_ =
                     flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
@@ -1196,37 +940,31 @@ fn wire__crate__api__warnings__WarningSet_prune_before_impl(
     )
 }
 fn wire__crate__api__annotation__annotate_frame_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    info: impl CstDecode<crate::api::annotation::FrameInfo>,
+    palette_rgba: impl CstDecode<Option<Vec<u8>>>,
+    config: impl CstDecode<crate::api::annotation::AnnotationConfig>,
+    site_icao: impl CstDecode<Option<String>>,
+    local_offset_seconds: impl CstDecode<Option<i32>>,
+    local_abbrev: impl CstDecode<Option<String>>,
+    cut: impl CstDecode<crate::api::annotation::FrameCut>,
+    sails_index: impl CstDecode<u8>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "annotate_frame",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_info = <crate::api::annotation::FrameInfo>::sse_decode(&mut deserializer);
-            let api_palette_rgba = <Option<Vec<u8>>>::sse_decode(&mut deserializer);
-            let api_config =
-                <crate::api::annotation::AnnotationConfig>::sse_decode(&mut deserializer);
-            let api_site_icao = <Option<String>>::sse_decode(&mut deserializer);
-            let api_local_offset_seconds = <Option<i32>>::sse_decode(&mut deserializer);
-            let api_local_abbrev = <Option<String>>::sse_decode(&mut deserializer);
-            let api_cut = <crate::api::annotation::FrameCut>::sse_decode(&mut deserializer);
-            let api_sails_index = <u8>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
+            let api_info = info.cst_decode();
+            let api_palette_rgba = palette_rgba.cst_decode();
+            let api_config = config.cst_decode();
+            let api_site_icao = site_icao.cst_decode();
+            let api_local_offset_seconds = local_offset_seconds.cst_decode();
+            let api_local_abbrev = local_abbrev.cst_decode();
+            let api_cut = cut.cst_decode();
+            let api_sails_index = sails_index.cst_decode();
+            transform_result_dco::<_, _, ()>((move || {
                 let output_ok = Ok::<_, ()>(crate::api::annotation::annotate_frame(
                     api_info,
                     api_palette_rgba,
@@ -1243,29 +981,17 @@ fn wire__crate__api__annotation__annotate_frame_impl(
     )
 }
 fn wire__crate__api__products__available_products_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    icao: impl CstDecode<String>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "available_products",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_icao = <String>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, String>((move || {
+            let api_icao = icao.cst_decode();
+            transform_result_dco::<_, _, String>((move || {
                 let output_ok = crate::api::products::available_products(api_icao)?;
                 std::result::Result::Ok(output_ok)
             })())
@@ -1274,30 +1000,18 @@ fn wire__crate__api__products__available_products_impl(
 }
 fn wire__crate__api__volume__build_volume_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
+    bytes: impl CstDecode<Vec<u8>>,
 ) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::DcoCodec, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "build_volume",
             port: Some(port_),
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_bytes = <Vec<u8>>::sse_decode(&mut deserializer);
-            deserializer.end();
+            let api_bytes = bytes.cst_decode();
             move |context| {
-                transform_result_sse::<_, String>((move || {
+                transform_result_dco::<_, _, String>((move || {
                     let output_ok = crate::api::volume::build_volume(api_bytes)?;
                     std::result::Result::Ok(output_ok)
                 })())
@@ -1306,28 +1020,15 @@ fn wire__crate__api__volume__build_volume_impl(
     )
 }
 fn wire__crate__api__update__check_for_updates_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "check_for_updates",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
+            transform_result_dco::<_, _, ()>((move || {
                 let output_ok = Ok::<_, ()>({
                     crate::api::update::check_for_updates();
                 })?;
@@ -1337,30 +1038,17 @@ fn wire__crate__api__update__check_for_updates_impl(
     )
 }
 fn wire__crate__api__web_live__classify_web_window_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    frames: impl CstDecode<Vec<crate::api::web_live::WebFrameMeta>>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "classify_web_window",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_frames =
-                <Vec<crate::api::web_live::WebFrameMeta>>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
+            let api_frames = frames.cst_decode();
+            transform_result_dco::<_, _, ()>((move || {
                 let output_ok = Ok::<_, ()>(crate::api::web_live::classify_web_window(api_frames))?;
                 std::result::Result::Ok(output_ok)
             })())
@@ -1368,32 +1056,21 @@ fn wire__crate__api__web_live__classify_web_window_impl(
     )
 }
 fn wire__crate__api__status__combine_site_status_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    site: impl CstDecode<String>,
+    ftm: impl CstDecode<Option<crate::api::status::FreeTextDto>>,
+    gsm: impl CstDecode<Option<crate::api::status::GeneralStatusDto>>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "combine_site_status",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_site = <String>::sse_decode(&mut deserializer);
-            let api_ftm = <Option<crate::api::status::FreeTextDto>>::sse_decode(&mut deserializer);
-            let api_gsm =
-                <Option<crate::api::status::GeneralStatusDto>>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
+            let api_site = site.cst_decode();
+            let api_ftm = ftm.cst_decode();
+            let api_gsm = gsm.cst_decode();
+            transform_result_dco::<_, _, ()>((move || {
                 let output_ok = Ok::<_, ()>(crate::api::status::combine_site_status(
                     api_site, api_ftm, api_gsm,
                 ))?;
@@ -1403,30 +1080,19 @@ fn wire__crate__api__status__combine_site_status_impl(
     )
 }
 fn wire__crate__api__replay__configure_replay_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    archive: impl CstDecode<String>,
+    clock: impl CstDecode<String>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "configure_replay",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_archive = <String>::sse_decode(&mut deserializer);
-            let api_clock = <String>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, String>((move || {
+            let api_archive = archive.cst_decode();
+            let api_clock = clock.cst_decode();
+            transform_result_dco::<_, _, String>((move || {
                 let output_ok = crate::api::replay::configure_replay(api_archive, api_clock)?;
                 std::result::Result::Ok(output_ok)
             })())
@@ -1434,28 +1100,15 @@ fn wire__crate__api__replay__configure_replay_impl(
     )
 }
 fn wire__crate__api__annotation__default_annotation_config_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "default_annotation_config",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
+            transform_result_dco::<_, _, ()>((move || {
                 let output_ok = Ok::<_, ()>(crate::api::annotation::default_annotation_config())?;
                 std::result::Result::Ok(output_ok)
             })())
@@ -1463,28 +1116,15 @@ fn wire__crate__api__annotation__default_annotation_config_impl(
     )
 }
 fn wire__crate__api__overlay__default_lod_tolerances_km_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "default_lod_tolerances_km",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
+            transform_result_dco::<_, _, ()>((move || {
                 let output_ok = Ok::<_, ()>(crate::api::overlay::default_lod_tolerances_km())?;
                 std::result::Result::Ok(output_ok)
             })())
@@ -1493,29 +1133,16 @@ fn wire__crate__api__overlay__default_lod_tolerances_km_impl(
 }
 fn wire__crate__api__status__fetch_outage_index_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
 ) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::DcoCodec, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "fetch_outage_index",
             port: Some(port_),
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            deserializer.end();
             move |context| {
-                transform_result_sse::<_, String>((move || {
+                transform_result_dco::<_, _, String>((move || {
                     let output_ok = crate::api::status::fetch_outage_index()?;
                     std::result::Result::Ok(output_ok)
                 })())
@@ -1525,30 +1152,18 @@ fn wire__crate__api__status__fetch_outage_index_impl(
 }
 fn wire__crate__api__status__fetch_site_status_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
+    site: impl CstDecode<String>,
 ) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::DcoCodec, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "fetch_site_status",
             port: Some(port_),
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_site = <String>::sse_decode(&mut deserializer);
-            deserializer.end();
+            let api_site = site.cst_decode();
             move |context| {
-                transform_result_sse::<_, String>((move || {
+                transform_result_dco::<_, _, String>((move || {
                     let output_ok = crate::api::status::fetch_site_status(api_site)?;
                     std::result::Result::Ok(output_ok)
                 })())
@@ -1557,60 +1172,33 @@ fn wire__crate__api__status__fetch_site_status_impl(
     )
 }
 fn wire__crate__api__warnings__iem_warnings_url_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    epoch_secs: impl CstDecode<i64>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "iem_warnings_url",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_epoch_secs = <i64>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, String>((move || {
+            let api_epoch_secs = epoch_secs.cst_decode();
+            transform_result_dco::<_, _, String>((move || {
                 let output_ok = crate::api::warnings::iem_warnings_url(api_epoch_secs)?;
                 std::result::Result::Ok(output_ok)
             })())
         },
     )
 }
-fn wire__crate__api__radar__init_app_impl(
-    port_: flutter_rust_bridge::for_generated::MessagePort,
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+fn wire__crate__api__radar__init_app_impl(port_: flutter_rust_bridge::for_generated::MessagePort) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::DcoCodec, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "init_app",
             port: Some(port_),
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            deserializer.end();
             move |context| {
-                transform_result_sse::<_, ()>((move || {
+                transform_result_dco::<_, _, ()>((move || {
                     let output_ok = Ok::<_, ()>({
                         crate::api::radar::init_app();
                     })?;
@@ -1621,32 +1209,23 @@ fn wire__crate__api__radar__init_app_impl(
     )
 }
 fn wire__crate__api__web_live__inspect_frame_bytes_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    source_uri: impl CstDecode<String>,
+    seq: impl CstDecode<u16>,
+    mtime_epoch: impl CstDecode<i64>,
+    bytes: impl CstDecode<Vec<u8>>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "inspect_frame_bytes",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_source_uri = <String>::sse_decode(&mut deserializer);
-            let api_seq = <u16>::sse_decode(&mut deserializer);
-            let api_mtime_epoch = <i64>::sse_decode(&mut deserializer);
-            let api_bytes = <Vec<u8>>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, String>((move || {
+            let api_source_uri = source_uri.cst_decode();
+            let api_seq = seq.cst_decode();
+            let api_mtime_epoch = mtime_epoch.cst_decode();
+            let api_bytes = bytes.cst_decode();
+            transform_result_dco::<_, _, String>((move || {
                 let output_ok = crate::api::web_live::inspect_frame_bytes(
                     api_source_uri,
                     api_seq,
@@ -1660,30 +1239,18 @@ fn wire__crate__api__web_live__inspect_frame_bytes_impl(
 }
 fn wire__crate__api__volume__level2_get_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
+    url: impl CstDecode<String>,
 ) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::DcoCodec, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "level2_get",
             port: Some(port_),
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_url = <String>::sse_decode(&mut deserializer);
-            deserializer.end();
+            let api_url = url.cst_decode();
             move |context| {
-                transform_result_sse::<_, String>((move || {
+                transform_result_dco::<_, _, String>((move || {
                     let output_ok = crate::api::volume::level2_get(api_url)?;
                     std::result::Result::Ok(output_ok)
                 })())
@@ -1692,32 +1259,23 @@ fn wire__crate__api__volume__level2_get_impl(
     )
 }
 fn wire__crate__api__volume__level2_list_urls_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    site: impl CstDecode<String>,
+    now_epoch: impl CstDecode<i64>,
+    after: impl CstDecode<Option<String>>,
+    base: impl CstDecode<Option<String>>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "level2_list_urls",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_site = <String>::sse_decode(&mut deserializer);
-            let api_now_epoch = <i64>::sse_decode(&mut deserializer);
-            let api_after = <Option<String>>::sse_decode(&mut deserializer);
-            let api_base = <Option<String>>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
+            let api_site = site.cst_decode();
+            let api_now_epoch = now_epoch.cst_decode();
+            let api_after = after.cst_decode();
+            let api_base = base.cst_decode();
+            transform_result_dco::<_, _, ()>((move || {
                 let output_ok = Ok::<_, ()>(crate::api::volume::level2_list_urls(
                     api_site,
                     api_now_epoch,
@@ -1730,32 +1288,23 @@ fn wire__crate__api__volume__level2_list_urls_impl(
     )
 }
 fn wire__crate__api__volume__level2_newest_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    xml: impl CstDecode<String>,
+    site: impl CstDecode<String>,
+    now_epoch: impl CstDecode<i64>,
+    base: impl CstDecode<Option<String>>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "level2_newest",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_xml = <String>::sse_decode(&mut deserializer);
-            let api_site = <String>::sse_decode(&mut deserializer);
-            let api_now_epoch = <i64>::sse_decode(&mut deserializer);
-            let api_base = <Option<String>>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, String>((move || {
+            let api_xml = xml.cst_decode();
+            let api_site = site.cst_decode();
+            let api_now_epoch = now_epoch.cst_decode();
+            let api_base = base.cst_decode();
+            transform_result_dco::<_, _, String>((move || {
                 let output_ok =
                     crate::api::volume::level2_newest(api_xml, api_site, api_now_epoch, api_base)?;
                 std::result::Result::Ok(output_ok)
@@ -1765,30 +1314,18 @@ fn wire__crate__api__volume__level2_newest_impl(
 }
 fn wire__crate__api__volume__level2_read_file_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
+    path: impl CstDecode<String>,
 ) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::DcoCodec, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "level2_read_file",
             port: Some(port_),
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_path = <String>::sse_decode(&mut deserializer);
-            deserializer.end();
+            let api_path = path.cst_decode();
             move |context| {
-                transform_result_sse::<_, String>((move || {
+                transform_result_dco::<_, _, String>((move || {
                     let output_ok = crate::api::volume::level2_read_file(api_path)?;
                     std::result::Result::Ok(output_ok)
                 })())
@@ -1797,30 +1334,19 @@ fn wire__crate__api__volume__level2_read_file_impl(
     )
 }
 fn wire__crate__api__volume__level2_replay_newest_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    site: impl CstDecode<String>,
+    now_epoch: impl CstDecode<i64>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "level2_replay_newest",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_site = <String>::sse_decode(&mut deserializer);
-            let api_now_epoch = <i64>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
+            let api_site = site.cst_decode();
+            let api_now_epoch = now_epoch.cst_decode();
+            transform_result_dco::<_, _, ()>((move || {
                 let output_ok = Ok::<_, ()>(crate::api::volume::level2_replay_newest(
                     api_site,
                     api_now_epoch,
@@ -1832,30 +1358,18 @@ fn wire__crate__api__volume__level2_replay_newest_impl(
 }
 fn wire__crate__api__animation__list_radar_frames_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
+    dir: impl CstDecode<String>,
 ) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::DcoCodec, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "list_radar_frames",
             port: Some(port_),
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_dir = <String>::sse_decode(&mut deserializer);
-            deserializer.end();
+            let api_dir = dir.cst_decode();
             move |context| {
-                transform_result_sse::<_, String>((move || {
+                transform_result_dco::<_, _, String>((move || {
                     let output_ok = crate::api::animation::list_radar_frames(api_dir)?;
                     std::result::Result::Ok(output_ok)
                 })())
@@ -1864,32 +1378,23 @@ fn wire__crate__api__animation__list_radar_frames_impl(
     )
 }
 fn wire__crate__api__products__live_uri_for_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    icao: impl CstDecode<String>,
+    family: impl CstDecode<crate::api::products::Family>,
+    tilt_id: impl CstDecode<String>,
+    hd: impl CstDecode<bool>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "live_uri_for",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_icao = <String>::sse_decode(&mut deserializer);
-            let api_family = <crate::api::products::Family>::sse_decode(&mut deserializer);
-            let api_tilt_id = <String>::sse_decode(&mut deserializer);
-            let api_hd = <bool>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, String>((move || {
+            let api_icao = icao.cst_decode();
+            let api_family = family.cst_decode();
+            let api_tilt_id = tilt_id.cst_decode();
+            let api_hd = hd.cst_decode();
+            transform_result_dco::<_, _, String>((move || {
                 let output_ok =
                     crate::api::products::live_uri_for(api_icao, api_family, api_tilt_id, api_hd)?;
                 std::result::Result::Ok(output_ok)
@@ -1898,30 +1403,19 @@ fn wire__crate__api__products__live_uri_for_impl(
     )
 }
 fn wire__crate__api__sites__live_uri_for_site_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    icao: impl CstDecode<String>,
+    current_product: impl CstDecode<String>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "live_uri_for_site",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_icao = <String>::sse_decode(&mut deserializer);
-            let api_current_product = <String>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, String>((move || {
+            let api_icao = icao.cst_decode();
+            let api_current_product = current_product.cst_decode();
+            transform_result_dco::<_, _, String>((move || {
                 let output_ok =
                     crate::api::sites::live_uri_for_site(api_icao, api_current_product)?;
                 std::result::Result::Ok(output_ok)
@@ -1931,29 +1425,16 @@ fn wire__crate__api__sites__live_uri_for_site_impl(
 }
 fn wire__crate__api__radar__mock_radar_frame_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
 ) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::DcoCodec, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "mock_radar_frame",
             port: Some(port_),
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            deserializer.end();
             move |context| {
-                transform_result_sse::<_, ()>((move || {
+                transform_result_dco::<_, _, ()>((move || {
                     let output_ok = Ok::<_, ()>(crate::api::radar::mock_radar_frame())?;
                     std::result::Result::Ok(output_ok)
                 })())
@@ -1962,31 +1443,21 @@ fn wire__crate__api__radar__mock_radar_frame_impl(
     )
 }
 fn wire__crate__api__sites__nearest_site_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    lat: impl CstDecode<f64>,
+    lon: impl CstDecode<f64>,
+    max_km: impl CstDecode<f64>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "nearest_site",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_lat = <f64>::sse_decode(&mut deserializer);
-            let api_lon = <f64>::sse_decode(&mut deserializer);
-            let api_max_km = <f64>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
+            let api_lat = lat.cst_decode();
+            let api_lon = lon.cst_decode();
+            let api_max_km = max_km.cst_decode();
+            transform_result_dco::<_, _, ()>((move || {
                 let output_ok = Ok::<_, ()>(crate::api::sites::nearest_site(
                     api_lat, api_lon, api_max_km,
                 ))?;
@@ -1996,30 +1467,19 @@ fn wire__crate__api__sites__nearest_site_impl(
     )
 }
 fn wire__crate__api__sites__nearest_site_preferring_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    lat: impl CstDecode<f64>,
+    lon: impl CstDecode<f64>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "nearest_site_preferring",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_lat = <f64>::sse_decode(&mut deserializer);
-            let api_lon = <f64>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
+            let api_lat = lat.cst_decode();
+            let api_lon = lon.cst_decode();
+            transform_result_dco::<_, _, ()>((move || {
                 let output_ok =
                     Ok::<_, ()>(crate::api::sites::nearest_site_preferring(api_lat, api_lon))?;
                 std::result::Result::Ok(output_ok)
@@ -2028,29 +1488,17 @@ fn wire__crate__api__sites__nearest_site_preferring_impl(
     )
 }
 fn wire__crate__api__status__newest_ftm_slot_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    html: impl CstDecode<String>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "newest_ftm_slot",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_html = <String>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, String>((move || {
+            let api_html = html.cst_decode();
+            transform_result_dco::<_, _, String>((move || {
                 let output_ok = crate::api::status::newest_ftm_slot(api_html)?;
                 std::result::Result::Ok(output_ok)
             })())
@@ -2058,34 +1506,25 @@ fn wire__crate__api__status__newest_ftm_slot_impl(
     )
 }
 fn wire__crate__api__web_live__next_poll_delay_secs_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    now_epoch: impl CstDecode<i64>,
+    frames: impl CstDecode<Vec<crate::api::web_live::WebFrameMeta>>,
+    consecutive_errors: impl CstDecode<u32>,
+    backfill: impl CstDecode<bool>,
+    resumed: impl CstDecode<bool>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "next_poll_delay_secs",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_now_epoch = <i64>::sse_decode(&mut deserializer);
-            let api_frames =
-                <Vec<crate::api::web_live::WebFrameMeta>>::sse_decode(&mut deserializer);
-            let api_consecutive_errors = <u32>::sse_decode(&mut deserializer);
-            let api_backfill = <bool>::sse_decode(&mut deserializer);
-            let api_resumed = <bool>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
+            let api_now_epoch = now_epoch.cst_decode();
+            let api_frames = frames.cst_decode();
+            let api_consecutive_errors = consecutive_errors.cst_decode();
+            let api_backfill = backfill.cst_decode();
+            let api_resumed = resumed.cst_decode();
+            transform_result_dco::<_, _, ()>((move || {
                 let output_ok = Ok::<_, ()>(crate::api::web_live::next_poll_delay_secs(
                     api_now_epoch,
                     api_frames,
@@ -2099,28 +1538,15 @@ fn wire__crate__api__web_live__next_poll_delay_secs_impl(
     )
 }
 fn wire__crate__api__replay__now_epoch_ms_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "now_epoch_ms",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
+            transform_result_dco::<_, _, ()>((move || {
                 let output_ok = Ok::<_, ()>(crate::api::replay::now_epoch_ms())?;
                 std::result::Result::Ok(output_ok)
             })())
@@ -2128,28 +1554,15 @@ fn wire__crate__api__replay__now_epoch_ms_impl(
     )
 }
 fn wire__crate__api__warnings__nws_active_warnings_url_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "nws_active_warnings_url",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
+            transform_result_dco::<_, _, ()>((move || {
                 let output_ok = Ok::<_, ()>(crate::api::warnings::nws_active_warnings_url())?;
                 std::result::Result::Ok(output_ok)
             })())
@@ -2157,30 +1570,19 @@ fn wire__crate__api__warnings__nws_active_warnings_url_impl(
     )
 }
 fn wire__crate__api__warnings__nws_warning_history_url_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    start_epoch: impl CstDecode<i64>,
+    end_epoch: impl CstDecode<i64>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "nws_warning_history_url",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_start_epoch = <i64>::sse_decode(&mut deserializer);
-            let api_end_epoch = <i64>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, String>((move || {
+            let api_start_epoch = start_epoch.cst_decode();
+            let api_end_epoch = end_epoch.cst_decode();
+            transform_result_dco::<_, _, String>((move || {
                 let output_ok =
                     crate::api::warnings::nws_warning_history_url(api_start_epoch, api_end_epoch)?;
                 std::result::Result::Ok(output_ok)
@@ -2189,28 +1591,15 @@ fn wire__crate__api__warnings__nws_warning_history_url_impl(
     )
 }
 fn wire__crate__api__status__outage_index_dir_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "outage_index_dir",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
+            transform_result_dco::<_, _, ()>((move || {
                 let output_ok = Ok::<_, ()>(crate::api::status::outage_index_dir())?;
                 std::result::Result::Ok(output_ok)
             })())
@@ -2218,31 +1607,21 @@ fn wire__crate__api__status__outage_index_dir_impl(
     )
 }
 fn wire__crate__api__status__parse_ftm_dto_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    site: impl CstDecode<String>,
+    bytes: impl CstDecode<Vec<u8>>,
+    listed_epoch: impl CstDecode<i64>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "parse_ftm_dto",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_site = <String>::sse_decode(&mut deserializer);
-            let api_bytes = <Vec<u8>>::sse_decode(&mut deserializer);
-            let api_listed_epoch = <i64>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, String>((move || {
+            let api_site = site.cst_decode();
+            let api_bytes = bytes.cst_decode();
+            let api_listed_epoch = listed_epoch.cst_decode();
+            transform_result_dco::<_, _, String>((move || {
                 let output_ok =
                     crate::api::status::parse_ftm_dto(api_site, api_bytes, api_listed_epoch)?;
                 std::result::Result::Ok(output_ok)
@@ -2251,30 +1630,19 @@ fn wire__crate__api__status__parse_ftm_dto_impl(
     )
 }
 fn wire__crate__api__status__parse_gsm_dto_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    site: impl CstDecode<String>,
+    bytes: impl CstDecode<Vec<u8>>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "parse_gsm_dto",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_site = <String>::sse_decode(&mut deserializer);
-            let api_bytes = <Vec<u8>>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, String>((move || {
+            let api_site = site.cst_decode();
+            let api_bytes = bytes.cst_decode();
+            transform_result_dco::<_, _, String>((move || {
                 let output_ok = crate::api::status::parse_gsm_dto(api_site, api_bytes)?;
                 std::result::Result::Ok(output_ok)
             })())
@@ -2282,29 +1650,17 @@ fn wire__crate__api__status__parse_gsm_dto_impl(
     )
 }
 fn wire__crate__api__web_live__parse_live_source_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    uri: impl CstDecode<String>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "parse_live_source",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_uri = <String>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, String>((move || {
+            let api_uri = uri.cst_decode();
+            transform_result_dco::<_, _, String>((move || {
                 let output_ok = crate::api::web_live::parse_live_source(api_uri)?;
                 std::result::Result::Ok(output_ok)
             })())
@@ -2312,29 +1668,17 @@ fn wire__crate__api__web_live__parse_live_source_impl(
     )
 }
 fn wire__crate__api__status__parse_outage_index_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    html: impl CstDecode<String>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "parse_outage_index",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_html = <String>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, String>((move || {
+            let api_html = html.cst_decode();
+            transform_result_dco::<_, _, String>((move || {
                 let output_ok = crate::api::status::parse_outage_index(api_html)?;
                 std::result::Result::Ok(output_ok)
             })())
@@ -2343,30 +1687,18 @@ fn wire__crate__api__status__parse_outage_index_impl(
 }
 fn wire__crate__api__radar__parse_radar_bytes_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
+    bytes: impl CstDecode<Vec<u8>>,
 ) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::DcoCodec, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "parse_radar_bytes",
             port: Some(port_),
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_bytes = <Vec<u8>>::sse_decode(&mut deserializer);
-            deserializer.end();
+            let api_bytes = bytes.cst_decode();
             move |context| {
-                transform_result_sse::<_, String>((move || {
+                transform_result_dco::<_, _, String>((move || {
                     let output_ok = crate::api::radar::parse_radar_bytes(api_bytes)?;
                     std::result::Result::Ok(output_ok)
                 })())
@@ -2376,30 +1708,18 @@ fn wire__crate__api__radar__parse_radar_bytes_impl(
 }
 fn wire__crate__api__radar__parse_radar_file_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
+    path: impl CstDecode<String>,
 ) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::DcoCodec, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "parse_radar_file",
             port: Some(port_),
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_path = <String>::sse_decode(&mut deserializer);
-            deserializer.end();
+            let api_path = path.cst_decode();
             move |context| {
-                transform_result_sse::<_, String>((move || {
+                transform_result_dco::<_, _, String>((move || {
                     let output_ok = crate::api::radar::parse_radar_file(api_path)?;
                     std::result::Result::Ok(output_ok)
                 })())
@@ -2408,29 +1728,17 @@ fn wire__crate__api__radar__parse_radar_file_impl(
     )
 }
 fn wire__crate__api__web_live__parse_ring_index_html_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    html: impl CstDecode<String>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "parse_ring_index_html",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_html = <String>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, String>((move || {
+            let api_html = html.cst_decode();
+            transform_result_dco::<_, _, String>((move || {
                 let output_ok = crate::api::web_live::parse_ring_index_html(api_html)?;
                 std::result::Result::Ok(output_ok)
             })())
@@ -2439,30 +1747,18 @@ fn wire__crate__api__web_live__parse_ring_index_html_impl(
 }
 fn wire__crate__api__storms__parse_storm_scene_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
+    paths: impl CstDecode<Vec<String>>,
 ) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::DcoCodec, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "parse_storm_scene",
             port: Some(port_),
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_paths = <Vec<String>>::sse_decode(&mut deserializer);
-            deserializer.end();
+            let api_paths = paths.cst_decode();
             move |context| {
-                transform_result_sse::<_, String>((move || {
+                transform_result_dco::<_, _, String>((move || {
                     let output_ok = crate::api::storms::parse_storm_scene(api_paths)?;
                     std::result::Result::Ok(output_ok)
                 })())
@@ -2471,28 +1767,15 @@ fn wire__crate__api__storms__parse_storm_scene_impl(
     )
 }
 fn wire__crate__api__perf__perf_dropped_events_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "perf_dropped_events",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
+            transform_result_dco::<_, _, ()>((move || {
                 let output_ok = Ok::<_, ()>(crate::api::perf::perf_dropped_events())?;
                 std::result::Result::Ok(output_ok)
             })())
@@ -2500,28 +1783,15 @@ fn wire__crate__api__perf__perf_dropped_events_impl(
     )
 }
 fn wire__crate__api__perf__perf_enabled_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "perf_enabled",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
+            transform_result_dco::<_, _, ()>((move || {
                 let output_ok = Ok::<_, ()>(crate::api::perf::perf_enabled())?;
                 std::result::Result::Ok(output_ok)
             })())
@@ -2529,28 +1799,15 @@ fn wire__crate__api__perf__perf_enabled_impl(
     )
 }
 fn wire__crate__api__perf__perf_now_us_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "perf_now_us",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
+            transform_result_dco::<_, _, ()>((move || {
                 let output_ok = Ok::<_, ()>(crate::api::perf::perf_now_us())?;
                 std::result::Result::Ok(output_ok)
             })())
@@ -2558,29 +1815,17 @@ fn wire__crate__api__perf__perf_now_us_impl(
     )
 }
 fn wire__crate__api__perf__perf_set_enabled_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    on: impl CstDecode<bool>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "perf_set_enabled",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_on = <bool>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
+            let api_on = on.cst_decode();
+            transform_result_dco::<_, _, ()>((move || {
                 let output_ok = Ok::<_, ()>({
                     crate::api::perf::perf_set_enabled(api_on);
                 })?;
@@ -2590,28 +1835,15 @@ fn wire__crate__api__perf__perf_set_enabled_impl(
     )
 }
 fn wire__crate__api__perf__perf_take_events_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "perf_take_events",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
+            transform_result_dco::<_, _, ()>((move || {
                 let output_ok = Ok::<_, ()>(crate::api::perf::perf_take_events())?;
                 std::result::Result::Ok(output_ok)
             })())
@@ -2619,28 +1851,15 @@ fn wire__crate__api__perf__perf_take_events_impl(
     )
 }
 fn wire__crate__api__perf__perf_thread_names_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "perf_thread_names",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
+            transform_result_dco::<_, _, ()>((move || {
                 let output_ok = Ok::<_, ()>(crate::api::perf::perf_thread_names())?;
                 std::result::Result::Ok(output_ok)
             })())
@@ -2648,28 +1867,15 @@ fn wire__crate__api__perf__perf_thread_names_impl(
     )
 }
 fn wire__crate__api__products__product_families_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "product_families",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
+            transform_result_dco::<_, _, ()>((move || {
                 let output_ok = Ok::<_, ()>(crate::api::products::product_families())?;
                 std::result::Result::Ok(output_ok)
             })())
@@ -2677,29 +1883,17 @@ fn wire__crate__api__products__product_families_impl(
     )
 }
 fn wire__crate__api__products__product_of_uri_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    uri: impl CstDecode<String>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "product_of_uri",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_uri = <String>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
+            let api_uri = uri.cst_decode();
+            transform_result_dco::<_, _, ()>((move || {
                 let output_ok = Ok::<_, ()>(crate::api::products::product_of_uri(api_uri))?;
                 std::result::Result::Ok(output_ok)
             })())
@@ -2707,32 +1901,23 @@ fn wire__crate__api__products__product_of_uri_impl(
     )
 }
 fn wire__crate__api__sites__project_point_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    site_lat: impl CstDecode<f64>,
+    site_lon: impl CstDecode<f64>,
+    lat: impl CstDecode<f64>,
+    lon: impl CstDecode<f64>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "project_point",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_site_lat = <f64>::sse_decode(&mut deserializer);
-            let api_site_lon = <f64>::sse_decode(&mut deserializer);
-            let api_lat = <f64>::sse_decode(&mut deserializer);
-            let api_lon = <f64>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, String>((move || {
+            let api_site_lat = site_lat.cst_decode();
+            let api_site_lon = site_lon.cst_decode();
+            let api_lat = lat.cst_decode();
+            let api_lon = lon.cst_decode();
+            transform_result_dco::<_, _, String>((move || {
                 let output_ok =
                     crate::api::sites::project_point(api_site_lat, api_site_lon, api_lat, api_lon)?;
                 std::result::Result::Ok(output_ok)
@@ -2741,30 +1926,19 @@ fn wire__crate__api__sites__project_point_impl(
     )
 }
 fn wire__crate__api__sites__project_sites_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    site_lat: impl CstDecode<f64>,
+    site_lon: impl CstDecode<f64>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "project_sites",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_site_lat = <f64>::sse_decode(&mut deserializer);
-            let api_site_lon = <f64>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, String>((move || {
+            let api_site_lat = site_lat.cst_decode();
+            let api_site_lon = site_lon.cst_decode();
+            transform_result_dco::<_, _, String>((move || {
                 let output_ok = crate::api::sites::project_sites(api_site_lat, api_site_lon)?;
                 std::result::Result::Ok(output_ok)
             })())
@@ -2772,30 +1946,19 @@ fn wire__crate__api__sites__project_sites_impl(
     )
 }
 fn wire__crate__api__radar__put_cached_frame_bytes_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    path: impl CstDecode<String>,
+    bytes: impl CstDecode<Vec<u8>>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "put_cached_frame_bytes",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_path = <String>::sse_decode(&mut deserializer);
-            let api_bytes = <Vec<u8>>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, String>((move || {
+            let api_path = path.cst_decode();
+            let api_bytes = bytes.cst_decode();
+            transform_result_dco::<_, _, String>((move || {
                 let output_ok = crate::api::radar::put_cached_frame_bytes(api_path, api_bytes)?;
                 std::result::Result::Ok(output_ok)
             })())
@@ -2803,28 +1966,15 @@ fn wire__crate__api__radar__put_cached_frame_bytes_impl(
     )
 }
 fn wire__crate__api__sites__radar_sites_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "radar_sites",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
+            transform_result_dco::<_, _, ()>((move || {
                 let output_ok = Ok::<_, ()>(crate::api::sites::radar_sites())?;
                 std::result::Result::Ok(output_ok)
             })())
@@ -2833,29 +1983,16 @@ fn wire__crate__api__sites__radar_sites_impl(
 }
 fn wire__crate__api__update__restart_to_update_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
 ) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::DcoCodec, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "restart_to_update",
             port: Some(port_),
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            deserializer.end();
             move |context| {
-                transform_result_sse::<_, String>((move || {
+                transform_result_dco::<_, _, String>((move || {
                     let output_ok = crate::api::update::restart_to_update()?;
                     std::result::Result::Ok(output_ok)
                 })())
@@ -2864,30 +2001,19 @@ fn wire__crate__api__update__restart_to_update_impl(
     )
 }
 fn wire__crate__api__radar__retain_cached_frames_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    prefix: impl CstDecode<String>,
+    keep_paths: impl CstDecode<Vec<String>>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "retain_cached_frames",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_prefix = <String>::sse_decode(&mut deserializer);
-            let api_keep_paths = <Vec<String>>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
+            let api_prefix = prefix.cst_decode();
+            let api_keep_paths = keep_paths.cst_decode();
+            transform_result_dco::<_, _, ()>((move || {
                 let output_ok = Ok::<_, ()>(crate::api::radar::retain_cached_frames(
                     api_prefix,
                     api_keep_paths,
@@ -2898,32 +2024,23 @@ fn wire__crate__api__radar__retain_cached_frames_impl(
     )
 }
 fn wire__crate__api__sites__search_sites_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    query: impl CstDecode<String>,
+    near_lat: impl CstDecode<Option<f64>>,
+    near_lon: impl CstDecode<Option<f64>>,
+    limit: impl CstDecode<u32>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "search_sites",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_query = <String>::sse_decode(&mut deserializer);
-            let api_near_lat = <Option<f64>>::sse_decode(&mut deserializer);
-            let api_near_lon = <Option<f64>>::sse_decode(&mut deserializer);
-            let api_limit = <u32>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
+            let api_query = query.cst_decode();
+            let api_near_lat = near_lat.cst_decode();
+            let api_near_lon = near_lon.cst_decode();
+            let api_limit = limit.cst_decode();
+            transform_result_dco::<_, _, ()>((move || {
                 let output_ok = Ok::<_, ()>(crate::api::sites::search_sites(
                     api_query,
                     api_near_lat,
@@ -2936,29 +2053,17 @@ fn wire__crate__api__sites__search_sites_impl(
     )
 }
 fn wire__crate__api__radar__set_radar_cache_dir_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    path: impl CstDecode<String>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "set_radar_cache_dir",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_path = <String>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, String>((move || {
+            let api_path = path.cst_decode();
+            transform_result_dco::<_, _, String>((move || {
                 let output_ok = crate::api::radar::set_radar_cache_dir(api_path)?;
                 std::result::Result::Ok(output_ok)
             })())
@@ -2966,29 +2071,17 @@ fn wire__crate__api__radar__set_radar_cache_dir_impl(
     )
 }
 fn wire__crate__api__status__site_status_dirs_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    site: impl CstDecode<String>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "site_status_dirs",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_site = <String>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, String>((move || {
+            let api_site = site.cst_decode();
+            transform_result_dco::<_, _, String>((move || {
                 let output_ok = crate::api::status::site_status_dirs(api_site)?;
                 std::result::Result::Ok(output_ok)
             })())
@@ -2996,31 +2089,21 @@ fn wire__crate__api__status__site_status_dirs_impl(
     )
 }
 fn wire__crate__api__animation__uniform_frame_durations_ms_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    scan_times: impl CstDecode<Vec<i64>>,
+    frame_ms: impl CstDecode<u32>,
+    last_dwell_ms: impl CstDecode<u32>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "uniform_frame_durations_ms",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_scan_times = <Vec<i64>>::sse_decode(&mut deserializer);
-            let api_frame_ms = <u32>::sse_decode(&mut deserializer);
-            let api_last_dwell_ms = <u32>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
+            let api_scan_times = scan_times.cst_decode();
+            let api_frame_ms = frame_ms.cst_decode();
+            let api_last_dwell_ms = last_dwell_ms.cst_decode();
+            transform_result_dco::<_, _, ()>((move || {
                 let output_ok = Ok::<_, ()>(crate::api::animation::uniform_frame_durations_ms(
                     api_scan_times,
                     api_frame_ms,
@@ -3032,32 +2115,23 @@ fn wire__crate__api__animation__uniform_frame_durations_ms_impl(
     )
 }
 fn wire__crate__api__sites__unproject_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    site_lat: impl CstDecode<f64>,
+    site_lon: impl CstDecode<f64>,
+    x_km: impl CstDecode<f64>,
+    y_km: impl CstDecode<f64>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "unproject",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_site_lat = <f64>::sse_decode(&mut deserializer);
-            let api_site_lon = <f64>::sse_decode(&mut deserializer);
-            let api_x_km = <f64>::sse_decode(&mut deserializer);
-            let api_y_km = <f64>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, String>((move || {
+            let api_site_lat = site_lat.cst_decode();
+            let api_site_lon = site_lon.cst_decode();
+            let api_x_km = x_km.cst_decode();
+            let api_y_km = y_km.cst_decode();
+            transform_result_dco::<_, _, String>((move || {
                 let output_ok =
                     crate::api::sites::unproject(api_site_lat, api_site_lon, api_x_km, api_y_km)?;
                 std::result::Result::Ok(output_ok)
@@ -3066,28 +2140,15 @@ fn wire__crate__api__sites__unproject_impl(
     )
 }
 fn wire__crate__api__update__update_status_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "update_status",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
+            transform_result_dco::<_, _, ()>((move || {
                 let output_ok = Ok::<_, ()>(crate::api::update::update_status())?;
                 std::result::Result::Ok(output_ok)
             })())
@@ -3096,33 +2157,20 @@ fn wire__crate__api__update__update_status_impl(
 }
 fn wire__crate__api__update__watch_updates_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
+    sink: impl CstDecode<
+        StreamSink<crate::api::update::UpdateStatus, flutter_rust_bridge::for_generated::DcoCodec>,
+    >,
 ) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::DcoCodec, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "watch_updates",
             port: Some(port_),
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_sink = <StreamSink<
-                crate::api::update::UpdateStatus,
-                flutter_rust_bridge::for_generated::SseCodec,
-            >>::sse_decode(&mut deserializer);
-            deserializer.end();
+            let api_sink = sink.cst_decode();
             move |context| {
-                transform_result_sse::<_, ()>((move || {
+                transform_result_dco::<_, _, ()>((move || {
                     let output_ok = Ok::<_, ()>({
                         crate::api::update::watch_updates(api_sink);
                     })?;
@@ -3133,29 +2181,17 @@ fn wire__crate__api__update__watch_updates_impl(
     )
 }
 fn wire__crate__api__sites__zip_centroid_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+    zip: impl CstDecode<String>,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::DcoCodec, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
             debug_name: "zip_centroid",
             port: None,
             mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
         },
         move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_zip = <String>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, ()>((move || {
+            let api_zip = zip.cst_decode();
+            transform_result_dco::<_, _, ()>((move || {
                 let output_ok = Ok::<_, ()>(crate::api::sites::zip_centroid(api_zip))?;
                 std::result::Result::Ok(output_ok)
             })())
@@ -3163,26 +2199,219 @@ fn wire__crate__api__sites__zip_centroid_impl(
     )
 }
 
-// Section: related_funcs
-
-flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
-    flutter_rust_bridge::for_generated::RustAutoOpaqueInner<HdRing>
-);
-flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
-    flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LiveWatch>
-);
-flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
-    flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShapefileSource>
-);
-flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
-    flutter_rust_bridge::for_generated::RustAutoOpaqueInner<VolumeGridHandle>
-);
-flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
-    flutter_rust_bridge::for_generated::RustAutoOpaqueInner<WarningSet>
-);
-
 // Section: dart2rust
 
+impl CstDecode<bool> for bool {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    fn cst_decode(self) -> bool {
+        self
+    }
+}
+impl CstDecode<crate::api::annotation::Corner> for i32 {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    fn cst_decode(self) -> crate::api::annotation::Corner {
+        match self {
+            0 => crate::api::annotation::Corner::TopLeft,
+            1 => crate::api::annotation::Corner::TopRight,
+            2 => crate::api::annotation::Corner::BottomLeft,
+            3 => crate::api::annotation::Corner::BottomRight,
+            _ => unreachable!("Invalid variant for Corner: {}", self),
+        }
+    }
+}
+impl CstDecode<f32> for f32 {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    fn cst_decode(self) -> f32 {
+        self
+    }
+}
+impl CstDecode<f64> for f64 {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    fn cst_decode(self) -> f64 {
+        self
+    }
+}
+impl CstDecode<crate::api::products::Family> for i32 {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    fn cst_decode(self) -> crate::api::products::Family {
+        match self {
+            0 => crate::api::products::Family::Reflectivity,
+            1 => crate::api::products::Family::Velocity,
+            2 => crate::api::products::Family::StormRelativeVelocity,
+            3 => crate::api::products::Family::SpectrumWidth,
+            4 => crate::api::products::Family::DifferentialReflectivity,
+            5 => crate::api::products::Family::CorrelationCoefficient,
+            6 => crate::api::products::Family::SpecificDifferentialPhase,
+            7 => crate::api::products::Family::HydrometeorClass,
+            8 => crate::api::products::Family::CompositeReflectivity,
+            9 => crate::api::products::Family::LayerReflectivity,
+            10 => crate::api::products::Family::EchoTops,
+            11 => crate::api::products::Family::Vil,
+            12 => crate::api::products::Family::PrecipitationRate,
+            13 => crate::api::products::Family::Precipitation,
+            _ => unreachable!("Invalid variant for Family: {}", self),
+        }
+    }
+}
+impl CstDecode<crate::api::annotation::FrameCut> for i32 {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    fn cst_decode(self) -> crate::api::annotation::FrameCut {
+        match self {
+            0 => crate::api::annotation::FrameCut::Base,
+            1 => crate::api::annotation::FrameCut::Supplemental,
+            2 => crate::api::annotation::FrameCut::Unknown,
+            _ => unreachable!("Invalid variant for FrameCut: {}", self),
+        }
+    }
+}
+impl CstDecode<i16> for i16 {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    fn cst_decode(self) -> i16 {
+        self
+    }
+}
+impl CstDecode<i32> for i32 {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    fn cst_decode(self) -> i32 {
+        self
+    }
+}
+impl CstDecode<i64> for i64 {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    fn cst_decode(self) -> i64 {
+        self
+    }
+}
+impl CstDecode<crate::api::live::LiveErrorKind> for i32 {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    fn cst_decode(self) -> crate::api::live::LiveErrorKind {
+        match self {
+            0 => crate::api::live::LiveErrorKind::Invalid,
+            1 => crate::api::live::LiveErrorKind::NoFrames,
+            2 => crate::api::live::LiveErrorKind::Missing,
+            3 => crate::api::live::LiveErrorKind::BadData,
+            4 => crate::api::live::LiveErrorKind::Unreachable,
+            5 => crate::api::live::LiveErrorKind::Storage,
+            _ => unreachable!("Invalid variant for LiveErrorKind: {}", self),
+        }
+    }
+}
+impl CstDecode<crate::api::annotation::ScaleKind> for i32 {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    fn cst_decode(self) -> crate::api::annotation::ScaleKind {
+        match self {
+            0 => crate::api::annotation::ScaleKind::Linear,
+            1 => crate::api::annotation::ScaleKind::ScaleOffset,
+            2 => crate::api::annotation::ScaleKind::Thresholds,
+            3 => crate::api::annotation::ScaleKind::EchoTops,
+            4 => crate::api::annotation::ScaleKind::LogLinear,
+            5 => crate::api::annotation::ScaleKind::Categorical,
+            _ => unreachable!("Invalid variant for ScaleKind: {}", self),
+        }
+    }
+}
+impl CstDecode<crate::api::sites::SiteMatchReason> for i32 {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    fn cst_decode(self) -> crate::api::sites::SiteMatchReason {
+        match self {
+            0 => crate::api::sites::SiteMatchReason::Icao,
+            1 => crate::api::sites::SiteMatchReason::Name,
+            2 => crate::api::sites::SiteMatchReason::State,
+            3 => crate::api::sites::SiteMatchReason::Zip,
+            4 => crate::api::sites::SiteMatchReason::City,
+            5 => crate::api::sites::SiteMatchReason::Nearby,
+            _ => unreachable!("Invalid variant for SiteMatchReason: {}", self),
+        }
+    }
+}
+impl CstDecode<crate::api::sites::SiteNetwork> for i32 {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    fn cst_decode(self) -> crate::api::sites::SiteNetwork {
+        match self {
+            0 => crate::api::sites::SiteNetwork::Wsr88d,
+            1 => crate::api::sites::SiteNetwork::Tdwr,
+            _ => unreachable!("Invalid variant for SiteNetwork: {}", self),
+        }
+    }
+}
+impl CstDecode<crate::api::annotation::TimeDisplay> for i32 {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    fn cst_decode(self) -> crate::api::annotation::TimeDisplay {
+        match self {
+            0 => crate::api::annotation::TimeDisplay::Utc,
+            1 => crate::api::annotation::TimeDisplay::Local,
+            2 => crate::api::annotation::TimeDisplay::Both,
+            _ => unreachable!("Invalid variant for TimeDisplay: {}", self),
+        }
+    }
+}
+impl CstDecode<u16> for u16 {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    fn cst_decode(self) -> u16 {
+        self
+    }
+}
+impl CstDecode<u32> for u32 {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    fn cst_decode(self) -> u32 {
+        self
+    }
+}
+impl CstDecode<u64> for u64 {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    fn cst_decode(self) -> u64 {
+        self
+    }
+}
+impl CstDecode<u8> for u8 {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    fn cst_decode(self) -> u8 {
+        self
+    }
+}
+impl CstDecode<crate::api::products::UpdatePeriod> for i32 {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    fn cst_decode(self) -> crate::api::products::UpdatePeriod {
+        match self {
+            0 => crate::api::products::UpdatePeriod::Volume,
+            1 => crate::api::products::UpdatePeriod::Hourly,
+            2 => crate::api::products::UpdatePeriod::Daily,
+            _ => unreachable!("Invalid variant for UpdatePeriod: {}", self),
+        }
+    }
+}
+impl CstDecode<crate::api::update::UpdateState> for i32 {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    fn cst_decode(self) -> crate::api::update::UpdateState {
+        match self {
+            0 => crate::api::update::UpdateState::Unavailable,
+            1 => crate::api::update::UpdateState::Idle,
+            2 => crate::api::update::UpdateState::Checking,
+            3 => crate::api::update::UpdateState::Downloading,
+            4 => crate::api::update::UpdateState::Ready,
+            5 => crate::api::update::UpdateState::ManualDownload,
+            6 => crate::api::update::UpdateState::Failed,
+            _ => unreachable!("Invalid variant for UpdateState: {}", self),
+        }
+    }
+}
+impl CstDecode<usize> for usize {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    fn cst_decode(self) -> usize {
+        self
+    }
+}
+impl CstDecode<crate::api::annotation::VelocityUnits> for i32 {
+    // Codec=Cst (C-struct based), see doc to use other codecs
+    fn cst_decode(self) -> crate::api::annotation::VelocityUnits {
+        match self {
+            0 => crate::api::annotation::VelocityUnits::Knots,
+            1 => crate::api::annotation::VelocityUnits::MetersPerSecond,
+            2 => crate::api::annotation::VelocityUnits::Mph,
+            _ => unreachable!("Invalid variant for VelocityUnits: {}", self),
+        }
+    }
+}
 impl SseDecode for flutter_rust_bridge::for_generated::anyhow::Error {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -3194,7 +2423,7 @@ impl SseDecode for flutter_rust_bridge::for_generated::anyhow::Error {
 impl SseDecode for HdRing {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut inner = <RustOpaqueMoi<
+        let mut inner = <RustOpaqueNom<
             flutter_rust_bridge::for_generated::RustAutoOpaqueInner<HdRing>,
         >>::sse_decode(deserializer);
         return flutter_rust_bridge::for_generated::rust_auto_opaque_decode_owned(inner);
@@ -3204,7 +2433,7 @@ impl SseDecode for HdRing {
 impl SseDecode for LiveWatch {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut inner = <RustOpaqueMoi<
+        let mut inner = <RustOpaqueNom<
             flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LiveWatch>,
         >>::sse_decode(deserializer);
         return flutter_rust_bridge::for_generated::rust_auto_opaque_decode_owned(inner);
@@ -3214,7 +2443,7 @@ impl SseDecode for LiveWatch {
 impl SseDecode for ShapefileSource {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut inner = <RustOpaqueMoi<
+        let mut inner = <RustOpaqueNom<
             flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShapefileSource>,
         >>::sse_decode(deserializer);
         return flutter_rust_bridge::for_generated::rust_auto_opaque_decode_owned(inner);
@@ -3224,7 +2453,7 @@ impl SseDecode for ShapefileSource {
 impl SseDecode for VolumeGridHandle {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut inner = <RustOpaqueMoi<
+        let mut inner = <RustOpaqueNom<
             flutter_rust_bridge::for_generated::RustAutoOpaqueInner<VolumeGridHandle>,
         >>::sse_decode(deserializer);
         return flutter_rust_bridge::for_generated::rust_auto_opaque_decode_owned(inner);
@@ -3234,63 +2463,63 @@ impl SseDecode for VolumeGridHandle {
 impl SseDecode for WarningSet {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut inner = <RustOpaqueMoi<
+        let mut inner = <RustOpaqueNom<
             flutter_rust_bridge::for_generated::RustAutoOpaqueInner<WarningSet>,
         >>::sse_decode(deserializer);
         return flutter_rust_bridge::for_generated::rust_auto_opaque_decode_owned(inner);
     }
 }
 
-impl SseDecode for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<HdRing>> {
+impl SseDecode for RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<HdRing>> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut inner = <usize>::sse_decode(deserializer);
-        return decode_rust_opaque_moi(inner);
+        return unsafe { decode_rust_opaque_nom(inner) };
     }
 }
 
 impl SseDecode
-    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LiveWatch>>
+    for RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LiveWatch>>
 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut inner = <usize>::sse_decode(deserializer);
-        return decode_rust_opaque_moi(inner);
+        return unsafe { decode_rust_opaque_nom(inner) };
     }
 }
 
 impl SseDecode
-    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShapefileSource>>
+    for RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShapefileSource>>
 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut inner = <usize>::sse_decode(deserializer);
-        return decode_rust_opaque_moi(inner);
+        return unsafe { decode_rust_opaque_nom(inner) };
     }
 }
 
 impl SseDecode
-    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<VolumeGridHandle>>
+    for RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<VolumeGridHandle>>
 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut inner = <usize>::sse_decode(deserializer);
-        return decode_rust_opaque_moi(inner);
+        return unsafe { decode_rust_opaque_nom(inner) };
     }
 }
 
 impl SseDecode
-    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<WarningSet>>
+    for RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<WarningSet>>
 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut inner = <usize>::sse_decode(deserializer);
-        return decode_rust_opaque_moi(inner);
+        return unsafe { decode_rust_opaque_nom(inner) };
     }
 }
 
 impl SseDecode
-    for StreamSink<crate::api::live::LiveUpdate, flutter_rust_bridge::for_generated::SseCodec>
+    for StreamSink<crate::api::live::LiveUpdate, flutter_rust_bridge::for_generated::DcoCodec>
 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -3300,7 +2529,7 @@ impl SseDecode
 }
 
 impl SseDecode
-    for StreamSink<crate::api::update::UpdateStatus, flutter_rust_bridge::for_generated::SseCodec>
+    for StreamSink<crate::api::update::UpdateStatus, flutter_rust_bridge::for_generated::DcoCodec>
 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -5152,52 +4381,6 @@ fn pde_ffi_dispatcher_primary_impl(
 ) {
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
-        11 => wire__crate__api__live__LiveWatch_subscribe_impl(port, ptr, rust_vec_len, data_len),
-        13 => {
-            wire__crate__api__overlay__ShapefileSource_new_impl(port, ptr, rust_vec_len, data_len)
-        }
-        14 => wire__crate__api__overlay__ShapefileSource_project_cities_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        15 => wire__crate__api__overlay__ShapefileSource_project_lines_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        18 => {
-            wire__crate__api__warnings__WarningSet_default_impl(port, ptr, rust_vec_len, data_len)
-        }
-        20 => wire__crate__api__warnings__WarningSet_ingest_iem_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        21 => wire__crate__api__warnings__WarningSet_ingest_nws_impl(
-            port,
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        27 => wire__crate__api__volume__build_volume_impl(port, ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__status__fetch_outage_index_impl(port, ptr, rust_vec_len, data_len),
-        35 => wire__crate__api__status__fetch_site_status_impl(port, ptr, rust_vec_len, data_len),
-        37 => wire__crate__api__radar__init_app_impl(port, ptr, rust_vec_len, data_len),
-        39 => wire__crate__api__volume__level2_get_impl(port, ptr, rust_vec_len, data_len),
-        42 => wire__crate__api__volume__level2_read_file_impl(port, ptr, rust_vec_len, data_len),
-        44 => {
-            wire__crate__api__animation__list_radar_frames_impl(port, ptr, rust_vec_len, data_len)
-        }
-        47 => wire__crate__api__radar__mock_radar_frame_impl(port, ptr, rust_vec_len, data_len),
-        60 => wire__crate__api__radar__parse_radar_bytes_impl(port, ptr, rust_vec_len, data_len),
-        61 => wire__crate__api__radar__parse_radar_file_impl(port, ptr, rust_vec_len, data_len),
-        63 => wire__crate__api__storms__parse_storm_scene_impl(port, ptr, rust_vec_len, data_len),
-        76 => wire__crate__api__update__restart_to_update_impl(port, ptr, rust_vec_len, data_len),
-        84 => wire__crate__api__update__watch_updates_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -5210,89 +4393,6 @@ fn pde_ffi_dispatcher_sync_impl(
 ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
-        1 => wire__crate__api__web_live__HdRing_ingest_impl(ptr, rust_vec_len, data_len),
-        2 => wire__crate__api__web_live__HdRing_list_urls_impl(ptr, rust_vec_len, data_len),
-        3 => wire__crate__api__web_live__HdRing_new_impl(ptr, rust_vec_len, data_len),
-        4 => wire__crate__api__web_live__HdRing_object_url_impl(ptr, rust_vec_len, data_len),
-        5 => wire__crate__api__web_live__HdRing_slots_impl(ptr, rust_vec_len, data_len),
-        6 => wire__crate__api__live__LiveWatch_new_impl(ptr, rust_vec_len, data_len),
-        7 => wire__crate__api__live__LiveWatch_poll_now_impl(ptr, rust_vec_len, data_len),
-        8 => wire__crate__api__live__LiveWatch_set_frame_count_impl(ptr, rust_vec_len, data_len),
-        9 => wire__crate__api__live__LiveWatch_set_paused_impl(ptr, rust_vec_len, data_len),
-        10 => wire__crate__api__live__LiveWatch_stop_impl(ptr, rust_vec_len, data_len),
-        12 => {
-            wire__crate__api__overlay__ShapefileSource_find_cities_impl(ptr, rust_vec_len, data_len)
-        }
-        16 => wire__crate__api__volume__VolumeGridHandle_cross_section_impl(
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        17 => wire__crate__api__warnings__WarningSet_active_at_impl(ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__warnings__WarningSet_hit_test_impl(ptr, rust_vec_len, data_len),
-        22 => {
-            wire__crate__api__warnings__WarningSet_message_count_impl(ptr, rust_vec_len, data_len)
-        }
-        23 => wire__crate__api__warnings__WarningSet_new_impl(ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__warnings__WarningSet_prune_before_impl(ptr, rust_vec_len, data_len),
-        25 => wire__crate__api__annotation__annotate_frame_impl(ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__products__available_products_impl(ptr, rust_vec_len, data_len),
-        28 => wire__crate__api__update__check_for_updates_impl(ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__web_live__classify_web_window_impl(ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__status__combine_site_status_impl(ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__replay__configure_replay_impl(ptr, rust_vec_len, data_len),
-        32 => wire__crate__api__annotation__default_annotation_config_impl(
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        33 => {
-            wire__crate__api__overlay__default_lod_tolerances_km_impl(ptr, rust_vec_len, data_len)
-        }
-        36 => wire__crate__api__warnings__iem_warnings_url_impl(ptr, rust_vec_len, data_len),
-        38 => wire__crate__api__web_live__inspect_frame_bytes_impl(ptr, rust_vec_len, data_len),
-        40 => wire__crate__api__volume__level2_list_urls_impl(ptr, rust_vec_len, data_len),
-        41 => wire__crate__api__volume__level2_newest_impl(ptr, rust_vec_len, data_len),
-        43 => wire__crate__api__volume__level2_replay_newest_impl(ptr, rust_vec_len, data_len),
-        45 => wire__crate__api__products__live_uri_for_impl(ptr, rust_vec_len, data_len),
-        46 => wire__crate__api__sites__live_uri_for_site_impl(ptr, rust_vec_len, data_len),
-        48 => wire__crate__api__sites__nearest_site_impl(ptr, rust_vec_len, data_len),
-        49 => wire__crate__api__sites__nearest_site_preferring_impl(ptr, rust_vec_len, data_len),
-        50 => wire__crate__api__status__newest_ftm_slot_impl(ptr, rust_vec_len, data_len),
-        51 => wire__crate__api__web_live__next_poll_delay_secs_impl(ptr, rust_vec_len, data_len),
-        52 => wire__crate__api__replay__now_epoch_ms_impl(ptr, rust_vec_len, data_len),
-        53 => wire__crate__api__warnings__nws_active_warnings_url_impl(ptr, rust_vec_len, data_len),
-        54 => wire__crate__api__warnings__nws_warning_history_url_impl(ptr, rust_vec_len, data_len),
-        55 => wire__crate__api__status__outage_index_dir_impl(ptr, rust_vec_len, data_len),
-        56 => wire__crate__api__status__parse_ftm_dto_impl(ptr, rust_vec_len, data_len),
-        57 => wire__crate__api__status__parse_gsm_dto_impl(ptr, rust_vec_len, data_len),
-        58 => wire__crate__api__web_live__parse_live_source_impl(ptr, rust_vec_len, data_len),
-        59 => wire__crate__api__status__parse_outage_index_impl(ptr, rust_vec_len, data_len),
-        62 => wire__crate__api__web_live__parse_ring_index_html_impl(ptr, rust_vec_len, data_len),
-        64 => wire__crate__api__perf__perf_dropped_events_impl(ptr, rust_vec_len, data_len),
-        65 => wire__crate__api__perf__perf_enabled_impl(ptr, rust_vec_len, data_len),
-        66 => wire__crate__api__perf__perf_now_us_impl(ptr, rust_vec_len, data_len),
-        67 => wire__crate__api__perf__perf_set_enabled_impl(ptr, rust_vec_len, data_len),
-        68 => wire__crate__api__perf__perf_take_events_impl(ptr, rust_vec_len, data_len),
-        69 => wire__crate__api__perf__perf_thread_names_impl(ptr, rust_vec_len, data_len),
-        70 => wire__crate__api__products__product_families_impl(ptr, rust_vec_len, data_len),
-        71 => wire__crate__api__products__product_of_uri_impl(ptr, rust_vec_len, data_len),
-        72 => wire__crate__api__sites__project_point_impl(ptr, rust_vec_len, data_len),
-        73 => wire__crate__api__sites__project_sites_impl(ptr, rust_vec_len, data_len),
-        74 => wire__crate__api__radar__put_cached_frame_bytes_impl(ptr, rust_vec_len, data_len),
-        75 => wire__crate__api__sites__radar_sites_impl(ptr, rust_vec_len, data_len),
-        77 => wire__crate__api__radar__retain_cached_frames_impl(ptr, rust_vec_len, data_len),
-        78 => wire__crate__api__sites__search_sites_impl(ptr, rust_vec_len, data_len),
-        79 => wire__crate__api__radar__set_radar_cache_dir_impl(ptr, rust_vec_len, data_len),
-        80 => wire__crate__api__status__site_status_dirs_impl(ptr, rust_vec_len, data_len),
-        81 => wire__crate__api__animation__uniform_frame_durations_ms_impl(
-            ptr,
-            rust_vec_len,
-            data_len,
-        ),
-        82 => wire__crate__api__sites__unproject_impl(ptr, rust_vec_len, data_len),
-        83 => wire__crate__api__update__update_status_impl(ptr, rust_vec_len, data_len),
-        85 => wire__crate__api__sites__zip_centroid_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -5302,7 +4402,7 @@ fn pde_ffi_dispatcher_sync_impl(
 // Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<HdRing> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
-        flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self.0)
+        flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, StdArc<_>>(self.0)
             .into_dart()
     }
 }
@@ -5317,7 +4417,7 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<HdRing>> for HdRing {
 // Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<LiveWatch> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
-        flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self.0)
+        flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, StdArc<_>>(self.0)
             .into_dart()
     }
 }
@@ -5332,7 +4432,7 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<LiveWatch>> for LiveWatch {
 // Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<ShapefileSource> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
-        flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self.0)
+        flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, StdArc<_>>(self.0)
             .into_dart()
     }
 }
@@ -5347,7 +4447,7 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<ShapefileSource>> for Shapefil
 // Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<VolumeGridHandle> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
-        flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self.0)
+        flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, StdArc<_>>(self.0)
             .into_dart()
     }
 }
@@ -5362,7 +4462,7 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<VolumeGridHandle>> for VolumeG
 // Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<WarningSet> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
-        flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self.0)
+        flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, StdArc<_>>(self.0)
             .into_dart()
     }
 }
@@ -6808,39 +5908,39 @@ impl SseEncode for flutter_rust_bridge::for_generated::anyhow::Error {
 impl SseEncode for HdRing {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<HdRing>>>::sse_encode(flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self), serializer);
+        <RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<HdRing>>>::sse_encode(flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, StdArc<_>>(self), serializer);
     }
 }
 
 impl SseEncode for LiveWatch {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LiveWatch>>>::sse_encode(flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self), serializer);
+        <RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LiveWatch>>>::sse_encode(flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, StdArc<_>>(self), serializer);
     }
 }
 
 impl SseEncode for ShapefileSource {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShapefileSource>>>::sse_encode(flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self), serializer);
+        <RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShapefileSource>>>::sse_encode(flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, StdArc<_>>(self), serializer);
     }
 }
 
 impl SseEncode for VolumeGridHandle {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<VolumeGridHandle>>>::sse_encode(flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self), serializer);
+        <RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<VolumeGridHandle>>>::sse_encode(flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, StdArc<_>>(self), serializer);
     }
 }
 
 impl SseEncode for WarningSet {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<WarningSet>>>::sse_encode(flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self), serializer);
+        <RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<WarningSet>>>::sse_encode(flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, StdArc<_>>(self), serializer);
     }
 }
 
-impl SseEncode for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<HdRing>> {
+impl SseEncode for RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<HdRing>> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         let (ptr, size) = self.sse_encode_raw();
@@ -6850,7 +5950,7 @@ impl SseEncode for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpa
 }
 
 impl SseEncode
-    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LiveWatch>>
+    for RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LiveWatch>>
 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -6861,7 +5961,7 @@ impl SseEncode
 }
 
 impl SseEncode
-    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShapefileSource>>
+    for RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShapefileSource>>
 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -6872,7 +5972,7 @@ impl SseEncode
 }
 
 impl SseEncode
-    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<VolumeGridHandle>>
+    for RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<VolumeGridHandle>>
 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -6883,7 +5983,7 @@ impl SseEncode
 }
 
 impl SseEncode
-    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<WarningSet>>
+    for RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<WarningSet>>
 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -6894,7 +5994,7 @@ impl SseEncode
 }
 
 impl SseEncode
-    for StreamSink<crate::api::live::LiveUpdate, flutter_rust_bridge::for_generated::SseCodec>
+    for StreamSink<crate::api::live::LiveUpdate, flutter_rust_bridge::for_generated::DcoCodec>
 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -6903,7 +6003,7 @@ impl SseEncode
 }
 
 impl SseEncode
-    for StreamSink<crate::api::update::UpdateStatus, flutter_rust_bridge::for_generated::SseCodec>
+    for StreamSink<crate::api::update::UpdateStatus, flutter_rust_bridge::for_generated::DcoCodec>
 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -8320,74 +7420,3981 @@ mod io {
 
     flutter_rust_bridge::frb_generated_boilerplate_io!();
 
+    // Section: dart2rust
+
+    impl CstDecode<flutter_rust_bridge::for_generated::anyhow::Error>
+        for *mut wire_cst_list_prim_u_8_strict
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> flutter_rust_bridge::for_generated::anyhow::Error {
+            unimplemented!()
+        }
+    }
+    impl CstDecode<HdRing> for usize {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> HdRing {
+            flutter_rust_bridge::for_generated::rust_auto_opaque_decode_owned(CstDecode::<
+                RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<HdRing>>,
+            >::cst_decode(
+                self
+            ))
+        }
+    }
+    impl CstDecode<LiveWatch> for usize {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> LiveWatch {
+            flutter_rust_bridge::for_generated::rust_auto_opaque_decode_owned(CstDecode::<
+                RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LiveWatch>>,
+            >::cst_decode(
+                self
+            ))
+        }
+    }
+    impl CstDecode<ShapefileSource> for usize {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> ShapefileSource {
+            flutter_rust_bridge::for_generated::rust_auto_opaque_decode_owned(CstDecode::<
+                RustOpaqueNom<
+                    flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShapefileSource>,
+                >,
+            >::cst_decode(
+                self
+            ))
+        }
+    }
+    impl CstDecode<VolumeGridHandle> for usize {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> VolumeGridHandle {
+            flutter_rust_bridge::for_generated::rust_auto_opaque_decode_owned(CstDecode::<
+                RustOpaqueNom<
+                    flutter_rust_bridge::for_generated::RustAutoOpaqueInner<VolumeGridHandle>,
+                >,
+            >::cst_decode(
+                self
+            ))
+        }
+    }
+    impl CstDecode<WarningSet> for usize {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> WarningSet {
+            flutter_rust_bridge::for_generated::rust_auto_opaque_decode_owned(CstDecode::<
+                RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<WarningSet>>,
+            >::cst_decode(
+                self
+            ))
+        }
+    }
+    impl CstDecode<RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<HdRing>>>
+        for usize
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(
+            self,
+        ) -> RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<HdRing>>
+        {
+            unsafe { decode_rust_opaque_nom(self as _) }
+        }
+    }
+    impl
+        CstDecode<RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LiveWatch>>>
+        for usize
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(
+            self,
+        ) -> RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LiveWatch>>
+        {
+            unsafe { decode_rust_opaque_nom(self as _) }
+        }
+    }
+    impl
+        CstDecode<
+            RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShapefileSource>>,
+        > for usize
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(
+            self,
+        ) -> RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShapefileSource>>
+        {
+            unsafe { decode_rust_opaque_nom(self as _) }
+        }
+    }
+    impl
+        CstDecode<
+            RustOpaqueNom<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<VolumeGridHandle>,
+            >,
+        > for usize
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(
+            self,
+        ) -> RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<VolumeGridHandle>>
+        {
+            unsafe { decode_rust_opaque_nom(self as _) }
+        }
+    }
+    impl
+        CstDecode<
+            RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<WarningSet>>,
+        > for usize
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(
+            self,
+        ) -> RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<WarningSet>>
+        {
+            unsafe { decode_rust_opaque_nom(self as _) }
+        }
+    }
+    impl
+        CstDecode<
+            StreamSink<crate::api::live::LiveUpdate, flutter_rust_bridge::for_generated::DcoCodec>,
+        > for *mut wire_cst_list_prim_u_8_strict
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(
+            self,
+        ) -> StreamSink<crate::api::live::LiveUpdate, flutter_rust_bridge::for_generated::DcoCodec>
+        {
+            let raw: String = self.cst_decode();
+            StreamSink::deserialize(raw)
+        }
+    }
+    impl
+        CstDecode<
+            StreamSink<
+                crate::api::update::UpdateStatus,
+                flutter_rust_bridge::for_generated::DcoCodec,
+            >,
+        > for *mut wire_cst_list_prim_u_8_strict
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(
+            self,
+        ) -> StreamSink<
+            crate::api::update::UpdateStatus,
+            flutter_rust_bridge::for_generated::DcoCodec,
+        > {
+            let raw: String = self.cst_decode();
+            StreamSink::deserialize(raw)
+        }
+    }
+    impl CstDecode<String> for *mut wire_cst_list_prim_u_8_strict {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> String {
+            let vec: Vec<u8> = self.cst_decode();
+            String::from_utf8(vec).unwrap()
+        }
+    }
+    impl CstDecode<crate::api::annotation::AnnotationBlock> for wire_cst_annotation_block {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::annotation::AnnotationBlock {
+            crate::api::annotation::AnnotationBlock {
+                corner: self.corner.cst_decode(),
+                lines: self.lines.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::annotation::AnnotationConfig> for wire_cst_annotation_config {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::annotation::AnnotationConfig {
+            crate::api::annotation::AnnotationConfig {
+                time: self.time.cst_decode(),
+                velocity_units: self.velocity_units.cst_decode(),
+                show_site: self.show_site.cst_decode(),
+                show_times: self.show_times.cst_decode(),
+                show_product: self.show_product.cst_decode(),
+                show_legend: self.show_legend.cst_decode(),
+                show_sails: self.show_sails.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::annotation::Annotations> for wire_cst_annotations {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::annotation::Annotations {
+            crate::api::annotation::Annotations {
+                blocks: self.blocks.cst_decode(),
+                legend: self.legend.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::annotation::AnnotationConfig> for *mut wire_cst_annotation_config {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::annotation::AnnotationConfig {
+            let wrap = unsafe { flutter_rust_bridge::for_generated::box_from_leak_ptr(self) };
+            CstDecode::<crate::api::annotation::AnnotationConfig>::cst_decode(*wrap).into()
+        }
+    }
+    impl CstDecode<f32> for *mut f32 {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> f32 {
+            unsafe { *flutter_rust_bridge::for_generated::box_from_leak_ptr(self) }
+        }
+    }
+    impl CstDecode<f64> for *mut f64 {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> f64 {
+            unsafe { *flutter_rust_bridge::for_generated::box_from_leak_ptr(self) }
+        }
+    }
+    impl CstDecode<crate::api::annotation::FrameInfo> for *mut wire_cst_frame_info {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::annotation::FrameInfo {
+            let wrap = unsafe { flutter_rust_bridge::for_generated::box_from_leak_ptr(self) };
+            CstDecode::<crate::api::annotation::FrameInfo>::cst_decode(*wrap).into()
+        }
+    }
+    impl CstDecode<crate::api::status::FreeTextDto> for *mut wire_cst_free_text_dto {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::status::FreeTextDto {
+            let wrap = unsafe { flutter_rust_bridge::for_generated::box_from_leak_ptr(self) };
+            CstDecode::<crate::api::status::FreeTextDto>::cst_decode(*wrap).into()
+        }
+    }
+    impl CstDecode<crate::api::status::GeneralStatusDto> for *mut wire_cst_general_status_dto {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::status::GeneralStatusDto {
+            let wrap = unsafe { flutter_rust_bridge::for_generated::box_from_leak_ptr(self) };
+            CstDecode::<crate::api::status::GeneralStatusDto>::cst_decode(*wrap).into()
+        }
+    }
+    impl CstDecode<crate::api::sites::GeoPoint> for *mut wire_cst_geo_point {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::sites::GeoPoint {
+            let wrap = unsafe { flutter_rust_bridge::for_generated::box_from_leak_ptr(self) };
+            CstDecode::<crate::api::sites::GeoPoint>::cst_decode(*wrap).into()
+        }
+    }
+    impl CstDecode<i16> for *mut i16 {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> i16 {
+            unsafe { *flutter_rust_bridge::for_generated::box_from_leak_ptr(self) }
+        }
+    }
+    impl CstDecode<i32> for *mut i32 {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> i32 {
+            unsafe { *flutter_rust_bridge::for_generated::box_from_leak_ptr(self) }
+        }
+    }
+    impl CstDecode<i64> for *mut i64 {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> i64 {
+            unsafe { *flutter_rust_bridge::for_generated::box_from_leak_ptr(self) }
+        }
+    }
+    impl CstDecode<crate::api::annotation::Legend> for *mut wire_cst_legend {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::annotation::Legend {
+            let wrap = unsafe { flutter_rust_bridge::for_generated::box_from_leak_ptr(self) };
+            CstDecode::<crate::api::annotation::Legend>::cst_decode(*wrap).into()
+        }
+    }
+    impl CstDecode<crate::api::volume::Level2VolumeKey> for *mut wire_cst_level_2_volume_key {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::volume::Level2VolumeKey {
+            let wrap = unsafe { flutter_rust_bridge::for_generated::box_from_leak_ptr(self) };
+            CstDecode::<crate::api::volume::Level2VolumeKey>::cst_decode(*wrap).into()
+        }
+    }
+    impl CstDecode<crate::api::live::LiveErrorKind> for *mut i32 {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::live::LiveErrorKind {
+            let wrap = unsafe { flutter_rust_bridge::for_generated::box_from_leak_ptr(self) };
+            CstDecode::<crate::api::live::LiveErrorKind>::cst_decode(*wrap).into()
+        }
+    }
+    impl CstDecode<crate::api::products::ProductRef> for *mut wire_cst_product_ref {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::products::ProductRef {
+            let wrap = unsafe { flutter_rust_bridge::for_generated::box_from_leak_ptr(self) };
+            CstDecode::<crate::api::products::ProductRef>::cst_decode(*wrap).into()
+        }
+    }
+    impl CstDecode<crate::api::replay::ReplayInfo> for *mut wire_cst_replay_info {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::replay::ReplayInfo {
+            let wrap = unsafe { flutter_rust_bridge::for_generated::box_from_leak_ptr(self) };
+            CstDecode::<crate::api::replay::ReplayInfo>::cst_decode(*wrap).into()
+        }
+    }
+    impl CstDecode<crate::api::web_live::RingSlotDto> for *mut wire_cst_ring_slot_dto {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::web_live::RingSlotDto {
+            let wrap = unsafe { flutter_rust_bridge::for_generated::box_from_leak_ptr(self) };
+            CstDecode::<crate::api::web_live::RingSlotDto>::cst_decode(*wrap).into()
+        }
+    }
+    impl CstDecode<crate::api::replay::SimClockInfo> for *mut wire_cst_sim_clock_info {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::replay::SimClockInfo {
+            let wrap = unsafe { flutter_rust_bridge::for_generated::box_from_leak_ptr(self) };
+            CstDecode::<crate::api::replay::SimClockInfo>::cst_decode(*wrap).into()
+        }
+    }
+    impl CstDecode<u16> for *mut u16 {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> u16 {
+            unsafe { *flutter_rust_bridge::for_generated::box_from_leak_ptr(self) }
+        }
+    }
+    impl CstDecode<u32> for *mut u32 {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> u32 {
+            unsafe { *flutter_rust_bridge::for_generated::box_from_leak_ptr(self) }
+        }
+    }
+    impl CstDecode<u8> for *mut u8 {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> u8 {
+            unsafe { *flutter_rust_bridge::for_generated::box_from_leak_ptr(self) }
+        }
+    }
+    impl CstDecode<crate::api::warnings::WarningDetail> for *mut wire_cst_warning_detail {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::warnings::WarningDetail {
+            let wrap = unsafe { flutter_rust_bridge::for_generated::box_from_leak_ptr(self) };
+            CstDecode::<crate::api::warnings::WarningDetail>::cst_decode(*wrap).into()
+        }
+    }
+    impl CstDecode<crate::api::volume::BuiltVolume> for wire_cst_built_volume {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::volume::BuiltVolume {
+            crate::api::volume::BuiltVolume {
+                dto: self.dto.cst_decode(),
+                grid: self.grid.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::overlay::CityMatch> for wire_cst_city_match {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::overlay::CityMatch {
+            crate::api::overlay::CityMatch {
+                name: self.name.cst_decode(),
+                lat_deg: self.lat_deg.cst_decode(),
+                lon_deg: self.lon_deg.cst_decode(),
+                population: self.population.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::volume::CrossSectionDto> for wire_cst_cross_section_dto {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::volume::CrossSectionDto {
+            crate::api::volume::CrossSectionDto {
+                length_km: self.length_km.cst_decode(),
+                width: self.width.cst_decode(),
+                step_km: self.step_km.cst_decode(),
+                height: self.height.cst_decode(),
+                level_km: self.level_km.cst_decode(),
+                rgba: self.rgba.cst_decode(),
+                max_dbz: self.max_dbz.cst_decode(),
+                echo_levels: self.echo_levels.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::products::FamilyInfo> for wire_cst_family_info {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::products::FamilyInfo {
+            crate::api::products::FamilyInfo {
+                family: self.family.cst_decode(),
+                display_name: self.display_name.cst_decode(),
+                short: self.short.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::annotation::FrameInfo> for wire_cst_frame_info {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::annotation::FrameInfo {
+            crate::api::annotation::FrameInfo {
+                site_icao: self.site_icao.cst_decode(),
+                product_code: self.product_code.cst_decode(),
+                vcp: self.vcp.cst_decode(),
+                operational_mode: self.operational_mode.cst_decode(),
+                elevation_deg: self.elevation_deg.cst_decode(),
+                volume_scan_epoch: self.volume_scan_epoch.cst_decode(),
+                generation_epoch: self.generation_epoch.cst_decode(),
+                volume_scan_number: self.volume_scan_number.cst_decode(),
+                elevation_number: self.elevation_number.cst_decode(),
+                radar_height_ft: self.radar_height_ft.cst_decode(),
+                max_dbz: self.max_dbz.cst_decode(),
+                max_inbound_kt: self.max_inbound_kt.cst_decode(),
+                max_outbound_kt: self.max_outbound_kt.cst_decode(),
+                max_width_kt: self.max_width_kt.cst_decode(),
+                min_zdr_db: self.min_zdr_db.cst_decode(),
+                max_zdr_db: self.max_zdr_db.cst_decode(),
+                max_echo_top_kft: self.max_echo_top_kft.cst_decode(),
+                max_vil_kg_per_m2: self.max_vil_kg_per_m2.cst_decode(),
+                max_precip_in: self.max_precip_in.cst_decode(),
+                max_rate_in_per_h: self.max_rate_in_per_h.cst_decode(),
+                period_hours: self.period_hours.cst_decode(),
+                period_start_epoch: self.period_start_epoch.cst_decode(),
+                period_end_epoch: self.period_end_epoch.cst_decode(),
+                layer_bottom_kft: self.layer_bottom_kft.cst_decode(),
+                layer_top_kft: self.layer_top_kft.cst_decode(),
+                scale_kind: self.scale_kind.cst_decode(),
+                scale_a: self.scale_a.cst_decode(),
+                scale_b: self.scale_b.cst_decode(),
+                scale_c: self.scale_c.cst_decode(),
+                scale_d: self.scale_d.cst_decode(),
+                scale_flag: self.scale_flag.cst_decode(),
+                scale_first_level: self.scale_first_level.cst_decode(),
+                scale_last_level: self.scale_last_level.cst_decode(),
+                scale_codes: self.scale_codes.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::status::FreeTextDto> for wire_cst_free_text_dto {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::status::FreeTextDto {
+            crate::api::status::FreeTextDto {
+                site: self.site.cst_decode(),
+                text: self.text.cst_decode(),
+                one_line: self.one_line.cst_decode(),
+                issued_epoch: self.issued_epoch.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::status::GeneralStatusDto> for wire_cst_general_status_dto {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::status::GeneralStatusDto {
+            crate::api::status::GeneralStatusDto {
+                state: self.state.cst_decode(),
+                operability: self.operability.cst_decode(),
+                mode: self.mode.cst_decode(),
+                vcp: self.vcp.cst_decode(),
+                availability: self.availability.cst_decode(),
+                summary: self.summary.cst_decode(),
+                issued_epoch: self.issued_epoch.cst_decode(),
+                headline: self.headline.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::sites::GeoPoint> for wire_cst_geo_point {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::sites::GeoPoint {
+            crate::api::sites::GeoPoint {
+                lat_deg: self.lat_deg.cst_decode(),
+                lon_deg: self.lon_deg.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::annotation::Legend> for wire_cst_legend {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::annotation::Legend {
+            crate::api::annotation::Legend {
+                units: self.units.cst_decode(),
+                first_level: self.first_level.cst_decode(),
+                last_level: self.last_level.cst_decode(),
+                ticks: self.ticks.cst_decode(),
+                categories: self.categories.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::annotation::LegendCategory> for wire_cst_legend_category {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::annotation::LegendCategory {
+            crate::api::annotation::LegendCategory {
+                level: self.level.cst_decode(),
+                short: self.short.cst_decode(),
+                long: self.long.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::annotation::LegendTick> for wire_cst_legend_tick {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::annotation::LegendTick {
+            crate::api::annotation::LegendTick {
+                level: self.level.cst_decode(),
+                label: self.label.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::volume::Level2VolumeKey> for wire_cst_level_2_volume_key {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::volume::Level2VolumeKey {
+            crate::api::volume::Level2VolumeKey {
+                key: self.key.cst_decode(),
+                url: self.url.cst_decode(),
+                scan_epoch: self.scan_epoch.cst_decode(),
+                size_bytes: self.size_bytes.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::overlay::LineGrid> for wire_cst_line_grid {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::overlay::LineGrid {
+            crate::api::overlay::LineGrid {
+                cells: self.cells.cst_decode(),
+                starts: self.starts.cst_decode(),
+                coords: self.coords.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<Vec<String>> for *mut wire_cst_list_String {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<String> {
+            let vec = unsafe {
+                let wrap = flutter_rust_bridge::for_generated::box_from_leak_ptr(self);
+                flutter_rust_bridge::for_generated::vec_from_leak_ptr(wrap.ptr, wrap.len)
+            };
+            vec.into_iter().map(CstDecode::cst_decode).collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::annotation::AnnotationBlock>>
+        for *mut wire_cst_list_annotation_block
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::annotation::AnnotationBlock> {
+            let vec = unsafe {
+                let wrap = flutter_rust_bridge::for_generated::box_from_leak_ptr(self);
+                flutter_rust_bridge::for_generated::vec_from_leak_ptr(wrap.ptr, wrap.len)
+            };
+            vec.into_iter().map(CstDecode::cst_decode).collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::overlay::CityMatch>> for *mut wire_cst_list_city_match {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::overlay::CityMatch> {
+            let vec = unsafe {
+                let wrap = flutter_rust_bridge::for_generated::box_from_leak_ptr(self);
+                flutter_rust_bridge::for_generated::vec_from_leak_ptr(wrap.ptr, wrap.len)
+            };
+            vec.into_iter().map(CstDecode::cst_decode).collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::products::FamilyInfo>> for *mut wire_cst_list_family_info {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::products::FamilyInfo> {
+            let vec = unsafe {
+                let wrap = flutter_rust_bridge::for_generated::box_from_leak_ptr(self);
+                flutter_rust_bridge::for_generated::vec_from_leak_ptr(wrap.ptr, wrap.len)
+            };
+            vec.into_iter().map(CstDecode::cst_decode).collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::annotation::LegendCategory>> for *mut wire_cst_list_legend_category {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::annotation::LegendCategory> {
+            let vec = unsafe {
+                let wrap = flutter_rust_bridge::for_generated::box_from_leak_ptr(self);
+                flutter_rust_bridge::for_generated::vec_from_leak_ptr(wrap.ptr, wrap.len)
+            };
+            vec.into_iter().map(CstDecode::cst_decode).collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::annotation::LegendTick>> for *mut wire_cst_list_legend_tick {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::annotation::LegendTick> {
+            let vec = unsafe {
+                let wrap = flutter_rust_bridge::for_generated::box_from_leak_ptr(self);
+                flutter_rust_bridge::for_generated::vec_from_leak_ptr(wrap.ptr, wrap.len)
+            };
+            vec.into_iter().map(CstDecode::cst_decode).collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::live::LiveFrameInfo>> for *mut wire_cst_list_live_frame_info {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::live::LiveFrameInfo> {
+            let vec = unsafe {
+                let wrap = flutter_rust_bridge::for_generated::box_from_leak_ptr(self);
+                flutter_rust_bridge::for_generated::vec_from_leak_ptr(wrap.ptr, wrap.len)
+            };
+            vec.into_iter().map(CstDecode::cst_decode).collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::status::OutageDto>> for *mut wire_cst_list_outage_dto {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::status::OutageDto> {
+            let vec = unsafe {
+                let wrap = flutter_rust_bridge::for_generated::box_from_leak_ptr(self);
+                flutter_rust_bridge::for_generated::vec_from_leak_ptr(wrap.ptr, wrap.len)
+            };
+            vec.into_iter().map(CstDecode::cst_decode).collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::perf::PerfArg>> for *mut wire_cst_list_perf_arg {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::perf::PerfArg> {
+            let vec = unsafe {
+                let wrap = flutter_rust_bridge::for_generated::box_from_leak_ptr(self);
+                flutter_rust_bridge::for_generated::vec_from_leak_ptr(wrap.ptr, wrap.len)
+            };
+            vec.into_iter().map(CstDecode::cst_decode).collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::perf::PerfEvent>> for *mut wire_cst_list_perf_event {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::perf::PerfEvent> {
+            let vec = unsafe {
+                let wrap = flutter_rust_bridge::for_generated::box_from_leak_ptr(self);
+                flutter_rust_bridge::for_generated::vec_from_leak_ptr(wrap.ptr, wrap.len)
+            };
+            vec.into_iter().map(CstDecode::cst_decode).collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::perf::PerfThread>> for *mut wire_cst_list_perf_thread {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::perf::PerfThread> {
+            let vec = unsafe {
+                let wrap = flutter_rust_bridge::for_generated::box_from_leak_ptr(self);
+                flutter_rust_bridge::for_generated::vec_from_leak_ptr(wrap.ptr, wrap.len)
+            };
+            vec.into_iter().map(CstDecode::cst_decode).collect()
+        }
+    }
+    impl CstDecode<Vec<f32>> for *mut wire_cst_list_prim_f_32_strict {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<f32> {
+            unsafe {
+                let wrap = flutter_rust_bridge::for_generated::box_from_leak_ptr(self);
+                flutter_rust_bridge::for_generated::vec_from_leak_ptr(wrap.ptr, wrap.len)
+            }
+        }
+    }
+    impl CstDecode<Vec<f64>> for *mut wire_cst_list_prim_f_64_strict {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<f64> {
+            unsafe {
+                let wrap = flutter_rust_bridge::for_generated::box_from_leak_ptr(self);
+                flutter_rust_bridge::for_generated::vec_from_leak_ptr(wrap.ptr, wrap.len)
+            }
+        }
+    }
+    impl CstDecode<Vec<i64>> for *mut wire_cst_list_prim_i_64_strict {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<i64> {
+            unsafe {
+                let wrap = flutter_rust_bridge::for_generated::box_from_leak_ptr(self);
+                flutter_rust_bridge::for_generated::vec_from_leak_ptr(wrap.ptr, wrap.len)
+            }
+        }
+    }
+    impl CstDecode<Vec<u16>> for *mut wire_cst_list_prim_u_16_strict {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<u16> {
+            unsafe {
+                let wrap = flutter_rust_bridge::for_generated::box_from_leak_ptr(self);
+                flutter_rust_bridge::for_generated::vec_from_leak_ptr(wrap.ptr, wrap.len)
+            }
+        }
+    }
+    impl CstDecode<Vec<u32>> for *mut wire_cst_list_prim_u_32_strict {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<u32> {
+            unsafe {
+                let wrap = flutter_rust_bridge::for_generated::box_from_leak_ptr(self);
+                flutter_rust_bridge::for_generated::vec_from_leak_ptr(wrap.ptr, wrap.len)
+            }
+        }
+    }
+    impl CstDecode<Vec<u8>> for *mut wire_cst_list_prim_u_8_loose {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<u8> {
+            unsafe {
+                let wrap = flutter_rust_bridge::for_generated::box_from_leak_ptr(self);
+                flutter_rust_bridge::for_generated::vec_from_leak_ptr(wrap.ptr, wrap.len)
+            }
+        }
+    }
+    impl CstDecode<Vec<u8>> for *mut wire_cst_list_prim_u_8_strict {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<u8> {
+            unsafe {
+                let wrap = flutter_rust_bridge::for_generated::box_from_leak_ptr(self);
+                flutter_rust_bridge::for_generated::vec_from_leak_ptr(wrap.ptr, wrap.len)
+            }
+        }
+    }
+    impl CstDecode<Vec<crate::api::products::ProductChoiceInfo>>
+        for *mut wire_cst_list_product_choice_info
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::products::ProductChoiceInfo> {
+            let vec = unsafe {
+                let wrap = flutter_rust_bridge::for_generated::box_from_leak_ptr(self);
+                flutter_rust_bridge::for_generated::vec_from_leak_ptr(wrap.ptr, wrap.len)
+            };
+            vec.into_iter().map(CstDecode::cst_decode).collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::sites::RadarSiteInfo>> for *mut wire_cst_list_radar_site_info {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::sites::RadarSiteInfo> {
+            let vec = unsafe {
+                let wrap = flutter_rust_bridge::for_generated::box_from_leak_ptr(self);
+                flutter_rust_bridge::for_generated::vec_from_leak_ptr(wrap.ptr, wrap.len)
+            };
+            vec.into_iter().map(CstDecode::cst_decode).collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::web_live::RingSlotDto>> for *mut wire_cst_list_ring_slot_dto {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::web_live::RingSlotDto> {
+            let vec = unsafe {
+                let wrap = flutter_rust_bridge::for_generated::box_from_leak_ptr(self);
+                flutter_rust_bridge::for_generated::vec_from_leak_ptr(wrap.ptr, wrap.len)
+            };
+            vec.into_iter().map(CstDecode::cst_decode).collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::sites::SiteMatchInfo>> for *mut wire_cst_list_site_match_info {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::sites::SiteMatchInfo> {
+            let vec = unsafe {
+                let wrap = flutter_rust_bridge::for_generated::box_from_leak_ptr(self);
+                flutter_rust_bridge::for_generated::vec_from_leak_ptr(wrap.ptr, wrap.len)
+            };
+            vec.into_iter().map(CstDecode::cst_decode).collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::storms::StormCellDto>> for *mut wire_cst_list_storm_cell_dto {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::storms::StormCellDto> {
+            let vec = unsafe {
+                let wrap = flutter_rust_bridge::for_generated::box_from_leak_ptr(self);
+                flutter_rust_bridge::for_generated::vec_from_leak_ptr(wrap.ptr, wrap.len)
+            };
+            vec.into_iter().map(CstDecode::cst_decode).collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::storms::StormMesoDto>> for *mut wire_cst_list_storm_meso_dto {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::storms::StormMesoDto> {
+            let vec = unsafe {
+                let wrap = flutter_rust_bridge::for_generated::box_from_leak_ptr(self);
+                flutter_rust_bridge::for_generated::vec_from_leak_ptr(wrap.ptr, wrap.len)
+            };
+            vec.into_iter().map(CstDecode::cst_decode).collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::storms::StormTableDto>> for *mut wire_cst_list_storm_table_dto {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::storms::StormTableDto> {
+            let vec = unsafe {
+                let wrap = flutter_rust_bridge::for_generated::box_from_leak_ptr(self);
+                flutter_rust_bridge::for_generated::vec_from_leak_ptr(wrap.ptr, wrap.len)
+            };
+            vec.into_iter().map(CstDecode::cst_decode).collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::storms::StormTvsDto>> for *mut wire_cst_list_storm_tvs_dto {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::storms::StormTvsDto> {
+            let vec = unsafe {
+                let wrap = flutter_rust_bridge::for_generated::box_from_leak_ptr(self);
+                flutter_rust_bridge::for_generated::vec_from_leak_ptr(wrap.ptr, wrap.len)
+            };
+            vec.into_iter().map(CstDecode::cst_decode).collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::products::TiltInfo>> for *mut wire_cst_list_tilt_info {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::products::TiltInfo> {
+            let vec = unsafe {
+                let wrap = flutter_rust_bridge::for_generated::box_from_leak_ptr(self);
+                flutter_rust_bridge::for_generated::vec_from_leak_ptr(wrap.ptr, wrap.len)
+            };
+            vec.into_iter().map(CstDecode::cst_decode).collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::warnings::WarningShape>> for *mut wire_cst_list_warning_shape {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::warnings::WarningShape> {
+            let vec = unsafe {
+                let wrap = flutter_rust_bridge::for_generated::box_from_leak_ptr(self);
+                flutter_rust_bridge::for_generated::vec_from_leak_ptr(wrap.ptr, wrap.len)
+            };
+            vec.into_iter().map(CstDecode::cst_decode).collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::web_live::WebFrameMeta>> for *mut wire_cst_list_web_frame_meta {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::web_live::WebFrameMeta> {
+            let vec = unsafe {
+                let wrap = flutter_rust_bridge::for_generated::box_from_leak_ptr(self);
+                flutter_rust_bridge::for_generated::vec_from_leak_ptr(wrap.ptr, wrap.len)
+            };
+            vec.into_iter().map(CstDecode::cst_decode).collect()
+        }
+    }
+    impl CstDecode<crate::api::live::LiveFrameInfo> for wire_cst_live_frame_info {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::live::LiveFrameInfo {
+            crate::api::live::LiveFrameInfo {
+                path: self.path.cst_decode(),
+                scan_time_epoch: self.scan_time_epoch.cst_decode(),
+                seq: self.seq.cst_decode(),
+                cut: self.cut.cst_decode(),
+                sails_index: self.sails_index.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::web_live::LiveSourceSpec> for wire_cst_live_source_spec {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::web_live::LiveSourceSpec {
+            crate::api::web_live::LiveSourceSpec {
+                site: self.site.cst_decode(),
+                product_label: self.product_label.cst_decode(),
+                remote_dir: self.remote_dir.cst_decode(),
+                cache_prefix: self.cache_prefix.cst_decode(),
+                product_code: self.product_code.cst_decode(),
+                hd: self.hd.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::live::LiveUpdate> for wire_cst_live_update {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::live::LiveUpdate {
+            crate::api::live::LiveUpdate {
+                site: self.site.cst_decode(),
+                product: self.product.cst_decode(),
+                frames: self.frames.cst_decode(),
+                new_frames: self.new_frames.cst_decode(),
+                listed_at_epoch: self.listed_at_epoch.cst_decode(),
+                next_check_epoch: self.next_check_epoch.cst_decode(),
+                offline: self.offline.cst_decode(),
+                error: self.error.cst_decode(),
+                error_kind: self.error_kind.cst_decode(),
+                transport: self.transport.cst_decode(),
+                transport_fallback: self.transport_fallback.cst_decode(),
+                no_frames: self.no_frames.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::status::OutageDto> for wire_cst_outage_dto {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::status::OutageDto {
+            crate::api::status::OutageDto {
+                site: self.site.cst_decode(),
+                mtime_epoch: self.mtime_epoch.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::perf::PerfArg> for wire_cst_perf_arg {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::perf::PerfArg {
+            crate::api::perf::PerfArg {
+                key: self.key.cst_decode(),
+                value: self.value.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::perf::PerfEvent> for wire_cst_perf_event {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::perf::PerfEvent {
+            crate::api::perf::PerfEvent {
+                kind: self.kind.cst_decode(),
+                cat: self.cat.cst_decode(),
+                name: self.name.cst_decode(),
+                ts_us: self.ts_us.cst_decode(),
+                dur_us: self.dur_us.cst_decode(),
+                value: self.value.cst_decode(),
+                tid: self.tid.cst_decode(),
+                args: self.args.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::perf::PerfThread> for wire_cst_perf_thread {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::perf::PerfThread {
+            crate::api::perf::PerfThread {
+                tid: self.tid.cst_decode(),
+                name: self.name.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::products::ProductChoiceInfo> for wire_cst_product_choice_info {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::products::ProductChoiceInfo {
+            crate::api::products::ProductChoiceInfo {
+                family: self.family.cst_decode(),
+                tilts: self.tilts.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::products::ProductRef> for wire_cst_product_ref {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::products::ProductRef {
+            crate::api::products::ProductRef {
+                site: self.site.cst_decode(),
+                family: self.family.cst_decode(),
+                tilt_id: self.tilt_id.cst_decode(),
+                tdwr: self.tdwr.cst_decode(),
+                hd: self.hd.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::animation::RadarDirectory> for wire_cst_radar_directory {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::animation::RadarDirectory {
+            crate::api::animation::RadarDirectory {
+                frames: self.frames.cst_decode(),
+                skipped: self.skipped.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::radar::RadarFrame> for wire_cst_radar_frame {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::radar::RadarFrame {
+            crate::api::radar::RadarFrame {
+                site_id: self.site_id.cst_decode(),
+                site_lat: self.site_lat.cst_decode(),
+                site_lon: self.site_lon.cst_decode(),
+                info: self.info.cst_decode(),
+                grid: self.grid.cst_decode(),
+                texture_width: self.texture_width.cst_decode(),
+                texture_height: self.texture_height.cst_decode(),
+                num_radials: self.num_radials.cst_decode(),
+                num_bins: self.num_bins.cst_decode(),
+                first_bin_km: self.first_bin_km.cst_decode(),
+                bin_size_km: self.bin_size_km.cst_decode(),
+                cols: self.cols.cst_decode(),
+                rows: self.rows.cst_decode(),
+                cell_km: self.cell_km.cst_decode(),
+                max_range_km: self.max_range_km.cst_decode(),
+                radial_bytes: self.radial_bytes.cst_decode(),
+                palette_rgba: self.palette_rgba.cst_decode(),
+                smoothable: self.smoothable.cst_decode(),
+                code_palette_rgba: self.code_palette_rgba.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::sites::RadarSiteInfo> for wire_cst_radar_site_info {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::sites::RadarSiteInfo {
+            crate::api::sites::RadarSiteInfo {
+                icao: self.icao.cst_decode(),
+                network: self.network.cst_decode(),
+                name: self.name.cst_decode(),
+                state: self.state.cst_decode(),
+                lat_deg: self.lat_deg.cst_decode(),
+                lon_deg: self.lon_deg.cst_decode(),
+                elevation_ft: self.elevation_ft.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<(f64, f64)> for wire_cst_record_f_64_f_64 {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> (f64, f64) {
+            (self.field0.cst_decode(), self.field1.cst_decode())
+        }
+    }
+    impl CstDecode<crate::api::replay::ReplayInfo> for wire_cst_replay_info {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::replay::ReplayInfo {
+            crate::api::replay::ReplayInfo {
+                slug: self.slug.cst_decode(),
+                title: self.title.cst_decode(),
+                sites: self.sites.cst_decode(),
+                focus_epoch: self.focus_epoch.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::replay::ReplayMode> for wire_cst_replay_mode {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::replay::ReplayMode {
+            crate::api::replay::ReplayMode {
+                event: self.event.cst_decode(),
+                clock: self.clock.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::web_live::RingSlotDto> for wire_cst_ring_slot_dto {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::web_live::RingSlotDto {
+            crate::api::web_live::RingSlotDto {
+                seq: self.seq.cst_decode(),
+                mtime_epoch: self.mtime_epoch.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::replay::SimClockInfo> for wire_cst_sim_clock_info {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::replay::SimClockInfo {
+            crate::api::replay::SimClockInfo {
+                anchor_ms: self.anchor_ms.cst_decode(),
+                real_anchor_ms: self.real_anchor_ms.cst_decode(),
+                speed: self.speed.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::sites::SiteMatchInfo> for wire_cst_site_match_info {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::sites::SiteMatchInfo {
+            crate::api::sites::SiteMatchInfo {
+                index: self.index.cst_decode(),
+                reason: self.reason.cst_decode(),
+                detail: self.detail.cst_decode(),
+                distance_km: self.distance_km.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::status::SiteStatusDto> for wire_cst_site_status_dto {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::status::SiteStatusDto {
+            crate::api::status::SiteStatusDto {
+                site: self.site.cst_decode(),
+                ftm: self.ftm.cst_decode(),
+                gsm: self.gsm.cst_decode(),
+                headline: self.headline.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::status::StatusDirs> for wire_cst_status_dirs {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::status::StatusDirs {
+            crate::api::status::StatusDirs {
+                ftm_dir: self.ftm_dir.cst_decode(),
+                gsm_dir: self.gsm_dir.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::storms::StormCellDto> for wire_cst_storm_cell_dto {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::storms::StormCellDto {
+            crate::api::storms::StormCellDto {
+                id: self.id.cst_decode(),
+                x_km: self.x_km.cst_decode(),
+                y_km: self.y_km.cst_decode(),
+                azimuth_deg: self.azimuth_deg.cst_decode(),
+                range_nmi: self.range_nmi.cst_decode(),
+                past: self.past.cst_decode(),
+                forecast: self.forecast.cst_decode(),
+                movement_from_deg: self.movement_from_deg.cst_decode(),
+                movement_kts: self.movement_kts.cst_decode(),
+                poh: self.poh.cst_decode(),
+                posh: self.posh.cst_decode(),
+                max_hail_in: self.max_hail_in.cst_decode(),
+                hail_level: self.hail_level.cst_decode(),
+                severity: self.severity.cst_decode(),
+                mesos: self.mesos.cst_decode(),
+                tvs: self.tvs.cst_decode(),
+                tables: self.tables.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::storms::StormMesoDto> for wire_cst_storm_meso_dto {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::storms::StormMesoDto {
+            crate::api::storms::StormMesoDto {
+                x_km: self.x_km.cst_decode(),
+                y_km: self.y_km.cst_decode(),
+                radius_km: self.radius_km.cst_decode(),
+                rank: self.rank.cst_decode(),
+                strong: self.strong.cst_decode(),
+                circ_id: self.circ_id.cst_decode(),
+                storm_id: self.storm_id.cst_decode(),
+                past: self.past.cst_decode(),
+                forecast: self.forecast.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::storms::StormSceneDto> for wire_cst_storm_scene_dto {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::storms::StormSceneDto {
+            crate::api::storms::StormSceneDto {
+                volume_epoch: self.volume_epoch.cst_decode(),
+                cells: self.cells.cst_decode(),
+                mesos: self.mesos.cst_decode(),
+                tvs: self.tvs.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::storms::StormTableDto> for wire_cst_storm_table_dto {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::storms::StormTableDto {
+            crate::api::storms::StormTableDto {
+                title: self.title.cst_decode(),
+                header: self.header.cst_decode(),
+                rows: self.rows.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::storms::StormTvsDto> for wire_cst_storm_tvs_dto {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::storms::StormTvsDto {
+            crate::api::storms::StormTvsDto {
+                x_km: self.x_km.cst_decode(),
+                y_km: self.y_km.cst_decode(),
+                elevated: self.elevated.cst_decode(),
+                storm_id: self.storm_id.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::products::TiltInfo> for wire_cst_tilt_info {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::products::TiltInfo {
+            crate::api::products::TiltInfo {
+                id: self.id.cst_decode(),
+                nominal_deg: self.nominal_deg.cst_decode(),
+                label: self.label.cst_decode(),
+                hd_available: self.hd_available.cst_decode(),
+                update: self.update.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::update::UpdateStatus> for wire_cst_update_status {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::update::UpdateStatus {
+            crate::api::update::UpdateStatus {
+                state: self.state.cst_decode(),
+                current: self.current.cst_decode(),
+                version: self.version.cst_decode(),
+                percent: self.percent.cst_decode(),
+                notes: self.notes.cst_decode(),
+                url: self.url.cst_decode(),
+                message: self.message.cst_decode(),
+                checked_at_epoch: self.checked_at_epoch.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::volume::VolumeGridDto> for wire_cst_volume_grid_dto {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::volume::VolumeGridDto {
+            crate::api::volume::VolumeGridDto {
+                site: self.site.cst_decode(),
+                scan_epoch: self.scan_epoch.cst_decode(),
+                vcp: self.vcp.cst_decode(),
+                side: self.side.cst_decode(),
+                levels: self.levels.cst_decode(),
+                cell_km: self.cell_km.cst_decode(),
+                level_km: self.level_km.cst_decode(),
+                atlas_cols: self.atlas_cols.cst_decode(),
+                atlas_rows: self.atlas_rows.cst_decode(),
+                atlas_width: self.atlas_width.cst_decode(),
+                atlas_height: self.atlas_height.cst_decode(),
+                atlas_rgba: self.atlas_rgba.cst_decode(),
+                palette_rgba: self.palette_rgba.cst_decode(),
+                tilts_deg: self.tilts_deg.cst_decode(),
+                echo_levels: self.echo_levels.cst_decode(),
+                max_dbz: self.max_dbz.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::warnings::WarningDetail> for wire_cst_warning_detail {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::warnings::WarningDetail {
+            crate::api::warnings::WarningDetail {
+                key: self.key.cst_decode(),
+                phenomenon: self.phenomenon.cst_decode(),
+                event: self.event.cst_decode(),
+                office: self.office.cst_decode(),
+                sender_name: self.sender_name.cst_decode(),
+                headline: self.headline.cst_decode(),
+                description: self.description.cst_decode(),
+                instruction: self.instruction.cst_decode(),
+                vtec: self.vtec.cst_decode(),
+                action: self.action.cst_decode(),
+                motion: self.motion.cst_decode(),
+                tags: self.tags.cst_decode(),
+                issued_epoch: self.issued_epoch.cst_decode(),
+                sent_epoch: self.sent_epoch.cst_decode(),
+                expires_epoch: self.expires_epoch.cst_decode(),
+                source: self.source.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::warnings::WarningShape> for wire_cst_warning_shape {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::warnings::WarningShape {
+            crate::api::warnings::WarningShape {
+                key: self.key.cst_decode(),
+                phenomenon: self.phenomenon.cst_decode(),
+                event: self.event.cst_decode(),
+                short_name: self.short_name.cst_decode(),
+                severity: self.severity.cst_decode(),
+                color: self.color.cst_decode(),
+                width_px: self.width_px.cst_decode(),
+                fill_alpha: self.fill_alpha.cst_decode(),
+                ring_km: self.ring_km.cst_decode(),
+                headline: self.headline.cst_decode(),
+                expires_epoch: self.expires_epoch.cst_decode(),
+                source: self.source.cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::web_live::WebFrameMeta> for wire_cst_web_frame_meta {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::web_live::WebFrameMeta {
+            crate::api::web_live::WebFrameMeta {
+                path: self.path.cst_decode(),
+                scan_time_epoch: self.scan_time_epoch.cst_decode(),
+                mtime_epoch: self.mtime_epoch.cst_decode(),
+                seq: self.seq.cst_decode(),
+                size_bytes: self.size_bytes.cst_decode(),
+                vcp: self.vcp.cst_decode(),
+                volume_scan_number: self.volume_scan_number.cst_decode(),
+                elevation_number: self.elevation_number.cst_decode(),
+                elevation_deg: self.elevation_deg.cst_decode(),
+            }
+        }
+    }
+    impl NewWithNullPtr for wire_cst_annotation_block {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                corner: Default::default(),
+                lines: core::ptr::null_mut(),
+            }
+        }
+    }
+    impl Default for wire_cst_annotation_block {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_annotation_config {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                time: Default::default(),
+                velocity_units: Default::default(),
+                show_site: Default::default(),
+                show_times: Default::default(),
+                show_product: Default::default(),
+                show_legend: Default::default(),
+                show_sails: Default::default(),
+            }
+        }
+    }
+    impl Default for wire_cst_annotation_config {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_annotations {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                blocks: core::ptr::null_mut(),
+                legend: core::ptr::null_mut(),
+            }
+        }
+    }
+    impl Default for wire_cst_annotations {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_built_volume {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                dto: Default::default(),
+                grid: Default::default(),
+            }
+        }
+    }
+    impl Default for wire_cst_built_volume {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_city_match {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                name: core::ptr::null_mut(),
+                lat_deg: Default::default(),
+                lon_deg: Default::default(),
+                population: Default::default(),
+            }
+        }
+    }
+    impl Default for wire_cst_city_match {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_cross_section_dto {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                length_km: Default::default(),
+                width: Default::default(),
+                step_km: Default::default(),
+                height: Default::default(),
+                level_km: Default::default(),
+                rgba: core::ptr::null_mut(),
+                max_dbz: core::ptr::null_mut(),
+                echo_levels: Default::default(),
+            }
+        }
+    }
+    impl Default for wire_cst_cross_section_dto {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_family_info {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                family: Default::default(),
+                display_name: core::ptr::null_mut(),
+                short: core::ptr::null_mut(),
+            }
+        }
+    }
+    impl Default for wire_cst_family_info {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_frame_info {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                site_icao: core::ptr::null_mut(),
+                product_code: Default::default(),
+                vcp: Default::default(),
+                operational_mode: Default::default(),
+                elevation_deg: core::ptr::null_mut(),
+                volume_scan_epoch: Default::default(),
+                generation_epoch: core::ptr::null_mut(),
+                volume_scan_number: Default::default(),
+                elevation_number: Default::default(),
+                radar_height_ft: Default::default(),
+                max_dbz: core::ptr::null_mut(),
+                max_inbound_kt: core::ptr::null_mut(),
+                max_outbound_kt: core::ptr::null_mut(),
+                max_width_kt: core::ptr::null_mut(),
+                min_zdr_db: core::ptr::null_mut(),
+                max_zdr_db: core::ptr::null_mut(),
+                max_echo_top_kft: core::ptr::null_mut(),
+                max_vil_kg_per_m2: core::ptr::null_mut(),
+                max_precip_in: core::ptr::null_mut(),
+                max_rate_in_per_h: core::ptr::null_mut(),
+                period_hours: core::ptr::null_mut(),
+                period_start_epoch: core::ptr::null_mut(),
+                period_end_epoch: core::ptr::null_mut(),
+                layer_bottom_kft: core::ptr::null_mut(),
+                layer_top_kft: core::ptr::null_mut(),
+                scale_kind: Default::default(),
+                scale_a: Default::default(),
+                scale_b: Default::default(),
+                scale_c: Default::default(),
+                scale_d: Default::default(),
+                scale_flag: Default::default(),
+                scale_first_level: Default::default(),
+                scale_last_level: Default::default(),
+                scale_codes: core::ptr::null_mut(),
+            }
+        }
+    }
+    impl Default for wire_cst_frame_info {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_free_text_dto {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                site: core::ptr::null_mut(),
+                text: core::ptr::null_mut(),
+                one_line: core::ptr::null_mut(),
+                issued_epoch: Default::default(),
+            }
+        }
+    }
+    impl Default for wire_cst_free_text_dto {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_general_status_dto {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                state: core::ptr::null_mut(),
+                operability: core::ptr::null_mut(),
+                mode: core::ptr::null_mut(),
+                vcp: Default::default(),
+                availability: core::ptr::null_mut(),
+                summary: core::ptr::null_mut(),
+                issued_epoch: Default::default(),
+                headline: core::ptr::null_mut(),
+            }
+        }
+    }
+    impl Default for wire_cst_general_status_dto {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_geo_point {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                lat_deg: Default::default(),
+                lon_deg: Default::default(),
+            }
+        }
+    }
+    impl Default for wire_cst_geo_point {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_legend {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                units: core::ptr::null_mut(),
+                first_level: Default::default(),
+                last_level: Default::default(),
+                ticks: core::ptr::null_mut(),
+                categories: core::ptr::null_mut(),
+            }
+        }
+    }
+    impl Default for wire_cst_legend {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_legend_category {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                level: Default::default(),
+                short: core::ptr::null_mut(),
+                long: core::ptr::null_mut(),
+            }
+        }
+    }
+    impl Default for wire_cst_legend_category {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_legend_tick {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                level: Default::default(),
+                label: core::ptr::null_mut(),
+            }
+        }
+    }
+    impl Default for wire_cst_legend_tick {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_level_2_volume_key {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                key: core::ptr::null_mut(),
+                url: core::ptr::null_mut(),
+                scan_epoch: Default::default(),
+                size_bytes: Default::default(),
+            }
+        }
+    }
+    impl Default for wire_cst_level_2_volume_key {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_line_grid {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                cells: core::ptr::null_mut(),
+                starts: core::ptr::null_mut(),
+                coords: core::ptr::null_mut(),
+            }
+        }
+    }
+    impl Default for wire_cst_line_grid {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_live_frame_info {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                path: core::ptr::null_mut(),
+                scan_time_epoch: Default::default(),
+                seq: Default::default(),
+                cut: Default::default(),
+                sails_index: Default::default(),
+            }
+        }
+    }
+    impl Default for wire_cst_live_frame_info {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_live_source_spec {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                site: core::ptr::null_mut(),
+                product_label: core::ptr::null_mut(),
+                remote_dir: core::ptr::null_mut(),
+                cache_prefix: core::ptr::null_mut(),
+                product_code: core::ptr::null_mut(),
+                hd: Default::default(),
+            }
+        }
+    }
+    impl Default for wire_cst_live_source_spec {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_live_update {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                site: core::ptr::null_mut(),
+                product: core::ptr::null_mut(),
+                frames: core::ptr::null_mut(),
+                new_frames: Default::default(),
+                listed_at_epoch: core::ptr::null_mut(),
+                next_check_epoch: Default::default(),
+                offline: Default::default(),
+                error: core::ptr::null_mut(),
+                error_kind: core::ptr::null_mut(),
+                transport: core::ptr::null_mut(),
+                transport_fallback: Default::default(),
+                no_frames: Default::default(),
+            }
+        }
+    }
+    impl Default for wire_cst_live_update {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_outage_dto {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                site: core::ptr::null_mut(),
+                mtime_epoch: Default::default(),
+            }
+        }
+    }
+    impl Default for wire_cst_outage_dto {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_perf_arg {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                key: core::ptr::null_mut(),
+                value: core::ptr::null_mut(),
+            }
+        }
+    }
+    impl Default for wire_cst_perf_arg {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_perf_event {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                kind: core::ptr::null_mut(),
+                cat: core::ptr::null_mut(),
+                name: core::ptr::null_mut(),
+                ts_us: Default::default(),
+                dur_us: Default::default(),
+                value: Default::default(),
+                tid: Default::default(),
+                args: core::ptr::null_mut(),
+            }
+        }
+    }
+    impl Default for wire_cst_perf_event {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_perf_thread {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                tid: Default::default(),
+                name: core::ptr::null_mut(),
+            }
+        }
+    }
+    impl Default for wire_cst_perf_thread {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_product_choice_info {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                family: Default::default(),
+                tilts: core::ptr::null_mut(),
+            }
+        }
+    }
+    impl Default for wire_cst_product_choice_info {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_product_ref {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                site: core::ptr::null_mut(),
+                family: Default::default(),
+                tilt_id: core::ptr::null_mut(),
+                tdwr: Default::default(),
+                hd: Default::default(),
+            }
+        }
+    }
+    impl Default for wire_cst_product_ref {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_radar_directory {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                frames: core::ptr::null_mut(),
+                skipped: Default::default(),
+            }
+        }
+    }
+    impl Default for wire_cst_radar_directory {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_radar_frame {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                site_id: core::ptr::null_mut(),
+                site_lat: Default::default(),
+                site_lon: Default::default(),
+                info: Default::default(),
+                grid: Default::default(),
+                texture_width: Default::default(),
+                texture_height: Default::default(),
+                num_radials: Default::default(),
+                num_bins: Default::default(),
+                first_bin_km: Default::default(),
+                bin_size_km: Default::default(),
+                cols: Default::default(),
+                rows: Default::default(),
+                cell_km: Default::default(),
+                max_range_km: Default::default(),
+                radial_bytes: core::ptr::null_mut(),
+                palette_rgba: core::ptr::null_mut(),
+                smoothable: Default::default(),
+                code_palette_rgba: core::ptr::null_mut(),
+            }
+        }
+    }
+    impl Default for wire_cst_radar_frame {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_radar_site_info {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                icao: core::ptr::null_mut(),
+                network: Default::default(),
+                name: core::ptr::null_mut(),
+                state: core::ptr::null_mut(),
+                lat_deg: Default::default(),
+                lon_deg: Default::default(),
+                elevation_ft: Default::default(),
+            }
+        }
+    }
+    impl Default for wire_cst_radar_site_info {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_record_f_64_f_64 {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                field0: Default::default(),
+                field1: Default::default(),
+            }
+        }
+    }
+    impl Default for wire_cst_record_f_64_f_64 {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_replay_info {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                slug: core::ptr::null_mut(),
+                title: core::ptr::null_mut(),
+                sites: core::ptr::null_mut(),
+                focus_epoch: Default::default(),
+            }
+        }
+    }
+    impl Default for wire_cst_replay_info {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_replay_mode {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                event: core::ptr::null_mut(),
+                clock: core::ptr::null_mut(),
+            }
+        }
+    }
+    impl Default for wire_cst_replay_mode {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_ring_slot_dto {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                seq: Default::default(),
+                mtime_epoch: Default::default(),
+            }
+        }
+    }
+    impl Default for wire_cst_ring_slot_dto {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_sim_clock_info {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                anchor_ms: Default::default(),
+                real_anchor_ms: Default::default(),
+                speed: Default::default(),
+            }
+        }
+    }
+    impl Default for wire_cst_sim_clock_info {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_site_match_info {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                index: Default::default(),
+                reason: Default::default(),
+                detail: core::ptr::null_mut(),
+                distance_km: core::ptr::null_mut(),
+            }
+        }
+    }
+    impl Default for wire_cst_site_match_info {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_site_status_dto {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                site: core::ptr::null_mut(),
+                ftm: core::ptr::null_mut(),
+                gsm: core::ptr::null_mut(),
+                headline: core::ptr::null_mut(),
+            }
+        }
+    }
+    impl Default for wire_cst_site_status_dto {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_status_dirs {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                ftm_dir: core::ptr::null_mut(),
+                gsm_dir: core::ptr::null_mut(),
+            }
+        }
+    }
+    impl Default for wire_cst_status_dirs {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_storm_cell_dto {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                id: core::ptr::null_mut(),
+                x_km: Default::default(),
+                y_km: Default::default(),
+                azimuth_deg: Default::default(),
+                range_nmi: Default::default(),
+                past: core::ptr::null_mut(),
+                forecast: core::ptr::null_mut(),
+                movement_from_deg: core::ptr::null_mut(),
+                movement_kts: core::ptr::null_mut(),
+                poh: core::ptr::null_mut(),
+                posh: core::ptr::null_mut(),
+                max_hail_in: core::ptr::null_mut(),
+                hail_level: core::ptr::null_mut(),
+                severity: core::ptr::null_mut(),
+                mesos: core::ptr::null_mut(),
+                tvs: core::ptr::null_mut(),
+                tables: core::ptr::null_mut(),
+            }
+        }
+    }
+    impl Default for wire_cst_storm_cell_dto {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_storm_meso_dto {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                x_km: Default::default(),
+                y_km: Default::default(),
+                radius_km: Default::default(),
+                rank: core::ptr::null_mut(),
+                strong: Default::default(),
+                circ_id: core::ptr::null_mut(),
+                storm_id: core::ptr::null_mut(),
+                past: core::ptr::null_mut(),
+                forecast: core::ptr::null_mut(),
+            }
+        }
+    }
+    impl Default for wire_cst_storm_meso_dto {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_storm_scene_dto {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                volume_epoch: core::ptr::null_mut(),
+                cells: core::ptr::null_mut(),
+                mesos: core::ptr::null_mut(),
+                tvs: core::ptr::null_mut(),
+            }
+        }
+    }
+    impl Default for wire_cst_storm_scene_dto {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_storm_table_dto {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                title: core::ptr::null_mut(),
+                header: core::ptr::null_mut(),
+                rows: core::ptr::null_mut(),
+            }
+        }
+    }
+    impl Default for wire_cst_storm_table_dto {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_storm_tvs_dto {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                x_km: Default::default(),
+                y_km: Default::default(),
+                elevated: Default::default(),
+                storm_id: core::ptr::null_mut(),
+            }
+        }
+    }
+    impl Default for wire_cst_storm_tvs_dto {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_tilt_info {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                id: core::ptr::null_mut(),
+                nominal_deg: core::ptr::null_mut(),
+                label: core::ptr::null_mut(),
+                hd_available: Default::default(),
+                update: Default::default(),
+            }
+        }
+    }
+    impl Default for wire_cst_tilt_info {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_update_status {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                state: Default::default(),
+                current: core::ptr::null_mut(),
+                version: core::ptr::null_mut(),
+                percent: Default::default(),
+                notes: core::ptr::null_mut(),
+                url: core::ptr::null_mut(),
+                message: core::ptr::null_mut(),
+                checked_at_epoch: core::ptr::null_mut(),
+            }
+        }
+    }
+    impl Default for wire_cst_update_status {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_volume_grid_dto {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                site: core::ptr::null_mut(),
+                scan_epoch: Default::default(),
+                vcp: core::ptr::null_mut(),
+                side: Default::default(),
+                levels: Default::default(),
+                cell_km: Default::default(),
+                level_km: Default::default(),
+                atlas_cols: Default::default(),
+                atlas_rows: Default::default(),
+                atlas_width: Default::default(),
+                atlas_height: Default::default(),
+                atlas_rgba: core::ptr::null_mut(),
+                palette_rgba: core::ptr::null_mut(),
+                tilts_deg: core::ptr::null_mut(),
+                echo_levels: Default::default(),
+                max_dbz: core::ptr::null_mut(),
+            }
+        }
+    }
+    impl Default for wire_cst_volume_grid_dto {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_warning_detail {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                key: core::ptr::null_mut(),
+                phenomenon: core::ptr::null_mut(),
+                event: core::ptr::null_mut(),
+                office: core::ptr::null_mut(),
+                sender_name: core::ptr::null_mut(),
+                headline: core::ptr::null_mut(),
+                description: core::ptr::null_mut(),
+                instruction: core::ptr::null_mut(),
+                vtec: core::ptr::null_mut(),
+                action: core::ptr::null_mut(),
+                motion: core::ptr::null_mut(),
+                tags: core::ptr::null_mut(),
+                issued_epoch: Default::default(),
+                sent_epoch: Default::default(),
+                expires_epoch: Default::default(),
+                source: core::ptr::null_mut(),
+            }
+        }
+    }
+    impl Default for wire_cst_warning_detail {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_warning_shape {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                key: core::ptr::null_mut(),
+                phenomenon: core::ptr::null_mut(),
+                event: core::ptr::null_mut(),
+                short_name: core::ptr::null_mut(),
+                severity: Default::default(),
+                color: Default::default(),
+                width_px: Default::default(),
+                fill_alpha: Default::default(),
+                ring_km: core::ptr::null_mut(),
+                headline: core::ptr::null_mut(),
+                expires_epoch: Default::default(),
+                source: core::ptr::null_mut(),
+            }
+        }
+    }
+    impl Default for wire_cst_warning_shape {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+    impl NewWithNullPtr for wire_cst_web_frame_meta {
+        fn new_with_null_ptr() -> Self {
+            Self {
+                path: core::ptr::null_mut(),
+                scan_time_epoch: Default::default(),
+                mtime_epoch: Default::default(),
+                seq: Default::default(),
+                size_bytes: Default::default(),
+                vcp: Default::default(),
+                volume_scan_number: Default::default(),
+                elevation_number: Default::default(),
+                elevation_deg: core::ptr::null_mut(),
+            }
+        }
+    }
+    impl Default for wire_cst_web_frame_meta {
+        fn default() -> Self {
+            Self::new_with_null_ptr()
+        }
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__web_live__HdRing_ingest(
+        that: usize,
+        listings: *mut wire_cst_list_String,
+        now_epoch: i64,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__web_live__HdRing_ingest_impl(that, listings, now_epoch)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__web_live__HdRing_list_urls(
+        that: usize,
+        now_epoch: i64,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__web_live__HdRing_list_urls_impl(that, now_epoch)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__web_live__HdRing_new(
+        source_uri: *mut wire_cst_list_prim_u_8_strict,
+        base: *mut wire_cst_list_prim_u_8_strict,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__web_live__HdRing_new_impl(source_uri, base)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__web_live__HdRing_object_url(
+        that: usize,
+        seq: u16,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__web_live__HdRing_object_url_impl(that, seq)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__web_live__HdRing_slots(
+        that: usize,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__web_live__HdRing_slots_impl(that)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__live__LiveWatch_new(
+        uri: *mut wire_cst_list_prim_u_8_strict,
+        frame_count: u32,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__live__LiveWatch_new_impl(uri, frame_count)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__live__LiveWatch_poll_now(
+        that: usize,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__live__LiveWatch_poll_now_impl(that)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__live__LiveWatch_set_frame_count(
+        that: usize,
+        n: u32,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__live__LiveWatch_set_frame_count_impl(that, n)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__live__LiveWatch_set_paused(
+        that: usize,
+        paused: bool,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__live__LiveWatch_set_paused_impl(that, paused)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__live__LiveWatch_stop(
+        that: usize,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__live__LiveWatch_stop_impl(that)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__live__LiveWatch_subscribe(
+        port_: i64,
+        that: usize,
+        sink: *mut wire_cst_list_prim_u_8_strict,
+    ) {
+        wire__crate__api__live__LiveWatch_subscribe_impl(port_, that, sink)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__overlay__ShapefileSource_find_cities(
+        that: usize,
+        prefix: *mut wire_cst_list_prim_u_8_strict,
+        limit: u32,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__overlay__ShapefileSource_find_cities_impl(that, prefix, limit)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__overlay__ShapefileSource_new(
+        port_: i64,
+        shp_bytes: *mut wire_cst_list_prim_u_8_loose,
+        dbf_bytes: *mut wire_cst_list_prim_u_8_strict,
+    ) {
+        wire__crate__api__overlay__ShapefileSource_new_impl(port_, shp_bytes, dbf_bytes)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__overlay__ShapefileSource_project_cities(
+        port_: i64,
+        ptr_: *mut u8,
+        rust_vec_len_: i32,
+        data_len_: i32,
+    ) {
+        wire__crate__api__overlay__ShapefileSource_project_cities_impl(
+            port_,
+            ptr_,
+            rust_vec_len_,
+            data_len_,
+        )
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__overlay__ShapefileSource_project_lines(
+        port_: i64,
+        that: usize,
+        site_lat: f64,
+        site_lon: f64,
+        tolerance_km: f64,
+        cell_km: f64,
+    ) {
+        wire__crate__api__overlay__ShapefileSource_project_lines_impl(
+            port_,
+            that,
+            site_lat,
+            site_lon,
+            tolerance_km,
+            cell_km,
+        )
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__volume__VolumeGridHandle_cross_section(
+        that: usize,
+        ax: f32,
+        ay: f32,
+        bx: f32,
+        by: f32,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__volume__VolumeGridHandle_cross_section_impl(that, ax, ay, bx, by)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__warnings__WarningSet_active_at(
+        that: usize,
+        epoch_secs: i64,
+        site_lat: f64,
+        site_lon: f64,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__warnings__WarningSet_active_at_impl(that, epoch_secs, site_lat, site_lon)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__warnings__WarningSet_default(port_: i64) {
+        wire__crate__api__warnings__WarningSet_default_impl(port_)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__warnings__WarningSet_hit_test(
+        that: usize,
+        epoch_secs: i64,
+        site_lat: f64,
+        site_lon: f64,
+        x_km: f32,
+        y_km: f32,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__warnings__WarningSet_hit_test_impl(
+            that, epoch_secs, site_lat, site_lon, x_km, y_km,
+        )
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__warnings__WarningSet_ingest_iem(
+        port_: i64,
+        that: usize,
+        json: *mut wire_cst_list_prim_u_8_strict,
+    ) {
+        wire__crate__api__warnings__WarningSet_ingest_iem_impl(port_, that, json)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__warnings__WarningSet_ingest_nws(
+        port_: i64,
+        that: usize,
+        json: *mut wire_cst_list_prim_u_8_strict,
+    ) {
+        wire__crate__api__warnings__WarningSet_ingest_nws_impl(port_, that, json)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__warnings__WarningSet_message_count(
+        that: usize,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__warnings__WarningSet_message_count_impl(that)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__warnings__WarningSet_new(
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__warnings__WarningSet_new_impl()
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__warnings__WarningSet_prune_before(
+        that: usize,
+        epoch_secs: i64,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__warnings__WarningSet_prune_before_impl(that, epoch_secs)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__annotation__annotate_frame(
+        info: *mut wire_cst_frame_info,
+        palette_rgba: *mut wire_cst_list_prim_u_8_strict,
+        config: *mut wire_cst_annotation_config,
+        site_icao: *mut wire_cst_list_prim_u_8_strict,
+        local_offset_seconds: *mut i32,
+        local_abbrev: *mut wire_cst_list_prim_u_8_strict,
+        cut: i32,
+        sails_index: u8,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__annotation__annotate_frame_impl(
+            info,
+            palette_rgba,
+            config,
+            site_icao,
+            local_offset_seconds,
+            local_abbrev,
+            cut,
+            sails_index,
+        )
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__products__available_products(
+        icao: *mut wire_cst_list_prim_u_8_strict,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__products__available_products_impl(icao)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__volume__build_volume(
+        port_: i64,
+        bytes: *mut wire_cst_list_prim_u_8_loose,
+    ) {
+        wire__crate__api__volume__build_volume_impl(port_, bytes)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__update__check_for_updates(
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__update__check_for_updates_impl()
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__web_live__classify_web_window(
+        frames: *mut wire_cst_list_web_frame_meta,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__web_live__classify_web_window_impl(frames)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__status__combine_site_status(
+        site: *mut wire_cst_list_prim_u_8_strict,
+        ftm: *mut wire_cst_free_text_dto,
+        gsm: *mut wire_cst_general_status_dto,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__status__combine_site_status_impl(site, ftm, gsm)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__replay__configure_replay(
+        archive: *mut wire_cst_list_prim_u_8_strict,
+        clock: *mut wire_cst_list_prim_u_8_strict,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__replay__configure_replay_impl(archive, clock)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__annotation__default_annotation_config(
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__annotation__default_annotation_config_impl()
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__overlay__default_lod_tolerances_km(
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__overlay__default_lod_tolerances_km_impl()
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__status__fetch_outage_index(port_: i64) {
+        wire__crate__api__status__fetch_outage_index_impl(port_)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__status__fetch_site_status(
+        port_: i64,
+        site: *mut wire_cst_list_prim_u_8_strict,
+    ) {
+        wire__crate__api__status__fetch_site_status_impl(port_, site)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__warnings__iem_warnings_url(
+        epoch_secs: i64,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__warnings__iem_warnings_url_impl(epoch_secs)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__radar__init_app(port_: i64) {
+        wire__crate__api__radar__init_app_impl(port_)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__web_live__inspect_frame_bytes(
+        source_uri: *mut wire_cst_list_prim_u_8_strict,
+        seq: u16,
+        mtime_epoch: i64,
+        bytes: *mut wire_cst_list_prim_u_8_loose,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__web_live__inspect_frame_bytes_impl(source_uri, seq, mtime_epoch, bytes)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__volume__level2_get(
+        port_: i64,
+        url: *mut wire_cst_list_prim_u_8_strict,
+    ) {
+        wire__crate__api__volume__level2_get_impl(port_, url)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__volume__level2_list_urls(
+        site: *mut wire_cst_list_prim_u_8_strict,
+        now_epoch: i64,
+        after: *mut wire_cst_list_prim_u_8_strict,
+        base: *mut wire_cst_list_prim_u_8_strict,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__volume__level2_list_urls_impl(site, now_epoch, after, base)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__volume__level2_newest(
+        xml: *mut wire_cst_list_prim_u_8_strict,
+        site: *mut wire_cst_list_prim_u_8_strict,
+        now_epoch: i64,
+        base: *mut wire_cst_list_prim_u_8_strict,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__volume__level2_newest_impl(xml, site, now_epoch, base)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__volume__level2_read_file(
+        port_: i64,
+        path: *mut wire_cst_list_prim_u_8_strict,
+    ) {
+        wire__crate__api__volume__level2_read_file_impl(port_, path)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__volume__level2_replay_newest(
+        site: *mut wire_cst_list_prim_u_8_strict,
+        now_epoch: i64,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__volume__level2_replay_newest_impl(site, now_epoch)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__animation__list_radar_frames(
+        port_: i64,
+        dir: *mut wire_cst_list_prim_u_8_strict,
+    ) {
+        wire__crate__api__animation__list_radar_frames_impl(port_, dir)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__products__live_uri_for(
+        icao: *mut wire_cst_list_prim_u_8_strict,
+        family: i32,
+        tilt_id: *mut wire_cst_list_prim_u_8_strict,
+        hd: bool,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__products__live_uri_for_impl(icao, family, tilt_id, hd)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__sites__live_uri_for_site(
+        icao: *mut wire_cst_list_prim_u_8_strict,
+        current_product: *mut wire_cst_list_prim_u_8_strict,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__sites__live_uri_for_site_impl(icao, current_product)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__radar__mock_radar_frame(port_: i64) {
+        wire__crate__api__radar__mock_radar_frame_impl(port_)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__sites__nearest_site(
+        lat: f64,
+        lon: f64,
+        max_km: f64,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__sites__nearest_site_impl(lat, lon, max_km)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__sites__nearest_site_preferring(
+        lat: f64,
+        lon: f64,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__sites__nearest_site_preferring_impl(lat, lon)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__status__newest_ftm_slot(
+        html: *mut wire_cst_list_prim_u_8_strict,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__status__newest_ftm_slot_impl(html)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__web_live__next_poll_delay_secs(
+        now_epoch: i64,
+        frames: *mut wire_cst_list_web_frame_meta,
+        consecutive_errors: u32,
+        backfill: bool,
+        resumed: bool,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__web_live__next_poll_delay_secs_impl(
+            now_epoch,
+            frames,
+            consecutive_errors,
+            backfill,
+            resumed,
+        )
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__replay__now_epoch_ms(
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__replay__now_epoch_ms_impl()
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__warnings__nws_active_warnings_url(
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__warnings__nws_active_warnings_url_impl()
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__warnings__nws_warning_history_url(
+        start_epoch: i64,
+        end_epoch: i64,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__warnings__nws_warning_history_url_impl(start_epoch, end_epoch)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__status__outage_index_dir(
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__status__outage_index_dir_impl()
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__status__parse_ftm_dto(
+        site: *mut wire_cst_list_prim_u_8_strict,
+        bytes: *mut wire_cst_list_prim_u_8_loose,
+        listed_epoch: i64,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__status__parse_ftm_dto_impl(site, bytes, listed_epoch)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__status__parse_gsm_dto(
+        site: *mut wire_cst_list_prim_u_8_strict,
+        bytes: *mut wire_cst_list_prim_u_8_loose,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__status__parse_gsm_dto_impl(site, bytes)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__web_live__parse_live_source(
+        uri: *mut wire_cst_list_prim_u_8_strict,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__web_live__parse_live_source_impl(uri)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__status__parse_outage_index(
+        html: *mut wire_cst_list_prim_u_8_strict,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__status__parse_outage_index_impl(html)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__radar__parse_radar_bytes(
+        port_: i64,
+        bytes: *mut wire_cst_list_prim_u_8_loose,
+    ) {
+        wire__crate__api__radar__parse_radar_bytes_impl(port_, bytes)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__radar__parse_radar_file(
+        port_: i64,
+        path: *mut wire_cst_list_prim_u_8_strict,
+    ) {
+        wire__crate__api__radar__parse_radar_file_impl(port_, path)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__web_live__parse_ring_index_html(
+        html: *mut wire_cst_list_prim_u_8_strict,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__web_live__parse_ring_index_html_impl(html)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__storms__parse_storm_scene(
+        port_: i64,
+        paths: *mut wire_cst_list_String,
+    ) {
+        wire__crate__api__storms__parse_storm_scene_impl(port_, paths)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__perf__perf_dropped_events(
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__perf__perf_dropped_events_impl()
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__perf__perf_enabled(
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__perf__perf_enabled_impl()
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__perf__perf_now_us(
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__perf__perf_now_us_impl()
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__perf__perf_set_enabled(
+        on: bool,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__perf__perf_set_enabled_impl(on)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__perf__perf_take_events(
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__perf__perf_take_events_impl()
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__perf__perf_thread_names(
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__perf__perf_thread_names_impl()
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__products__product_families(
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__products__product_families_impl()
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__products__product_of_uri(
+        uri: *mut wire_cst_list_prim_u_8_strict,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__products__product_of_uri_impl(uri)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__sites__project_point(
+        site_lat: f64,
+        site_lon: f64,
+        lat: f64,
+        lon: f64,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__sites__project_point_impl(site_lat, site_lon, lat, lon)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__sites__project_sites(
+        site_lat: f64,
+        site_lon: f64,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__sites__project_sites_impl(site_lat, site_lon)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__radar__put_cached_frame_bytes(
+        path: *mut wire_cst_list_prim_u_8_strict,
+        bytes: *mut wire_cst_list_prim_u_8_loose,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__radar__put_cached_frame_bytes_impl(path, bytes)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__sites__radar_sites(
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__sites__radar_sites_impl()
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__update__restart_to_update(port_: i64) {
+        wire__crate__api__update__restart_to_update_impl(port_)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__radar__retain_cached_frames(
+        prefix: *mut wire_cst_list_prim_u_8_strict,
+        keep_paths: *mut wire_cst_list_String,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__radar__retain_cached_frames_impl(prefix, keep_paths)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__sites__search_sites(
+        query: *mut wire_cst_list_prim_u_8_strict,
+        near_lat: *mut f64,
+        near_lon: *mut f64,
+        limit: u32,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__sites__search_sites_impl(query, near_lat, near_lon, limit)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__radar__set_radar_cache_dir(
+        path: *mut wire_cst_list_prim_u_8_strict,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__radar__set_radar_cache_dir_impl(path)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__status__site_status_dirs(
+        site: *mut wire_cst_list_prim_u_8_strict,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__status__site_status_dirs_impl(site)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__animation__uniform_frame_durations_ms(
+        scan_times: *mut wire_cst_list_prim_i_64_strict,
+        frame_ms: u32,
+        last_dwell_ms: u32,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__animation__uniform_frame_durations_ms_impl(
+            scan_times,
+            frame_ms,
+            last_dwell_ms,
+        )
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__sites__unproject(
+        site_lat: f64,
+        site_lon: f64,
+        x_km: f64,
+        y_km: f64,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__sites__unproject_impl(site_lat, site_lon, x_km, y_km)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__update__update_status(
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__update__update_status_impl()
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__update__watch_updates(
+        port_: i64,
+        sink: *mut wire_cst_list_prim_u_8_strict,
+    ) {
+        wire__crate__api__update__watch_updates_impl(port_, sink)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_wire__crate__api__sites__zip_centroid(
+        zip: *mut wire_cst_list_prim_u_8_strict,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__sites__zip_centroid_impl(zip)
+    }
+
     #[unsafe(no_mangle)]
     pub extern "C" fn frbgen_darxen_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHdRing(
         ptr: *const std::ffi::c_void,
     ) {
-        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<HdRing>>::increment_strong_count(ptr as _);
+        unsafe {
+            StdArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<HdRing>>::increment_strong_count(ptr as _);
+        }
     }
 
     #[unsafe(no_mangle)]
     pub extern "C" fn frbgen_darxen_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHdRing(
         ptr: *const std::ffi::c_void,
     ) {
-        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<HdRing>>::decrement_strong_count(ptr as _);
+        unsafe {
+            StdArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<HdRing>>::decrement_strong_count(ptr as _);
+        }
     }
 
     #[unsafe(no_mangle)]
     pub extern "C" fn frbgen_darxen_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLiveWatch(
         ptr: *const std::ffi::c_void,
     ) {
-        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LiveWatch>>::increment_strong_count(ptr as _);
+        unsafe {
+            StdArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LiveWatch>>::increment_strong_count(ptr as _);
+        }
     }
 
     #[unsafe(no_mangle)]
     pub extern "C" fn frbgen_darxen_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLiveWatch(
         ptr: *const std::ffi::c_void,
     ) {
-        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LiveWatch>>::decrement_strong_count(ptr as _);
+        unsafe {
+            StdArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LiveWatch>>::decrement_strong_count(ptr as _);
+        }
     }
 
     #[unsafe(no_mangle)]
     pub extern "C" fn frbgen_darxen_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerShapefileSource(
         ptr: *const std::ffi::c_void,
     ) {
-        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShapefileSource>>::increment_strong_count(ptr as _);
+        unsafe {
+            StdArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShapefileSource>>::increment_strong_count(ptr as _);
+        }
     }
 
     #[unsafe(no_mangle)]
     pub extern "C" fn frbgen_darxen_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerShapefileSource(
         ptr: *const std::ffi::c_void,
     ) {
-        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShapefileSource>>::decrement_strong_count(ptr as _);
+        unsafe {
+            StdArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShapefileSource>>::decrement_strong_count(ptr as _);
+        }
     }
 
     #[unsafe(no_mangle)]
     pub extern "C" fn frbgen_darxen_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerVolumeGridHandle(
         ptr: *const std::ffi::c_void,
     ) {
-        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<VolumeGridHandle>>::increment_strong_count(ptr as _);
+        unsafe {
+            StdArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<VolumeGridHandle>>::increment_strong_count(ptr as _);
+        }
     }
 
     #[unsafe(no_mangle)]
     pub extern "C" fn frbgen_darxen_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerVolumeGridHandle(
         ptr: *const std::ffi::c_void,
     ) {
-        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<VolumeGridHandle>>::decrement_strong_count(ptr as _);
+        unsafe {
+            StdArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<VolumeGridHandle>>::decrement_strong_count(ptr as _);
+        }
     }
 
     #[unsafe(no_mangle)]
     pub extern "C" fn frbgen_darxen_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
         ptr: *const std::ffi::c_void,
     ) {
-        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<WarningSet>>::increment_strong_count(ptr as _);
+        unsafe {
+            StdArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<WarningSet>>::increment_strong_count(ptr as _);
+        }
     }
 
     #[unsafe(no_mangle)]
     pub extern "C" fn frbgen_darxen_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
         ptr: *const std::ffi::c_void,
     ) {
-        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<WarningSet>>::decrement_strong_count(ptr as _);
+        unsafe {
+            StdArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<WarningSet>>::decrement_strong_count(ptr as _);
+        }
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_box_autoadd_annotation_config(
+    ) -> *mut wire_cst_annotation_config {
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(
+            wire_cst_annotation_config::new_with_null_ptr(),
+        )
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_box_autoadd_f_32(value: f32) -> *mut f32 {
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(value)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_box_autoadd_f_64(value: f64) -> *mut f64 {
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(value)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_box_autoadd_frame_info() -> *mut wire_cst_frame_info {
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(
+            wire_cst_frame_info::new_with_null_ptr(),
+        )
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_box_autoadd_free_text_dto(
+    ) -> *mut wire_cst_free_text_dto {
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(
+            wire_cst_free_text_dto::new_with_null_ptr(),
+        )
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_box_autoadd_general_status_dto(
+    ) -> *mut wire_cst_general_status_dto {
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(
+            wire_cst_general_status_dto::new_with_null_ptr(),
+        )
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_box_autoadd_geo_point() -> *mut wire_cst_geo_point {
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(wire_cst_geo_point::new_with_null_ptr())
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_box_autoadd_i_16(value: i16) -> *mut i16 {
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(value)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_box_autoadd_i_32(value: i32) -> *mut i32 {
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(value)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_box_autoadd_i_64(value: i64) -> *mut i64 {
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(value)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_box_autoadd_legend() -> *mut wire_cst_legend {
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(wire_cst_legend::new_with_null_ptr())
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_box_autoadd_level_2_volume_key(
+    ) -> *mut wire_cst_level_2_volume_key {
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(
+            wire_cst_level_2_volume_key::new_with_null_ptr(),
+        )
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_box_autoadd_live_error_kind(value: i32) -> *mut i32 {
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(value)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_box_autoadd_product_ref() -> *mut wire_cst_product_ref {
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(
+            wire_cst_product_ref::new_with_null_ptr(),
+        )
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_box_autoadd_replay_info() -> *mut wire_cst_replay_info {
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(
+            wire_cst_replay_info::new_with_null_ptr(),
+        )
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_box_autoadd_ring_slot_dto(
+    ) -> *mut wire_cst_ring_slot_dto {
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(
+            wire_cst_ring_slot_dto::new_with_null_ptr(),
+        )
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_box_autoadd_sim_clock_info(
+    ) -> *mut wire_cst_sim_clock_info {
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(
+            wire_cst_sim_clock_info::new_with_null_ptr(),
+        )
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_box_autoadd_u_16(value: u16) -> *mut u16 {
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(value)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_box_autoadd_u_32(value: u32) -> *mut u32 {
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(value)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_box_autoadd_u_8(value: u8) -> *mut u8 {
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(value)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_box_autoadd_warning_detail(
+    ) -> *mut wire_cst_warning_detail {
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(
+            wire_cst_warning_detail::new_with_null_ptr(),
+        )
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_list_String(len: i32) -> *mut wire_cst_list_String {
+        let wrap = wire_cst_list_String {
+            ptr: flutter_rust_bridge::for_generated::new_leak_vec_ptr(
+                <*mut wire_cst_list_prim_u_8_strict>::new_with_null_ptr(),
+                len,
+            ),
+            len,
+        };
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(wrap)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_list_annotation_block(
+        len: i32,
+    ) -> *mut wire_cst_list_annotation_block {
+        let wrap = wire_cst_list_annotation_block {
+            ptr: flutter_rust_bridge::for_generated::new_leak_vec_ptr(
+                <wire_cst_annotation_block>::new_with_null_ptr(),
+                len,
+            ),
+            len,
+        };
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(wrap)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_list_city_match(
+        len: i32,
+    ) -> *mut wire_cst_list_city_match {
+        let wrap = wire_cst_list_city_match {
+            ptr: flutter_rust_bridge::for_generated::new_leak_vec_ptr(
+                <wire_cst_city_match>::new_with_null_ptr(),
+                len,
+            ),
+            len,
+        };
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(wrap)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_list_family_info(
+        len: i32,
+    ) -> *mut wire_cst_list_family_info {
+        let wrap = wire_cst_list_family_info {
+            ptr: flutter_rust_bridge::for_generated::new_leak_vec_ptr(
+                <wire_cst_family_info>::new_with_null_ptr(),
+                len,
+            ),
+            len,
+        };
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(wrap)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_list_legend_category(
+        len: i32,
+    ) -> *mut wire_cst_list_legend_category {
+        let wrap = wire_cst_list_legend_category {
+            ptr: flutter_rust_bridge::for_generated::new_leak_vec_ptr(
+                <wire_cst_legend_category>::new_with_null_ptr(),
+                len,
+            ),
+            len,
+        };
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(wrap)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_list_legend_tick(
+        len: i32,
+    ) -> *mut wire_cst_list_legend_tick {
+        let wrap = wire_cst_list_legend_tick {
+            ptr: flutter_rust_bridge::for_generated::new_leak_vec_ptr(
+                <wire_cst_legend_tick>::new_with_null_ptr(),
+                len,
+            ),
+            len,
+        };
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(wrap)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_list_live_frame_info(
+        len: i32,
+    ) -> *mut wire_cst_list_live_frame_info {
+        let wrap = wire_cst_list_live_frame_info {
+            ptr: flutter_rust_bridge::for_generated::new_leak_vec_ptr(
+                <wire_cst_live_frame_info>::new_with_null_ptr(),
+                len,
+            ),
+            len,
+        };
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(wrap)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_list_outage_dto(
+        len: i32,
+    ) -> *mut wire_cst_list_outage_dto {
+        let wrap = wire_cst_list_outage_dto {
+            ptr: flutter_rust_bridge::for_generated::new_leak_vec_ptr(
+                <wire_cst_outage_dto>::new_with_null_ptr(),
+                len,
+            ),
+            len,
+        };
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(wrap)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_list_perf_arg(len: i32) -> *mut wire_cst_list_perf_arg {
+        let wrap = wire_cst_list_perf_arg {
+            ptr: flutter_rust_bridge::for_generated::new_leak_vec_ptr(
+                <wire_cst_perf_arg>::new_with_null_ptr(),
+                len,
+            ),
+            len,
+        };
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(wrap)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_list_perf_event(
+        len: i32,
+    ) -> *mut wire_cst_list_perf_event {
+        let wrap = wire_cst_list_perf_event {
+            ptr: flutter_rust_bridge::for_generated::new_leak_vec_ptr(
+                <wire_cst_perf_event>::new_with_null_ptr(),
+                len,
+            ),
+            len,
+        };
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(wrap)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_list_perf_thread(
+        len: i32,
+    ) -> *mut wire_cst_list_perf_thread {
+        let wrap = wire_cst_list_perf_thread {
+            ptr: flutter_rust_bridge::for_generated::new_leak_vec_ptr(
+                <wire_cst_perf_thread>::new_with_null_ptr(),
+                len,
+            ),
+            len,
+        };
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(wrap)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_list_prim_f_32_strict(
+        len: i32,
+    ) -> *mut wire_cst_list_prim_f_32_strict {
+        let ans = wire_cst_list_prim_f_32_strict {
+            ptr: flutter_rust_bridge::for_generated::new_leak_vec_ptr(Default::default(), len),
+            len,
+        };
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(ans)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_list_prim_f_64_strict(
+        len: i32,
+    ) -> *mut wire_cst_list_prim_f_64_strict {
+        let ans = wire_cst_list_prim_f_64_strict {
+            ptr: flutter_rust_bridge::for_generated::new_leak_vec_ptr(Default::default(), len),
+            len,
+        };
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(ans)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_list_prim_i_64_strict(
+        len: i32,
+    ) -> *mut wire_cst_list_prim_i_64_strict {
+        let ans = wire_cst_list_prim_i_64_strict {
+            ptr: flutter_rust_bridge::for_generated::new_leak_vec_ptr(Default::default(), len),
+            len,
+        };
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(ans)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_list_prim_u_16_strict(
+        len: i32,
+    ) -> *mut wire_cst_list_prim_u_16_strict {
+        let ans = wire_cst_list_prim_u_16_strict {
+            ptr: flutter_rust_bridge::for_generated::new_leak_vec_ptr(Default::default(), len),
+            len,
+        };
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(ans)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_list_prim_u_32_strict(
+        len: i32,
+    ) -> *mut wire_cst_list_prim_u_32_strict {
+        let ans = wire_cst_list_prim_u_32_strict {
+            ptr: flutter_rust_bridge::for_generated::new_leak_vec_ptr(Default::default(), len),
+            len,
+        };
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(ans)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_list_prim_u_8_loose(
+        len: i32,
+    ) -> *mut wire_cst_list_prim_u_8_loose {
+        let ans = wire_cst_list_prim_u_8_loose {
+            ptr: flutter_rust_bridge::for_generated::new_leak_vec_ptr(Default::default(), len),
+            len,
+        };
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(ans)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_list_prim_u_8_strict(
+        len: i32,
+    ) -> *mut wire_cst_list_prim_u_8_strict {
+        let ans = wire_cst_list_prim_u_8_strict {
+            ptr: flutter_rust_bridge::for_generated::new_leak_vec_ptr(Default::default(), len),
+            len,
+        };
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(ans)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_list_product_choice_info(
+        len: i32,
+    ) -> *mut wire_cst_list_product_choice_info {
+        let wrap = wire_cst_list_product_choice_info {
+            ptr: flutter_rust_bridge::for_generated::new_leak_vec_ptr(
+                <wire_cst_product_choice_info>::new_with_null_ptr(),
+                len,
+            ),
+            len,
+        };
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(wrap)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_list_radar_site_info(
+        len: i32,
+    ) -> *mut wire_cst_list_radar_site_info {
+        let wrap = wire_cst_list_radar_site_info {
+            ptr: flutter_rust_bridge::for_generated::new_leak_vec_ptr(
+                <wire_cst_radar_site_info>::new_with_null_ptr(),
+                len,
+            ),
+            len,
+        };
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(wrap)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_list_ring_slot_dto(
+        len: i32,
+    ) -> *mut wire_cst_list_ring_slot_dto {
+        let wrap = wire_cst_list_ring_slot_dto {
+            ptr: flutter_rust_bridge::for_generated::new_leak_vec_ptr(
+                <wire_cst_ring_slot_dto>::new_with_null_ptr(),
+                len,
+            ),
+            len,
+        };
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(wrap)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_list_site_match_info(
+        len: i32,
+    ) -> *mut wire_cst_list_site_match_info {
+        let wrap = wire_cst_list_site_match_info {
+            ptr: flutter_rust_bridge::for_generated::new_leak_vec_ptr(
+                <wire_cst_site_match_info>::new_with_null_ptr(),
+                len,
+            ),
+            len,
+        };
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(wrap)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_list_storm_cell_dto(
+        len: i32,
+    ) -> *mut wire_cst_list_storm_cell_dto {
+        let wrap = wire_cst_list_storm_cell_dto {
+            ptr: flutter_rust_bridge::for_generated::new_leak_vec_ptr(
+                <wire_cst_storm_cell_dto>::new_with_null_ptr(),
+                len,
+            ),
+            len,
+        };
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(wrap)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_list_storm_meso_dto(
+        len: i32,
+    ) -> *mut wire_cst_list_storm_meso_dto {
+        let wrap = wire_cst_list_storm_meso_dto {
+            ptr: flutter_rust_bridge::for_generated::new_leak_vec_ptr(
+                <wire_cst_storm_meso_dto>::new_with_null_ptr(),
+                len,
+            ),
+            len,
+        };
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(wrap)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_list_storm_table_dto(
+        len: i32,
+    ) -> *mut wire_cst_list_storm_table_dto {
+        let wrap = wire_cst_list_storm_table_dto {
+            ptr: flutter_rust_bridge::for_generated::new_leak_vec_ptr(
+                <wire_cst_storm_table_dto>::new_with_null_ptr(),
+                len,
+            ),
+            len,
+        };
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(wrap)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_list_storm_tvs_dto(
+        len: i32,
+    ) -> *mut wire_cst_list_storm_tvs_dto {
+        let wrap = wire_cst_list_storm_tvs_dto {
+            ptr: flutter_rust_bridge::for_generated::new_leak_vec_ptr(
+                <wire_cst_storm_tvs_dto>::new_with_null_ptr(),
+                len,
+            ),
+            len,
+        };
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(wrap)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_list_tilt_info(
+        len: i32,
+    ) -> *mut wire_cst_list_tilt_info {
+        let wrap = wire_cst_list_tilt_info {
+            ptr: flutter_rust_bridge::for_generated::new_leak_vec_ptr(
+                <wire_cst_tilt_info>::new_with_null_ptr(),
+                len,
+            ),
+            len,
+        };
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(wrap)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_list_warning_shape(
+        len: i32,
+    ) -> *mut wire_cst_list_warning_shape {
+        let wrap = wire_cst_list_warning_shape {
+            ptr: flutter_rust_bridge::for_generated::new_leak_vec_ptr(
+                <wire_cst_warning_shape>::new_with_null_ptr(),
+                len,
+            ),
+            len,
+        };
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(wrap)
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_darxen_cst_new_list_web_frame_meta(
+        len: i32,
+    ) -> *mut wire_cst_list_web_frame_meta {
+        let wrap = wire_cst_list_web_frame_meta {
+            ptr: flutter_rust_bridge::for_generated::new_leak_vec_ptr(
+                <wire_cst_web_frame_meta>::new_with_null_ptr(),
+                len,
+            ),
+            len,
+        };
+        flutter_rust_bridge::for_generated::new_leak_box_ptr(wrap)
+    }
+
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_annotation_block {
+        corner: i32,
+        lines: *mut wire_cst_list_String,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_annotation_config {
+        time: i32,
+        velocity_units: i32,
+        show_site: bool,
+        show_times: bool,
+        show_product: bool,
+        show_legend: bool,
+        show_sails: bool,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_annotations {
+        blocks: *mut wire_cst_list_annotation_block,
+        legend: *mut wire_cst_legend,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_built_volume {
+        dto: wire_cst_volume_grid_dto,
+        grid: usize,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_city_match {
+        name: *mut wire_cst_list_prim_u_8_strict,
+        lat_deg: f64,
+        lon_deg: f64,
+        population: u32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_cross_section_dto {
+        length_km: f32,
+        width: u32,
+        step_km: f32,
+        height: u32,
+        level_km: f32,
+        rgba: *mut wire_cst_list_prim_u_8_strict,
+        max_dbz: *mut f32,
+        echo_levels: u32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_family_info {
+        family: i32,
+        display_name: *mut wire_cst_list_prim_u_8_strict,
+        short: *mut wire_cst_list_prim_u_8_strict,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_frame_info {
+        site_icao: *mut wire_cst_list_prim_u_8_strict,
+        product_code: i16,
+        vcp: i16,
+        operational_mode: i16,
+        elevation_deg: *mut f32,
+        volume_scan_epoch: i64,
+        generation_epoch: *mut i64,
+        volume_scan_number: u16,
+        elevation_number: u16,
+        radar_height_ft: i16,
+        max_dbz: *mut f32,
+        max_inbound_kt: *mut f32,
+        max_outbound_kt: *mut f32,
+        max_width_kt: *mut f32,
+        min_zdr_db: *mut f32,
+        max_zdr_db: *mut f32,
+        max_echo_top_kft: *mut f32,
+        max_vil_kg_per_m2: *mut f32,
+        max_precip_in: *mut f32,
+        max_rate_in_per_h: *mut f32,
+        period_hours: *mut u16,
+        period_start_epoch: *mut i64,
+        period_end_epoch: *mut i64,
+        layer_bottom_kft: *mut u16,
+        layer_top_kft: *mut u16,
+        scale_kind: i32,
+        scale_a: f32,
+        scale_b: f32,
+        scale_c: f32,
+        scale_d: f32,
+        scale_flag: bool,
+        scale_first_level: u8,
+        scale_last_level: u8,
+        scale_codes: *mut wire_cst_list_prim_u_16_strict,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_free_text_dto {
+        site: *mut wire_cst_list_prim_u_8_strict,
+        text: *mut wire_cst_list_prim_u_8_strict,
+        one_line: *mut wire_cst_list_prim_u_8_strict,
+        issued_epoch: i64,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_general_status_dto {
+        state: *mut wire_cst_list_prim_u_8_strict,
+        operability: *mut wire_cst_list_prim_u_8_strict,
+        mode: *mut wire_cst_list_prim_u_8_strict,
+        vcp: u16,
+        availability: *mut wire_cst_list_prim_u_8_strict,
+        summary: *mut wire_cst_list_prim_u_8_strict,
+        issued_epoch: i64,
+        headline: *mut wire_cst_list_prim_u_8_strict,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_geo_point {
+        lat_deg: f64,
+        lon_deg: f64,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_legend {
+        units: *mut wire_cst_list_prim_u_8_strict,
+        first_level: u8,
+        last_level: u8,
+        ticks: *mut wire_cst_list_legend_tick,
+        categories: *mut wire_cst_list_legend_category,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_legend_category {
+        level: u8,
+        short: *mut wire_cst_list_prim_u_8_strict,
+        long: *mut wire_cst_list_prim_u_8_strict,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_legend_tick {
+        level: u8,
+        label: *mut wire_cst_list_prim_u_8_strict,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_level_2_volume_key {
+        key: *mut wire_cst_list_prim_u_8_strict,
+        url: *mut wire_cst_list_prim_u_8_strict,
+        scan_epoch: i64,
+        size_bytes: u64,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_line_grid {
+        cells: *mut wire_cst_list_prim_u_32_strict,
+        starts: *mut wire_cst_list_prim_u_32_strict,
+        coords: *mut wire_cst_list_prim_f_32_strict,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_list_String {
+        ptr: *mut *mut wire_cst_list_prim_u_8_strict,
+        len: i32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_list_annotation_block {
+        ptr: *mut wire_cst_annotation_block,
+        len: i32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_list_city_match {
+        ptr: *mut wire_cst_city_match,
+        len: i32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_list_family_info {
+        ptr: *mut wire_cst_family_info,
+        len: i32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_list_legend_category {
+        ptr: *mut wire_cst_legend_category,
+        len: i32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_list_legend_tick {
+        ptr: *mut wire_cst_legend_tick,
+        len: i32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_list_live_frame_info {
+        ptr: *mut wire_cst_live_frame_info,
+        len: i32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_list_outage_dto {
+        ptr: *mut wire_cst_outage_dto,
+        len: i32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_list_perf_arg {
+        ptr: *mut wire_cst_perf_arg,
+        len: i32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_list_perf_event {
+        ptr: *mut wire_cst_perf_event,
+        len: i32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_list_perf_thread {
+        ptr: *mut wire_cst_perf_thread,
+        len: i32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_list_prim_f_32_strict {
+        ptr: *mut f32,
+        len: i32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_list_prim_f_64_strict {
+        ptr: *mut f64,
+        len: i32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_list_prim_i_64_strict {
+        ptr: *mut i64,
+        len: i32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_list_prim_u_16_strict {
+        ptr: *mut u16,
+        len: i32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_list_prim_u_32_strict {
+        ptr: *mut u32,
+        len: i32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_list_prim_u_8_loose {
+        ptr: *mut u8,
+        len: i32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_list_prim_u_8_strict {
+        ptr: *mut u8,
+        len: i32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_list_product_choice_info {
+        ptr: *mut wire_cst_product_choice_info,
+        len: i32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_list_radar_site_info {
+        ptr: *mut wire_cst_radar_site_info,
+        len: i32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_list_ring_slot_dto {
+        ptr: *mut wire_cst_ring_slot_dto,
+        len: i32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_list_site_match_info {
+        ptr: *mut wire_cst_site_match_info,
+        len: i32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_list_storm_cell_dto {
+        ptr: *mut wire_cst_storm_cell_dto,
+        len: i32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_list_storm_meso_dto {
+        ptr: *mut wire_cst_storm_meso_dto,
+        len: i32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_list_storm_table_dto {
+        ptr: *mut wire_cst_storm_table_dto,
+        len: i32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_list_storm_tvs_dto {
+        ptr: *mut wire_cst_storm_tvs_dto,
+        len: i32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_list_tilt_info {
+        ptr: *mut wire_cst_tilt_info,
+        len: i32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_list_warning_shape {
+        ptr: *mut wire_cst_warning_shape,
+        len: i32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_list_web_frame_meta {
+        ptr: *mut wire_cst_web_frame_meta,
+        len: i32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_live_frame_info {
+        path: *mut wire_cst_list_prim_u_8_strict,
+        scan_time_epoch: i64,
+        seq: u16,
+        cut: i32,
+        sails_index: u8,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_live_source_spec {
+        site: *mut wire_cst_list_prim_u_8_strict,
+        product_label: *mut wire_cst_list_prim_u_8_strict,
+        remote_dir: *mut wire_cst_list_prim_u_8_strict,
+        cache_prefix: *mut wire_cst_list_prim_u_8_strict,
+        product_code: *mut i16,
+        hd: bool,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_live_update {
+        site: *mut wire_cst_list_prim_u_8_strict,
+        product: *mut wire_cst_list_prim_u_8_strict,
+        frames: *mut wire_cst_list_live_frame_info,
+        new_frames: u32,
+        listed_at_epoch: *mut i64,
+        next_check_epoch: i64,
+        offline: bool,
+        error: *mut wire_cst_list_prim_u_8_strict,
+        error_kind: *mut i32,
+        transport: *mut wire_cst_list_prim_u_8_strict,
+        transport_fallback: bool,
+        no_frames: bool,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_outage_dto {
+        site: *mut wire_cst_list_prim_u_8_strict,
+        mtime_epoch: i64,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_perf_arg {
+        key: *mut wire_cst_list_prim_u_8_strict,
+        value: *mut wire_cst_list_prim_u_8_strict,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_perf_event {
+        kind: *mut wire_cst_list_prim_u_8_strict,
+        cat: *mut wire_cst_list_prim_u_8_strict,
+        name: *mut wire_cst_list_prim_u_8_strict,
+        ts_us: i64,
+        dur_us: i64,
+        value: f64,
+        tid: u64,
+        args: *mut wire_cst_list_perf_arg,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_perf_thread {
+        tid: u64,
+        name: *mut wire_cst_list_prim_u_8_strict,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_product_choice_info {
+        family: i32,
+        tilts: *mut wire_cst_list_tilt_info,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_product_ref {
+        site: *mut wire_cst_list_prim_u_8_strict,
+        family: i32,
+        tilt_id: *mut wire_cst_list_prim_u_8_strict,
+        tdwr: bool,
+        hd: bool,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_radar_directory {
+        frames: *mut wire_cst_list_live_frame_info,
+        skipped: u32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_radar_frame {
+        site_id: *mut wire_cst_list_prim_u_8_strict,
+        site_lat: f64,
+        site_lon: f64,
+        info: wire_cst_frame_info,
+        grid: bool,
+        texture_width: u32,
+        texture_height: u32,
+        num_radials: u32,
+        num_bins: u32,
+        first_bin_km: f32,
+        bin_size_km: f32,
+        cols: u32,
+        rows: u32,
+        cell_km: f32,
+        max_range_km: f32,
+        radial_bytes: *mut wire_cst_list_prim_u_8_strict,
+        palette_rgba: *mut wire_cst_list_prim_u_8_strict,
+        smoothable: bool,
+        code_palette_rgba: *mut wire_cst_list_prim_u_8_strict,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_radar_site_info {
+        icao: *mut wire_cst_list_prim_u_8_strict,
+        network: i32,
+        name: *mut wire_cst_list_prim_u_8_strict,
+        state: *mut wire_cst_list_prim_u_8_strict,
+        lat_deg: f64,
+        lon_deg: f64,
+        elevation_ft: f64,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_record_f_64_f_64 {
+        field0: f64,
+        field1: f64,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_replay_info {
+        slug: *mut wire_cst_list_prim_u_8_strict,
+        title: *mut wire_cst_list_prim_u_8_strict,
+        sites: *mut wire_cst_list_String,
+        focus_epoch: i64,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_replay_mode {
+        event: *mut wire_cst_replay_info,
+        clock: *mut wire_cst_sim_clock_info,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_ring_slot_dto {
+        seq: u16,
+        mtime_epoch: i64,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_sim_clock_info {
+        anchor_ms: i64,
+        real_anchor_ms: i64,
+        speed: f64,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_site_match_info {
+        index: u32,
+        reason: i32,
+        detail: *mut wire_cst_list_prim_u_8_strict,
+        distance_km: *mut f64,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_site_status_dto {
+        site: *mut wire_cst_list_prim_u_8_strict,
+        ftm: *mut wire_cst_free_text_dto,
+        gsm: *mut wire_cst_general_status_dto,
+        headline: *mut wire_cst_list_prim_u_8_strict,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_status_dirs {
+        ftm_dir: *mut wire_cst_list_prim_u_8_strict,
+        gsm_dir: *mut wire_cst_list_prim_u_8_strict,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_storm_cell_dto {
+        id: *mut wire_cst_list_prim_u_8_strict,
+        x_km: f32,
+        y_km: f32,
+        azimuth_deg: f32,
+        range_nmi: f32,
+        past: *mut wire_cst_list_prim_f_32_strict,
+        forecast: *mut wire_cst_list_prim_f_32_strict,
+        movement_from_deg: *mut f32,
+        movement_kts: *mut f32,
+        poh: *mut u8,
+        posh: *mut u8,
+        max_hail_in: *mut u8,
+        hail_level: *mut wire_cst_list_prim_u_8_strict,
+        severity: *mut wire_cst_list_prim_u_8_strict,
+        mesos: *mut wire_cst_list_storm_meso_dto,
+        tvs: *mut wire_cst_list_storm_tvs_dto,
+        tables: *mut wire_cst_list_storm_table_dto,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_storm_meso_dto {
+        x_km: f32,
+        y_km: f32,
+        radius_km: f32,
+        rank: *mut u8,
+        strong: bool,
+        circ_id: *mut u16,
+        storm_id: *mut wire_cst_list_prim_u_8_strict,
+        past: *mut wire_cst_list_prim_f_32_strict,
+        forecast: *mut wire_cst_list_prim_f_32_strict,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_storm_scene_dto {
+        volume_epoch: *mut i64,
+        cells: *mut wire_cst_list_storm_cell_dto,
+        mesos: *mut wire_cst_list_storm_meso_dto,
+        tvs: *mut wire_cst_list_storm_tvs_dto,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_storm_table_dto {
+        title: *mut wire_cst_list_prim_u_8_strict,
+        header: *mut wire_cst_list_String,
+        rows: *mut wire_cst_list_String,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_storm_tvs_dto {
+        x_km: f32,
+        y_km: f32,
+        elevated: bool,
+        storm_id: *mut wire_cst_list_prim_u_8_strict,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_tilt_info {
+        id: *mut wire_cst_list_prim_u_8_strict,
+        nominal_deg: *mut f32,
+        label: *mut wire_cst_list_prim_u_8_strict,
+        hd_available: bool,
+        update: i32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_update_status {
+        state: i32,
+        current: *mut wire_cst_list_prim_u_8_strict,
+        version: *mut wire_cst_list_prim_u_8_strict,
+        percent: u8,
+        notes: *mut wire_cst_list_prim_u_8_strict,
+        url: *mut wire_cst_list_prim_u_8_strict,
+        message: *mut wire_cst_list_prim_u_8_strict,
+        checked_at_epoch: *mut i64,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_volume_grid_dto {
+        site: *mut wire_cst_list_prim_u_8_strict,
+        scan_epoch: i64,
+        vcp: *mut u16,
+        side: u32,
+        levels: u32,
+        cell_km: f32,
+        level_km: f32,
+        atlas_cols: u32,
+        atlas_rows: u32,
+        atlas_width: u32,
+        atlas_height: u32,
+        atlas_rgba: *mut wire_cst_list_prim_u_8_strict,
+        palette_rgba: *mut wire_cst_list_prim_u_8_strict,
+        tilts_deg: *mut wire_cst_list_prim_f_32_strict,
+        echo_levels: u32,
+        max_dbz: *mut f32,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_warning_detail {
+        key: *mut wire_cst_list_prim_u_8_strict,
+        phenomenon: *mut wire_cst_list_prim_u_8_strict,
+        event: *mut wire_cst_list_prim_u_8_strict,
+        office: *mut wire_cst_list_prim_u_8_strict,
+        sender_name: *mut wire_cst_list_prim_u_8_strict,
+        headline: *mut wire_cst_list_prim_u_8_strict,
+        description: *mut wire_cst_list_prim_u_8_strict,
+        instruction: *mut wire_cst_list_prim_u_8_strict,
+        vtec: *mut wire_cst_list_prim_u_8_strict,
+        action: *mut wire_cst_list_prim_u_8_strict,
+        motion: *mut wire_cst_list_prim_u_8_strict,
+        tags: *mut wire_cst_list_String,
+        issued_epoch: i64,
+        sent_epoch: i64,
+        expires_epoch: i64,
+        source: *mut wire_cst_list_prim_u_8_strict,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_warning_shape {
+        key: *mut wire_cst_list_prim_u_8_strict,
+        phenomenon: *mut wire_cst_list_prim_u_8_strict,
+        event: *mut wire_cst_list_prim_u_8_strict,
+        short_name: *mut wire_cst_list_prim_u_8_strict,
+        severity: u8,
+        color: u32,
+        width_px: f32,
+        fill_alpha: f32,
+        ring_km: *mut wire_cst_list_prim_f_32_strict,
+        headline: *mut wire_cst_list_prim_u_8_strict,
+        expires_epoch: i64,
+        source: *mut wire_cst_list_prim_u_8_strict,
+    }
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    pub struct wire_cst_web_frame_meta {
+        path: *mut wire_cst_list_prim_u_8_strict,
+        scan_time_epoch: i64,
+        mtime_epoch: i64,
+        seq: u16,
+        size_bytes: u32,
+        vcp: i16,
+        volume_scan_number: u16,
+        elevation_number: u16,
+        elevation_deg: *mut f32,
     }
 }
 #[cfg(not(target_family = "wasm"))]
@@ -8419,74 +11426,2679 @@ mod web {
 
     flutter_rust_bridge::frb_generated_boilerplate_web!();
 
+    // Section: dart2rust
+
+    impl CstDecode<flutter_rust_bridge::for_generated::anyhow::Error> for String {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> flutter_rust_bridge::for_generated::anyhow::Error {
+            unimplemented!()
+        }
+    }
+    impl
+        CstDecode<
+            StreamSink<crate::api::live::LiveUpdate, flutter_rust_bridge::for_generated::DcoCodec>,
+        > for String
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(
+            self,
+        ) -> StreamSink<crate::api::live::LiveUpdate, flutter_rust_bridge::for_generated::DcoCodec>
+        {
+            StreamSink::deserialize(self)
+        }
+    }
+    impl
+        CstDecode<
+            StreamSink<
+                crate::api::update::UpdateStatus,
+                flutter_rust_bridge::for_generated::DcoCodec,
+            >,
+        > for String
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(
+            self,
+        ) -> StreamSink<
+            crate::api::update::UpdateStatus,
+            flutter_rust_bridge::for_generated::DcoCodec,
+        > {
+            StreamSink::deserialize(self)
+        }
+    }
+    impl CstDecode<String> for String {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> String {
+            self
+        }
+    }
+    impl CstDecode<crate::api::annotation::AnnotationBlock>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::annotation::AnnotationBlock {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                2,
+                "Expected 2 elements, got {}",
+                self_.length()
+            );
+            crate::api::annotation::AnnotationBlock {
+                corner: self_.get(0).cst_decode(),
+                lines: self_.get(1).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::annotation::AnnotationConfig>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::annotation::AnnotationConfig {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                7,
+                "Expected 7 elements, got {}",
+                self_.length()
+            );
+            crate::api::annotation::AnnotationConfig {
+                time: self_.get(0).cst_decode(),
+                velocity_units: self_.get(1).cst_decode(),
+                show_site: self_.get(2).cst_decode(),
+                show_times: self_.get(3).cst_decode(),
+                show_product: self_.get(4).cst_decode(),
+                show_legend: self_.get(5).cst_decode(),
+                show_sails: self_.get(6).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::annotation::Annotations>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::annotation::Annotations {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                2,
+                "Expected 2 elements, got {}",
+                self_.length()
+            );
+            crate::api::annotation::Annotations {
+                blocks: self_.get(0).cst_decode(),
+                legend: self_.get(1).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::volume::BuiltVolume>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::volume::BuiltVolume {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                2,
+                "Expected 2 elements, got {}",
+                self_.length()
+            );
+            crate::api::volume::BuiltVolume {
+                dto: self_.get(0).cst_decode(),
+                grid: self_.get(1).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::overlay::CityMatch>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::overlay::CityMatch {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                4,
+                "Expected 4 elements, got {}",
+                self_.length()
+            );
+            crate::api::overlay::CityMatch {
+                name: self_.get(0).cst_decode(),
+                lat_deg: self_.get(1).cst_decode(),
+                lon_deg: self_.get(2).cst_decode(),
+                population: self_.get(3).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::volume::CrossSectionDto>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::volume::CrossSectionDto {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                8,
+                "Expected 8 elements, got {}",
+                self_.length()
+            );
+            crate::api::volume::CrossSectionDto {
+                length_km: self_.get(0).cst_decode(),
+                width: self_.get(1).cst_decode(),
+                step_km: self_.get(2).cst_decode(),
+                height: self_.get(3).cst_decode(),
+                level_km: self_.get(4).cst_decode(),
+                rgba: self_.get(5).cst_decode(),
+                max_dbz: self_.get(6).cst_decode(),
+                echo_levels: self_.get(7).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::products::FamilyInfo>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::products::FamilyInfo {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                3,
+                "Expected 3 elements, got {}",
+                self_.length()
+            );
+            crate::api::products::FamilyInfo {
+                family: self_.get(0).cst_decode(),
+                display_name: self_.get(1).cst_decode(),
+                short: self_.get(2).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::annotation::FrameInfo>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::annotation::FrameInfo {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                34,
+                "Expected 34 elements, got {}",
+                self_.length()
+            );
+            crate::api::annotation::FrameInfo {
+                site_icao: self_.get(0).cst_decode(),
+                product_code: self_.get(1).cst_decode(),
+                vcp: self_.get(2).cst_decode(),
+                operational_mode: self_.get(3).cst_decode(),
+                elevation_deg: self_.get(4).cst_decode(),
+                volume_scan_epoch: self_.get(5).cst_decode(),
+                generation_epoch: self_.get(6).cst_decode(),
+                volume_scan_number: self_.get(7).cst_decode(),
+                elevation_number: self_.get(8).cst_decode(),
+                radar_height_ft: self_.get(9).cst_decode(),
+                max_dbz: self_.get(10).cst_decode(),
+                max_inbound_kt: self_.get(11).cst_decode(),
+                max_outbound_kt: self_.get(12).cst_decode(),
+                max_width_kt: self_.get(13).cst_decode(),
+                min_zdr_db: self_.get(14).cst_decode(),
+                max_zdr_db: self_.get(15).cst_decode(),
+                max_echo_top_kft: self_.get(16).cst_decode(),
+                max_vil_kg_per_m2: self_.get(17).cst_decode(),
+                max_precip_in: self_.get(18).cst_decode(),
+                max_rate_in_per_h: self_.get(19).cst_decode(),
+                period_hours: self_.get(20).cst_decode(),
+                period_start_epoch: self_.get(21).cst_decode(),
+                period_end_epoch: self_.get(22).cst_decode(),
+                layer_bottom_kft: self_.get(23).cst_decode(),
+                layer_top_kft: self_.get(24).cst_decode(),
+                scale_kind: self_.get(25).cst_decode(),
+                scale_a: self_.get(26).cst_decode(),
+                scale_b: self_.get(27).cst_decode(),
+                scale_c: self_.get(28).cst_decode(),
+                scale_d: self_.get(29).cst_decode(),
+                scale_flag: self_.get(30).cst_decode(),
+                scale_first_level: self_.get(31).cst_decode(),
+                scale_last_level: self_.get(32).cst_decode(),
+                scale_codes: self_.get(33).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::status::FreeTextDto>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::status::FreeTextDto {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                4,
+                "Expected 4 elements, got {}",
+                self_.length()
+            );
+            crate::api::status::FreeTextDto {
+                site: self_.get(0).cst_decode(),
+                text: self_.get(1).cst_decode(),
+                one_line: self_.get(2).cst_decode(),
+                issued_epoch: self_.get(3).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::status::GeneralStatusDto>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::status::GeneralStatusDto {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                8,
+                "Expected 8 elements, got {}",
+                self_.length()
+            );
+            crate::api::status::GeneralStatusDto {
+                state: self_.get(0).cst_decode(),
+                operability: self_.get(1).cst_decode(),
+                mode: self_.get(2).cst_decode(),
+                vcp: self_.get(3).cst_decode(),
+                availability: self_.get(4).cst_decode(),
+                summary: self_.get(5).cst_decode(),
+                issued_epoch: self_.get(6).cst_decode(),
+                headline: self_.get(7).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::sites::GeoPoint>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::sites::GeoPoint {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                2,
+                "Expected 2 elements, got {}",
+                self_.length()
+            );
+            crate::api::sites::GeoPoint {
+                lat_deg: self_.get(0).cst_decode(),
+                lon_deg: self_.get(1).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::annotation::Legend>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::annotation::Legend {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                5,
+                "Expected 5 elements, got {}",
+                self_.length()
+            );
+            crate::api::annotation::Legend {
+                units: self_.get(0).cst_decode(),
+                first_level: self_.get(1).cst_decode(),
+                last_level: self_.get(2).cst_decode(),
+                ticks: self_.get(3).cst_decode(),
+                categories: self_.get(4).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::annotation::LegendCategory>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::annotation::LegendCategory {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                3,
+                "Expected 3 elements, got {}",
+                self_.length()
+            );
+            crate::api::annotation::LegendCategory {
+                level: self_.get(0).cst_decode(),
+                short: self_.get(1).cst_decode(),
+                long: self_.get(2).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::annotation::LegendTick>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::annotation::LegendTick {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                2,
+                "Expected 2 elements, got {}",
+                self_.length()
+            );
+            crate::api::annotation::LegendTick {
+                level: self_.get(0).cst_decode(),
+                label: self_.get(1).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::volume::Level2VolumeKey>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::volume::Level2VolumeKey {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                4,
+                "Expected 4 elements, got {}",
+                self_.length()
+            );
+            crate::api::volume::Level2VolumeKey {
+                key: self_.get(0).cst_decode(),
+                url: self_.get(1).cst_decode(),
+                scan_epoch: self_.get(2).cst_decode(),
+                size_bytes: self_.get(3).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::overlay::LineGrid>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::overlay::LineGrid {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                3,
+                "Expected 3 elements, got {}",
+                self_.length()
+            );
+            crate::api::overlay::LineGrid {
+                cells: self_.get(0).cst_decode(),
+                starts: self_.get(1).cst_decode(),
+                coords: self_.get(2).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<Vec<String>> for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<String> {
+            self.dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap()
+                .iter()
+                .map(CstDecode::cst_decode)
+                .collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::annotation::AnnotationBlock>>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::annotation::AnnotationBlock> {
+            self.dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap()
+                .iter()
+                .map(CstDecode::cst_decode)
+                .collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::overlay::CityMatch>>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::overlay::CityMatch> {
+            self.dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap()
+                .iter()
+                .map(CstDecode::cst_decode)
+                .collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::products::FamilyInfo>>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::products::FamilyInfo> {
+            self.dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap()
+                .iter()
+                .map(CstDecode::cst_decode)
+                .collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::annotation::LegendCategory>>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::annotation::LegendCategory> {
+            self.dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap()
+                .iter()
+                .map(CstDecode::cst_decode)
+                .collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::annotation::LegendTick>>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::annotation::LegendTick> {
+            self.dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap()
+                .iter()
+                .map(CstDecode::cst_decode)
+                .collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::live::LiveFrameInfo>>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::live::LiveFrameInfo> {
+            self.dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap()
+                .iter()
+                .map(CstDecode::cst_decode)
+                .collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::status::OutageDto>>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::status::OutageDto> {
+            self.dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap()
+                .iter()
+                .map(CstDecode::cst_decode)
+                .collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::perf::PerfArg>>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::perf::PerfArg> {
+            self.dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap()
+                .iter()
+                .map(CstDecode::cst_decode)
+                .collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::perf::PerfEvent>>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::perf::PerfEvent> {
+            self.dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap()
+                .iter()
+                .map(CstDecode::cst_decode)
+                .collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::perf::PerfThread>>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::perf::PerfThread> {
+            self.dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap()
+                .iter()
+                .map(CstDecode::cst_decode)
+                .collect()
+        }
+    }
+    impl CstDecode<Vec<f32>> for Box<[f32]> {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<f32> {
+            self.into_vec()
+        }
+    }
+    impl CstDecode<Vec<f64>> for Box<[f64]> {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<f64> {
+            self.into_vec()
+        }
+    }
+    impl CstDecode<Vec<i64>> for Box<[i64]> {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<i64> {
+            self.into_vec()
+        }
+    }
+    impl CstDecode<Vec<u16>> for Box<[u16]> {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<u16> {
+            self.into_vec()
+        }
+    }
+    impl CstDecode<Vec<u32>> for Box<[u32]> {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<u32> {
+            self.into_vec()
+        }
+    }
+    impl CstDecode<Vec<u8>> for Box<[u8]> {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<u8> {
+            self.into_vec()
+        }
+    }
+    impl CstDecode<Vec<crate::api::products::ProductChoiceInfo>>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::products::ProductChoiceInfo> {
+            self.dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap()
+                .iter()
+                .map(CstDecode::cst_decode)
+                .collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::sites::RadarSiteInfo>>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::sites::RadarSiteInfo> {
+            self.dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap()
+                .iter()
+                .map(CstDecode::cst_decode)
+                .collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::web_live::RingSlotDto>>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::web_live::RingSlotDto> {
+            self.dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap()
+                .iter()
+                .map(CstDecode::cst_decode)
+                .collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::sites::SiteMatchInfo>>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::sites::SiteMatchInfo> {
+            self.dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap()
+                .iter()
+                .map(CstDecode::cst_decode)
+                .collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::storms::StormCellDto>>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::storms::StormCellDto> {
+            self.dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap()
+                .iter()
+                .map(CstDecode::cst_decode)
+                .collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::storms::StormMesoDto>>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::storms::StormMesoDto> {
+            self.dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap()
+                .iter()
+                .map(CstDecode::cst_decode)
+                .collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::storms::StormTableDto>>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::storms::StormTableDto> {
+            self.dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap()
+                .iter()
+                .map(CstDecode::cst_decode)
+                .collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::storms::StormTvsDto>>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::storms::StormTvsDto> {
+            self.dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap()
+                .iter()
+                .map(CstDecode::cst_decode)
+                .collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::products::TiltInfo>>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::products::TiltInfo> {
+            self.dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap()
+                .iter()
+                .map(CstDecode::cst_decode)
+                .collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::warnings::WarningShape>>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::warnings::WarningShape> {
+            self.dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap()
+                .iter()
+                .map(CstDecode::cst_decode)
+                .collect()
+        }
+    }
+    impl CstDecode<Vec<crate::api::web_live::WebFrameMeta>>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<crate::api::web_live::WebFrameMeta> {
+            self.dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap()
+                .iter()
+                .map(CstDecode::cst_decode)
+                .collect()
+        }
+    }
+    impl CstDecode<crate::api::live::LiveFrameInfo>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::live::LiveFrameInfo {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                5,
+                "Expected 5 elements, got {}",
+                self_.length()
+            );
+            crate::api::live::LiveFrameInfo {
+                path: self_.get(0).cst_decode(),
+                scan_time_epoch: self_.get(1).cst_decode(),
+                seq: self_.get(2).cst_decode(),
+                cut: self_.get(3).cst_decode(),
+                sails_index: self_.get(4).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::web_live::LiveSourceSpec>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::web_live::LiveSourceSpec {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                6,
+                "Expected 6 elements, got {}",
+                self_.length()
+            );
+            crate::api::web_live::LiveSourceSpec {
+                site: self_.get(0).cst_decode(),
+                product_label: self_.get(1).cst_decode(),
+                remote_dir: self_.get(2).cst_decode(),
+                cache_prefix: self_.get(3).cst_decode(),
+                product_code: self_.get(4).cst_decode(),
+                hd: self_.get(5).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::live::LiveUpdate>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::live::LiveUpdate {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                12,
+                "Expected 12 elements, got {}",
+                self_.length()
+            );
+            crate::api::live::LiveUpdate {
+                site: self_.get(0).cst_decode(),
+                product: self_.get(1).cst_decode(),
+                frames: self_.get(2).cst_decode(),
+                new_frames: self_.get(3).cst_decode(),
+                listed_at_epoch: self_.get(4).cst_decode(),
+                next_check_epoch: self_.get(5).cst_decode(),
+                offline: self_.get(6).cst_decode(),
+                error: self_.get(7).cst_decode(),
+                error_kind: self_.get(8).cst_decode(),
+                transport: self_.get(9).cst_decode(),
+                transport_fallback: self_.get(10).cst_decode(),
+                no_frames: self_.get(11).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<Option<String>> for Option<String> {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Option<String> {
+            self.map(CstDecode::cst_decode)
+        }
+    }
+    impl CstDecode<Option<Vec<u8>>> for Option<Box<[u8]>> {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Option<Vec<u8>> {
+            self.map(CstDecode::cst_decode)
+        }
+    }
+    impl CstDecode<crate::api::status::OutageDto>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::status::OutageDto {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                2,
+                "Expected 2 elements, got {}",
+                self_.length()
+            );
+            crate::api::status::OutageDto {
+                site: self_.get(0).cst_decode(),
+                mtime_epoch: self_.get(1).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::perf::PerfArg>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::perf::PerfArg {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                2,
+                "Expected 2 elements, got {}",
+                self_.length()
+            );
+            crate::api::perf::PerfArg {
+                key: self_.get(0).cst_decode(),
+                value: self_.get(1).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::perf::PerfEvent>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::perf::PerfEvent {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                8,
+                "Expected 8 elements, got {}",
+                self_.length()
+            );
+            crate::api::perf::PerfEvent {
+                kind: self_.get(0).cst_decode(),
+                cat: self_.get(1).cst_decode(),
+                name: self_.get(2).cst_decode(),
+                ts_us: self_.get(3).cst_decode(),
+                dur_us: self_.get(4).cst_decode(),
+                value: self_.get(5).cst_decode(),
+                tid: self_.get(6).cst_decode(),
+                args: self_.get(7).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::perf::PerfThread>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::perf::PerfThread {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                2,
+                "Expected 2 elements, got {}",
+                self_.length()
+            );
+            crate::api::perf::PerfThread {
+                tid: self_.get(0).cst_decode(),
+                name: self_.get(1).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::products::ProductChoiceInfo>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::products::ProductChoiceInfo {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                2,
+                "Expected 2 elements, got {}",
+                self_.length()
+            );
+            crate::api::products::ProductChoiceInfo {
+                family: self_.get(0).cst_decode(),
+                tilts: self_.get(1).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::products::ProductRef>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::products::ProductRef {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                5,
+                "Expected 5 elements, got {}",
+                self_.length()
+            );
+            crate::api::products::ProductRef {
+                site: self_.get(0).cst_decode(),
+                family: self_.get(1).cst_decode(),
+                tilt_id: self_.get(2).cst_decode(),
+                tdwr: self_.get(3).cst_decode(),
+                hd: self_.get(4).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::animation::RadarDirectory>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::animation::RadarDirectory {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                2,
+                "Expected 2 elements, got {}",
+                self_.length()
+            );
+            crate::api::animation::RadarDirectory {
+                frames: self_.get(0).cst_decode(),
+                skipped: self_.get(1).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::radar::RadarFrame>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::radar::RadarFrame {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                19,
+                "Expected 19 elements, got {}",
+                self_.length()
+            );
+            crate::api::radar::RadarFrame {
+                site_id: self_.get(0).cst_decode(),
+                site_lat: self_.get(1).cst_decode(),
+                site_lon: self_.get(2).cst_decode(),
+                info: self_.get(3).cst_decode(),
+                grid: self_.get(4).cst_decode(),
+                texture_width: self_.get(5).cst_decode(),
+                texture_height: self_.get(6).cst_decode(),
+                num_radials: self_.get(7).cst_decode(),
+                num_bins: self_.get(8).cst_decode(),
+                first_bin_km: self_.get(9).cst_decode(),
+                bin_size_km: self_.get(10).cst_decode(),
+                cols: self_.get(11).cst_decode(),
+                rows: self_.get(12).cst_decode(),
+                cell_km: self_.get(13).cst_decode(),
+                max_range_km: self_.get(14).cst_decode(),
+                radial_bytes: self_.get(15).cst_decode(),
+                palette_rgba: self_.get(16).cst_decode(),
+                smoothable: self_.get(17).cst_decode(),
+                code_palette_rgba: self_.get(18).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::sites::RadarSiteInfo>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::sites::RadarSiteInfo {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                7,
+                "Expected 7 elements, got {}",
+                self_.length()
+            );
+            crate::api::sites::RadarSiteInfo {
+                icao: self_.get(0).cst_decode(),
+                network: self_.get(1).cst_decode(),
+                name: self_.get(2).cst_decode(),
+                state: self_.get(3).cst_decode(),
+                lat_deg: self_.get(4).cst_decode(),
+                lon_deg: self_.get(5).cst_decode(),
+                elevation_ft: self_.get(6).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<(f64, f64)> for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> (f64, f64) {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                2,
+                "Expected 2 elements, got {}",
+                self_.length()
+            );
+            (self_.get(0).cst_decode(), self_.get(1).cst_decode())
+        }
+    }
+    impl CstDecode<crate::api::replay::ReplayInfo>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::replay::ReplayInfo {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                4,
+                "Expected 4 elements, got {}",
+                self_.length()
+            );
+            crate::api::replay::ReplayInfo {
+                slug: self_.get(0).cst_decode(),
+                title: self_.get(1).cst_decode(),
+                sites: self_.get(2).cst_decode(),
+                focus_epoch: self_.get(3).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::replay::ReplayMode>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::replay::ReplayMode {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                2,
+                "Expected 2 elements, got {}",
+                self_.length()
+            );
+            crate::api::replay::ReplayMode {
+                event: self_.get(0).cst_decode(),
+                clock: self_.get(1).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::web_live::RingSlotDto>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::web_live::RingSlotDto {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                2,
+                "Expected 2 elements, got {}",
+                self_.length()
+            );
+            crate::api::web_live::RingSlotDto {
+                seq: self_.get(0).cst_decode(),
+                mtime_epoch: self_.get(1).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::replay::SimClockInfo>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::replay::SimClockInfo {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                3,
+                "Expected 3 elements, got {}",
+                self_.length()
+            );
+            crate::api::replay::SimClockInfo {
+                anchor_ms: self_.get(0).cst_decode(),
+                real_anchor_ms: self_.get(1).cst_decode(),
+                speed: self_.get(2).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::sites::SiteMatchInfo>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::sites::SiteMatchInfo {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                4,
+                "Expected 4 elements, got {}",
+                self_.length()
+            );
+            crate::api::sites::SiteMatchInfo {
+                index: self_.get(0).cst_decode(),
+                reason: self_.get(1).cst_decode(),
+                detail: self_.get(2).cst_decode(),
+                distance_km: self_.get(3).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::status::SiteStatusDto>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::status::SiteStatusDto {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                4,
+                "Expected 4 elements, got {}",
+                self_.length()
+            );
+            crate::api::status::SiteStatusDto {
+                site: self_.get(0).cst_decode(),
+                ftm: self_.get(1).cst_decode(),
+                gsm: self_.get(2).cst_decode(),
+                headline: self_.get(3).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::status::StatusDirs>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::status::StatusDirs {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                2,
+                "Expected 2 elements, got {}",
+                self_.length()
+            );
+            crate::api::status::StatusDirs {
+                ftm_dir: self_.get(0).cst_decode(),
+                gsm_dir: self_.get(1).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::storms::StormCellDto>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::storms::StormCellDto {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                17,
+                "Expected 17 elements, got {}",
+                self_.length()
+            );
+            crate::api::storms::StormCellDto {
+                id: self_.get(0).cst_decode(),
+                x_km: self_.get(1).cst_decode(),
+                y_km: self_.get(2).cst_decode(),
+                azimuth_deg: self_.get(3).cst_decode(),
+                range_nmi: self_.get(4).cst_decode(),
+                past: self_.get(5).cst_decode(),
+                forecast: self_.get(6).cst_decode(),
+                movement_from_deg: self_.get(7).cst_decode(),
+                movement_kts: self_.get(8).cst_decode(),
+                poh: self_.get(9).cst_decode(),
+                posh: self_.get(10).cst_decode(),
+                max_hail_in: self_.get(11).cst_decode(),
+                hail_level: self_.get(12).cst_decode(),
+                severity: self_.get(13).cst_decode(),
+                mesos: self_.get(14).cst_decode(),
+                tvs: self_.get(15).cst_decode(),
+                tables: self_.get(16).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::storms::StormMesoDto>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::storms::StormMesoDto {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                9,
+                "Expected 9 elements, got {}",
+                self_.length()
+            );
+            crate::api::storms::StormMesoDto {
+                x_km: self_.get(0).cst_decode(),
+                y_km: self_.get(1).cst_decode(),
+                radius_km: self_.get(2).cst_decode(),
+                rank: self_.get(3).cst_decode(),
+                strong: self_.get(4).cst_decode(),
+                circ_id: self_.get(5).cst_decode(),
+                storm_id: self_.get(6).cst_decode(),
+                past: self_.get(7).cst_decode(),
+                forecast: self_.get(8).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::storms::StormSceneDto>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::storms::StormSceneDto {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                4,
+                "Expected 4 elements, got {}",
+                self_.length()
+            );
+            crate::api::storms::StormSceneDto {
+                volume_epoch: self_.get(0).cst_decode(),
+                cells: self_.get(1).cst_decode(),
+                mesos: self_.get(2).cst_decode(),
+                tvs: self_.get(3).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::storms::StormTableDto>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::storms::StormTableDto {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                3,
+                "Expected 3 elements, got {}",
+                self_.length()
+            );
+            crate::api::storms::StormTableDto {
+                title: self_.get(0).cst_decode(),
+                header: self_.get(1).cst_decode(),
+                rows: self_.get(2).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::storms::StormTvsDto>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::storms::StormTvsDto {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                4,
+                "Expected 4 elements, got {}",
+                self_.length()
+            );
+            crate::api::storms::StormTvsDto {
+                x_km: self_.get(0).cst_decode(),
+                y_km: self_.get(1).cst_decode(),
+                elevated: self_.get(2).cst_decode(),
+                storm_id: self_.get(3).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::products::TiltInfo>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::products::TiltInfo {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                5,
+                "Expected 5 elements, got {}",
+                self_.length()
+            );
+            crate::api::products::TiltInfo {
+                id: self_.get(0).cst_decode(),
+                nominal_deg: self_.get(1).cst_decode(),
+                label: self_.get(2).cst_decode(),
+                hd_available: self_.get(3).cst_decode(),
+                update: self_.get(4).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::update::UpdateStatus>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::update::UpdateStatus {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                8,
+                "Expected 8 elements, got {}",
+                self_.length()
+            );
+            crate::api::update::UpdateStatus {
+                state: self_.get(0).cst_decode(),
+                current: self_.get(1).cst_decode(),
+                version: self_.get(2).cst_decode(),
+                percent: self_.get(3).cst_decode(),
+                notes: self_.get(4).cst_decode(),
+                url: self_.get(5).cst_decode(),
+                message: self_.get(6).cst_decode(),
+                checked_at_epoch: self_.get(7).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::volume::VolumeGridDto>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::volume::VolumeGridDto {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                16,
+                "Expected 16 elements, got {}",
+                self_.length()
+            );
+            crate::api::volume::VolumeGridDto {
+                site: self_.get(0).cst_decode(),
+                scan_epoch: self_.get(1).cst_decode(),
+                vcp: self_.get(2).cst_decode(),
+                side: self_.get(3).cst_decode(),
+                levels: self_.get(4).cst_decode(),
+                cell_km: self_.get(5).cst_decode(),
+                level_km: self_.get(6).cst_decode(),
+                atlas_cols: self_.get(7).cst_decode(),
+                atlas_rows: self_.get(8).cst_decode(),
+                atlas_width: self_.get(9).cst_decode(),
+                atlas_height: self_.get(10).cst_decode(),
+                atlas_rgba: self_.get(11).cst_decode(),
+                palette_rgba: self_.get(12).cst_decode(),
+                tilts_deg: self_.get(13).cst_decode(),
+                echo_levels: self_.get(14).cst_decode(),
+                max_dbz: self_.get(15).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::warnings::WarningDetail>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::warnings::WarningDetail {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                16,
+                "Expected 16 elements, got {}",
+                self_.length()
+            );
+            crate::api::warnings::WarningDetail {
+                key: self_.get(0).cst_decode(),
+                phenomenon: self_.get(1).cst_decode(),
+                event: self_.get(2).cst_decode(),
+                office: self_.get(3).cst_decode(),
+                sender_name: self_.get(4).cst_decode(),
+                headline: self_.get(5).cst_decode(),
+                description: self_.get(6).cst_decode(),
+                instruction: self_.get(7).cst_decode(),
+                vtec: self_.get(8).cst_decode(),
+                action: self_.get(9).cst_decode(),
+                motion: self_.get(10).cst_decode(),
+                tags: self_.get(11).cst_decode(),
+                issued_epoch: self_.get(12).cst_decode(),
+                sent_epoch: self_.get(13).cst_decode(),
+                expires_epoch: self_.get(14).cst_decode(),
+                source: self_.get(15).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::warnings::WarningShape>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::warnings::WarningShape {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                12,
+                "Expected 12 elements, got {}",
+                self_.length()
+            );
+            crate::api::warnings::WarningShape {
+                key: self_.get(0).cst_decode(),
+                phenomenon: self_.get(1).cst_decode(),
+                event: self_.get(2).cst_decode(),
+                short_name: self_.get(3).cst_decode(),
+                severity: self_.get(4).cst_decode(),
+                color: self_.get(5).cst_decode(),
+                width_px: self_.get(6).cst_decode(),
+                fill_alpha: self_.get(7).cst_decode(),
+                ring_km: self_.get(8).cst_decode(),
+                headline: self_.get(9).cst_decode(),
+                expires_epoch: self_.get(10).cst_decode(),
+                source: self_.get(11).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<crate::api::web_live::WebFrameMeta>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::web_live::WebFrameMeta {
+            let self_ = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::Array>()
+                .unwrap();
+            assert_eq!(
+                self_.length(),
+                9,
+                "Expected 9 elements, got {}",
+                self_.length()
+            );
+            crate::api::web_live::WebFrameMeta {
+                path: self_.get(0).cst_decode(),
+                scan_time_epoch: self_.get(1).cst_decode(),
+                mtime_epoch: self_.get(2).cst_decode(),
+                seq: self_.get(3).cst_decode(),
+                size_bytes: self_.get(4).cst_decode(),
+                vcp: self_.get(5).cst_decode(),
+                volume_scan_number: self_.get(6).cst_decode(),
+                elevation_number: self_.get(7).cst_decode(),
+                elevation_deg: self_.get(8).cst_decode(),
+            }
+        }
+    }
+    impl CstDecode<flutter_rust_bridge::for_generated::anyhow::Error>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> flutter_rust_bridge::for_generated::anyhow::Error {
+            unimplemented!()
+        }
+    }
+    impl CstDecode<HdRing> for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> HdRing {
+            flutter_rust_bridge::for_generated::rust_auto_opaque_decode_owned(CstDecode::<
+                RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<HdRing>>,
+            >::cst_decode(
+                self
+            ))
+        }
+    }
+    impl CstDecode<LiveWatch> for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> LiveWatch {
+            flutter_rust_bridge::for_generated::rust_auto_opaque_decode_owned(CstDecode::<
+                RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LiveWatch>>,
+            >::cst_decode(
+                self
+            ))
+        }
+    }
+    impl CstDecode<ShapefileSource> for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> ShapefileSource {
+            flutter_rust_bridge::for_generated::rust_auto_opaque_decode_owned(CstDecode::<
+                RustOpaqueNom<
+                    flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShapefileSource>,
+                >,
+            >::cst_decode(
+                self
+            ))
+        }
+    }
+    impl CstDecode<VolumeGridHandle> for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> VolumeGridHandle {
+            flutter_rust_bridge::for_generated::rust_auto_opaque_decode_owned(CstDecode::<
+                RustOpaqueNom<
+                    flutter_rust_bridge::for_generated::RustAutoOpaqueInner<VolumeGridHandle>,
+                >,
+            >::cst_decode(
+                self
+            ))
+        }
+    }
+    impl CstDecode<WarningSet> for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> WarningSet {
+            flutter_rust_bridge::for_generated::rust_auto_opaque_decode_owned(CstDecode::<
+                RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<WarningSet>>,
+            >::cst_decode(
+                self
+            ))
+        }
+    }
+    impl CstDecode<RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<HdRing>>>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(
+            self,
+        ) -> RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<HdRing>>
+        {
+            #[cfg(target_pointer_width = "64")]
+            {
+                compile_error!("64-bit pointers are not supported.");
+            }
+            unsafe { decode_rust_opaque_nom((self.as_f64().unwrap() as usize) as _) }
+        }
+    }
+    impl
+        CstDecode<RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LiveWatch>>>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(
+            self,
+        ) -> RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LiveWatch>>
+        {
+            #[cfg(target_pointer_width = "64")]
+            {
+                compile_error!("64-bit pointers are not supported.");
+            }
+            unsafe { decode_rust_opaque_nom((self.as_f64().unwrap() as usize) as _) }
+        }
+    }
+    impl
+        CstDecode<
+            RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShapefileSource>>,
+        > for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(
+            self,
+        ) -> RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShapefileSource>>
+        {
+            #[cfg(target_pointer_width = "64")]
+            {
+                compile_error!("64-bit pointers are not supported.");
+            }
+            unsafe { decode_rust_opaque_nom((self.as_f64().unwrap() as usize) as _) }
+        }
+    }
+    impl
+        CstDecode<
+            RustOpaqueNom<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<VolumeGridHandle>,
+            >,
+        > for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(
+            self,
+        ) -> RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<VolumeGridHandle>>
+        {
+            #[cfg(target_pointer_width = "64")]
+            {
+                compile_error!("64-bit pointers are not supported.");
+            }
+            unsafe { decode_rust_opaque_nom((self.as_f64().unwrap() as usize) as _) }
+        }
+    }
+    impl
+        CstDecode<
+            RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<WarningSet>>,
+        > for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(
+            self,
+        ) -> RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<WarningSet>>
+        {
+            #[cfg(target_pointer_width = "64")]
+            {
+                compile_error!("64-bit pointers are not supported.");
+            }
+            unsafe { decode_rust_opaque_nom((self.as_f64().unwrap() as usize) as _) }
+        }
+    }
+    impl
+        CstDecode<
+            StreamSink<crate::api::live::LiveUpdate, flutter_rust_bridge::for_generated::DcoCodec>,
+        > for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(
+            self,
+        ) -> StreamSink<crate::api::live::LiveUpdate, flutter_rust_bridge::for_generated::DcoCodec>
+        {
+            StreamSink::deserialize(self.as_string().expect("should be a string"))
+        }
+    }
+    impl
+        CstDecode<
+            StreamSink<
+                crate::api::update::UpdateStatus,
+                flutter_rust_bridge::for_generated::DcoCodec,
+            >,
+        > for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(
+            self,
+        ) -> StreamSink<
+            crate::api::update::UpdateStatus,
+            flutter_rust_bridge::for_generated::DcoCodec,
+        > {
+            StreamSink::deserialize(self.as_string().expect("should be a string"))
+        }
+    }
+    impl CstDecode<String> for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> String {
+            self.as_string().expect("non-UTF-8 string, or not a string")
+        }
+    }
+    impl CstDecode<bool> for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> bool {
+            self.is_truthy()
+        }
+    }
+    impl CstDecode<crate::api::annotation::Corner>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::annotation::Corner {
+            (self.unchecked_into_f64() as i32).cst_decode()
+        }
+    }
+    impl CstDecode<f32> for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> f32 {
+            self.unchecked_into_f64() as _
+        }
+    }
+    impl CstDecode<f64> for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> f64 {
+            self.unchecked_into_f64() as _
+        }
+    }
+    impl CstDecode<crate::api::products::Family>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::products::Family {
+            (self.unchecked_into_f64() as i32).cst_decode()
+        }
+    }
+    impl CstDecode<crate::api::annotation::FrameCut>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::annotation::FrameCut {
+            (self.unchecked_into_f64() as i32).cst_decode()
+        }
+    }
+    impl CstDecode<i16> for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> i16 {
+            self.unchecked_into_f64() as _
+        }
+    }
+    impl CstDecode<i32> for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> i32 {
+            self.unchecked_into_f64() as _
+        }
+    }
+    impl CstDecode<i64> for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> i64 {
+            ::std::convert::TryInto::<i64>::try_into(self).unwrap() as _
+        }
+    }
+    impl CstDecode<Vec<f32>> for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<f32> {
+            self.unchecked_into::<flutter_rust_bridge::for_generated::js_sys::Float32Array>()
+                .to_vec()
+                .into()
+        }
+    }
+    impl CstDecode<Vec<f64>> for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<f64> {
+            self.unchecked_into::<flutter_rust_bridge::for_generated::js_sys::Float64Array>()
+                .to_vec()
+                .into()
+        }
+    }
+    impl CstDecode<Vec<i64>> for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<i64> {
+            let buf = self
+                .dyn_into::<flutter_rust_bridge::for_generated::js_sys::BigInt64Array>()
+                .unwrap();
+            let buf = flutter_rust_bridge::for_generated::js_sys::Uint8Array::new(&buf.buffer());
+            flutter_rust_bridge::for_generated::slice_from_byte_buffer(buf.to_vec()).into()
+        }
+    }
+    impl CstDecode<Vec<u16>> for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<u16> {
+            self.unchecked_into::<flutter_rust_bridge::for_generated::js_sys::Uint16Array>()
+                .to_vec()
+                .into()
+        }
+    }
+    impl CstDecode<Vec<u32>> for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<u32> {
+            self.unchecked_into::<flutter_rust_bridge::for_generated::js_sys::Uint32Array>()
+                .to_vec()
+                .into()
+        }
+    }
+    impl CstDecode<Vec<u8>> for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> Vec<u8> {
+            self.unchecked_into::<flutter_rust_bridge::for_generated::js_sys::Uint8Array>()
+                .to_vec()
+                .into()
+        }
+    }
+    impl CstDecode<crate::api::live::LiveErrorKind>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::live::LiveErrorKind {
+            (self.unchecked_into_f64() as i32).cst_decode()
+        }
+    }
+    impl CstDecode<crate::api::annotation::ScaleKind>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::annotation::ScaleKind {
+            (self.unchecked_into_f64() as i32).cst_decode()
+        }
+    }
+    impl CstDecode<crate::api::sites::SiteMatchReason>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::sites::SiteMatchReason {
+            (self.unchecked_into_f64() as i32).cst_decode()
+        }
+    }
+    impl CstDecode<crate::api::sites::SiteNetwork>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::sites::SiteNetwork {
+            (self.unchecked_into_f64() as i32).cst_decode()
+        }
+    }
+    impl CstDecode<crate::api::annotation::TimeDisplay>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::annotation::TimeDisplay {
+            (self.unchecked_into_f64() as i32).cst_decode()
+        }
+    }
+    impl CstDecode<u16> for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> u16 {
+            self.unchecked_into_f64() as _
+        }
+    }
+    impl CstDecode<u32> for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> u32 {
+            self.unchecked_into_f64() as _
+        }
+    }
+    impl CstDecode<u64> for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> u64 {
+            ::std::convert::TryInto::<u64>::try_into(self).unwrap() as _
+        }
+    }
+    impl CstDecode<u8> for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> u8 {
+            self.unchecked_into_f64() as _
+        }
+    }
+    impl CstDecode<crate::api::products::UpdatePeriod>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::products::UpdatePeriod {
+            (self.unchecked_into_f64() as i32).cst_decode()
+        }
+    }
+    impl CstDecode<crate::api::update::UpdateState>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::update::UpdateState {
+            (self.unchecked_into_f64() as i32).cst_decode()
+        }
+    }
+    impl CstDecode<usize> for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> usize {
+            ::std::convert::TryInto::<u64>::try_into(self).unwrap() as _
+        }
+    }
+    impl CstDecode<crate::api::annotation::VelocityUnits>
+        for flutter_rust_bridge::for_generated::wasm_bindgen::JsValue
+    {
+        // Codec=Cst (C-struct based), see doc to use other codecs
+        fn cst_decode(self) -> crate::api::annotation::VelocityUnits {
+            (self.unchecked_into_f64() as i32).cst_decode()
+        }
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__web_live__HdRing_ingest(
+        that: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+        listings: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+        now_epoch: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__web_live__HdRing_ingest_impl(that, listings, now_epoch)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__web_live__HdRing_list_urls(
+        that: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+        now_epoch: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__web_live__HdRing_list_urls_impl(that, now_epoch)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__web_live__HdRing_new(
+        source_uri: String,
+        base: String,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__web_live__HdRing_new_impl(source_uri, base)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__web_live__HdRing_object_url(
+        that: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+        seq: u16,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__web_live__HdRing_object_url_impl(that, seq)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__web_live__HdRing_slots(
+        that: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__web_live__HdRing_slots_impl(that)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__live__LiveWatch_new(
+        uri: String,
+        frame_count: u32,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__live__LiveWatch_new_impl(uri, frame_count)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__live__LiveWatch_poll_now(
+        that: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__live__LiveWatch_poll_now_impl(that)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__live__LiveWatch_set_frame_count(
+        that: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+        n: u32,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__live__LiveWatch_set_frame_count_impl(that, n)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__live__LiveWatch_set_paused(
+        that: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+        paused: bool,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__live__LiveWatch_set_paused_impl(that, paused)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__live__LiveWatch_stop(
+        that: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__live__LiveWatch_stop_impl(that)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__live__LiveWatch_subscribe(
+        port_: flutter_rust_bridge::for_generated::MessagePort,
+        that: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+        sink: String,
+    ) {
+        wire__crate__api__live__LiveWatch_subscribe_impl(port_, that, sink)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__overlay__ShapefileSource_find_cities(
+        that: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+        prefix: String,
+        limit: u32,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__overlay__ShapefileSource_find_cities_impl(that, prefix, limit)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__overlay__ShapefileSource_new(
+        port_: flutter_rust_bridge::for_generated::MessagePort,
+        shp_bytes: Box<[u8]>,
+        dbf_bytes: Option<Box<[u8]>>,
+    ) {
+        wire__crate__api__overlay__ShapefileSource_new_impl(port_, shp_bytes, dbf_bytes)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__overlay__ShapefileSource_project_cities(
+        port_: flutter_rust_bridge::for_generated::MessagePort,
+        ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+        rust_vec_len_: i32,
+        data_len_: i32,
+    ) {
+        wire__crate__api__overlay__ShapefileSource_project_cities_impl(
+            port_,
+            ptr_,
+            rust_vec_len_,
+            data_len_,
+        )
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__overlay__ShapefileSource_project_lines(
+        port_: flutter_rust_bridge::for_generated::MessagePort,
+        that: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+        site_lat: f64,
+        site_lon: f64,
+        tolerance_km: f64,
+        cell_km: f64,
+    ) {
+        wire__crate__api__overlay__ShapefileSource_project_lines_impl(
+            port_,
+            that,
+            site_lat,
+            site_lon,
+            tolerance_km,
+            cell_km,
+        )
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__volume__VolumeGridHandle_cross_section(
+        that: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+        ax: f32,
+        ay: f32,
+        bx: f32,
+        by: f32,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__volume__VolumeGridHandle_cross_section_impl(that, ax, ay, bx, by)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__warnings__WarningSet_active_at(
+        that: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+        epoch_secs: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+        site_lat: f64,
+        site_lon: f64,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__warnings__WarningSet_active_at_impl(that, epoch_secs, site_lat, site_lon)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__warnings__WarningSet_default(
+        port_: flutter_rust_bridge::for_generated::MessagePort,
+    ) {
+        wire__crate__api__warnings__WarningSet_default_impl(port_)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__warnings__WarningSet_hit_test(
+        that: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+        epoch_secs: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+        site_lat: f64,
+        site_lon: f64,
+        x_km: f32,
+        y_km: f32,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__warnings__WarningSet_hit_test_impl(
+            that, epoch_secs, site_lat, site_lon, x_km, y_km,
+        )
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__warnings__WarningSet_ingest_iem(
+        port_: flutter_rust_bridge::for_generated::MessagePort,
+        that: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+        json: String,
+    ) {
+        wire__crate__api__warnings__WarningSet_ingest_iem_impl(port_, that, json)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__warnings__WarningSet_ingest_nws(
+        port_: flutter_rust_bridge::for_generated::MessagePort,
+        that: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+        json: String,
+    ) {
+        wire__crate__api__warnings__WarningSet_ingest_nws_impl(port_, that, json)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__warnings__WarningSet_message_count(
+        that: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__warnings__WarningSet_message_count_impl(that)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__warnings__WarningSet_new(
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__warnings__WarningSet_new_impl()
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__warnings__WarningSet_prune_before(
+        that: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+        epoch_secs: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__warnings__WarningSet_prune_before_impl(that, epoch_secs)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__annotation__annotate_frame(
+        info: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+        palette_rgba: Option<Box<[u8]>>,
+        config: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+        site_icao: Option<String>,
+        local_offset_seconds: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+        local_abbrev: Option<String>,
+        cut: i32,
+        sails_index: u8,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__annotation__annotate_frame_impl(
+            info,
+            palette_rgba,
+            config,
+            site_icao,
+            local_offset_seconds,
+            local_abbrev,
+            cut,
+            sails_index,
+        )
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__products__available_products(
+        icao: String,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__products__available_products_impl(icao)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__volume__build_volume(
+        port_: flutter_rust_bridge::for_generated::MessagePort,
+        bytes: Box<[u8]>,
+    ) {
+        wire__crate__api__volume__build_volume_impl(port_, bytes)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__update__check_for_updates(
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__update__check_for_updates_impl()
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__web_live__classify_web_window(
+        frames: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__web_live__classify_web_window_impl(frames)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__status__combine_site_status(
+        site: String,
+        ftm: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+        gsm: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__status__combine_site_status_impl(site, ftm, gsm)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__replay__configure_replay(
+        archive: String,
+        clock: String,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__replay__configure_replay_impl(archive, clock)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__annotation__default_annotation_config(
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__annotation__default_annotation_config_impl()
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__overlay__default_lod_tolerances_km(
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__overlay__default_lod_tolerances_km_impl()
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__status__fetch_outage_index(
+        port_: flutter_rust_bridge::for_generated::MessagePort,
+    ) {
+        wire__crate__api__status__fetch_outage_index_impl(port_)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__status__fetch_site_status(
+        port_: flutter_rust_bridge::for_generated::MessagePort,
+        site: String,
+    ) {
+        wire__crate__api__status__fetch_site_status_impl(port_, site)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__warnings__iem_warnings_url(
+        epoch_secs: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__warnings__iem_warnings_url_impl(epoch_secs)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__radar__init_app(
+        port_: flutter_rust_bridge::for_generated::MessagePort,
+    ) {
+        wire__crate__api__radar__init_app_impl(port_)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__web_live__inspect_frame_bytes(
+        source_uri: String,
+        seq: u16,
+        mtime_epoch: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+        bytes: Box<[u8]>,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__web_live__inspect_frame_bytes_impl(source_uri, seq, mtime_epoch, bytes)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__volume__level2_get(
+        port_: flutter_rust_bridge::for_generated::MessagePort,
+        url: String,
+    ) {
+        wire__crate__api__volume__level2_get_impl(port_, url)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__volume__level2_list_urls(
+        site: String,
+        now_epoch: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+        after: Option<String>,
+        base: Option<String>,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__volume__level2_list_urls_impl(site, now_epoch, after, base)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__volume__level2_newest(
+        xml: String,
+        site: String,
+        now_epoch: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+        base: Option<String>,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__volume__level2_newest_impl(xml, site, now_epoch, base)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__volume__level2_read_file(
+        port_: flutter_rust_bridge::for_generated::MessagePort,
+        path: String,
+    ) {
+        wire__crate__api__volume__level2_read_file_impl(port_, path)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__volume__level2_replay_newest(
+        site: String,
+        now_epoch: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__volume__level2_replay_newest_impl(site, now_epoch)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__animation__list_radar_frames(
+        port_: flutter_rust_bridge::for_generated::MessagePort,
+        dir: String,
+    ) {
+        wire__crate__api__animation__list_radar_frames_impl(port_, dir)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__products__live_uri_for(
+        icao: String,
+        family: i32,
+        tilt_id: String,
+        hd: bool,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__products__live_uri_for_impl(icao, family, tilt_id, hd)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__sites__live_uri_for_site(
+        icao: String,
+        current_product: String,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__sites__live_uri_for_site_impl(icao, current_product)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__radar__mock_radar_frame(
+        port_: flutter_rust_bridge::for_generated::MessagePort,
+    ) {
+        wire__crate__api__radar__mock_radar_frame_impl(port_)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__sites__nearest_site(
+        lat: f64,
+        lon: f64,
+        max_km: f64,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__sites__nearest_site_impl(lat, lon, max_km)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__sites__nearest_site_preferring(
+        lat: f64,
+        lon: f64,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__sites__nearest_site_preferring_impl(lat, lon)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__status__newest_ftm_slot(
+        html: String,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__status__newest_ftm_slot_impl(html)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__web_live__next_poll_delay_secs(
+        now_epoch: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+        frames: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+        consecutive_errors: u32,
+        backfill: bool,
+        resumed: bool,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__web_live__next_poll_delay_secs_impl(
+            now_epoch,
+            frames,
+            consecutive_errors,
+            backfill,
+            resumed,
+        )
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__replay__now_epoch_ms(
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__replay__now_epoch_ms_impl()
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__warnings__nws_active_warnings_url(
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__warnings__nws_active_warnings_url_impl()
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__warnings__nws_warning_history_url(
+        start_epoch: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+        end_epoch: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__warnings__nws_warning_history_url_impl(start_epoch, end_epoch)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__status__outage_index_dir(
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__status__outage_index_dir_impl()
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__status__parse_ftm_dto(
+        site: String,
+        bytes: Box<[u8]>,
+        listed_epoch: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__status__parse_ftm_dto_impl(site, bytes, listed_epoch)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__status__parse_gsm_dto(
+        site: String,
+        bytes: Box<[u8]>,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__status__parse_gsm_dto_impl(site, bytes)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__web_live__parse_live_source(
+        uri: String,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__web_live__parse_live_source_impl(uri)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__status__parse_outage_index(
+        html: String,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__status__parse_outage_index_impl(html)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__radar__parse_radar_bytes(
+        port_: flutter_rust_bridge::for_generated::MessagePort,
+        bytes: Box<[u8]>,
+    ) {
+        wire__crate__api__radar__parse_radar_bytes_impl(port_, bytes)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__radar__parse_radar_file(
+        port_: flutter_rust_bridge::for_generated::MessagePort,
+        path: String,
+    ) {
+        wire__crate__api__radar__parse_radar_file_impl(port_, path)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__web_live__parse_ring_index_html(
+        html: String,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__web_live__parse_ring_index_html_impl(html)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__storms__parse_storm_scene(
+        port_: flutter_rust_bridge::for_generated::MessagePort,
+        paths: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+    ) {
+        wire__crate__api__storms__parse_storm_scene_impl(port_, paths)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__perf__perf_dropped_events(
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__perf__perf_dropped_events_impl()
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__perf__perf_enabled(
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__perf__perf_enabled_impl()
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__perf__perf_now_us(
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__perf__perf_now_us_impl()
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__perf__perf_set_enabled(
+        on: bool,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__perf__perf_set_enabled_impl(on)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__perf__perf_take_events(
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__perf__perf_take_events_impl()
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__perf__perf_thread_names(
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__perf__perf_thread_names_impl()
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__products__product_families(
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__products__product_families_impl()
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__products__product_of_uri(
+        uri: String,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__products__product_of_uri_impl(uri)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__sites__project_point(
+        site_lat: f64,
+        site_lon: f64,
+        lat: f64,
+        lon: f64,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__sites__project_point_impl(site_lat, site_lon, lat, lon)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__sites__project_sites(
+        site_lat: f64,
+        site_lon: f64,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__sites__project_sites_impl(site_lat, site_lon)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__radar__put_cached_frame_bytes(
+        path: String,
+        bytes: Box<[u8]>,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__radar__put_cached_frame_bytes_impl(path, bytes)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__sites__radar_sites(
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__sites__radar_sites_impl()
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__update__restart_to_update(
+        port_: flutter_rust_bridge::for_generated::MessagePort,
+    ) {
+        wire__crate__api__update__restart_to_update_impl(port_)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__radar__retain_cached_frames(
+        prefix: String,
+        keep_paths: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__radar__retain_cached_frames_impl(prefix, keep_paths)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__sites__search_sites(
+        query: String,
+        near_lat: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+        near_lon: flutter_rust_bridge::for_generated::wasm_bindgen::JsValue,
+        limit: u32,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__sites__search_sites_impl(query, near_lat, near_lon, limit)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__radar__set_radar_cache_dir(
+        path: String,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__radar__set_radar_cache_dir_impl(path)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__status__site_status_dirs(
+        site: String,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__status__site_status_dirs_impl(site)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__animation__uniform_frame_durations_ms(
+        scan_times: Box<[i64]>,
+        frame_ms: u32,
+        last_dwell_ms: u32,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__animation__uniform_frame_durations_ms_impl(
+            scan_times,
+            frame_ms,
+            last_dwell_ms,
+        )
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__sites__unproject(
+        site_lat: f64,
+        site_lon: f64,
+        x_km: f64,
+        y_km: f64,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__sites__unproject_impl(site_lat, site_lon, x_km, y_km)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__update__update_status(
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__update__update_status_impl()
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__update__watch_updates(
+        port_: flutter_rust_bridge::for_generated::MessagePort,
+        sink: String,
+    ) {
+        wire__crate__api__update__watch_updates_impl(port_, sink)
+    }
+
+    #[wasm_bindgen]
+    pub fn wire__crate__api__sites__zip_centroid(
+        zip: String,
+    ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartDco {
+        wire__crate__api__sites__zip_centroid_impl(zip)
+    }
+
     #[wasm_bindgen]
     pub fn rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHdRing(
         ptr: *const std::ffi::c_void,
     ) {
-        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<HdRing>>::increment_strong_count(ptr as _);
+        unsafe {
+            StdArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<HdRing>>::increment_strong_count(ptr as _);
+        }
     }
 
     #[wasm_bindgen]
     pub fn rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHdRing(
         ptr: *const std::ffi::c_void,
     ) {
-        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<HdRing>>::decrement_strong_count(ptr as _);
+        unsafe {
+            StdArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<HdRing>>::decrement_strong_count(ptr as _);
+        }
     }
 
     #[wasm_bindgen]
     pub fn rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLiveWatch(
         ptr: *const std::ffi::c_void,
     ) {
-        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LiveWatch>>::increment_strong_count(ptr as _);
+        unsafe {
+            StdArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LiveWatch>>::increment_strong_count(ptr as _);
+        }
     }
 
     #[wasm_bindgen]
     pub fn rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLiveWatch(
         ptr: *const std::ffi::c_void,
     ) {
-        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LiveWatch>>::decrement_strong_count(ptr as _);
+        unsafe {
+            StdArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LiveWatch>>::decrement_strong_count(ptr as _);
+        }
     }
 
     #[wasm_bindgen]
     pub fn rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerShapefileSource(
         ptr: *const std::ffi::c_void,
     ) {
-        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShapefileSource>>::increment_strong_count(ptr as _);
+        unsafe {
+            StdArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShapefileSource>>::increment_strong_count(ptr as _);
+        }
     }
 
     #[wasm_bindgen]
     pub fn rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerShapefileSource(
         ptr: *const std::ffi::c_void,
     ) {
-        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShapefileSource>>::decrement_strong_count(ptr as _);
+        unsafe {
+            StdArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShapefileSource>>::decrement_strong_count(ptr as _);
+        }
     }
 
     #[wasm_bindgen]
     pub fn rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerVolumeGridHandle(
         ptr: *const std::ffi::c_void,
     ) {
-        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<VolumeGridHandle>>::increment_strong_count(ptr as _);
+        unsafe {
+            StdArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<VolumeGridHandle>>::increment_strong_count(ptr as _);
+        }
     }
 
     #[wasm_bindgen]
     pub fn rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerVolumeGridHandle(
         ptr: *const std::ffi::c_void,
     ) {
-        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<VolumeGridHandle>>::decrement_strong_count(ptr as _);
+        unsafe {
+            StdArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<VolumeGridHandle>>::decrement_strong_count(ptr as _);
+        }
     }
 
     #[wasm_bindgen]
     pub fn rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
         ptr: *const std::ffi::c_void,
     ) {
-        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<WarningSet>>::increment_strong_count(ptr as _);
+        unsafe {
+            StdArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<WarningSet>>::increment_strong_count(ptr as _);
+        }
     }
 
     #[wasm_bindgen]
     pub fn rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWarningSet(
         ptr: *const std::ffi::c_void,
     ) {
-        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<WarningSet>>::decrement_strong_count(ptr as _);
+        unsafe {
+            StdArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<WarningSet>>::decrement_strong_count(ptr as _);
+        }
     }
 }
 #[cfg(target_family = "wasm")]

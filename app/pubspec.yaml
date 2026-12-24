@@ -30,6 +30,7 @@ dev_dependencies:
   integration_test:
     sdk: flutter
   url_launcher_platform_interface: ^2.3.2
+  ffigen: ^23.0.0
 
 flutter:
   # Android: `flutter run` and the DHU get the car app; releases pass

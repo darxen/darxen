@@ -502,6 +502,31 @@ A Level II volume in the app with 3D on (`tools/perf.sh`):
 No frame took over 8 ms to build around the volume's arrival. Not measured
 on a phone yet.
 
+## Across the bridge, 2026-12-24
+
+`ROADMAPPED.md`, *Performance: large lists cross the bridge whole*. The same
+calls with flutter_rust_bridge's SSE codec (before) and CST+DCO (after), from
+Dart, release Rust: Linux under `flutter test`, the web in headless Chromium.
+Medians of 6–25 calls, ms:
+
+| | Linux: before → after | Web: before → after |
+| --- | --- | --- |
+| Decode one HD frame (5.3 MB texture) | 28 → 16 | 50 → 30 |
+| 12 HD frames at once | 109 → 42 | 165 → 85 |
+| `counties.shp` into Rust (7 MB) | 19 → 10 | 39 → 10 |
+| Project the county lines, in full | 85 → 78 | 127 → 121 |
+| Project the cities, with DCO | 24 → 73 | 34 → 94 |
+| Project the cities, still SSE (as shipped) | 24 → 22 | 34 → 30 |
+
+* A call that does nothing takes 0.4 ms on the web, so crossing to a worker
+  is cheap. The 15–30× measured on 2026-12-21 was mostly calls waiting for
+  each other and for the rest of the startup.
+* So the web's start is no faster beyond the noise: the first radar is painted
+  as soon as before.
+* SSE written in bulk instead of a number at a time (by editing the generated
+  code) got one HD frame to 20 and 31 ms, but 12 at once only to 106 and 143.
+* Not measured on a phone.
+
 ## Findings on the roadmap
 
 `ROADMAP.md`, *Performance*, has an item for each of these not fixed yet:
@@ -514,8 +539,8 @@ on a phone yet.
 5. *Fixed:* memory grew with sites and the 3D view and did not come back.
 6. *Fixed:* map projection and line indexing on every site switch, partly on
    the UI isolate, and nothing kept for a site seen before.
-7. The web: bridge calls cost 15–30× the Rust work, and the map takes 1.2 s.
-   Its shapefiles are sent uncompressed.
+7. The web: *fixed:* bridge calls cost 15–30× the Rust work. Its shapefiles
+   are sent uncompressed.
 8. *Settled by 1:* the idle repaint each second costs a full frame, now ~5 ms
    of raster rather than ~32.
 9. On a phone: 3D echo tops draw at full resolution, and panning and loop

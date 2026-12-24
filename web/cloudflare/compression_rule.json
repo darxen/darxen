@@ -1,0 +1,6 @@
+{
+  "description": "Gzip the app's map and license files",
+  "expression": "(http.host eq \"app.darxen.org\" and (starts_with(http.request.uri.path, \"/assets/assets/shapefiles/\") or http.request.uri.path eq \"/assets/NOTICES\"))",
+  "action": "compress_response",
+  "action_parameters": { "algorithms": [{ "name": "gzip" }, { "name": "auto" }] }
+}

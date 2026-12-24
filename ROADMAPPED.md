@@ -1,6 +1,15 @@
 
 # Completed
 
+## Performance: large lists cross the bridge whole
+
+**Goal.** A frame's texture took longer to reach Dart than to decode: flutter_rust_bridge's SSE codec writes every message a number at a time, 5.3 million of them for an HD frame. Numbers: `docs/performance.md`.
+
+- **CST and DCO instead of SSE** (`full_dep: true` in `app/flutter_rust_bridge.yaml`). On Linux and Android an async result's lists reach Dart without a copy; on the web they are copied whole. A loop of 12 HD frames decodes in 42 ms rather than 109 on Linux, 85 rather than 165 on the web.
+- **SSE where it is the faster one.** DCO makes a list of its own for each small object, so `project_cities` (~38,000) took three times as long, and is marked `#[frb(serialize)]`.
+- **`tools/bindgen.sh` regenerates the bindings.** This mode reads a C header with libclang, through `ffigen` (a dev dependency). Without clang's own include directory it gets some types wrong and still says "Done!"; the script passes the directory and fails on ffigen's errors. Only regenerating needs LLVM.
+- **Not taken:** making SSE copy in bulk, by editing the generated code after each run. It helped single frames as much, but not a loop.
+
 ## Performance: loops fill faster, and slow connections get there
 
 **Goal.** The downloading left on the performance list: a loop's older frames came one at a time, HD had one request for everything, a Level II volume took 3–5 s on the UI isolate, and a slow connection had its downloads cut off. Numbers: `docs/performance.md`.

@@ -61,7 +61,7 @@ int nextPollDelaySecs({
   resumed: resumed,
 );
 
-// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<HdRing>>
+// Rust type: RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<HdRing>>
 abstract class HdRing implements RustOpaqueInterface {
   /// Adds the listings' keys (the bodies of [`list_urls`](Self::list_urls))
   /// and returns the ring, newest first. Fails on a body that is not an

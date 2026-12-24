@@ -15,7 +15,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 Float64List defaultLodTolerancesKm() =>
     RustLib.instance.api.crateApiOverlayDefaultLodTolerancesKm();
 
-// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShapefileSource>>
+// Rust type: RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ShapefileSource>>
 abstract class ShapefileSource implements RustOpaqueInterface {
   /// Cities over [`CITY_SEARCH_MIN_POPULATION`] whose name starts with
   /// `prefix` (any case), largest first, at most `limit`.

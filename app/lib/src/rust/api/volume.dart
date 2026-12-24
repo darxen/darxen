@@ -66,7 +66,7 @@ Future<Uint8List> level2Get({required String url}) =>
 Future<BuiltVolume> buildVolume({required List<int> bytes}) =>
     RustLib.instance.api.crateApiVolumeBuildVolume(bytes: bytes);
 
-// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<VolumeGridHandle>>
+// Rust type: RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<VolumeGridHandle>>
 abstract class VolumeGridHandle implements RustOpaqueInterface {
   /// The cut from (`ax`, `ay`) to (`bx`, `by`), km east and north of the
   /// radar.

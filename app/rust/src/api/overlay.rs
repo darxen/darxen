@@ -72,6 +72,8 @@ impl ShapefileSource {
     }
 
     /// Projects the cities around a radar site, largest population first.
+    // Tens of thousands of small objects: SSE makes them 3× faster than DCO.
+    #[frb(serialize)]
     pub fn project_cities(&self, site_lat: f64, site_lon: f64) -> Result<Vec<CityPoint>, String> {
         let ParsedSource::Cities(cities) = &self.layer else {
             return Err("this source has no .dbf attribute table".into());

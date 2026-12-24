@@ -28,7 +28,7 @@ String nwsActiveWarningsUrl() =>
 String iemWarningsUrl({required PlatformInt64 epochSecs}) =>
     RustLib.instance.api.crateApiWarningsIemWarningsUrl(epochSecs: epochSecs);
 
-// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<WarningSet>>
+// Rust type: RustOpaqueNom<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<WarningSet>>
 abstract class WarningSet implements RustOpaqueInterface {
   /// The polygons in effect at `epoch_secs`, around a radar, least severe
   /// first.

@@ -13,6 +13,7 @@ import { createServer } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
+import { createGzip } from 'node:zlib';
 
 import { handle } from './lib/tgftp_proxy.js';
 
@@ -31,6 +32,16 @@ const TYPES = {
   '.ttf': 'font/ttf',
   '.frag': 'application/octet-stream',
 };
+
+/**
+ * What the edge compresses: the content types Cloudflare does by default
+ * (those of TYPES), and the paths compression_rule.json adds, whose type
+ * (application/octet-stream) it leaves alone. Always gzip here.
+ */
+const compresses = (type, path) =>
+  /^(text\/|application\/(json|wasm)|font\/)/.test(type) ||
+  path.startsWith('/assets/assets/shapefiles/') ||
+  path === '/assets/NOTICES';
 
 /** `_headers` as `[{pattern: RegExp, headers: [[name, value]]}]`. */
 function parseHeaders(text) {
@@ -94,8 +105,12 @@ createServer(async (req, res) => {
     for (const rule of rules) {
       if (rule.pattern.test(url.pathname)) for (const [k, v] of rule.headers) headers[k] = v;
     }
+    const gzip =
+      compresses(headers['Content-Type'], url.pathname) && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '');
+    if (gzip) headers['Content-Encoding'] = 'gzip';
     res.writeHead(200, headers);
-    createReadStream(file).pipe(res);
+    if (gzip) createReadStream(file).pipe(createGzip()).pipe(res);
+    else createReadStream(file).pipe(res);
   } catch (e) {
     res.writeHead(e.status ?? 500, { 'Content-Type': 'text/plain' });
     res.end(String(e.message));
