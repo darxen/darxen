@@ -26,6 +26,8 @@ pub use archive::{equivalent_alias, ArchiveRemote};
 #[cfg(not(target_arch = "wasm32"))]
 pub use aws::{AwsLevel3Remote, Got, Getter};
 #[cfg(not(target_arch = "wasm32"))]
+pub(crate) use aws::{fetch as aws_fetch, ureq_agent as aws_agent, MAX_REQUESTS as AWS_REQUESTS};
+#[cfg(not(target_arch = "wasm32"))]
 pub use fallback::{Backend, FallbackConfig, FallbackRemote, NwsRemote, TransportMode};
 #[cfg(not(target_arch = "wasm32"))]
 pub use ftp::{FtpConfig, FtpRemote};

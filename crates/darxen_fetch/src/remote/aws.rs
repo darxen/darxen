@@ -12,13 +12,15 @@
 //!   keeps its slot across polls and restarts; `sn.last` is the newest.
 //! * A slot is retrieved by the key it had in the last listing; the objects
 //!   are the same WMO-framed products tgftp serves.
+//! * Clones share the keys and the connections, so several can fetch at
+//!   once.
 //! * Errors: an HTTP failure is [`FetchError::Remote`] (unreachable); a
 //!   missing object is [`FetchError::Missing`]; nothing in two hours is an
 //!   empty listing (no frames).
 
 use std::{
     collections::HashMap,
-    sync::{Arc, Mutex, OnceLock, PoisonError},
+    sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError},
     time::Duration,
 };
 
@@ -46,20 +48,56 @@ pub enum Got {
     Status(u16),
 }
 
-/// Fetches a URL: [`ureq`] in the app, a fake in tests.
-pub type Getter = Box<dyn FnMut(&str) -> Result<Got, String> + Send>;
+/// Requests, and so connections, at once ([`RadarRemote::max_requests`]).
+pub(crate) const MAX_REQUESTS: usize = 6;
 
-fn ureq_agent() -> Agent {
+/// Gives up after this long without a byte.
+const STALL_TIMEOUT: Duration = Duration::from_secs(20);
+
+/// Fetches a URL: [`ureq`] in the app, a fake in tests.
+pub type Getter = Box<dyn Fn(&str) -> Result<Got, String> + Send + Sync>;
+
+/// A client for the AWS buckets: it waits for a download as long as bytes
+/// keep coming ([`STALL_TIMEOUT`]), up to `total`.
+pub(crate) fn ureq_agent(total: Duration) -> Agent {
     Config::builder()
         .http_status_as_error(false)
-        .https_only(true)
+        .timeout_resolve(Some(STALL_TIMEOUT))
         .timeout_connect(Some(Duration::from_secs(5)))
-        .timeout_global(Some(Duration::from_secs(20)))
+        .timeout_per_read(Some(STALL_TIMEOUT))
+        .timeout_per_write(Some(STALL_TIMEOUT))
+        .timeout_global(Some(total))
         .user_agent(concat!("darxen/", env!("CARGO_PKG_VERSION")))
-        .max_idle_connections(1)
-        .max_idle_connections_per_host(1)
+        .max_idle_connections(MAX_REQUESTS)
+        .max_idle_connections_per_host(MAX_REQUESTS)
         .build()
         .into()
+}
+
+fn level3_agent() -> Agent {
+    ureq_agent(Duration::from_secs(10 * 60))
+}
+
+/// GETs `url`, of at most `max_bytes`. Only a base that is itself plain
+/// HTTP (a local test server) is fetched that way.
+pub(crate) fn fetch(agent: &Agent, url: &str, max_bytes: u64) -> Result<Got, String> {
+    let mut span = darxen_perf::span("net", "GET").with("via", "aws").with("url", url);
+    let got = (|| {
+        let request = agent.get(url).config().https_only(!url.starts_with("http://")).build();
+        let mut response = request.call().map_err(|e| e.to_string())?;
+        match response.status().as_u16() {
+            200 => response.body_mut().with_config().limit(max_bytes).read_to_vec().map(Got::Body).map_err(|e| e.to_string()),
+            status => Ok(Got::Status(status)),
+        }
+    })();
+    if span.recording() {
+        match &got {
+            Ok(Got::Body(body)) => span.arg("bytes", body.len()),
+            Ok(Got::Status(status)) => span.arg("status", status),
+            Err(e) => span.arg("error", e),
+        }
+    }
+    got
 }
 
 /// [`Getter`] over a kept-alive [`ureq`] agent, dropped by
@@ -67,44 +105,31 @@ fn ureq_agent() -> Agent {
 fn ureq_getter(agent: Arc<Mutex<Agent>>) -> Getter {
     Box::new(move |url| {
         let agent = agent.lock().unwrap_or_else(PoisonError::into_inner).clone();
-        let mut span = darxen_perf::span("net", "GET").with("via", "aws").with("url", url);
-        let got = (|| {
-            let mut response = agent.get(url).call().map_err(|e| e.to_string())?;
-            match response.status().as_u16() {
-                200 => response.body_mut().with_config().limit(MAX_BODY_BYTES).read_to_vec().map(Got::Body).map_err(|e| e.to_string()),
-                status => Ok(Got::Status(status)),
-            }
-        })();
-        if span.recording() {
-            match &got {
-                Ok(Got::Body(body)) => span.arg("bytes", body.len()),
-                Ok(Got::Status(status)) => span.arg("status", status),
-                Err(e) => span.arg("error", e),
-            }
-        }
-        got
+        fetch(&agent, url, MAX_BODY_BYTES)
     })
 }
 
 /// The super-resolution products from the AWS bucket (see the module note).
+/// Clones share everything.
+#[derive(Clone)]
 pub struct AwsLevel3Remote {
+    inner: Arc<Inner>,
+}
+
+struct Inner {
     base: String,
     get: Getter,
     /// The agent behind `get`, when it is [`ureq`]'s.
     agent: Option<Arc<Mutex<Agent>>>,
-    rings: HashMap<SourceId, AwsRing>,
+    /// Never locked during a request.
+    rings: Mutex<HashMap<SourceId, AwsRing>>,
 }
 
 impl AwsLevel3Remote {
     /// The bucket at `base` ([`AWS_BASE`]) over HTTPS.
     pub fn new(base: &str) -> Self {
-        let agent = Arc::new(Mutex::new(ureq_agent()));
-        AwsLevel3Remote {
-            base: base.trim_end_matches('/').to_owned(),
-            get: ureq_getter(Arc::clone(&agent)),
-            agent: Some(agent),
-            rings: HashMap::new(),
-        }
+        let agent = Arc::new(Mutex::new(level3_agent()));
+        Self::over(base, ureq_getter(Arc::clone(&agent)), Some(agent))
     }
 
     /// The bucket, or `DARXEN_AWS_L3_BASE` when set (a local test server).
@@ -119,7 +144,16 @@ impl AwsLevel3Remote {
 
     /// The bucket at `base`, fetched through `get`.
     pub fn with_getter(base: &str, get: Getter) -> Self {
-        AwsLevel3Remote { base: base.trim_end_matches('/').to_owned(), get, agent: None, rings: HashMap::new() }
+        Self::over(base, get, None)
+    }
+
+    fn over(base: &str, get: Getter, agent: Option<Arc<Mutex<Agent>>>) -> Self {
+        let base = base.trim_end_matches('/').to_owned();
+        AwsLevel3Remote { inner: Arc::new(Inner { base, get, agent, rings: Mutex::default() }) }
+    }
+
+    fn rings(&self) -> MutexGuard<'_, HashMap<SourceId, AwsRing>> {
+        self.inner.rings.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// The bucket's product name for `source`: its alias (`N0B` for `00n0b`).
@@ -127,9 +161,9 @@ impl AwsLevel3Remote {
         source.product().alias().ok_or_else(|| FetchError::InvalidProduct(source.product().name().to_owned()))
     }
 
-    fn get_text(&mut self, url: &str) -> Result<String, FetchError> {
+    fn get_text(&self, url: &str) -> Result<String, FetchError> {
         let failed = |message: String| FetchError::Remote { op: "GET", message: format!("{url}: {message}") };
-        match (self.get)(url).map_err(failed)? {
+        match (self.inner.get)(url).map_err(failed)? {
             Got::Body(body) => String::from_utf8(body).map_err(|_| failed("not text".into())),
             Got::Status(status) => Err(failed(format!("HTTP {status}"))),
         }
@@ -146,41 +180,43 @@ impl RadarRemote for AwsLevel3Remote {
     fn list(&mut self, source: &SourceId, now: DateTime<Utc>) -> Result<RingListing, FetchError> {
         let product = Self::product(source)?;
         let site = source.site().to_owned();
-        let queries = self.rings.get(source).map_or_else(
-            || AwsRing::default().queries(&site, product, now),
-            |ring| ring.queries(&site, product, now),
-        );
-        let base = self.base.clone();
+        let queries = self.rings().entry(source.clone()).or_default().queries(&site, product, now);
         let mut objects = Vec::new();
         for q in &queries {
-            let page = q.query().list_all(&base, MAX_PAGES, |url| self.get_text(url))?;
+            let page = q.query().list_all(&self.inner.base, MAX_PAGES, |url| self.get_text(url))?;
             objects.extend(page.keys);
         }
-        let ring = self.rings.entry(source.clone()).or_default();
+        let mut rings = self.rings();
+        let ring = rings.entry(source.clone()).or_default();
         ring.merge(&site, product, objects, now);
         Ok(ring.listing())
     }
 
     fn retrieve(&mut self, source: &SourceId, seq: u16) -> Result<Vec<u8>, FetchError> {
         let key = self
-            .rings
+            .rings()
             .get(source)
             .and_then(|ring| ring.key_at(seq))
             .map(|o| o.key.clone())
             .ok_or_else(|| FetchError::Missing { op: "GET", file: format!("{source} slot {seq}") })?;
-        let url = format!("{}/{key}", self.base);
+        let url = format!("{}/{key}", self.inner.base);
         let failed = |message: String| FetchError::Remote { op: "GET", message: format!("{url}: {message}") };
-        match (self.get)(&url).map_err(failed)? {
+        match (self.inner.get)(&url).map_err(failed)? {
             Got::Body(bytes) => Ok(bytes),
             Got::Status(403 | 404) => Err(FetchError::Missing { op: "GET", file: key }),
             Got::Status(status) => Err(failed(format!("HTTP {status}"))),
         }
     }
 
-    /// Drops the kept-alive connection (the next request reconnects).
+    fn max_requests(&self) -> usize {
+        MAX_REQUESTS
+    }
+
+    /// Drops the kept-alive connections (the next request reconnects).
+    /// Requests under way finish on theirs.
     fn release(&mut self) {
-        if let Some(agent) = &self.agent {
-            *agent.lock().unwrap_or_else(PoisonError::into_inner) = ureq_agent();
+        if let Some(agent) = &self.inner.agent {
+            *agent.lock().unwrap_or_else(PoisonError::into_inner) = level3_agent();
         }
     }
 
@@ -240,7 +276,8 @@ mod tests {
         assert_eq!(newest.seq, ring_seq(at("2026-12-19T02:58:56Z")));
         assert_eq!(requests.lock().unwrap().len(), 3, "a cold listing reads the last two hours: {requests:?}");
 
-        let bytes = remote.retrieve(&source, newest.seq).unwrap();
+        // By a clone, which has the keys too.
+        let bytes = remote.clone().retrieve(&source, newest.seq).unwrap();
         assert_eq!(requests.lock().unwrap().last().unwrap(), "http://bucket/TBW_N0B_2026_12_19_02_58_56");
         // The bucket's objects are the products tgftp serves, WMO header and all.
         let scan = validate_frame_bytes(&source, &bytes).unwrap();

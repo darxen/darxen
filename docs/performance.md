@@ -28,8 +28,8 @@ With it on, the app records:
   Linux/Android, from `/proc/self/stat`), resident memory, thread count.
 * **Every request** to a data server, as a `net` span with its URL, bytes and
   status: Rust's HTTPS, FTP and AWS transports, the NWS API and archive
-  fetches, and Dart's own `http` clients (warnings, site status, Level II
-  volumes, the web's radar files).
+  fetches, and Dart's own `http` clients (warnings, site status, the web's
+  radar files and Level II volumes).
 
 Getting the trace out:
 
@@ -476,6 +476,31 @@ The Pixel 6 again, over Wi-Fi: `pixel-after-cold`, `pixel-after-cold2` and
 * What is left of a cold start is mostly the first listing, ~0.5 s with the
   connection's setup.
 * Nothing fell back to FTP, and there were no errors.
+
+## Several downloads at once, 2026-12-24
+
+`ROADMAPPED.md`, *Performance: loops fill faster, and slow connections get
+there*. Linux, KTBW, an empty cache, live servers.
+
+Twelve scans through `RadarCache::live`, release build, before and after run
+in turn, three times each:
+
+| ms | Before | After |
+| --- | --- | --- |
+| One loop from tgftp (N0Q) | 1287, 1114, 1112 | 712, 711, 715 |
+| One HD loop (N0B) | 1093, 1047, 1075 | 704, 790, 710 |
+| Four HD loops together, the last done | 3663, 3402, 3553 | 1065, 1077, 1053 |
+
+A Level II volume in the app with 3D on (`tools/perf.sh`):
+
+| | Size | Time |
+| --- | --- | --- |
+| Before, Dart `http` (`map-warm`, `map-cold`) | 3.1 MB | 4784, 4263 ms |
+| After, Rust (`l2-rust`, one run) | 3.9 MB | 566 ms |
+| `curl`, the same volume | 3.9 MB | 394, 398 ms |
+
+No frame took over 8 ms to build around the volume's arrival. Not measured
+on a phone yet.
 
 ## Findings on the roadmap
 

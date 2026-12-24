@@ -7,8 +7,7 @@
 //! volume, 6 to 20 MB). A `_MDM` key beside some is model data, not a volume.
 //!
 //! Pure parsing and URL building, like [`crate::s3`], so it builds for
-//! `wasm32`; the requests are the caller's (the app's HTTP client, on every
-//! platform).
+//! `wasm32`, where the browser makes the requests; elsewhere [`get`] does.
 
 use chrono::{DateTime, Duration, NaiveDate, TimeZone, Utc};
 
@@ -81,6 +80,26 @@ pub fn newest(xml: &str, icao: &str, now: DateTime<Utc>) -> Result<Option<Level2
         .filter_map(|o| Level2Key::parse(&o.key, o.size_bytes))
         .filter(|k| k.site.eq_ignore_ascii_case(icao) && k.time <= now)
         .max_by(|a, b| a.time.cmp(&b.time)))
+}
+
+/// The body of a GET of `url`, a listing or a volume: as long as it takes
+/// while bytes keep coming (a volume is 4 to 20 MB), up to half an hour.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn get(url: &str) -> Result<Vec<u8>, crate::FetchError> {
+    use std::{sync::OnceLock, time::Duration};
+
+    use crate::remote::{aws_agent, aws_fetch, Got};
+
+    /// Several times the largest volume.
+    const MAX_BYTES: u64 = 128 << 20;
+    static AGENT: OnceLock<ureq::Agent> = OnceLock::new();
+
+    let agent = AGENT.get_or_init(|| aws_agent(Duration::from_secs(30 * 60)));
+    let failed = |message: String| crate::FetchError::Remote { op: "GET", message: format!("{url}: {message}") };
+    match aws_fetch(agent, url, MAX_BYTES).map_err(failed)? {
+        Got::Body(body) => Ok(body),
+        Got::Status(status) => Err(failed(format!("HTTP {status}"))),
+    }
 }
 
 /// The URL of `key`'s object.

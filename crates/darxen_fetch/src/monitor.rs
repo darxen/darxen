@@ -11,7 +11,10 @@ use std::time::Duration;
 #[cfg(not(target_arch = "wasm32"))]
 use std::{
     ops::ControlFlow,
-    sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Condvar, Mutex, MutexGuard, PoisonError,
+    },
     thread::{self, JoinHandle},
     time::Instant,
 };
@@ -339,7 +342,8 @@ impl RadarMonitor {
         self.shared.control().frame_count
     }
 
-    /// Stops the thread and waits for it (a poll in progress finishes first).
+    /// Stops the thread and waits for it (a poll in progress finishes the
+    /// downloads it has begun first).
     pub fn stop(mut self) {
         self.shutdown();
     }
@@ -467,11 +471,10 @@ where
         let cache = Arc::clone(&self.cache);
         let on_update = &mut self.on_update;
         let via = self.via;
-        let mut stopped = false;
-        let synced = cache.sync_with_progress(&self.source, frame_count, relist, |so_far| {
-            if stopped {
-                return;
-            }
+        let stopped = AtomicBool::new(false);
+        // Stopped, it leaves the connections to what is shown now.
+        let wanted = || !stopped.load(Ordering::Relaxed) && !self.shared.control().stop;
+        let progress = |so_far: &[CachedFrame]| {
             let interim = MonitorUpdate {
                 frames: so_far.to_vec(),
                 new_frames: 1,
@@ -484,9 +487,10 @@ where
                 via,
                 no_frames: false,
             };
-            stopped = on_update(interim).is_break();
-        });
-        if stopped {
+            stopped.store(on_update(interim).is_break(), Ordering::Relaxed);
+        };
+        let synced = cache.sync_with_progress(&self.source, frame_count, relist, progress, wanted);
+        if stopped.into_inner() {
             return None;
         }
         let no_frames = matches!(synced, Err(FetchError::NoFrames(_)));

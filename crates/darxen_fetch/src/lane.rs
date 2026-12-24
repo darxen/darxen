@@ -131,6 +131,12 @@ impl<R> Lane<R> {
 }
 
 impl<R: RadarRemote> Lane<R> {
+    /// Backfill requests that could be out at once, if nothing else was.
+    pub(crate) fn backfills(&self) -> usize {
+        let state = self.state();
+        (state.free.len() + state.in_use).saturating_sub(KEPT_FOR_NEWEST).max(1)
+    }
+
     /// The remote, for one request; drop the guard after it.
     pub(crate) fn acquire(&self, priority: Priority) -> LaneRemote<'_, R> {
         let _wait = darxen_perf::span("fetch", "remote.lock").with("priority", priority.name());

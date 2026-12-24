@@ -1,6 +1,16 @@
 
 # Completed
 
+## Performance: loops fill faster, and slow connections get there
+
+**Goal.** The downloading left on the performance list: a loop's older frames came one at a time, HD had one request for everything, a Level II volume took 3–5 s on the UI isolate, and a slow connection had its downloads cut off. Numbers: `docs/performance.md`.
+
+- **A source downloads up to 3 older scans at once** (`RadarCache::backfill`), after its newest, which still goes first and alone. The lane's limits hold: 4 backfills a server in all, 2 requests kept for newest scans, and one at a time over FTP.
+- **HD gets 6 requests at once.** Clones of `AwsLevel3Remote` share the key names and the connections, so its lane is a pool like tgftp's.
+- **A stopped watch stops its backfill** (`sync_with_progress`'s `wanted`). It keeps what is already on its way, so a view left behind doesn't hold the connections the new one needs. The source's next sync lists again and fills the gap.
+- **Only a stall times out**: 15 s without a byte (20 s from AWS), rather than 15 s for the whole request. A slow download that keeps moving finishes; 10 minutes in all stops one that would trickle for ever.
+- **Rust downloads Level II** (`darxen_fetch::level2::get`), as it does the Level III frames. The web still uses the browser's client.
+
 ## Performance: the radar first, and several requests at once
 
 **Goal.** At startup the radar waited behind the nationwide outage-notice listing, since tgftp got one request at a time: 1.2 s of a phone's 1.6 s cold start, and 17 s when that listing hung. Numbers: `docs/performance.md`.

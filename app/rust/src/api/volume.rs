@@ -2,8 +2,8 @@
 //! volume in the AWS bucket, and resampling one into a grid the shader can
 //! sample ([`VolumeGridDto`]).
 //!
-//! The app makes the requests itself (its HTTP client, on every platform):
-//! these build the URLs, read the listings and decode the bytes.
+//! These build the URLs, read the listings, make the requests ([`level2_get`];
+//! on the web, the browser does) and decode the bytes.
 
 use darxen_core::{
     level2,
@@ -101,6 +101,20 @@ pub fn level2_read_file(path: String) -> Result<Vec<u8>, String> {
     #[cfg(not(target_arch = "wasm32"))]
     {
         std::fs::read(&path).map_err(|e| format!("{path}: {e}"))
+    }
+}
+
+/// The body of a GET of `url`, a listing or a volume. Here rather than in
+/// Dart, whose client reads a volume in small pieces on the UI isolate. Not
+/// on the web, where the app's own client is the browser's.
+pub fn level2_get(url: String) -> Result<Vec<u8>, String> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        Err(format!("{url}: the browser fetches this"))
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        darxen_fetch::level2::get(&url).map_err(|e| e.to_string())
     }
 }
 

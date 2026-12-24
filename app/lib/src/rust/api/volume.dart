@@ -56,6 +56,12 @@ Level2VolumeKey? level2ReplayNewest({
 Future<Uint8List> level2ReadFile({required String path}) =>
     RustLib.instance.api.crateApiVolumeLevel2ReadFile(path: path);
 
+/// The body of a GET of `url`, a listing or a volume. Here rather than in
+/// Dart, whose client reads a volume in small pieces on the UI isolate. Not
+/// on the web, where the app's own client is the browser's.
+Future<Uint8List> level2Get({required String url}) =>
+    RustLib.instance.api.crateApiVolumeLevel2Get(url: url);
+
 /// Decodes a Level II volume and resamples its reflectivity.
 Future<BuiltVolume> buildVolume({required List<int> bytes}) =>
     RustLib.instance.api.crateApiVolumeBuildVolume(bytes: bytes);

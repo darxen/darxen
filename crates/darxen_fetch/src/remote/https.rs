@@ -40,22 +40,27 @@ pub struct HttpsConfig {
     pub base_url: String,
     /// Short, so that a dead endpoint falls back to FTP quickly.
     pub connect_timeout: Duration,
-    /// Whole request, connect to last byte. Generous: a poor connection must
-    /// get its answer in the end, and giving up early only asks again.
-    pub timeout: Duration,
+    /// Gives up after this long without a byte either way. A download that
+    /// is still moving, however slowly, goes on: a poor connection must get
+    /// its answer in the end, and starting again only makes that later.
+    pub stall_timeout: Duration,
+    /// Whole request, connect to last byte: only a stop for one that would
+    /// trickle for ever.
+    pub total_timeout: Duration,
     pub user_agent: String,
     /// Requests, and so connections, at once.
     pub max_requests: usize,
 }
 
 impl Default for HttpsConfig {
-    /// `https://tgftp.nws.noaa.gov`, 5 s connect, 15 s per request,
-    /// `darxen/<version>`, 8 requests at once.
+    /// `https://tgftp.nws.noaa.gov`, 5 s connect, 15 s without a
+    /// byte, 10 min in all, `darxen/<version>`, 8 requests at once.
     fn default() -> Self {
         HttpsConfig {
             base_url: "https://tgftp.nws.noaa.gov".to_owned(),
             connect_timeout: Duration::from_secs(5),
-            timeout: Duration::from_secs(15),
+            stall_timeout: Duration::from_secs(15),
+            total_timeout: Duration::from_secs(10 * 60),
             user_agent: concat!("darxen/", env!("CARGO_PKG_VERSION")).to_owned(),
             max_requests: 8,
         }
@@ -96,8 +101,11 @@ fn agent(config: &HttpsConfig) -> Agent {
         .max_redirects(0)
         .http_status_as_error(false)
         .https_only(config.base_url.starts_with("https://"))
+        .timeout_resolve(Some(config.stall_timeout))
         .timeout_connect(Some(config.connect_timeout))
-        .timeout_global(Some(config.timeout))
+        .timeout_per_read(Some(config.stall_timeout))
+        .timeout_per_write(Some(config.stall_timeout))
+        .timeout_global(Some(config.total_timeout))
         .user_agent(config.user_agent.as_str())
         .max_idle_connections(config.max_requests)
         .max_idle_connections_per_host(config.max_requests)
@@ -290,6 +298,40 @@ mod tests {
             }
         });
         (base, arrived, release)
+    }
+
+    /// A server that sends `body` a byte at a time, `gap` apart, after
+    /// promising `length` bytes, then holds the connection open.
+    fn trickle(body: &'static [u8], length: usize, gap: Duration) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut lines = BufReader::new(stream.try_clone().unwrap()).lines();
+            while lines.next().is_some_and(|l| !l.unwrap().is_empty()) {}
+            write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: {length}\r\n\r\n").unwrap();
+            for byte in body {
+                thread::sleep(gap);
+                stream.write_all(&[*byte]).unwrap();
+            }
+            let _ = lines.next(); // until the client hangs up
+        });
+        base
+    }
+
+    #[test]
+    fn a_download_that_keeps_moving_outlasts_the_stall_timeout() {
+        let remote = |base_url| {
+            HttpsRemote::new(HttpsConfig { base_url, stall_timeout: Duration::from_millis(400), ..HttpsConfig::default() })
+        };
+        let slow = remote(trickle(b"0123456789", 10, Duration::from_millis(80)));
+        let started = std::time::Instant::now();
+        assert!(matches!(slow.inner.get("/f"), Ok(Got::Body(b)) if b == b"0123456789"));
+        assert!(started.elapsed() > Duration::from_millis(400), "{:?}", started.elapsed());
+
+        let stalled = remote(trickle(b"0123", 10, Duration::from_millis(1)));
+        let error = stalled.inner.get("/f").err().expect("no byte for the stall timeout").to_string();
+        assert!(error.contains("timeout"), "{error}");
     }
 
     #[test]

@@ -78,13 +78,14 @@ typedef Level2Build = ({
 });
 
 /// [Level2Api] over the AWS bucket (`DARXEN_AWS_L2_BASE` overrides it) and
-/// the Rust decoder.
+/// the Rust decoder. Rust downloads too, off the UI isolate; on the web, or
+/// given a [http.Client], that does.
 class BucketLevel2Api implements Level2Api {
   BucketLevel2Api({http.Client? client, String? base})
-    : _client = client ?? Perf.httpClient(),
+    : _client = client ?? (kIsWeb ? Perf.httpClient() : null),
       _base = base ?? (level2BaseOverride.isEmpty ? null : level2BaseOverride);
 
-  final http.Client _client;
+  final http.Client? _client;
   final String? _base;
 
   static int _epoch(DateTime t) => t.millisecondsSinceEpoch ~/ 1000;
@@ -113,7 +114,9 @@ class BucketLevel2Api implements Level2Api {
 
   @override
   Future<Uint8List> get(String url) async {
-    final response = await _client.get(Uri.parse(url));
+    final client = _client;
+    if (client == null) return rust.level2Get(url: url);
+    final response = await client.get(Uri.parse(url));
     if (response.statusCode != 200) {
       throw http.ClientException('HTTP ${response.statusCode}', Uri.parse(url));
     }

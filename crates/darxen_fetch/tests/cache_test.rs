@@ -315,7 +315,7 @@ fn another_source_syncs_in_the_middle_of_a_backfill() {
             // One file into the first source's sync, with five to go. A lock
             // held for the whole sync would deadlock here.
             during = Some((env.remote.retr_count(), cache.sync(&other, 1).unwrap().downloaded));
-        })
+        }, || true)
         .unwrap();
     assert_eq!(during, Some((1, 1)));
     assert_eq!(report.downloaded, 6);
